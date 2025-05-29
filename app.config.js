@@ -84,7 +84,7 @@ export default {
       graphqlEndpoint: GRAPHQL_ENDPOINT,
       realtimeEndpoint: REALTIME_ENDPOINT,
       eas: { 
-        projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
+        projectId: EXPO_ID
       }
     },
     owner: "cnftharvey",
