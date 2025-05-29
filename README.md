@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Cardano Online
 
 A cross-platform mobile and web application for logging in and watching an advert with social features to be rewarded in Cardano token rewards system.
