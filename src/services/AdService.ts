@@ -1,10 +1,12 @@
 import { AdMobRewarded } from 'expo-ads-admob';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-// Replace these with your actual AdMob IDs
+const { extra } = Constants.expoConfig || {};
+
 const REWARDED_AD_UNIT_ID = Platform.select({
-  ios: 'ca-app-pub-3940256099942544/5224354917', // iOS ad unit ID
-  android: 'ca-app-pub-3940256099942544/5224354917', // Android ad unit ID
+  ios: extra.IOS_MINING_FUNCTION, 
+  android: extra.ANDROID_MINING_FUNCTION, 
 });
 
 class AdService {

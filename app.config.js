@@ -1,3 +1,17 @@
+const {
+ANDROID_AD_ID,
+ANDROID_MINING_FUNCTION,
+AWS_COGNITO_USER_POOLS_ID,
+AWS_REGION,
+AWS_USER_POOL_CLIENT_ID,
+EXPO_ID,
+EXPO_UPDATE_URL,
+G_PROJECT_ID,
+G_PROJECT_NUMBER,
+IOS_AD_ID,
+IOS_MINING_FUNCTION
+} = process.env;
+
 export default {
   expo: {
     name: "co",
@@ -9,6 +23,11 @@ export default {
     scheme: "co.mining.app",
     experiments: {
       tsconfigPaths: true
+    },
+    extra: {
+      eas: {
+        projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
+      }
     },
     developmentClient: {
       silentLaunch: true,
@@ -43,9 +62,6 @@ export default {
         "NSHealthUpdateUsageDescription": "This app needs permission to save your physical activity data.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      config: {
-        googleMobileAdsAppId: IOS_ID
-      }
     },
     android: {
       adaptiveIcon: {
@@ -62,12 +78,6 @@ export default {
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.FOREGROUND_SERVICE"
       ],
-      config: {
-        googleMobileAdsAppId: ANDROID_ID
-      }
-    },
-    web: {
-      favicon: "./assets/favicon.png"
     },
     plugins: [
       "expo-font",
@@ -75,19 +85,8 @@ export default {
       "expo-sensors",
       "expo-screen-orientation",
       "expo-web-browser"
-    ],
-    extra: {
-      awsRegion: AWS_REGION,
-      userPoolId: USER_POOL_ID,
-      userPoolClientId: USER_POOL_CLIENT_ID,
-      identityPoolId: IDENTITY_POOL_ID,
-      graphqlEndpoint: GRAPHQL_ENDPOINT,
-      realtimeEndpoint: REALTIME_ENDPOINT,
-      eas: { 
-        projectId: EXPO_ID
-      }
-    },
-    owner: "cnftharvey",
-    platforms: ["ios", "web", "android"]
-  }
-}; 
+    ], 
+  },
+  owner: "cnftharvey",
+  platforms: ["ios", "web", "android"]
+}

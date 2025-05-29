@@ -110,11 +110,11 @@ declare global {
   namespace NodeJS {
     interface ProcessEnv {
       NODE_ENV: 'development' | 'production' | 'test';
-      EXPO_PUBLIC_AWS_REGION: string;
-      EXPO_PUBLIC_USER_POOL_ID: string;
-      EXPO_PUBLIC_USER_POOL_CLIENT_ID: string;
-      EXPO_PUBLIC_GRAPHQL_ENDPOINT: string;
-      EXPO_PUBLIC_S3_BUCKET: string;
+      AWS_REGION: string;
+      USER_POOL_ID: string;
+      USER_POOL_CLIENT_ID: string;
+      GRAPHQL_ENDPOINT: string;
+      S3_BUCKET: string;
     }
   }
 }
