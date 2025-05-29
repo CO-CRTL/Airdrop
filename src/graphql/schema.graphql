@@ -1,0 +1,249 @@
+type User @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  username: String!
+  email: String!
+  avatar: String
+  joinedDate: AWSDateTime!
+  walletAddress: String
+  
+  # Stats and rewards
+  totalCO: Float!
+  dailyStats: DailyStats!
+  lastDistribution: AWSDateTime
+  
+  # Settings
+  settings: UserSettings
+  
+  # Relationships
+  messages: [Message] @hasMany(indexName: "byUser", fields: ["id"])
+  groups: [GroupMember] @hasMany(indexName: "byUser", fields: ["id"])
+  miningActivities: [MiningActivity] @hasMany(indexName: "byUser", fields: ["id"])
+}
+
+type DailyStats {
+  clicks: Int!
+  clickBuffer: Int! # Tracks unbundled clicks (up to 1000)
+  steps: Int!
+  stepBuffer: Int! # Tracks unbundled steps (up to 1000)
+  miningReward: Float!
+  bonusMultiplier: Float!
+  lastUpdated: AWSDateTime!
+}
+
+type UserSettings {
+  notifications: Boolean!
+  darkMode: Boolean!
+  trackSteps: Boolean!
+}
+
+type MiningActivity @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  userId: ID!
+  date: AWSDateTime!
+  type: MiningType!
+  amount: Float!
+  status: MiningStatus!
+  dailyReward: Float!
+  lastDistribution: AWSDateTime
+  bundleSize: Int! # Size of the bundle when rewards are distributed
+  
+  # Relationships
+  user: User @belongsTo(fields: ["userId"])
+}
+
+enum MiningType {
+  CLICK
+  WALK
+  ONLINE
+}
+
+enum MiningStatus {
+  PENDING
+  DISTRIBUTED
+  FAILED
+}
+
+type Message @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  content: String!
+  createdAt: AWSDateTime!
+  
+  # Relationships
+  userID: ID! @index(name: "byUser")
+  user: User @belongsTo(fields: ["userID"])
+  
+  groupID: ID! @index(name: "byGroup")
+  group: Group @belongsTo(fields: ["groupID"])
+}
+
+type Group @model @auth(rules: [{ allow: owner }, { allow: private, operations: [read] }]) {
+  id: ID!
+  name: String!
+  description: String
+  image: String
+  createdAt: AWSDateTime!
+  isAnnouncement: Boolean!
+  ownerID: ID!
+  
+  # Relationships
+  members: [GroupMember] @hasMany(indexName: "byGroup", fields: ["id"])
+  messages: [Message] @hasMany(indexName: "byGroup", fields: ["id"])
+}
+
+type GroupMember @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  joinedDate: AWSDateTime!
+  
+  # Relationships
+  userID: ID! @index(name: "byUser")
+  user: User @belongsTo(fields: ["userID"])
+  
+  groupID: ID! @index(name: "byGroup")
+  group: Group @belongsTo(fields: ["groupID"])
+}
+
+type CardanoTransaction @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  txHash: String!
+  status: CardanoTransactionStatus!
+  amount: Float!
+  timestamp: AWSDateTime!
+  type: CardanoTransactionType!
+  metadata: AWSJSON
+  
+  # Relationships
+  userID: ID! @index(name: "byUser")
+  user: User @belongsTo(fields: ["userID"])
+}
+
+enum CardanoTransactionStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  EXPIRED
+}
+
+enum CardanoTransactionType {
+  REWARD_CLAIM
+  TOKEN_TRANSFER
+  STAKE_DELEGATION
+}
+
+type CardanoWallet @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  address: String!
+  isVerified: Boolean!
+  verificationDate: AWSDateTime
+  lastSync: AWSDateTime
+  balance: Float!
+  
+  # Relationships
+  userID: ID! @index(name: "byUser")
+  user: User @belongsTo(fields: ["userID"])
+}
+
+# Input types
+input UpdateUserStatsInput {
+  userId: ID!
+  dailyStats: DailyStatsInput
+  lastDistribution: AWSDateTime
+}
+
+input DailyStatsInput {
+  clicks: Int
+  clickBuffer: Int
+  steps: Int
+  stepBuffer: Int
+  miningReward: Float
+  bonusMultiplier: Float
+  lastUpdated: AWSDateTime
+}
+
+input CreateMiningActivityInput {
+  userId: ID!
+  type: MiningType!
+  amount: Float!
+  bundleSize: Int
+}
+
+# Queries
+type Query {
+  getUserStats(userID: ID!): User @function(name: "getUserStatsFunction")
+  getLeaderboard(category: LeaderboardCategory!, limit: Int!): [LeaderboardEntry] @function(name: "getLeaderboardFunction")
+  getCardanoWalletBalance(address: String!): Float @function(name: "getCardanoWalletBalanceFunction")
+  getCardanoTransactionStatus(txHash: String!): CardanoTransactionStatus @function(name: "getCardanoTransactionStatusFunction")
+  getCachedLeaderboard(category: LeaderboardCategory!): CachedLeaderboard @function(name: "getCachedLeaderboardFunction")
+  getCachedUserStats(userID: ID!): User @function(name: "getCachedUserStatsFunction")
+}
+
+# Mutations
+type Mutation {
+  # Mining and rewards
+  recordMiningActivity(input: CreateMiningActivityInput!): MiningActivity @function(name: "recordMiningActivityFunction")
+  distributeDailyRewards: Boolean @function(name: "distributeDailyRewardsFunction")
+  updateClickBuffer(userId: ID!, clicks: Int!): Boolean @function(name: "updateClickBufferFunction")
+  updateStepBuffer(userId: ID!, steps: Int!): Boolean @function(name: "updateStepBufferFunction")
+  
+  # Cardano operations
+  claimCOTokens(userID: ID!, amount: Float!, walletAddress: String!): CardanoTransaction @function(name: "claimCOTokensFunction")
+  verifyCardanoWallet(address: String!, signature: String!): Boolean @function(name: "verifyCardanoWalletFunction")
+  stakeTokens(userID: ID!, amount: Float!): CardanoTransaction @function(name: "stakeTokensFunction")
+  unstakeTokens(userID: ID!, amount: Float!): CardanoTransaction @function(name: "unstakeTokensFunction")
+  transferTokens(fromAddress: String!, toAddress: String!, amount: Float!): CardanoTransaction @function(name: "transferTokensFunction")
+  
+  # Batch processing
+  processBatchMiningActivities(input: [CreateMiningActivityInput]!): [MiningActivity] @function(name: "processBatchMiningActivitiesFunction")
+  updateBatchStats(input: [UpdateUserStatsInput]!): Boolean @function(name: "updateBatchStatsFunction")
+  
+  # Cache management
+  refreshLeaderboardCache(category: LeaderboardCategory!): Boolean @function(name: "refreshLeaderboardCacheFunction")
+  invalidateUserCache(userId: ID!): Boolean @function(name: "invalidateUserCacheFunction")
+}
+
+# Leaderboard types
+type LeaderboardEntry {
+  userID: ID!
+  username: String!
+  avatar: String
+  value: Float!
+  rank: Int!
+}
+
+enum LeaderboardCategory {
+  TOTAL_CO
+  TOTAL_STEPS
+  TOTAL_CLICKS
+  MINING_STREAK
+}
+
+# Subscriptions
+type Subscription {
+  onNewMessageInGroup(groupID: ID!): Message
+    @aws_subscribe(mutations: ["createMessage"])
+  onCardanoTransactionUpdate(txHash: String!): CardanoTransaction
+    @aws_subscribe(mutations: ["updateCardanoTransaction"])
+  onMiningActivityUpdate(userId: ID!): MiningActivity
+    @aws_subscribe(mutations: ["createMiningActivity", "updateMiningActivity"])
+}
+
+type BatchMiningActivity @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  userId: ID!
+  startTime: AWSDateTime!
+  endTime: AWSDateTime!
+  type: MiningType!
+  totalAmount: Float!
+  status: MiningStatus!
+  bundleSize: Int!
+  
+  # Relationships
+  user: User @belongsTo(fields: ["userId"])
+}
+
+type CachedLeaderboard @model {
+  id: ID!
+  category: LeaderboardCategory!
+  entries: [LeaderboardEntry]!
+  lastUpdated: AWSDateTime!
+  ttl: Int! # Time to live in seconds
+} 
