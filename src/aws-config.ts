@@ -5,20 +5,14 @@ const { extra } = Constants.expoConfig || {};
 
 const awsConfig = {
   Auth: {
-    region: extra.awsRegion,
-    userPoolId: extra.userPoolId,
-    userPoolWebClientId: extra.userPoolClientId,
-    identityPoolId: extra.identityPoolId,
+    region: extra.AWS_REGION,
+    userPoolId: extra.USER_POOL_ID,
+    userPoolWebClientId: extra.USER_POOL_CLIENT_ID,
+    identityPoolId: extra.IDENTITY_POOL_ID,
+    aws_appsync_authenticationType: extra.AWS_COGNITO_USER_POOLS_ID,
     mandatorySignIn: true,
-  },
-  API: {
-    graphql_endpoint: extra.graphqlEndpoint,
-    graphql_endpoint_iam_region: extra.awsRegion,
-  },
-  aws_appsync_region: extra.awsRegion,
-  aws_appsync_graphqlEndpoint: extra.graphqlEndpoint,
-  aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
-};
+  }
+}
 
 try {
   Amplify.configure(awsConfig);
