@@ -16,7 +16,18 @@
         "gradleCommand": ":app:assembleDebug"
       },
       "env": {
-        "APP_ENV": "development"
+        "APP_ENV": "development",
+        "ANDROID_AD_ID": "ANDROID_AD_ID",
+        "ANDROID_MINING_FUNCTION": "ANDROID_MINING_FUNCTION",
+        "AWS_COGNITO_USER_POOLS_ID": "AWS_COGNITO_USER_POOLS_ID",
+        "AWS_REGION": "AWS_REGION",
+        "AWS_USER_POOL_CLIENT_ID": "AWS_USER_POOL_CLIENT_ID",
+        "EXPO_ID": "EXPO_ID",
+        "EXPO_UPDATE_URL": "EXPO_UPDATE_URL",
+        "G_PROJECT_ID": "G_PROJECT_ID",
+        "G_PROJECT_NUMBER": "G_PROJECT_NUMBER",
+        "IOS_AD_ID": "IOS_AD_ID",
+        "IOS_MINING_FUNCTION": "IOS_MINING_FUNCTION"
       }
     },
     "preview": {
@@ -26,7 +37,18 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "APP_ENV": "staging"
+        "APP_ENV": "staging",
+        "ANDROID_AD_ID": "ANDROID_AD_ID",
+        "ANDROID_MINING_FUNCTION": "ANDROID_MINING_FUNCTION",
+        "AWS_COGNITO_USER_POOLS_ID": "AWS_COGNITO_USER_POOLS_ID",
+        "AWS_REGION": "AWS_REGION",
+        "AWS_USER_POOL_CLIENT_ID": "AWS_USER_POOL_CLIENT_ID",
+        "EXPO_ID": "EXPO_ID",
+        "EXPO_UPDATE_URL": "EXPO_UPDATE_URL",
+        "G_PROJECT_ID": "G_PROJECT_ID",
+        "G_PROJECT_NUMBER": "G_PROJECT_NUMBER",
+        "IOS_AD_ID": "IOS_AD_ID",
+        "IOS_MINING_FUNCTION": "IOS_MINING_FUNCTION"
       }
     },
     "production": {
@@ -40,7 +62,18 @@
         "gradleCommand": ":app:bundleRelease"
       },
       "env": {
-        "APP_ENV": "production"
+        "APP_ENV": "production",
+        "ANDROID_AD_ID": "ANDROID_AD_ID",
+        "ANDROID_MINING_FUNCTION": "ANDROID_MINING_FUNCTION",
+        "AWS_COGNITO_USER_POOLS_ID": "AWS_COGNITO_USER_POOLS_ID",
+        "AWS_REGION": "AWS_REGION",
+        "AWS_USER_POOL_CLIENT_ID": "AWS_USER_POOL_CLIENT_ID",
+        "EXPO_ID": "EXPO_ID",
+        "EXPO_UPDATE_URL": "EXPO_UPDATE_URL",
+        "G_PROJECT_ID": "G_PROJECT_ID",
+        "G_PROJECT_NUMBER": "G_PROJECT_NUMBER",
+        "IOS_AD_ID": "IOS_AD_ID",
+        "IOS_MINING_FUNCTION": "IOS_MINING_FUNCTION"
       }
     }
   },
