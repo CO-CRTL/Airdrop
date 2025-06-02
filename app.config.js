@@ -1,18 +1,18 @@
 const {
-ANDROID_AD_ID,
-ANDROID_MINING_FUNCTION,
-AWS_COGNITO_USER_POOLS_ID,
-AWS_REGION,
-AWS_USER_POOL_CLIENT_ID,
-AWS_GRAPHQL_ENDPOINT,
-AWS_IDENTITY_POOL_ID,
-AWS_REALTIME_ENDPOINT,
-EXPO_ID,
-EXPO_UPDATE_URL,
-G_PROJECT_ID,
-G_PROJECT_NUMBER,
-IOS_AD_ID,
-IOS_MINING_FUNCTION
+  ANDROID_AD_ID,
+  ANDROID_MINING_FUNCTION,
+  AWS_COGNITO_USER_POOLS_ID,
+  AWS_REGION,
+  AWS_USER_POOL_CLIENT_ID,
+  AWS_GRAPHQL_ENDPOINT,
+  AWS_IDENTITY_POOL_ID,
+  AWS_REALTIME_ENDPOINT,
+  EXPO_ID,
+  EXPO_UPDATE_URL,
+  G_PROJECT_ID,
+  G_PROJECT_NUMBER,
+  IOS_AD_ID,
+  IOS_MINING_FUNCTION
 } = process.env;
 
 export default {
@@ -30,7 +30,21 @@ export default {
     extra: {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
-      }
+      },
+      ANDROID_AD_ID,
+      ANDROID_MINING_FUNCTION,
+      AWS_COGNITO_USER_POOLS_ID,
+      AWS_REGION,
+      AWS_USER_POOL_CLIENT_ID,
+      AWS_GRAPHQL_ENDPOINT,
+      AWS_IDENTITY_POOL_ID,
+      AWS_REALTIME_ENDPOINT,
+      EXPO_ID,
+      EXPO_UPDATE_URL,
+      G_PROJECT_ID,
+      G_PROJECT_NUMBER,
+      IOS_AD_ID,
+      IOS_MINING_FUNCTION
     },
     developmentClient: {
       silentLaunch: true,
@@ -54,6 +68,7 @@ export default {
     ],
     ios: {
       supportsTablet: true,
+      usesPushNotifications: true,
       bundleIdentifier: "co.mining.app",
       jsEngine: "hermes",
       infoPlist: {

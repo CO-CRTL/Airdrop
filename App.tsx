@@ -96,11 +96,8 @@ export default function App() {
       try {
         console.log('App: Starting initialization');
         
-        // Initialize AWS Amplify
-        if (awsConfig) {
-          Amplify.configure(awsConfig);
-          console.log('AWS Amplify configured successfully');
-        }
+        // AWS is already configured in aws-config.ts when imported
+        console.log('AWS configuration loaded from aws-config.ts');
 
         // Register for push notifications
         const token = await registerForPushNotificationsAsync();
