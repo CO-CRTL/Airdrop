@@ -19,6 +19,7 @@ import { useAuth } from '../context/AWSAuthContext';
 import Button from '../components/Button';
 import { Auth } from 'aws-amplify';
 import { Amplify } from 'aws-amplify';
+import { isMockEnvironment } from '../aws-config';
 
 type AuthScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -55,7 +56,35 @@ const AuthScreen: React.FC = () => {
     general: '',
   });
 
+  const handleMockLogin = () => {
+    if (isMockEnvironment) {
+      Alert.alert(
+        'Mock Environment',
+        'You are running in development mode. Proceeding without real authentication.',
+        [
+          {
+            text: 'Continue',
+            onPress: () => {
+              navigation.dispatch(
+                CommonActions.reset({
+                  index: 0,
+                  routes: [{ name: 'Main' }],
+                })
+              );
+            }
+          }
+        ]
+      );
+    }
+  };
+
   const handleLogin = async () => {
+    // Skip real authentication in mock environment
+    if (isMockEnvironment) {
+      handleMockLogin();
+      return;
+    }
+
     if (!loginData.email || !loginData.password) {
       setErrors(prev => ({ ...prev, general: 'Please fill in all fields' }));
       return;
@@ -82,6 +111,21 @@ const AuthScreen: React.FC = () => {
   };
 
   const handleRegister = async () => {
+    // Skip real registration in mock environment
+    if (isMockEnvironment) {
+      Alert.alert(
+        'Mock Environment',
+        'You are running in development mode. Registration is simulated.',
+        [
+          {
+            text: 'OK',
+            onPress: () => setActiveTab('login')
+          }
+        ]
+      );
+      return;
+    }
+
     if (!registerData.email || !registerData.password || !registerData.username) {
       setErrors(prev => ({ ...prev, general: 'Please fill in all fields' }));
       return;
