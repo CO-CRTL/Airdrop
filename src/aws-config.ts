@@ -3,66 +3,84 @@ import Constants from 'expo-constants';
 
 const { extra } = Constants.expoConfig || {};
 
-console.log('🔍 AWS Config Debug - Full Extra Object:', extra);
-console.log('🔍 AWS Config Debug - Individual Values:', {
-  AWS_REGION: extra?.AWS_REGION,
-  AWS_COGNITO_USER_POOLS_ID: extra?.AWS_COGNITO_USER_POOLS_ID,
-  AWS_USER_POOL_CLIENT_ID: extra?.AWS_USER_POOL_CLIENT_ID,
-  AWS_IDENTITY_POOL_ID: extra?.AWS_IDENTITY_POOL_ID,
-  AWS_GRAPHQL_ENDPOINT: extra?.AWS_GRAPHQL_ENDPOINT,
-});
+// Check if we're in development mode
+const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
 
-// Check if we're using mock values
-const isMockEnvironment = extra?.AWS_COGNITO_USER_POOLS_ID?.includes('MOCK') || 
-                         extra?.AWS_REGION === 'us-east-1' && extra?.AWS_USER_POOL_CLIENT_ID?.includes('mock');
-
-const awsConfig = {
+// Mock configuration for development
+const mockConfig = {
   Auth: {
-    region: extra?.AWS_REGION || 'us-east-1',
-    userPoolId: extra?.AWS_COGNITO_USER_POOLS_ID || 'us-east-1_MOCK123456',
-    userPoolWebClientId: extra?.AWS_USER_POOL_CLIENT_ID || 'mock-client-id-1234567890abcdef',
-    identityPoolId: extra?.AWS_IDENTITY_POOL_ID || 'us-east-1:mock-identity-pool-id-1234567890',
-    aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
-    mandatorySignIn: !isMockEnvironment, // Don't require sign in for mock environment
+    region: 'us-east-1',
+    userPoolId: 'us-east-1_MOCK123456',
+    userPoolWebClientId: 'mock-client-id-1234567890abcdef',
+    identityPoolId: 'us-east-1:mock-identity-pool-id-1234567890',
+    mandatorySignIn: false,
+    // Add these to prevent Google Play Services issues
+    oauth: {
+      domain: 'mock-domain.auth.us-east-1.amazoncognito.com',
+      scope: ['email', 'openid', 'profile'],
+      redirectSignIn: 'myapp://',
+      redirectSignOut: 'myapp://',
+      responseType: 'code'
+    }
   },
   API: {
-    aws_appsync_graphqlEndpoint: extra?.AWS_GRAPHQL_ENDPOINT || 'https://mock-api.appsync-api.us-east-1.amazonaws.com/graphql',
-    aws_appsync_region: extra?.AWS_REGION || 'us-east-1',
+    aws_appsync_graphqlEndpoint: 'https://mock-api.appsync-api.us-east-1.amazonaws.com/graphql',
+    aws_appsync_region: 'us-east-1',
     aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
   }
-}
+};
 
-console.log('🏗️ AWS Config Object:', awsConfig);
-console.log('🔧 Mock Environment Detected:', isMockEnvironment);
+// Real configuration
+const realConfig = {
+  Auth: {
+    region: extra?.AWS_REGION,
+    userPoolId: extra?.AWS_COGNITO_USER_POOLS_ID,
+    userPoolWebClientId: extra?.AWS_USER_POOL_CLIENT_ID,
+    identityPoolId: extra?.AWS_IDENTITY_POOL_ID,
+    mandatorySignIn: true,
+    oauth: {
+      domain: extra?.AWS_COGNITO_DOMAIN,
+      scope: ['email', 'openid', 'profile'],
+      redirectSignIn: extra?.AWS_COGNITO_REDIRECT_SIGNIN || 'myapp://',
+      redirectSignOut: extra?.AWS_COGNITO_REDIRECT_SIGNOUT || 'myapp://',
+      responseType: 'code'
+    }
+  },
+  API: {
+    aws_appsync_graphqlEndpoint: extra?.AWS_GRAPHQL_ENDPOINT,
+    aws_appsync_region: extra?.AWS_REGION,
+    aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
+  }
+};
 
-let amplifyConfigured = false;
+// Use mock config in development, real config in production
+const config = isDevelopment ? mockConfig : realConfig;
+
+let isConfigured = false;
 
 try {
-  if (isMockEnvironment) {
-    console.warn('⚠️ Running in MOCK mode - AWS services will not work');
-    console.warn('⚠️ This is intended for local development only');
-    // For mock environment, we'll configure Amplify but services won't actually work
-    amplifyConfigured = false; // Keep as false to indicate mock mode
-  } else if (!extra?.AWS_REGION || !extra?.AWS_COGNITO_USER_POOLS_ID || !extra?.AWS_USER_POOL_CLIENT_ID) {
-    const missing = [];
-    if (!extra?.AWS_REGION) missing.push('AWS_REGION');
-    if (!extra?.AWS_COGNITO_USER_POOLS_ID) missing.push('AWS_COGNITO_USER_POOLS_ID');
-    if (!extra?.AWS_USER_POOL_CLIENT_ID) missing.push('AWS_USER_POOL_CLIENT_ID');
-    
-    console.warn('⚠️ Missing AWS configuration:', missing);
-    console.warn('⚠️ App will continue without AWS services');
-    throw new Error(`Missing required AWS configuration: ${missing.join(', ')}`);
+  if (isDevelopment) {
+    console.log('🔧 Using mock AWS configuration for development');
+    // In development, we'll try to configure but won't throw if it fails
+    try {
+      Amplify.configure(config);
+      isConfigured = true;
+    } catch (devError) {
+      console.warn('⚠️ Development AWS configuration failed, continuing without AWS:', devError);
+      isConfigured = false;
+    }
   } else {
-    // Configure Amplify with real AWS credentials
-    Amplify.configure(awsConfig);
-    amplifyConfigured = true;
-    console.log('✅ AWS Amplify configured successfully');
+    console.log('🔧 Using real AWS configuration');
+    Amplify.configure(config);
+    isConfigured = true;
   }
 } catch (error) {
-  console.error('❌ Failed to configure AWS Amplify:', error);
-  console.error('📋 Attempted config:', awsConfig);
-  // Don't throw - let app continue without AWS
+  console.error('❌ Failed to configure AWS:', error);
+  // Don't throw - let app continue without AWS in development
+  if (!isDevelopment) {
+    throw error;
+  }
 }
 
-export default awsConfig;
-export { amplifyConfigured, isMockEnvironment };
+export default config;
+export { isConfigured };
