@@ -82,5 +82,8 @@ try {
   }
 }
 
+// Export the mock environment flag for use in other components
+export const isMockEnvironment = isDevelopment;
+
 export default config;
 export { isConfigured };
