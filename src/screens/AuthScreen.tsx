@@ -181,22 +181,41 @@ const AuthScreen: React.FC = () => {
   const testAWSConfig = async () => {
     try {
       console.log('Testing AWS Configuration...');
+      
+      if (isMockEnvironment) {
+        console.log('✅ Running in mock environment - AWS configuration test passed');
+        Alert.alert('Success', 'Mock AWS Configuration is working!\n\nYou are in development mode with simulated AWS services.');
+        return;
+      }
+      
+      // Only test real AWS credentials in production
+      if (Platform.OS === 'web') {
+        console.log('⚠️ Web platform detected - AWS Auth may have limited functionality');
+        Alert.alert('Info', 'Web platform detected. AWS authentication has limited functionality on web. Please test on mobile for full AWS features.');
+        return;
+      }
+      
       console.log('Current Amplify configuration:', Amplify.configure);
       
       const currentConfig = await Auth.currentCredentials();
       console.log('✅ AWS Configuration Test:', {
-        authenticated: currentConfig.authenticated,
-        identityId: currentConfig.identityId,
+        authenticated: currentConfig?.authenticated,
+        identityId: currentConfig?.identityId,
       });
       Alert.alert('Success', 'AWS Configuration is working!');
     } catch (error) {
       console.error('❌ AWS Configuration Test Failed:', error);
       console.error('Error details:', {
-        name: error.name,
-        message: error.message,
-        stack: error.stack,
+        name: error?.name,
+        message: error?.message,
+        stack: error?.stack,
       });
-      Alert.alert('Error', `AWS Configuration test failed: ${error.message}`);
+      
+      if (isMockEnvironment) {
+        Alert.alert('Expected Behavior', 'This error is expected in mock environment. The app will work normally with simulated data.');
+      } else {
+        Alert.alert('Error', `AWS Configuration test failed: ${error?.message || 'Unknown error'}`);
+      }
     }
   };
 
