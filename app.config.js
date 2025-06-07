@@ -44,8 +44,7 @@ export default {
       G_PROJECT_ID: G_PROJECT_ID,
       G_PROJECT_NUMBER: G_PROJECT_NUMBER,
       IOS_APP_ID: IOS_APP_ID,
-      IOS_MINING_FUNCTION: IOS_MINING_FUNCTION,
-      GOOGLE_MOBILE_ADS_APP_ID: GOOGLE_MOBILE_ADS_APP_ID
+      IOS_MINING_FUNCTION: IOS_MINING_FUNCTION
     },
     developmentClient: {
       silentLaunch: false,
