@@ -1,5 +1,5 @@
 const {
-  ANDROID_AD_ID,
+  ANDROID_APP_ID,
   ANDROID_MINING_FUNCTION,
   AWS_COGNITO_USER_POOLS_ID,  
   AWS_REGION,
@@ -11,7 +11,7 @@ const {
   EXPO_UPDATE_URL,
   G_PROJECT_ID,
   G_PROJECT_NUMBER,
-  IOS_AD_ID,
+  IOS_APP_ID,
   IOS_MINING_FUNCTION
 } = process.env;
 
@@ -31,7 +31,7 @@ export default {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
-      ANDROID_AD_ID: ANDROID_AD_ID,
+      ANDROID_APP_ID: ANDROID_APP_ID,
       ANDROID_MINING_FUNCTION: ANDROID_MINING_FUNCTION,
       AWS_COGNITO_USER_POOLS_ID: AWS_COGNITO_USER_POOLS_ID,
       AWS_REGION: AWS_REGION,
@@ -43,8 +43,9 @@ export default {
       EXPO_UPDATE_URL: EXPO_UPDATE_URL,
       G_PROJECT_ID: G_PROJECT_ID,
       G_PROJECT_NUMBER: G_PROJECT_NUMBER,
-      IOS_AD_ID: IOS_AD_ID,
-      IOS_MINING_FUNCTION: IOS_MINING_FUNCTION 
+      IOS_APP_ID: IOS_APP_ID,
+      IOS_MINING_FUNCTION: IOS_MINING_FUNCTION,
+      GOOGLE_MOBILE_ADS_APP_ID: GOOGLE_MOBILE_ADS_APP_ID
     },
     developmentClient: {
       silentLaunch: false,
@@ -78,7 +79,7 @@ export default {
         "NSMotionUsageDescription": "This app needs to access motion data to count your steps and track your physical activity.",
         "NSHealthShareUsageDescription": "This app needs access to your health data to track your steps and physical activity.",
         "NSHealthUpdateUsageDescription": "This app needs permission to save your physical activity data.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
       },
     },
     android: {
@@ -102,7 +103,15 @@ export default {
       "expo-av",
       "expo-sensors",
       "expo-screen-orientation",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "android_app_id": GOOGLE_MOBILE_ADS_APP_ID,
+          "ios_app_id": GOOGLE_MOBILE_ADS_APP_ID,
+          "user_tracking_usage_description": "This identifier will be used to deliver personalized ads to you."
+        }
+      ]
     ], 
   },
   owner: "cnftharvey",
