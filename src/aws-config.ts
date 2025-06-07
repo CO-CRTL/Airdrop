@@ -1,89 +1,112 @@
 import { Amplify } from 'aws-amplify';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const { extra } = Constants.expoConfig || {};
 
-// Check if we're in development mode
-const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
+// Check if we have required AWS config
+const hasRequiredConfig = () => {
+  const required = [
+    extra?.AWS_REGION,
+    extra?.AWS_COGNITO_USER_POOLS_ID,
+    extra?.AWS_USER_POOL_CLIENT_ID,
+    extra?.AWS_IDENTITY_POOL_ID
+  ];
+  return required.every(val => val && val !== 'undefined');
+};
 
-// Mock configuration for development
-const mockConfig = {
-  Auth: {
-    region: 'us-east-1',
-    userPoolId: 'us-east-1_MOCK123456',
-    userPoolWebClientId: 'mock-client-id-1234567890abcdef',
-    identityPoolId: 'us-east-1:mock-identity-pool-id-1234567890',
-    mandatorySignIn: false,
-    // Add these to prevent Google Play Services issues
-    oauth: {
-      domain: 'mock-domain.auth.us-east-1.amazoncognito.com',
+// Platform-specific OAuth configuration
+const getOAuthConfig = () => {
+  if (Platform.OS === 'web') {
+    return {
+      domain: extra?.AWS_COGNITO_DOMAIN,
       scope: ['email', 'openid', 'profile'],
-      redirectSignIn: 'myapp://',
-      redirectSignOut: 'myapp://',
+      redirectSignIn: window.location.origin + '/',
+      redirectSignOut: window.location.origin + '/',
       responseType: 'code'
-    }
-  },
-  API: {
-    aws_appsync_graphqlEndpoint: 'https://mock-api.appsync-api.us-east-1.amazonaws.com/graphql',
-    aws_appsync_region: 'us-east-1',
-    aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
+    };
+  } else {
+    // Mobile platforms
+    return {
+      domain: extra?.AWS_COGNITO_DOMAIN,
+      scope: ['email', 'openid', 'profile'],
+      redirectSignIn: extra?.AWS_COGNITO_REDIRECT_SIGNIN || 'co.mining.app://',
+      redirectSignOut: extra?.AWS_COGNITO_REDIRECT_SIGNOUT || 'co.mining.app://',
+      responseType: 'code'
+    };
   }
 };
 
-// Real configuration
-const realConfig = {
+// Real AWS configuration
+const config = {
   Auth: {
     region: extra?.AWS_REGION,
     userPoolId: extra?.AWS_COGNITO_USER_POOLS_ID,
     userPoolWebClientId: extra?.AWS_USER_POOL_CLIENT_ID,
     identityPoolId: extra?.AWS_IDENTITY_POOL_ID,
     mandatorySignIn: true,
-    oauth: {
-      domain: extra?.AWS_COGNITO_DOMAIN,
-      scope: ['email', 'openid', 'profile'],
-      redirectSignIn: extra?.AWS_COGNITO_REDIRECT_SIGNIN || 'myapp://',
-      redirectSignOut: extra?.AWS_COGNITO_REDIRECT_SIGNOUT || 'myapp://',
-      responseType: 'code'
-    }
+    // Only include OAuth if we have a domain configured
+    ...(extra?.AWS_COGNITO_DOMAIN && { oauth: getOAuthConfig() })
   },
   API: {
     aws_appsync_graphqlEndpoint: extra?.AWS_GRAPHQL_ENDPOINT,
     aws_appsync_region: extra?.AWS_REGION,
     aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
+    ...(extra?.AWS_REALTIME_ENDPOINT && { 
+      aws_appsync_realtime_endpoint: extra.AWS_REALTIME_ENDPOINT 
+    })
+  },
+  // Add Storage configuration for web compatibility
+  Storage: {
+    AWSS3: {
+      bucket: extra?.AWS_S3_BUCKET || '',
+      region: extra?.AWS_REGION || 'us-east-1',
+    }
   }
 };
-
-// Use mock config in development, real config in production
-const config = isDevelopment ? mockConfig : realConfig;
 
 let isConfigured = false;
 
 try {
-  if (isDevelopment) {
-    console.log('🔧 Using mock AWS configuration for development');
-    // In development, we'll try to configure but won't throw if it fails
-    try {
-      Amplify.configure(config);
-      isConfigured = true;
-    } catch (devError) {
-      console.warn('⚠️ Development AWS configuration failed, continuing without AWS:', devError);
-      isConfigured = false;
-    }
-  } else {
-    console.log('🔧 Using real AWS configuration');
+  console.log('🔧 Configuring AWS with production settings');
+  console.log('Platform:', Platform.OS);
+  
+  // Check if we have the minimum required configuration
+  if (hasRequiredConfig()) {
+    console.log('✅ Required AWS configuration found');
     Amplify.configure(config);
     isConfigured = true;
+    console.log('✅ AWS configuration successful');
+  } else {
+    console.warn('⚠️ Missing required AWS configuration values');
+    console.log('Available config:', {
+      region: !!extra?.AWS_REGION,
+      userPoolId: !!extra?.AWS_COGNITO_USER_POOLS_ID,
+      clientId: !!extra?.AWS_USER_POOL_CLIENT_ID,
+      identityPoolId: !!extra?.AWS_IDENTITY_POOL_ID,
+      domain: !!extra?.AWS_COGNITO_DOMAIN,
+      graphqlEndpoint: !!extra?.AWS_GRAPHQL_ENDPOINT
+    });
+    
+    // In development, continue without throwing error
+    if (Platform.OS === 'web') {
+      console.log('🔧 Web platform - continuing without full AWS config');
+      isConfigured = false;
+    } else {
+      throw new Error('Missing required AWS configuration');
+    }
   }
 } catch (error) {
   console.error('❌ Failed to configure AWS:', error);
-  // Don't throw - let app continue without AWS in development
-  if (!isDevelopment) {
+  
+  // Don't throw on web platform to prevent crashes
+  if (Platform.OS !== 'web') {
     throw error;
+  } else {
+    console.warn('⚠️ Continuing without AWS configuration on web platform');
+    isConfigured = false;
   }
 }
-
-// Export the mock environment flag for use in other components
-export const isMockEnvironment = isDevelopment;
 
 export default config;
 export { isConfigured };

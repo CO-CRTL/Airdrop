@@ -18,39 +18,24 @@ class AWSAuthService {
   private isInitialized: boolean = false;
 
   constructor() {
-    this.setupAuthStateListener();
+    this.initializeAuth();
+  }
+
+  private async initializeAuth() {
+    await this.loadFromStorage();
+    await this.setupAuthStateListener();
   }
 
   private async setupAuthStateListener() {
     try {
-      // Check if AWS is configured
-      if (!Auth.configure) {
-        console.warn('AWS Amplify not configured yet');
-        return;
+      // Check current authenticated user
+      const user = await Auth.currentAuthenticatedUser();
+      if (user) {
+        await this.updateUserInfo(user);
       }
-
-      Auth.currentAuthenticatedUser()
-        .then(user => {
-          if (user) {
-            this.updateUserInfo(user);
-          }
-        })
-        .catch(error => {
-          console.log('No authenticated user:', error);
-        });
-
-      // Listen for auth state changes
-      Auth.currentAuthenticatedUser()
-        .then(user => {
-          if (user) {
-            this.updateUserInfo(user);
-          }
-        })
-        .catch(() => {
-          this.user = null;
-        });
     } catch (error) {
-      console.error('Error setting up auth state listener:', error);
+      console.log('No authenticated user found:', error);
+      this.user = null;
     }
   }
 
@@ -67,7 +52,11 @@ class AWSAuthService {
 
   private async saveToStorage() {
     try {
-      await AsyncStorage.setItem('user_info', JSON.stringify(this.user));
+      if (this.user) {
+        await AsyncStorage.setItem('user_info', JSON.stringify(this.user));
+      } else {
+        await AsyncStorage.removeItem('user_info');
+      }
     } catch (error) {
       console.error('Failed to save auth state to storage:', error);
     }
@@ -95,11 +84,14 @@ class AWSAuthService {
       const currentUser = await Auth.currentAuthenticatedUser();
       if (currentUser) {
         await this.updateUserInfo(currentUser);
+        this.isInitialized = true;
         return true;
       }
+      this.isInitialized = true;
       return false;
     } catch (error) {
       console.error('Failed to initialize auth:', error);
+      this.isInitialized = true;
       return false;
     }
   }
@@ -111,7 +103,7 @@ class AWSAuthService {
       return true;
     } catch (error) {
       console.error('Login failed:', error);
-      return false;
+      throw error;
     }
   }
 
@@ -134,7 +126,17 @@ class AWSAuthService {
       return true;
     } catch (error) {
       console.error('Registration failed:', error);
-      return false;
+      throw error;
+    }
+  }
+
+  async confirmSignUp(email: string, code: string): Promise<boolean> {
+    try {
+      await Auth.confirmSignUp(email, code);
+      return true;
+    } catch (error) {
+      console.error('Email confirmation failed:', error);
+      throw error;
     }
   }
 
@@ -164,11 +166,14 @@ class AWSAuthService {
       }
 
       await Auth.updateUserAttributes(user, attributes);
-      await this.updateUserInfo(user);
+      
+      // Refresh user info
+      const updatedUser = await Auth.currentAuthenticatedUser();
+      await this.updateUserInfo(updatedUser);
       return true;
     } catch (error) {
       console.error('Profile update failed:', error);
-      return false;
+      throw error;
     }
   }
 
@@ -178,7 +183,7 @@ class AWSAuthService {
       return true;
     } catch (error) {
       console.error('Forgot password failed:', error);
-      return false;
+      throw error;
     }
   }
 
@@ -188,7 +193,7 @@ class AWSAuthService {
       return true;
     } catch (error) {
       console.error('Password reset confirmation failed:', error);
-      return false;
+      throw error;
     }
   }
 
@@ -196,9 +201,10 @@ class AWSAuthService {
     try {
       await Auth.signOut();
       this.user = null;
-      await AsyncStorage.removeItem('user_info');
+      await this.saveToStorage();
     } catch (error) {
       console.error('Logout failed:', error);
+      throw error;
     }
   }
 
@@ -208,6 +214,10 @@ class AWSAuthService {
 
   isAuthenticated(): boolean {
     return !!this.user;
+  }
+
+  getIsInitialized(): boolean {
+    return this.isInitialized;
   }
 }
 

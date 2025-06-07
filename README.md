@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Cardano Online
 
 A cross-platform mobile and web application for logging in and watching an advert with social features to be rewarded in Cardano token rewards system.
@@ -27,10 +26,13 @@ A cross-platform mobile and web application for logging in and watching an adver
 - Expo CLI
 - AWS Account
 - AWS CLI configured
+
 - AWS services:
+- DynamoDB
 - Cognito User Pool
 - S3 Bucket
 - AppSync API
+- GraphQL
 - Pinpoint Project
 
 ### Installation
@@ -43,7 +45,7 @@ git clone https://github.com/CO-crtl/COHW.git
 
 2. Install dependencies:
 ```bash
-yarn
+npm
 ```
 
 ### Running the App
@@ -51,19 +53,19 @@ yarn
 #### Web
 
 ```bash
-yarn expo --web
+npx expo --web
 ```
 
 #### iOS
 
 ```bash
-yarn expo --ios
+npx expo --ios
 ```
 
 #### Android
 
 ```bash
-yarn expo --android
+npx expo --android
 ```
 
 ## Project Structure

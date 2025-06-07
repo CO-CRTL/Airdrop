@@ -18,8 +18,6 @@ import { AuthStackParamList, RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AWSAuthContext';
 import Button from '../components/Button';
 import { Auth } from 'aws-amplify';
-import { Amplify } from 'aws-amplify';
-import { isMockEnvironment } from '../aws-config';
 
 type AuthScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -56,37 +54,33 @@ const AuthScreen: React.FC = () => {
     general: '',
   });
 
-  const handleMockLogin = () => {
-    if (isMockEnvironment) {
-      Alert.alert(
-        'Mock Environment',
-        'You are running in development mode. Proceeding without real authentication.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => {
-              navigation.dispatch(
-                CommonActions.reset({
-                  index: 0,
-                  routes: [{ name: 'Main' }],
-                })
-              );
-            }
-          }
-        ]
-      );
-    }
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
+  const validatePassword = (password: string): boolean => {
+    // AWS Cognito default password requirements
+    return password.length >= 8;
   };
 
   const handleLogin = async () => {
-    // Skip real authentication in mock environment
-    if (isMockEnvironment) {
-      handleMockLogin();
-      return;
-    }
+    // Clear previous errors
+    setErrors({
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      general: '',
+    });
 
     if (!loginData.email || !loginData.password) {
       setErrors(prev => ({ ...prev, general: 'Please fill in all fields' }));
+      return;
+    }
+
+    if (!validateEmail(loginData.email)) {
+      setErrors(prev => ({ ...prev, general: 'Please enter a valid email address' }));
       return;
     }
 
@@ -100,34 +94,47 @@ const AuthScreen: React.FC = () => {
             routes: [{ name: 'Main' }],
           })
         );
-      } else {
-        setErrors(prev => ({ ...prev, general: 'Failed to login. Please check your credentials.' }));
       }
-    } catch (error) {
-      setErrors(prev => ({ ...prev, general: 'Failed to login. Please check your credentials.' }));
+    } catch (error: any) {
+      console.error('Login error:', error);
+      let errorMessage = 'Failed to login. Please check your credentials.';
+      
+      if (error.code === 'UserNotConfirmedException') {
+        errorMessage = 'Please check your email and confirm your account before signing in.';
+      } else if (error.code === 'NotAuthorizedException') {
+        errorMessage = 'Incorrect email or password.';
+      } else if (error.code === 'UserNotFoundException') {
+        errorMessage = 'No account found with this email address.';
+      }
+      
+      setErrors(prev => ({ ...prev, general: errorMessage }));
     } finally {
       setLoading(false);
     }
   };
 
   const handleRegister = async () => {
-    // Skip real registration in mock environment
-    if (isMockEnvironment) {
-      Alert.alert(
-        'Mock Environment',
-        'You are running in development mode. Registration is simulated.',
-        [
-          {
-            text: 'OK',
-            onPress: () => setActiveTab('login')
-          }
-        ]
-      );
-      return;
-    }
+    // Clear previous errors
+    setErrors({
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      general: '',
+    });
 
     if (!registerData.email || !registerData.password || !registerData.username) {
       setErrors(prev => ({ ...prev, general: 'Please fill in all fields' }));
+      return;
+    }
+
+    if (!validateEmail(registerData.email)) {
+      setErrors(prev => ({ ...prev, general: 'Please enter a valid email address' }));
+      return;
+    }
+
+    if (!validatePassword(registerData.password)) {
+      setErrors(prev => ({ ...prev, general: 'Password must be at least 8 characters long' }));
       return;
     }
 
@@ -146,14 +153,30 @@ const AuthScreen: React.FC = () => {
       if (success) {
         Alert.alert(
           'Registration Successful',
-          'Your account has been created successfully. A unique reward token has been generated for your account.',
+          'Your account has been created successfully. Please check your email to confirm your account before signing in.',
           [{ text: 'OK', onPress: () => setActiveTab('login') }]
         );
-      } else {
-        setErrors(prev => ({ ...prev, general: 'Registration failed. Please try again.' }));
+        // Clear registration form
+        setRegisterData({
+          username: '',
+          email: '',
+          password: '',
+          confirmPassword: '',
+        });
       }
-    } catch (error) {
-      setErrors(prev => ({ ...prev, general: 'Registration failed. Please try again.' }));
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      let errorMessage = 'Registration failed. Please try again.';
+      
+      if (error.code === 'UsernameExistsException') {
+        errorMessage = 'An account with this email already exists.';
+      } else if (error.code === 'InvalidPasswordException') {
+        errorMessage = 'Password does not meet requirements.';
+      } else if (error.code === 'InvalidParameterException') {
+        errorMessage = 'Invalid email format.';
+      }
+      
+      setErrors(prev => ({ ...prev, general: errorMessage }));
     } finally {
       setLoading(false);
     }
@@ -164,15 +187,28 @@ const AuthScreen: React.FC = () => {
       setErrors(prev => ({ ...prev, email: 'Please enter your email address' }));
       return;
     }
+
+    if (!validateEmail(loginData.email)) {
+      setErrors(prev => ({ ...prev, email: 'Please enter a valid email address' }));
+      return;
+    }
+
     setLoading(true);
     try {
       await forgotPassword(loginData.email);
       Alert.alert(
         'Password Reset Requested',
-        'If your email is registered with us, you will receive instructions to reset your password shortly.'
+        'Please check your email for password reset instructions.'
       );
-    } catch (error) {
-      Alert.alert('Error', 'Failed to process password reset request');
+    } catch (error: any) {
+      console.error('Forgot password error:', error);
+      let errorMessage = 'Failed to process password reset request';
+      
+      if (error.code === 'UserNotFoundException') {
+        errorMessage = 'No account found with this email address.';
+      }
+      
+      Alert.alert('Error', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -182,20 +218,11 @@ const AuthScreen: React.FC = () => {
     try {
       console.log('Testing AWS Configuration...');
       
-      if (isMockEnvironment) {
-        console.log('✅ Running in mock environment - AWS configuration test passed');
-        Alert.alert('Success', 'Mock AWS Configuration is working!\n\nYou are in development mode with simulated AWS services.');
-        return;
-      }
-      
-      // Only test real AWS credentials in production
       if (Platform.OS === 'web') {
         console.log('⚠️ Web platform detected - AWS Auth may have limited functionality');
         Alert.alert('Info', 'Web platform detected. AWS authentication has limited functionality on web. Please test on mobile for full AWS features.');
         return;
       }
-      
-      console.log('Current Amplify configuration:', Amplify.configure);
       
       const currentConfig = await Auth.currentCredentials();
       console.log('✅ AWS Configuration Test:', {
@@ -203,19 +230,9 @@ const AuthScreen: React.FC = () => {
         identityId: currentConfig?.identityId,
       });
       Alert.alert('Success', 'AWS Configuration is working!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ AWS Configuration Test Failed:', error);
-      console.error('Error details:', {
-        name: error?.name,
-        message: error?.message,
-        stack: error?.stack,
-      });
-      
-      if (isMockEnvironment) {
-        Alert.alert('Expected Behavior', 'This error is expected in mock environment. The app will work normally with simulated data.');
-      } else {
         Alert.alert('Error', `AWS Configuration test failed: ${error?.message || 'Unknown error'}`);
-      }
     }
   };
 
@@ -287,6 +304,7 @@ const AuthScreen: React.FC = () => {
                     placeholder="Enter your email"
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
@@ -298,6 +316,8 @@ const AuthScreen: React.FC = () => {
                     onChangeText={(text) => setLoginData(prev => ({ ...prev, password: text }))}
                     placeholder="Enter your password"
                     secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
@@ -322,6 +342,7 @@ const AuthScreen: React.FC = () => {
                     onChangeText={(text) => setRegisterData(prev => ({ ...prev, username: text }))}
                     placeholder="Choose a username"
                     autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
@@ -334,6 +355,7 @@ const AuthScreen: React.FC = () => {
                     placeholder="Enter your email"
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
@@ -343,8 +365,10 @@ const AuthScreen: React.FC = () => {
                     style={[styles.input, errors.password ? styles.inputError : null]}
                     value={registerData.password}
                     onChangeText={(text) => setRegisterData(prev => ({ ...prev, password: text }))}
-                    placeholder="Create a password"
+                    placeholder="Create a password (min 8 characters)"
                     secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
@@ -356,6 +380,8 @@ const AuthScreen: React.FC = () => {
                     onChangeText={(text) => setRegisterData(prev => ({ ...prev, confirmPassword: text }))}
                     placeholder="Confirm your password"
                     secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
                 </View>
 
