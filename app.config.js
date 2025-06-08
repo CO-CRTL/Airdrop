@@ -102,17 +102,8 @@ export default {
       "expo-av",
       "expo-sensors",
       "expo-screen-orientation",
-      "expo-web-browser",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "android_app_id": GOOGLE_MOBILE_ADS_APP_ID,
-          "ios_app_id": GOOGLE_MOBILE_ADS_APP_ID,
-          "user_tracking_usage_description": "This identifier will be used to deliver personalized ads to you."
-        }
-      ]
-    ], 
+    ]
   },
   owner: "cnftharvey",
-  platforms: ["ios", "web", "android"]
+  platforms: ["ios", "android"]
 }
