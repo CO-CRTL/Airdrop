@@ -19,6 +19,9 @@ import Card from '../components/Card';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
 import TransactionItem from '../components/TransactionItem';
+import AirdropService, { UserAirdropClaim } from '../services/AirdropService';
+import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import { Auth } from 'aws-amplify';
 
 interface Transaction {
   id: string;
@@ -53,6 +56,20 @@ const WalletScreen: React.FC = () => {
   const [claimLoading, setClaimLoading] = useState<boolean>(false);
   const [expanded, setExpanded] = useState(false);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  const [claimableAirdrops, setClaimableAirdrops] = useState<UserAirdropClaim[]>([]);
+  const [airdropLoading, setAirdropLoading] = useState<boolean>(false);
+
+  const loadClaimableAirdrops = async () => {
+    try {
+      const user = await Auth.currentAuthenticatedUser();
+      if (user) {
+        const airdrops = await AirdropService.getUserClaimableAirdrops(user.username);
+        setClaimableAirdrops(airdrops);
+      }
+    } catch (error) {
+      console.error('Error loading claimable airdrops:', error);
+    }
+  };
 
   useEffect(() => {
     // Simulate loading data
@@ -60,6 +77,7 @@ const WalletScreen: React.FC = () => {
       await new Promise(resolve => setTimeout(resolve, 1500));
       
       setBalance(335.75);
+      await loadClaimableAirdrops();
       setTransactions([
         {
           id: '1',

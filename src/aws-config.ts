@@ -62,6 +62,26 @@ const config = {
       bucket: extra?.AWS_S3_BUCKET || '',
       region: extra?.AWS_REGION || 'us-east-1',
     }
+  },
+  // Lambda configuration for daily settlement
+  Lambda: {
+    region: extra?.AWS_REGION || 'us-east-1',
+    dailySettlementFunction: extra?.AWS_LAMBDA_DAILY_SETTLEMENT || 'daily-settlement-function'
+  },
+  // DynamoDB configuration
+  DynamoDB: {
+    region: extra?.AWS_REGION || 'us-east-1',
+    usersTable: extra?.AWS_DYNAMODB_USERS_TABLE || 'Users',
+    settlementsTable: extra?.AWS_DYNAMODB_SETTLEMENTS_TABLE || 'Settlements',
+    airdropsTable: extra?.AWS_DYNAMODB_AIRDROPS_TABLE || 'Airdrops',
+    claimsTable: extra?.AWS_DYNAMODB_CLAIMS_TABLE || 'AirdropClaims'
+  },
+  // Cardano blockchain configuration
+  Cardano: {
+    network: extra?.CARDANO_NETWORK || 'testnet',
+    contractAddress: extra?.CARDANO_CONTRACT_ADDRESS || 'addr1qxy8m9h80pfz73hmxvhwehyaunnfnl05xhyczmzajf3jn5phqf950gzp6g3g39rz4l0c8yt2lmzc3l58qmeymm7tjcs2j0yyn',
+    blockfrostApiKey: extra?.BLOCKFROST_API_KEY || '',
+    lockPeriodDays: 365
   }
 };
 

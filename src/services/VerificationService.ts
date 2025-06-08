@@ -2,6 +2,7 @@ import AdService from './AdService';
 import HealthService from './HealthService';
 import ClickService from './ClickService';
 import DynamoDBService from './DynamoDBService';
+import SettlementOrchestratorService from './SettlementOrchestratorService';
 import { Auth } from 'aws-amplify';
 
 export interface VerificationResult {
@@ -74,6 +75,9 @@ class VerificationService {
         totalClicks: clicks,
         lastMined: timestamp
       });
+
+      // Prepare data for daily settlement (only if ad was watched)
+      await SettlementOrchestratorService.prepareDailyData(steps, clicks, true);
 
       return {
         success: true,

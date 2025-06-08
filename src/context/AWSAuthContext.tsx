@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AWSAuthService, { UserInfo } from '../services/AWSAuthService';
-import { isMockEnvironment } from '../aws-config';
+import { isConfigured } from '../aws-config';
 
 interface AuthContextType {
   user: UserInfo | null;
@@ -31,8 +31,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const initializeAuth = async () => {
     try {
       console.log('Auth: Starting initialization');
-      if (isMockEnvironment) {
-        console.log('Auth: Running in mock environment, skipping real initialization');
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, skipping authentication initialization');
         setIsLoading(false);
         return;
       }
@@ -62,14 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     try {
       console.log('Auth: Attempting login for:', email);
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating successful login');
-        setUser({
-          id: 'mock-user-id',
-          email: email,
-          username: email.split('@')[0]
-        });
-        return true;
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, cannot perform login');
+        return false;
       }
 
       const success = await AWSAuthService.login(email, password);
@@ -96,14 +93,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (email: string, password: string, username?: string) => {
     try {
       console.log('Auth: Attempting registration for:', email);
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating successful registration');
-        setUser({
-          id: 'mock-user-id',
-          email: email,
-          username: username || email.split('@')[0]
-        });
-        return true;
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, cannot perform registration');
+        return false;
       }
 
       const success = await AWSAuthService.register(email, password, username);
@@ -130,8 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       console.log('Auth: Attempting logout');
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating logout');
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, performing local logout only');
         setUser(null);
         return;
       }
@@ -154,9 +148,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const forgotPassword = async (email: string) => {
     try {
       console.log('Auth: Attempting forgot password for:', email);
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating forgot password');
-        return true;
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, cannot perform forgot password');
+        return false;
       }
 
       const result = await AWSAuthService.forgotPassword(email);
@@ -178,9 +173,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
     try {
       console.log('Auth: Attempting password reset confirmation for:', email);
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating password reset');
-        return true;
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, cannot perform password reset');
+        return false;
       }
 
       const result = await AWSAuthService.confirmForgotPassword(email, code, newPassword);
@@ -202,10 +198,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = async (updates: Partial<UserInfo>) => {
     try {
       console.log('Auth: Attempting profile update:', updates);
-      if (isMockEnvironment) {
-        console.log('Auth: Mock environment detected, simulating profile update');
-        setUser(prev => prev ? { ...prev, ...updates } : null);
-        return true;
+      
+      if (!isConfigured) {
+        console.warn('AWS not configured, cannot perform profile update');
+        return false;
       }
 
       const success = await AWSAuthService.updateProfile(updates);
