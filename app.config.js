@@ -98,8 +98,7 @@ export default {
       ],
     },
     web: {
-      bundler: "metro",
-      output: "static"
+      bundler: "metro"
     },
     plugins: [
       "expo-font",
