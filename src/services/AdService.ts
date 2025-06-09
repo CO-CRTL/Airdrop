@@ -31,7 +31,7 @@ class AdService {
   }
 
   private async importAds() {
-    if (Platform.OS === 'web' || this.adsImported) {
+    if (this.adsImported) {
       return;
     }
 
@@ -47,11 +47,6 @@ class AdService {
   }
 
   private async initializeAds() {
-    if (Platform.OS === 'web') {
-      console.log('AdMob not supported on web');
-      return;
-    }
-
     try {
       await this.importAds();
       
@@ -81,11 +76,6 @@ class AdService {
   }
 
   public async showRewardedAd(): Promise<boolean> {
-    if (Platform.OS === 'web') {
-      console.log('Ads not supported on web - simulating ad reward');
-      return true; // Simulate successful ad view on web
-    }
-
     if (!this.isAdLoaded || !this.rewardedAd) {
       await this.initializeAds();
     }
@@ -103,10 +93,6 @@ class AdService {
   }
 
   public async preloadAd() {
-    if (Platform.OS === 'web') {
-      return; // No-op on web
-    }
-
     try {
       if (this.rewardedAd) {
         await this.rewardedAd.load();
