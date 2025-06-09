@@ -7,10 +7,10 @@ const { extra } = Constants.expoConfig || {};
 // Check if we have required AWS config
 const hasRequiredConfig = () => {
   const required = [
-    extra?.AWS_REGION,
-    extra?.AWS_COGNITO_USER_POOLS_ID,
-    extra?.AWS_USER_POOL_CLIENT_ID,
-    extra?.AWS_IDENTITY_POOL_ID
+    extra?.APP_AWS_REGION,
+    extra?.COGNITO_USER_POOL_ID,
+    extra?.COGNITO_CLIENT_ID,
+    extra?.COGNITO_IDENTITY_POOL_ID
   ];
   return required.every(val => val && val !== 'undefined');
 };
@@ -19,7 +19,7 @@ const hasRequiredConfig = () => {
 const getOAuthConfig = () => {
   if (Platform.OS === 'web') {
     return {
-      domain: extra?.AWS_COGNITO_DOMAIN,
+      domain: extra?.COGNITO_DOMAIN,
       scope: ['email', 'openid', 'profile'],
       redirectSignIn: window.location.origin + '/',
       redirectSignOut: window.location.origin + '/',
@@ -28,10 +28,10 @@ const getOAuthConfig = () => {
   } else {
     // Mobile platforms
     return {
-      domain: extra?.AWS_COGNITO_DOMAIN,
+      domain: extra?.COGNITO_DOMAIN,
       scope: ['email', 'openid', 'profile'],
-      redirectSignIn: extra?.AWS_COGNITO_REDIRECT_SIGNIN || 'co.mining.app://',
-      redirectSignOut: extra?.AWS_COGNITO_REDIRECT_SIGNOUT || 'co.mining.app://',
+      redirectSignIn: extra?.COGNITO_REDIRECT_SIGNIN || 'co.mining.app://',
+      redirectSignOut: extra?.COGNITO_REDIRECT_SIGNOUT || 'co.mining.app://',
       responseType: 'code'
     };
   }
@@ -40,41 +40,41 @@ const getOAuthConfig = () => {
 // Real AWS configuration
 const config = {
   Auth: {
-    region: extra?.AWS_REGION,
-    userPoolId: extra?.AWS_COGNITO_USER_POOLS_ID,
-    userPoolWebClientId: extra?.AWS_USER_POOL_CLIENT_ID,
-    identityPoolId: extra?.AWS_IDENTITY_POOL_ID,
+    region: extra?.APP_AWS_REGION,
+    userPoolId: extra?.COGNITO_USER_POOL_ID,
+    userPoolWebClientId: extra?.COGNITO_CLIENT_ID,
+    identityPoolId: extra?.COGNITO_IDENTITY_POOL_ID,
     mandatorySignIn: true,
     // Only include OAuth if we have a domain configured
-    ...(extra?.AWS_COGNITO_DOMAIN && { oauth: getOAuthConfig() })
+    ...(extra?.COGNITO_DOMAIN && { oauth: getOAuthConfig() })
   },
   API: {
-    aws_appsync_graphqlEndpoint: extra?.AWS_GRAPHQL_ENDPOINT,
-    aws_appsync_region: extra?.AWS_REGION,
+    aws_appsync_graphqlEndpoint: extra?.APPSYNC_GRAPHQL_ENDPOINT,
+    aws_appsync_region: extra?.APP_AWS_REGION,
     aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
-    ...(extra?.AWS_REALTIME_ENDPOINT && { 
-      aws_appsync_realtime_endpoint: extra.AWS_REALTIME_ENDPOINT 
+    ...(extra?.APPSYNC_REALTIME_ENDPOINT && { 
+      aws_appsync_realtime_endpoint: extra.APPSYNC_REALTIME_ENDPOINT 
     })
   },
   // Add Storage configuration for web compatibility
   Storage: {
     AWSS3: {
-      bucket: extra?.AWS_S3_BUCKET || '',
-      region: extra?.AWS_REGION || 'us-east-1',
+      bucket: extra?.S3_BUCKET_NAME || '',
+      region: extra?.APP_AWS_REGION || 'us-east-1',
     }
   },
   // Lambda configuration for daily settlement
   Lambda: {
-    region: extra?.AWS_REGION || 'us-east-1',
-    dailySettlementFunction: extra?.AWS_LAMBDA_DAILY_SETTLEMENT || 'daily-settlement-function'
+    region: extra?.APP_AWS_REGION || 'us-east-1',
+    dailySettlementFunction: extra?.LAMBDA_DAILY_SETTLEMENT || 'daily-settlement-function'
   },
   // DynamoDB configuration
   DynamoDB: {
-    region: extra?.AWS_REGION || 'us-east-1',
-    usersTable: extra?.AWS_DYNAMODB_USERS_TABLE || 'Users',
-    settlementsTable: extra?.AWS_DYNAMODB_SETTLEMENTS_TABLE || 'Settlements',
-    airdropsTable: extra?.AWS_DYNAMODB_AIRDROPS_TABLE || 'Airdrops',
-    claimsTable: extra?.AWS_DYNAMODB_CLAIMS_TABLE || 'AirdropClaims'
+    region: extra?.APP_AWS_REGION || 'us-east-1',
+    usersTable: extra?.DYNAMODB_USERS_TABLE || 'Users',
+    settlementsTable: extra?.DYNAMODB_SETTLEMENTS_TABLE || 'Settlements',
+    airdropsTable: extra?.DYNAMODB_AIRDROPS_TABLE || 'Airdrops',
+    claimsTable: extra?.DYNAMODB_CLAIMS_TABLE || 'AirdropClaims'
   },
   // Cardano blockchain configuration
   Cardano: {
@@ -113,7 +113,8 @@ try {
       console.log('🔧 Web platform - continuing without full AWS config');
       isConfigured = false;
     } else {
-      throw new Error('Missing required AWS configuration');
+      console.warn('Missing required AWS configuration - continuing without AWS features');
+      isConfigured = false;
     }
   }
 } catch (error) {
