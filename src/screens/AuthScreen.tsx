@@ -214,28 +214,6 @@ const AuthScreen: React.FC = () => {
     }
   };
 
-  const testAWSConfig = async () => {
-    try {
-      console.log('Testing AWS Configuration...');
-      
-      if (Platform.OS === 'web') {
-        console.log('⚠️ Web platform detected - AWS Auth may have limited functionality');
-        Alert.alert('Info', 'Web platform detected. AWS authentication has limited functionality on web. Please test on mobile for full AWS features.');
-        return;
-      }
-      
-      const currentConfig = await Auth.currentCredentials();
-      console.log('✅ AWS Configuration Test:', {
-        authenticated: currentConfig?.authenticated,
-        identityId: currentConfig?.identityId,
-      });
-      Alert.alert('Success', 'AWS Configuration is working!');
-    } catch (error: any) {
-      console.error('❌ AWS Configuration Test Failed:', error);
-        Alert.alert('Error', `AWS Configuration test failed: ${error?.message || 'Unknown error'}`);
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -287,12 +265,6 @@ const AuthScreen: React.FC = () => {
               <Text style={styles.errorText}>{errors.general}</Text>
             ) : null}
 
-            <Button
-              title="Test AWS Config"
-              onPress={testAWSConfig}
-              style={styles.button}
-            />
-
             {activeTab === 'login' ? (
               <View style={styles.formContainer}>
                 <View style={styles.inputContainer}>
@@ -321,16 +293,16 @@ const AuthScreen: React.FC = () => {
                   />
                 </View>
 
-                <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
-                  <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-                </TouchableOpacity>
-
                 <Button
                   title="Sign In"
                   onPress={handleLogin}
                   loading={loading}
                   style={styles.button}
                 />
+
+                <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
+                  <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.formContainer}>
@@ -410,11 +382,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    paddingBottom: 50,
   },
   content: {
     flex: 1,
     padding: 20,
     alignItems: 'center',
+    minHeight: '100%',
   },
   tabContainer: {
     flexDirection: 'row',
@@ -463,6 +437,7 @@ const styles = StyleSheet.create({
   formContainer: {
     width: '100%',
     marginTop: 20,
+    paddingBottom: 20,
   },
   inputContainer: {
     marginBottom: 15,
@@ -490,7 +465,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   forgotPassword: {
-    alignSelf: 'flex-end',
+    alignSelf: 'center',
+    marginTop: 15,
     marginBottom: 20,
   },
   forgotPasswordText: {
