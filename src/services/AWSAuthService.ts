@@ -1,5 +1,54 @@
 import { Auth } from 'aws-amplify';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+
+// Platform-specific storage
+const storage = {
+  async getItem(key: string): Promise<string | null> {
+    if (Platform.OS === 'web') {
+      // Use localStorage for web
+      try {
+        return localStorage.getItem(key);
+      } catch (error) {
+        console.warn('localStorage not available, using memory storage:', error);
+        return null;
+      }
+    } else {
+      // Use AsyncStorage for mobile
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      return await AsyncStorage.getItem(key);
+    }
+  },
+
+  async setItem(key: string, value: string): Promise<void> {
+    if (Platform.OS === 'web') {
+      // Use localStorage for web
+      try {
+        localStorage.setItem(key, value);
+      } catch (error) {
+        console.warn('localStorage not available, cannot persist data:', error);
+      }
+    } else {
+      // Use AsyncStorage for mobile
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      await AsyncStorage.setItem(key, value);
+    }
+  },
+
+  async removeItem(key: string): Promise<void> {
+    if (Platform.OS === 'web') {
+      // Use localStorage for web
+      try {
+        localStorage.removeItem(key);
+      } catch (error) {
+        console.warn('localStorage not available:', error);
+      }
+    } else {
+      // Use AsyncStorage for mobile
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      await AsyncStorage.removeItem(key);
+    }
+  }
+};
 
 export interface UserInfo {
   id: string;
@@ -41,7 +90,7 @@ class AWSAuthService {
 
   private async loadFromStorage() {
     try {
-      const userInfo = await AsyncStorage.getItem('user_info');
+      const userInfo = await storage.getItem('user_info');
       if (userInfo) {
         this.user = JSON.parse(userInfo);
       }
@@ -53,9 +102,9 @@ class AWSAuthService {
   private async saveToStorage() {
     try {
       if (this.user) {
-        await AsyncStorage.setItem('user_info', JSON.stringify(this.user));
+        await storage.setItem('user_info', JSON.stringify(this.user));
       } else {
-        await AsyncStorage.removeItem('user_info');
+        await storage.removeItem('user_info');
       }
     } catch (error) {
       console.error('Failed to save auth state to storage:', error);

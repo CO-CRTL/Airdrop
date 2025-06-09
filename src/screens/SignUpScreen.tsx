@@ -136,6 +136,12 @@ const SignUpScreen: React.FC = () => {
     );
   };
 
+  // Check if form is valid for enabling/disabling button
+  const isFormValid = registerData.username.trim() !== '' && 
+                     registerData.email.trim() !== '' && 
+                     registerData.password.trim() !== '' && 
+                     registerData.confirmPassword.trim() !== '';
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -152,111 +158,107 @@ const SignUpScreen: React.FC = () => {
           scrollEnabled={true}
         >
           <View style={styles.content}>
-            <View style={styles.header}>
-              <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
-                <Ionicons name="arrow-back" size={24} color="#374151" />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.title}>Create a account to get started!</Text>
-            
-            <View style={styles.logoContainer}>
-              <Image
-                source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
-                style={styles.authImage}
-                resizeMode="contain"
-              />
-            </View>
-
-            <Text style={styles.subtitle}>
-              Create an account to get started
-            </Text>
-
-            {errors.general ? (
-              <Text style={styles.errorText}>{errors.general}</Text>
-            ) : null}
-
-            <View style={styles.socialButtonsContainer}>
-              <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('google')}>
-                <Ionicons name="logo-google" size={20} color="#DB4437" />
-                <Text style={styles.socialButtonText}>Continue with Google</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('apple')}>
-                <Ionicons name="logo-apple" size={20} color="#000" />
-                <Text style={styles.socialButtonText}>Continue with Apple</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or sign up with email</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <View style={styles.formContainer}>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Username</Text>
-                <TextInput
-                  style={[styles.input, errors.username ? styles.inputError : null]}
-                  value={registerData.username}
-                  onChangeText={(text) => setRegisterData(prev => ({ ...prev, username: text }))}
-                  placeholder="Choose a username"
-                  autoCapitalize="none"
-                  autoCorrect={false}
+            <View style={styles.mainContent}>
+              <View style={styles.header}>
+                <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
+                  <Ionicons name="arrow-back" size={24} color="#374151" />
+                </TouchableOpacity>
+              </View>
+              
+              <Text style={styles.title}>Create Account</Text>
+              
+              <View style={styles.logoContainer}>
+                <Image
+                  source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                  style={styles.authImage}
+                  resizeMode="contain"
                 />
               </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Email</Text>
-                <TextInput
-                  style={[styles.input, errors.email ? styles.inputError : null]}
-                  value={registerData.email}
-                  onChangeText={(text) => setRegisterData(prev => ({ ...prev, email: text }))}
-                  placeholder="Enter your email"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+              <Text style={styles.subtitle}>
+                Mining and Airdrops for everyone, everyday.
+              </Text>
+
+              {errors.general ? (
+                <Text style={styles.errorText}>{errors.general}</Text>
+              ) : null}
+
+              <View style={styles.socialButtonsContainer}>
+                <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('google')}>
+                  <Ionicons name="logo-google" size={20} color="#DB4437" />
+                  <Text style={styles.socialButtonText}>Google</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('apple')}>
+                  <Ionicons name="logo-apple" size={20} color="#000" />
+                  <Text style={styles.socialButtonText}>Apple</Text>
+                </TouchableOpacity>
               </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Password</Text>
-                <TextInput
-                  style={[styles.input, errors.password ? styles.inputError : null]}
-                  value={registerData.password}
-                  onChangeText={(text) => setRegisterData(prev => ({ ...prev, password: text }))}
-                  placeholder="Create a password (min 8 characters)"
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+              <View style={styles.formContainer}>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Username</Text>
+                  <TextInput
+                    style={[styles.input, errors.username ? styles.inputError : null]}
+                    value={registerData.username}
+                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, username: text }))}
+                    placeholder="Choose a username"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Email</Text>
+                  <TextInput
+                    style={[styles.input, errors.email ? styles.inputError : null]}
+                    value={registerData.email}
+                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, email: text }))}
+                    placeholder="Enter your email"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Password</Text>
+                  <TextInput
+                    style={[styles.input, errors.password ? styles.inputError : null]}
+                    value={registerData.password}
+                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, password: text }))}
+                    placeholder="Create a password (min 8 characters)"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Confirm Password</Text>
+                  <TextInput
+                    style={[styles.input, errors.confirmPassword ? styles.inputError : null]}
+                    value={registerData.confirmPassword}
+                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, confirmPassword: text }))}
+                    placeholder="Confirm your password"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
               </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Confirm Password</Text>
-                <TextInput
-                  style={[styles.input, errors.confirmPassword ? styles.inputError : null]}
-                  value={registerData.confirmPassword}
-                  onChangeText={(text) => setRegisterData(prev => ({ ...prev, confirmPassword: text }))}
-                  placeholder="Confirm your password"
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+              <View style={styles.bottomSection}>
+                <TouchableOpacity onPress={handleRegister} style={[styles.bottomButton, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
+                  <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
+                    {loading ? 'Creating Account...' : 'Sign Up'}
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity onPress={navigateToSignIn} style={styles.bottomButton}>
+                  <Text style={styles.bottomButtonText}>Sign In</Text>
+                </TouchableOpacity>
               </View>
-
-              <Button
-                title="Sign Up"
-                onPress={handleRegister}
-                loading={loading}
-                style={styles.button}
-              />
-
-              <TouchableOpacity onPress={navigateToSignIn} style={styles.switchPageLink}>
-                <Text style={styles.switchPageText}>
-                  Already have an account? <Text style={styles.linkText}>Sign In</Text>
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
         </ScrollView>
@@ -274,12 +276,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 100,
+    flexGrow: 1,
+    paddingBottom: 20,
   },
   content: {
+    flex: 1,
     padding: 20,
     alignItems: 'center',
-    justifyContent: 'flex-start'
+    justifyContent: 'space-between',
+  },
+  mainContent: {
+    flex: 1,
+    alignItems: 'center',
   },
   header: {
     flexDirection: 'row',
@@ -319,11 +327,11 @@ const styles = StyleSheet.create({
   },
   formContainer: {
     width: '100%',
-    marginTop: 15,
+    marginTop: 5,
     paddingBottom: 20,
   },
   inputContainer: {
-    marginBottom: 15,
+    marginBottom: 8,
   },
   inputLabel: {
     fontSize: 14,
@@ -347,54 +355,58 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     textAlign: 'center',
   },
-  button: {
-    marginTop: 10,
-    marginBottom: 20,
-  },
-  switchPageLink: {
-    alignSelf: 'center',
-    marginTop: 10,
-  },
-  switchPageText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  linkText: {
-    color: '#3154A5',
-    fontWeight: '600',
-  },
   socialButtonsContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 10,
+    width: '100%',
+    marginBottom: 20,
+    gap: 10,
   },
   socialButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: '#D1D5DB',
     borderRadius: 8,
+    backgroundColor: '#F9FAFB',
   },
   socialButtonText: {
-    marginLeft: 10,
     fontSize: 14,
     color: '#374151',
+    marginLeft: 10,
   },
-  dividerContainer: {
+  bottomSection: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
+    width: '100%',
+    gap: 10,
+    paddingBottom: 20,
+    marginTop: 0,
   },
-  dividerLine: {
+  bottomButton: {
     flex: 1,
-    height: 1,
-    backgroundColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
   },
-  dividerText: {
-    marginHorizontal: 10,
+  bottomButtonDisabled: {
+    backgroundColor: '#E5E7EB',
+    borderColor: '#D1D5DB',
+  },
+  bottomButtonText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: '#374151',
+    fontWeight: '500',
+  },
+  bottomButtonTextDisabled: {
+    color: '#9CA3AF',
   },
 });
 

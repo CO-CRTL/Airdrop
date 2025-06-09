@@ -65,8 +65,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('Auth: Attempting login for:', email);
       
       if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform login');
-        return false;
+        console.error('AWS not configured, cannot perform login');
+        throw new Error('Authentication service not configured. Please check your environment variables.');
       }
 
       const success = await AWSAuthService.login(email, password);
@@ -95,8 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('Auth: Attempting registration for:', email);
       
       if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform registration');
-        return false;
+        console.error('AWS not configured, cannot perform registration');
+        throw new Error('Authentication service not configured. Please check your environment variables.');
       }
 
       const success = await AWSAuthService.register(email, password, username);
