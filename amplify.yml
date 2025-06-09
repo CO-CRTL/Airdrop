@@ -6,8 +6,8 @@ frontend:
         - echo "Installing dependencies..."
         - yarn install
         - echo "Environment check..."
-        - echo "AWS Region:" $APP_AWS_REGION
-        - echo "User Pool ID:" $COGNITO_USER_POOL_ID
+        - echo "AWS Region: $APP_AWS_REGION"
+        - echo "User Pool ID: $COGNITO_USER_POOL_ID"
         - echo "Platform: Web (Amplify)"
     build:
       commands:
