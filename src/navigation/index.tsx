@@ -14,7 +14,8 @@ import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
 import AirdropScreen from '../screens/AirdropScreen';
 import ConvertScreen from '../screens/ConvertScreen';
-import AuthScreen from '../screens/AuthScreen';
+import SignInScreen from '../screens/SignInScreen';
+import SignUpScreen from '../screens/SignUpScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -28,8 +29,10 @@ const AuthNavigator = () => {
       screenOptions={{
         headerShown: false,
       }}
+      initialRouteName="SignIn"
     >
-      <AuthStack.Screen name="SignIn" component={AuthScreen} />
+      <AuthStack.Screen name="SignIn" component={SignInScreen} />
+      <AuthStack.Screen name="SignUp" component={SignUpScreen} />
     </AuthStack.Navigator>
   );
 };
