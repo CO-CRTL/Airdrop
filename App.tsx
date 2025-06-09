@@ -16,9 +16,6 @@ import awsConfig from './src/aws-config';
 import { AuthProvider } from './src/context/AWSAuthContext';
 import Button from './src/components/Button';
 
-// Import storage utilities
-import { testStorageAccess, getStorageInfo } from './src/utils/storageUtils';
-
 // Conditionally import AppNavigator
 let AppNavigator: any;
 try {
@@ -65,23 +62,6 @@ async function registerForPushNotificationsAsync() {
 
 // Simple development home screen
 function DevModeScreen({ onContinue }: { onContinue: () => void }) {
-  const [storageInfo, setStorageInfo] = useState<{ platform: string; available: boolean; type: string } | null>(null);
-  const [storageTest, setStorageTest] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const checkStorage = async () => {
-      const info = getStorageInfo();
-      const testResult = await testStorageAccess();
-      setStorageInfo(info);
-      setStorageTest(testResult);
-      
-      console.log('Storage Info:', info);
-      console.log('Storage Test:', testResult);
-    };
-    
-    checkStorage();
-  }, []);
-
   return (
     <View style={styles.devContainer}>
       <Text style={styles.title}>Cardano Online</Text>
@@ -97,20 +77,6 @@ function DevModeScreen({ onContinue }: { onContinue: () => void }) {
         <Text style={styles.listItem}>• Storage Provider: AWS S3</Text>
         <Text style={styles.listItem}>• Authentication: AWS Cognito</Text>
         <Text style={styles.listItem}>• API: AWS AppSync</Text>
-        
-        {storageInfo && (
-          <>
-            <Text style={styles.infoText}>Storage Status:</Text>
-            <Text style={styles.listItem}>• Platform: {storageInfo.platform}</Text>
-            <Text style={styles.listItem}>• Type: {storageInfo.type}</Text>
-            <Text style={[styles.listItem, { color: storageInfo.available ? '#28a745' : '#dc3545' }]}>
-              • Available: {storageInfo.available ? 'Yes' : 'No'}
-            </Text>
-            <Text style={[styles.listItem, { color: storageTest ? '#28a745' : '#dc3545' }]}>
-              • Test Result: {storageTest ? 'Pass' : 'Fail'}
-            </Text>
-          </>
-        )}
       </View>
       
       <Button
@@ -129,11 +95,6 @@ export default function App() {
     const initializeApp = async () => {
       try {
         console.log('App: Starting initialization');
-        
-        // Test storage first
-        const storageInfo = getStorageInfo();
-        const storageWorks = await testStorageAccess();
-        console.log('Storage diagnostic:', { storageInfo, storageWorks });
         
         // AWS is already configured in aws-config.ts when imported
         console.log('AWS configuration loaded from aws-config.ts');
