@@ -97,6 +97,10 @@ export default {
         "android.permission.FOREGROUND_SERVICE"
       ],
     },
+    web: {
+      bundler: "metro",
+      output: "single"
+    },
     plugins: [
       "expo-font",
       "expo-av",
@@ -105,5 +109,5 @@ export default {
     ]
   },
   owner: "cnftharvey",
-  platforms: ["ios", "android"]
+  platforms: ["ios", "android", "web"]
 }
