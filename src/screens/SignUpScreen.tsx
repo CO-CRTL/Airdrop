@@ -163,16 +163,16 @@ const SignUpScreen: React.FC = () => {
                 <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
                   <Ionicons name="arrow-back" size={24} color="#374151" />
                 </TouchableOpacity>
-              </View>
-              
-              <Text style={styles.title}>Create Account</Text>
-              
-              <View style={styles.logoContainer}>
-                <Image
-                  source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
-                  style={styles.authImage}
-                  resizeMode="contain"
-                />
+                <View style={styles.centerContainer}>
+                  <Text style={styles.title}>Create Account</Text>
+                </View>
+                <View style={styles.logoButton}>
+                  <Image
+                    source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                    style={styles.smallLogo}
+                    resizeMode="contain"
+                  />
+                </View>
               </View>
 
               <Text style={styles.subtitle}>
@@ -249,14 +249,10 @@ const SignUpScreen: React.FC = () => {
               </View>
 
               <View style={styles.bottomSection}>
-                <TouchableOpacity onPress={handleRegister} style={[styles.bottomButton, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
+                <TouchableOpacity onPress={handleRegister} style={[styles.bottomButtonFull, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
                   <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
                     {loading ? 'Creating Account...' : 'Sign Up'}
                   </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity onPress={navigateToSignIn} style={styles.bottomButton}>
-                  <Text style={styles.bottomButtonText}>Sign In</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -293,9 +289,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
-    justifyContent: 'flex-start',
-    marginBottom: 10,
-    paddingHorizontal: 0,
+    justifyContent: 'space-between',
+    marginBottom: 5,
   },
   backButton: {
     padding: 8,
@@ -303,11 +298,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#F9FAFB',
     borderWidth: 1,
     borderColor: '#E5E7EB',
+    marginRight: 12,
+  },
+  centerContainer: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  logoButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smallLogo: {
+    width: 40,
+    height: 40,
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 0,
     color: '#1F2937',
   },
   subtitle: {
@@ -316,22 +326,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 15,
   },
-  logoContainer: {
-    width: 100,
-    height: 100,
-    marginBottom: 15,
-  },
-  authImage: {
-    width: '100%',
-    height: '100%',
-  },
   formContainer: {
     width: '100%',
     marginTop: 5,
-    paddingBottom: 20,
+    paddingBottom: 10,
   },
   inputContainer: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
   inputLabel: {
     fontSize: 14,
@@ -379,14 +380,23 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   bottomSection: {
-    flexDirection: 'row',
     width: '100%',
-    gap: 10,
     paddingBottom: 20,
     marginTop: 0,
   },
   bottomButton: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+  },
+  bottomButtonFull: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,

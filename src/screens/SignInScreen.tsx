@@ -214,14 +214,14 @@ const SignInScreen: React.FC = () => {
               </View>
 
               <View style={styles.bottomSection}>
+                <TouchableOpacity onPress={navigateToSignUp} style={styles.bottomButton}>
+                  <Text style={styles.bottomButtonText}>Sign Up</Text>
+                </TouchableOpacity>
+                
                 <TouchableOpacity onPress={handleLogin} style={[styles.bottomButton, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
                   <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
                     {loading ? 'Signing In...' : 'Sign In'}
                   </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity onPress={navigateToSignUp} style={styles.bottomButton}>
-                  <Text style={styles.bottomButtonText}>Sign Up</Text>
                 </TouchableOpacity>
               </View>
             </View>
