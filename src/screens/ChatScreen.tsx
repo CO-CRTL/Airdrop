@@ -186,28 +186,28 @@ const ChatScreen: React.FC = () => {
     // Load sample messages based on chat type and selection
     const sampleMessages: Message[] = 
       chatType === 'groups' && selectedGroup ? [
-      {
-        id: '1',
+        {
+          id: '1',
           text: 'Welcome to the group!',
           timestamp: new Date(Date.now() - 3600000 * 2),
-        sender: {
-          id: 'admin',
-          username: 'Admin',
-          avatar: 'https://i.pravatar.cc/150?img=1'
-        }
-      },
-      {
-        id: '2',
+          sender: {
+            id: 'admin',
+            username: 'Admin',
+            avatar: 'https://i.pravatar.cc/150?img=1'
+          }
+        },
+        {
+          id: '2',
           text: 'Thanks for having me!',
           timestamp: new Date(Date.now() - 3600000),
-        sender: {
-          id: currentUserId,
-          username: 'You',
-          avatar: 'https://i.pravatar.cc/150?img=3'
-        }
+          sender: {
+            id: currentUserId,
+            username: 'You',
+            avatar: 'https://i.pravatar.cc/150?img=3'
+          }
         }
       ] : chatType === 'announcements' && selectedAnnouncement ? [
-      {
+        {
           id: '1',
           text: '🎉 New mining rate update coming next week!',
           timestamp: new Date(Date.now() - 3600000 * 24),
@@ -221,14 +221,14 @@ const ChatScreen: React.FC = () => {
           id: '2',
           text: '📢 Maintenance scheduled for tomorrow at 2 PM UTC',
           timestamp: new Date(Date.now() - 3600000 * 12),
-        sender: {
+          sender: {
             id: 'admin',
             username: 'CO Team',
             avatar: 'https://i.pravatar.cc/150?img=1'
-        }
+          }
         }
       ] : chatType === 'direct' && selectedDirectChat ? [
-      {
+        {
           id: '1',
           text: 'Hey! How are you doing?',
           timestamp: new Date(Date.now() - 3600000),
@@ -242,12 +242,12 @@ const ChatScreen: React.FC = () => {
           id: '2',
           text: 'Great! Just finished my daily mining.',
           timestamp: new Date(Date.now() - 1800000),
-        sender: {
+          sender: {
             id: currentUserId,
             username: 'You',
             avatar: 'https://i.pravatar.cc/150?img=3'
+          }
         }
-      }
       ] : [];
     
     setMessages(sampleMessages);
@@ -298,9 +298,22 @@ const ChatScreen: React.FC = () => {
   };
 
   const handleChatSelect = (item: Group) => {
-          setSelectedGroup(item);
+    // Set the appropriate selected chat based on current chat type
+    switch (chatType) {
+      case 'groups':
+        setSelectedGroup(item);
+        break;
+      case 'direct':
+        setSelectedDirectChat(item);
+        break;
+      case 'announcements':
+        setSelectedAnnouncement(item);
+        break;
+    }
+    
     // Reset messages when switching chats
     setMessages([]);
+    
     // Load messages for selected chat (in real app, this would fetch from API)
     const sampleMessages: Message[] = [
       {
@@ -310,8 +323,8 @@ const ChatScreen: React.FC = () => {
         sender: {
           id: 'system',
           username: 'System'
+        }
       }
-    }
     ];
     setMessages(sampleMessages);
   };
@@ -592,7 +605,9 @@ const ChatScreen: React.FC = () => {
             </View>
             <View style={styles.searchContainer}>
               <View style={styles.searchInputContainer}>
-                <Ionicons name="search" size={20} color="#6B7280" style={styles.searchIcon} />
+                <View style={styles.searchIcon}>
+                  <Ionicons name="search" size={20} color="#6B7280" />
+                </View>
                 <TextInput
                   style={styles.searchInput}
                   placeholder="Search bonds by name or trust score..."
@@ -627,11 +642,7 @@ const ChatScreen: React.FC = () => {
           <FlatList
             data={getCurrentData()}
             keyExtractor={item => item.id}
-            renderItem={({ item }) => (
-              <TouchableOpacity onPress={() => handleChatSelect(item)}>
-                {renderGroupItem({ item })}
-              </TouchableOpacity>
-            )}
+            renderItem={({ item }) => renderGroupItem({ item })}
             style={styles.groupsList}
             contentContainerStyle={styles.groupsListContent}
           />

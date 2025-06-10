@@ -60,33 +60,6 @@ async function registerForPushNotificationsAsync() {
   return token;
 }
 
-// Simple development home screen
-function DevModeScreen({ onContinue }: { onContinue: () => void }) {
-  return (
-    <View style={styles.devContainer}>
-      <Text style={styles.title}>Cardano Online</Text>
-      <Text style={styles.subtitle}>Development Mode</Text>
-      
-      <View style={styles.infoBox}>
-        <Text style={styles.infoText}>
-          Running in development mode with AWS services.
-        </Text>
-        <Text style={styles.infoText}>
-          Status information:
-        </Text>
-        <Text style={styles.listItem}>• Storage Provider: AWS S3</Text>
-        <Text style={styles.listItem}>• Authentication: AWS Cognito</Text>
-        <Text style={styles.listItem}>• API: AWS AppSync</Text>
-      </View>
-      
-      <Button
-        title="Continue in Dev Mode"
-        onPress={onContinue}
-      />
-    </View>
-  );
-}
-
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,16 +110,34 @@ export default function App() {
     );
   }
 
-  // If not ready or AppNavigator failed to load, show dev screen
-  if (!isReady || !AppNavigator) {
-    console.log('App: Not ready or AppNavigator failed to load', { isReady, hasAppNavigator: !!AppNavigator });
+  // If not ready, show loading or wait
+  if (!isReady) {
     return (
       <SafeAreaProvider>
         <GestureHandlerRootView style={styles.container}>
-          <AuthProvider>
-            <StatusBar style="auto" />
-            <DevModeScreen onContinue={() => setIsReady(true)} />
-          </AuthProvider>
+          <View style={styles.loadingContainer}>
+            <Text>Loading...</Text>
+          </View>
+        </GestureHandlerRootView>
+      </SafeAreaProvider>
+    );
+  }
+
+  // If AppNavigator failed to load, show error
+  if (!AppNavigator) {
+    return (
+      <SafeAreaProvider>
+        <GestureHandlerRootView style={styles.container}>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>Failed to load navigation</Text>
+            <Button
+              title="Retry"
+              onPress={() => {
+                setError(null);
+                setIsReady(false);
+              }}
+            />
+          </View>
         </GestureHandlerRootView>
       </SafeAreaProvider>
     );
@@ -172,46 +163,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
   },
-  devContainer: {
+  loadingContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
-    backgroundColor: '#f8f9fa',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 10,
-    color: '#212529',
-  },
-  subtitle: {
-    fontSize: 18,
-    marginBottom: 30,
-    color: '#6c757d',
-  },
-  infoBox: {
     backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 20,
-    marginBottom: 30,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  infoText: {
-    fontSize: 16,
-    marginBottom: 10,
-    color: '#495057',
-  },
-  listItem: {
-    fontSize: 16,
-    marginBottom: 5,
-    marginLeft: 10,
-    color: '#495057',
   },
   errorContainer: {
     flex: 1,
@@ -222,8 +178,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: '#dc3545',
-    marginBottom: 20,
+    color: '#EF4444',
     textAlign: 'center',
+    marginBottom: 20,
   },
 });
