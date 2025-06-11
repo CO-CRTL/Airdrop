@@ -49,6 +49,12 @@ interface MiningRates {
       ratePerShare: number;
       total: number;
     };
+    dailyStreak: {
+      days: number;
+      ratePerDay: number;
+      total: number;
+      maxBonus: number;
+    };
   };
 }
 
@@ -56,18 +62,19 @@ const MiningRateScreen: React.FC = () => {
   const [circleSize, setCircleSize] = useState<number>(2);
   const [maxCircleSize, setMaxCircleSize] = useState<number>(7);
   const [showExactMiningBonus, setShowExactMiningBonus] = useState<boolean>(false);
+  const [dailyStreak, setDailyStreak] = useState<number>(11); // Current daily streak
   const [miningRates, setMiningRates] = useState<MiningRates>({
     baseRates: {
       online: 10,
       walking: {
-        stepsRequired: 1000,
-        ratePerStep: 0.001,
+        stepsRequired: 10,
+        ratePerStep: 0.1,
         total: 1
       },
       clicking: {
-        ratePerClick: 0.00001,
-        clicks: 39,
-        total: 0.00039,
+        ratePerClick: 0.01,
+        clicks: 1,
+        total: 0.01,
         clicksRequired: 1000
       }
     },
@@ -88,38 +95,91 @@ const MiningRateScreen: React.FC = () => {
       online: 1,
       shares: {
         count: 187,
-        ratePerShare: 0.0001, // 0.01%
+        ratePerShare: 0.001, // 0.1%
         total: 0.187 // 18.7%
+      },
+      dailyStreak: {
+        days: 11,
+        ratePerDay: 0.05, // 5% per day
+        total: 0.55, // 55% (11 days * 5%)
+        maxBonus: 1.0 // 100% cap
       }
     }
   });
   
   useEffect(() => {
-    // In a real app, this would fetch data from API
-    // For demo, we use the values initialized in state
-  }, []);
+    // Calculate daily streak bonus
+    const calculateStreakBonus = (days: number) => {
+      const bonus = days * 0.05; // 5% per day
+      return Math.min(bonus, 1.0); // Cap at 100%
+    };
+
+    // Update mining rates with calculated streak bonus
+    setMiningRates(prev => ({
+      ...prev,
+      bonuses: {
+        ...prev.bonuses,
+        dailyStreak: {
+          days: dailyStreak,
+          ratePerDay: 0.05,
+          total: calculateStreakBonus(dailyStreak),
+          maxBonus: 1.0
+        }
+      }
+    }));
+  }, [dailyStreak]);
 
   const calculateTotalMiningRate = () => {
     const { baseRates, boosters, bonuses } = miningRates;
     const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
     const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.bonds.total;
-    const bonusMultiplier = bonuses.online + bonuses.shares.total;
+    const bonusMultiplier = bonuses.online + bonuses.shares.total + bonuses.dailyStreak.total;
     
     return baseTotal * boosterMultiplier * bonusMultiplier;
+  };
+
+  const getCalculationBreakdown = () => {
+    const { baseRates, boosters, bonuses } = miningRates;
+    const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
+    const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.bonds.total;
+    const bonusMultiplier = bonuses.online + bonuses.shares.total + bonuses.dailyStreak.total;
+    const total = baseTotal * boosterMultiplier * bonusMultiplier;
+    
+    return {
+      baseTotal: baseTotal.toFixed(2),
+      boosterMultiplier: boosterMultiplier.toFixed(2),
+      bonusMultiplier: (bonusMultiplier * 100).toFixed(1) + '%',
+      total: total.toFixed(2)
+    };
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Mining Rate</Text>
+          <View style={styles.calculationBoxes}>
+            <View style={styles.baseRateBox}>
+              <Text style={styles.calculationBoxText}>Base rate</Text>
+              <Text style={styles.calculationValueText}>{getCalculationBreakdown().baseTotal} CO/w</Text>
+            </View>
+            <Text style={styles.headerFormulaBig}> × </Text>
+            <View style={styles.boostersBox}>
+              <Text style={styles.calculationBoxText}>Boosters</Text>
+              <Text style={styles.calculationValueText}>{getCalculationBreakdown().boosterMultiplier}</Text>
+            </View>
+            <Text style={styles.headerFormulaBig}> × </Text>
+            <View style={styles.bonusesBox}>
+              <Text style={styles.calculationBoxText}>Bonuses</Text>
+              <Text style={styles.calculationValueText}>{getCalculationBreakdown().bonusMultiplier}</Text>
+            </View>
+          </View>
         </View>
 
-        <Card title="Base Rate">
+        <Card title="Base Rate" style={styles.baseRateCard}>
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="power-outline" size={20} color="#3154A5" />
+                <Ionicons name="power-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Online</Text>
               </View>
               <Text style={styles.rateValue}>{miningRates.baseRates.online}</Text>
@@ -134,7 +194,7 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="footsteps-outline" size={20} color="#3154A5" />
+                <Ionicons name="footsteps-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Walking</Text>
               </View>
               <Text style={styles.rateValue}>
@@ -142,7 +202,7 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Physically walk to register steps. Each step accounts for {miningRates.baseRates.walking.ratePerStep} CO. Rewards are given every 1000 steps. Not available on desktop.
+              Physically walk to register steps. Each 1000 steps accounts for {miningRates.baseRates.walking.ratePerStep} CO. Not available on the future desktop version.
             </Text>
           </View>
 
@@ -151,7 +211,7 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="finger-print-outline" size={20} color="#3154A5" />
+                <Ionicons name="finger-print-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Clicking</Text>
               </View>
               <Text style={styles.rateValue}>
@@ -159,16 +219,16 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Manually click on the app, each click counts for {miningRates.baseRates.clicking.ratePerClick} CO. Clicks are bundled every 1000 clicks and capped at 1 Click Per Second.
+              Manually click, registered per full progress bar loaded (1000 clicks) to earn {miningRates.baseRates.clicking.ratePerClick} CO. Clicks are capped at 1 Clicks Per Second (CPS) to ensure timegated distribution, casual gameplay and deter malicious actors.
             </Text>
           </View>
         </Card>
 
-        <Card title="Boosters">
+        <Card title="Boosters" style={styles.boostersCard}>
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="power-outline" size={20} color="#3154A5" />
+                <Ionicons name="power-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Online</Text>
               </View>
               <Text style={styles.rateValue}>{miningRates.boosters.online}</Text>
@@ -180,15 +240,15 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="people-outline" size={20} color="#3154A5" />
+                <Ionicons name="people-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Circle of Trust</Text>
               </View>
               <Text style={styles.rateValue}>
-                {miningRates.boosters.circleOfTrust.members} x {miningRates.boosters.circleOfTrust.ratePerMember * 100}% = {miningRates.boosters.circleOfTrust.total}
+                {miningRates.boosters.circleOfTrust.members} x {miningRates.boosters.circleOfTrust.ratePerMember * 100} = {miningRates.boosters.circleOfTrust.total}
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Include members you trust to be active. The magic number to aim for is 7.
+              For this window, your Circle of Trust has declared {miningRates.boosters.circleOfTrust.members} members online, the magic number Snek has cemented in Cardano culture. You must have {miningRates.boosters.circleOfTrust.members} members online each window to be dispensed CNA airdrops.
             </Text>
           </View>
 
@@ -197,7 +257,7 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="git-merge-outline" size={20} color="#3154A5" />
+                <Ionicons name="git-merge-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Bonds</Text>
               </View>
               <Text style={styles.rateValue}>
@@ -205,16 +265,16 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Bonds are the friends list on the chat page. Bonds can go above 100 but capped at 100 online each window.
+              The Player has declared bonds with {miningRates.boosters.bonds.count} other online users. Bonds are the platform's friends list. Once you have 100 bonds online each window you receive the max booster.
             </Text>
           </View>
         </Card>
 
-        <Card title="Bonuses">
+        <Card title="Bonuses" style={styles.bonusesCard}>
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="power-outline" size={20} color="#3154A5" />
+                <Ionicons name="power-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Online</Text>
               </View>
               <Text style={styles.rateValue}>{miningRates.bonuses.online * 100}%</Text>
@@ -226,7 +286,7 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="share-social-outline" size={20} color="#3154A5" />
+                <Ionicons name="share-social-outline" size={20} color="#000000" />
                 <Text style={styles.rateName}>Shares</Text>
               </View>
               <Text style={styles.rateValue}>
@@ -234,7 +294,7 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              A player can have unlimited shares, rewards are capped at 1000 people! This is tracked by a personalised share link.
+              A player can have unlimited shares, rewards are capped at 1000 people! In this example {miningRates.bonuses.shares.count} are currently online in this window.
             </Text>
           </View>
 
@@ -243,28 +303,19 @@ const MiningRateScreen: React.FC = () => {
           <View style={styles.rateItem}>
             <View style={styles.rateRow}>
               <View style={styles.rateLabel}>
-                <Ionicons name="analytics-outline" size={20} color="#3154A5" />
-                <Text style={styles.rateName}>Usage</Text>
+                <Ionicons name="flame-outline" size={20} color="#000000" />
+                <Text style={styles.rateName}>Streak</Text>
               </View>
-              <Text style={styles.rateValue}>Future</Text>
+              <Text style={styles.rateValue}>
+                {miningRates.bonuses.dailyStreak.days} x {miningRates.bonuses.dailyStreak.ratePerDay * 100}% = {Math.min(miningRates.bonuses.dailyStreak.total * 100, miningRates.bonuses.dailyStreak.maxBonus * 100).toFixed(0)}%
+              </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Future bonus rewards for your loyal activity.
+              Each consecutive window online rewards a 5% bonus, capped at 100%.
             </Text>
           </View>
         </Card>
 
-        <View style={styles.totalRate}>
-          <Text style={styles.totalRateLabel}>CO today:</Text>
-          <View style={styles.totalValueContainer}>
-            <Text style={styles.totalRateValue}>{calculateTotalMiningRate().toFixed(2)}</Text>
-            <Image 
-              source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
-              style={styles.coLogo}
-              resizeMode="contain"
-            />
-          </View>
-        </View>
         <Text style={styles.totalRateNote}>
           (Windows reset at 02:00 UTC)
         </Text>
@@ -285,14 +336,46 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: 'bold',
     color: '#333333',
+  },
+  headerFormula: {
+    fontSize: 18,
+    color: '#6B7280',
+  },
+  headerFormulaBig: {
+    fontSize: 54,
+    color: '#6B7280',
+  },
+  calculationBreakdown: {
+    alignItems: 'flex-end',
+    flex: 1,
+    marginLeft: 16,
+  },
+  calculationText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
+    textAlign: 'right',
+  },
+  calculationLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'right',
+    marginTop: 2,
+  },
+  windowNote: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    textAlign: 'right',
+    fontStyle: 'italic',
+    marginTop: 1,
   },
   rateItem: {
     marginVertical: 8,
@@ -312,32 +395,108 @@ const styles = StyleSheet.create({
   rateName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333333',
+    color: '#000000',
   },
   rateValue: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#3154A5',
+    color: '#000000',
   },
   rateDescription: {
     fontSize: 14,
-    color: '#6B7280',
+    color: '#000000',
     marginTop: 4,
   },
   divider: {
-    height: 1,
-    backgroundColor: '#E5E7EB',
+    height: 2,
+    backgroundColor: '#000000',
     marginVertical: 12,
     marginHorizontal: 8,
   },
   totalRate: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
+    justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#EBF5FF',
     borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#3154A5',
     marginVertical: 8,
+  },
+  totalCalculation: {
+    marginBottom: 8,
+  },
+  totalCalculationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calculationEquation: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
+    textAlign: 'center',
+  },
+  coLogoInline: {
+    width: 30,
+    height: 30,
+    marginLeft: 8,
+  },
+  calculationBoxes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  baseRateBox: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 2,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  boostersBox: {
+    backgroundColor: '#E9D5FF',
+    borderColor: '#8B5CF6',
+    borderWidth: 2,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  bonusesBox: {
+    backgroundColor: '#D1FAE5',
+    borderColor: '#10B981',
+    borderWidth: 2,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  calculationBoxText: {
+    fontSize: 34,
+    fontWeight: '600',
+    color: '#000000',
+  },
+  calculationValueText: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#000000',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  baseRateCard: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 2,
+  },
+  boostersCard: {
+    backgroundColor: '#E9D5FF',
+    borderColor: '#8B5CF6',
+    borderWidth: 2,
+  },
+  bonusesCard: {
+    backgroundColor: '#D1FAE5',
+    borderColor: '#10B981',
+    borderWidth: 2,
   },
   totalRateLabel: {
     fontSize: 18,

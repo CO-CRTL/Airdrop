@@ -28,6 +28,9 @@ interface UserProfile {
   totalCo: number;
   totalSteps: number;
   totalClicks: number;
+  totalAirdrops: number;
+  totalTimesOnline: number;
+  longestStreak: number;
   settings: {
     notifications: boolean;
     darkMode: boolean;
@@ -45,6 +48,9 @@ const ProfileScreen: React.FC = () => {
     totalCo: 325.75,
     totalSteps: 24865,
     totalClicks: 1247,
+    totalAirdrops: 15,
+    totalTimesOnline: 89,
+    longestStreak: 12,
     settings: {
       notifications: true,
       darkMode: false,
@@ -162,7 +168,13 @@ const ProfileScreen: React.FC = () => {
           </Text>
         </View>
         
-        <Card title="Circle of Trust" style={styles.circleCard}>
+        <Card style={styles.circleCard}>
+          <View style={styles.circleCardHeader}>
+            <Text style={styles.circleCardTitle}>Circle of Trust</Text>
+            <TouchableOpacity style={styles.circleButton}>
+              <Ionicons name="add" size={20} color="#3154A5" />
+            </TouchableOpacity>
+          </View>
           <View style={styles.membersContainer}>
             {[...Array(7)].map((_, index) => (
               <View key={index} style={[
@@ -209,27 +221,41 @@ const ProfileScreen: React.FC = () => {
         
         <Card title="Account Stats">
           <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <Ionicons name="wallet-outline" size={24} color="#3154A5" />
-              <View style={styles.statContent}>
-                <Text style={styles.statValue}>{userProfile.totalCo.toFixed(2)}</Text>
-                <Text style={styles.statLabel}>Total CO Earned</Text>
+            <View style={styles.statsGrid}>
+              <View style={styles.statGridItem}>
+                <Ionicons name="wallet-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.totalCo.toFixed(2)}</Text>
+                <Text style={styles.statGridLabel}>Total CO Earned</Text>
               </View>
-            </View>
-            
-            <View style={styles.statItem}>
-              <Ionicons name="footsteps-outline" size={24} color="#3154A5" />
-              <View style={styles.statContent}>
-                <Text style={styles.statValue}>{userProfile.totalSteps}</Text>
-                <Text style={styles.statLabel}>Total Steps</Text>
+              
+              <View style={styles.statGridItem}>
+                <Ionicons name="footsteps-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.totalSteps.toLocaleString()}</Text>
+                <Text style={styles.statGridLabel}>Total Steps</Text>
               </View>
-            </View>
-            
-            <View style={styles.statItem}>
-              <Ionicons name="finger-print-outline" size={24} color="#3154A5" />
-              <View style={styles.statContent}>
-                <Text style={styles.statValue}>{userProfile.totalClicks}</Text>
-                <Text style={styles.statLabel}>Total Clicks</Text>
+              
+              <View style={styles.statGridItem}>
+                <Ionicons name="finger-print-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.totalClicks.toLocaleString()}</Text>
+                <Text style={styles.statGridLabel}>Total Clicks</Text>
+              </View>
+              
+              <View style={styles.statGridItem}>
+                <Ionicons name="gift-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.totalAirdrops}</Text>
+                <Text style={styles.statGridLabel}>Total Airdrops</Text>
+              </View>
+              
+              <View style={styles.statGridItem}>
+                <Ionicons name="power-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.totalTimesOnline}</Text>
+                <Text style={styles.statGridLabel}>Times Online</Text>
+              </View>
+              
+              <View style={styles.statGridItem}>
+                <Ionicons name="flame-outline" size={24} color="#3154A5" />
+                <Text style={styles.statGridValue}>{userProfile.longestStreak}</Text>
+                <Text style={styles.statGridLabel}>Longest Streak</Text>
               </View>
             </View>
           </View>
@@ -380,6 +406,28 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 16,
   },
+  circleCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 16,
+    paddingBottom: 4,
+  },
+  circleCardTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  circleButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EBF5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+  },
   membersContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -440,6 +488,31 @@ const styles = StyleSheet.create({
   },
   statsContainer: {
     padding: 16,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  statGridItem: {
+    width: '48%',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  statGridValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  statGridLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
   },
   statItem: {
     flexDirection: 'row',

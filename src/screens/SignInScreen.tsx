@@ -26,7 +26,7 @@ type SignInScreenNavigationProp = StackNavigationProp<
 
 const SignInScreen: React.FC = () => {
   const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { login, forgotPassword } = useAuth();
+  const { login, bypassLogin, forgotPassword } = useAuth();
 
   // Login state
   const [loginData, setLoginData] = useState({
@@ -54,14 +54,9 @@ const SignInScreen: React.FC = () => {
       general: '',
     });
 
-    if (!validateEmail(loginData.email)) {
-      setErrors(prev => ({ ...prev, general: 'Please enter a valid email address' }));
-      return;
-    }
-
     setLoading(true);
     try {
-      const success = await login(loginData.email, loginData.password);
+      const success = await bypassLogin();
       if (success) {
         navigation.dispatch(
           CommonActions.reset({
@@ -72,17 +67,7 @@ const SignInScreen: React.FC = () => {
       }
     } catch (error: any) {
       console.error('Login error:', error);
-      let errorMessage = 'Failed to login. Please check your credentials.';
-      
-      if (error.code === 'UserNotConfirmedException') {
-        errorMessage = 'Please check your email and confirm your account before signing in.';
-      } else if (error.code === 'NotAuthorizedException') {
-        errorMessage = 'Incorrect email or password.';
-      } else if (error.code === 'UserNotFoundException') {
-        errorMessage = 'No account found with this email address.';
-      }
-      
-      setErrors(prev => ({ ...prev, general: errorMessage }));
+      setErrors(prev => ({ ...prev, general: 'Failed to sign in. Please try again.' }));
     } finally {
       setLoading(false);
     }
@@ -132,8 +117,8 @@ const SignInScreen: React.FC = () => {
     );
   };
 
-  // Check if form is valid for enabling/disabling button
-  const isFormValid = loginData.email.trim() !== '' && loginData.password.trim() !== '';
+  // Always enable the sign in button since we're using bypass login
+  const isFormValid = true;
 
   return (
     <SafeAreaView style={styles.safeArea}>

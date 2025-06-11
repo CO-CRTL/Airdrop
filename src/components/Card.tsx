@@ -42,8 +42,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomWidth: 2,
+    borderBottomColor: '#000000',
   },
   titleContainer: {
     flexDirection: 'row',
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#333333',
+    color: '#000000',
   },
   subtitle: {
     fontSize: 14,

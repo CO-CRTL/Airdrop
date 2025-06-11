@@ -274,15 +274,21 @@ const HomeScreen: React.FC = () => {
               </View>
             </Card>
 
-            <Card title="CO Balance" style={{...styles.earningsCard, ...styles.topCard}}>
-              <View style={styles.earningsContainer}>
-                <Text style={styles.earningValue}>{stats.totalCOEarned.toFixed(2)}</Text>
+            <Card style={{...styles.earningsCard, ...styles.topCard}}>
+              <View style={styles.splitContainer}>
                 <TouchableOpacity 
-                  style={styles.walletButton}
+                  style={styles.leftSection}
                   onPress={() => navigation.navigate('Wallet')}
                 >
-                  <Ionicons name="wallet" size={20} color="#FFFFFF" />
-                  <Text style={styles.walletButtonText}>View Wallet</Text>
+                  <Text style={styles.sectionLabel}>CO Today</Text>
+                  <Text style={styles.mainValue}>54.8869419</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={styles.rightSection}
+                  onPress={() => navigation.navigate('Wallet')}
+                >
+                  <Text style={styles.sectionLabel}>CO balance</Text>
+                  <Text style={styles.mainValue}>{(11.01 * 2.87 * 1.737).toFixed(2)}</Text>
                 </TouchableOpacity>
               </View>
             </Card>
@@ -441,6 +447,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     fontWeight: '500',
+  },
+  balanceInfo: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+  },
+  todayEarnings: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  miningCalculation: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  splitContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+  },
+  leftSection: {
+    flex: 1,
+    alignItems: 'flex-start',
+  },
+  rightSection: {
+    alignItems: 'flex-end',
+  },
+  sectionLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  mainValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#3154A5',
   },
 });
 

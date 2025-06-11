@@ -7,6 +7,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<boolean>;
+  bypassLogin: () => Promise<boolean>;
   register: (email: string, password: string, username?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<boolean>;
@@ -86,6 +87,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           stack: error.stack
         });
       }
+      return false;
+    }
+  };
+
+  const bypassLogin = async () => {
+    try {
+      console.log('Auth: Attempting bypass login');
+      
+      // Create a mock user for bypass login
+      const mockUser: UserInfo = {
+        id: 'bypass-user-123',
+        email: 'demo@example.com',
+        username: 'DemoUser',
+        profileIcon: null,
+        socialAccounts: {
+          twitter: undefined,
+          telegram: undefined,
+          discord: undefined,
+        },
+      };
+      
+      console.log('Auth: Setting mock user for bypass login:', mockUser);
+      setUser(mockUser);
+      return true;
+    } catch (error) {
+      console.error('Bypass login failed:', error);
       return false;
     }
   };
@@ -230,6 +257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     isAuthenticated: !!user,
     login,
+    bypassLogin,
     register,
     logout,
     forgotPassword,

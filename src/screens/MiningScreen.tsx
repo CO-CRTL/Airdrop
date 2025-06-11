@@ -30,15 +30,15 @@ enum MiningState {
 
 const MiningScreen: React.FC = () => {
   const navigation = useNavigation();
-  const [miningState, setMiningState] = useState<MiningState>(MiningState.READY);
+  const [miningState, setMiningState] = useState<MiningState>(MiningState.MINING);
   const [lastMined, setLastMined] = useState<Date | null>(null);
   const [reward, setReward] = useState<number>(0);
   const [countdown, setCountdown] = useState<number>(5);
   const [error, setError] = useState<string>('');
 
   useEffect(() => {
-    // Check if user has already mined today
-    checkLastMined();
+    // Start mining immediately
+    startMining();
 
     // Handle back button on Android
     const backHandler = BackHandler.addEventListener(
@@ -113,8 +113,7 @@ const MiningScreen: React.FC = () => {
           { 
             text: 'Yes', 
             onPress: () => {
-              setMiningState(MiningState.READY);
-              setCountdown(5);
+              navigation.goBack();
             }
           }
         ]
@@ -126,54 +125,6 @@ const MiningScreen: React.FC = () => {
 
   const renderContent = () => {
     switch (miningState) {
-      case MiningState.READY:
-        return (
-          <View style={styles.centerContent}>
-            <Text style={styles.headerText}>Daily Mining</Text>
-            <Text style={styles.subtitleText}>
-              Mine once a day by watching a short ad to earn CO tokens
-            </Text>
-            <Image 
-              source={require('../../assets/MiningRate/MiningRate.png')} 
-              style={styles.miningImage}
-              resizeMode="contain"
-            />
-            <View style={styles.miningButtonContainer}>
-              <MiningButton
-                onPress={startMining}
-                isAvailable={true}
-                lastMined={lastMined}
-              />
-            </View>
-            <Card style={styles.infoCard}>
-              <View style={styles.infoRow}>
-                <Ionicons name="information-circle-outline" size={24} color="#3154A5" />
-                <Text style={styles.infoText}>
-                  You can mine once every 24 hours
-                </Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons name="time-outline" size={24} color="#3154A5" />
-                <Text style={styles.infoText}>
-                  Each mining session takes only a few seconds
-                </Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons name="wallet-outline" size={24} color="#3154A5" />
-                <Text style={styles.infoText}>
-                  Earn CO tokens based on: Base Rate × Booster × Bonuses
-                </Text>
-              </View>
-                              <View style={styles.rewardStructure}>
-                  <Text style={styles.rewardTitle}>Reward Structure:</Text>
-                  <Text style={styles.rewardDetail}>• Base: Steps (bundled/1000) + Clicks (bundled/1000) + Mine (10 CO)</Text>
-                  <Text style={styles.rewardDetail}>• Booster: Circle of Trust (max 7) × Shares</Text>
-                  <Text style={styles.rewardDetail}>• Bonuses: Bonds × Streak (up to 100%)</Text>
-                </View>
-            </Card>
-          </View>
-        );
-        
       case MiningState.LOADING:
         return (
           <View style={styles.centerContent}>
@@ -312,23 +263,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     textAlign: 'center',
   },
-  miningButtonContainer: {
-    marginBottom: 32,
-  },
-  infoCard: {
-    width: '100%',
-    marginTop: 24,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  infoText: {
-    marginLeft: 12,
-    fontSize: 14,
-    color: '#6B7280',
-  },
+
   loadingText: {
     marginTop: 24,
     fontSize: 16,
@@ -359,11 +294,7 @@ const styles = StyleSheet.create({
     width: 200,
     marginTop: 24,
   },
-  miningImage: {
-    width: 200,
-    height: 200,
-    marginBottom: 16,
-  },
+
   adVideoContainer: {
     width: '100%',
     aspectRatio: 16/9,
@@ -427,25 +358,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  rewardStructure: {
-    marginTop: 16,
-    padding: 12,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 8,
-    width: '100%',
-  },
-  rewardTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#3154A5',
-    marginBottom: 8,
-  },
-  rewardDetail: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginBottom: 4,
-    lineHeight: 16,
-  },
+
 });
 
 export default MiningScreen; 

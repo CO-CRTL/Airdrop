@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginBottom: 16,
     backgroundColor: '#3154A5',
-    height: 180,
+    height: 144,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
