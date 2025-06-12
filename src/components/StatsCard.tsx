@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#3154A5',
+    color: '#333333',
     marginBottom: 2,
   },
   statLabel: {

@@ -412,10 +412,7 @@ const ChatScreen: React.FC = () => {
         </Text>
       </View>
       
-      <View style={styles.trustScoreContainer}>
-        <Text style={styles.trustScoreLabel}>Trust Score</Text>
-        <Text style={styles.trustScoreValue}>{item.trustScore}</Text>
-      </View>
+
       
       <TouchableOpacity style={styles.chatButton}>
         <Ionicons name="chatbubble-outline" size={20} color="#3154A5" />
@@ -1030,20 +1027,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
   },
-  trustScoreContainer: {
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  trustScoreLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginBottom: 2,
-  },
-  trustScoreValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#3154A5',
-  },
+
   chatButton: {
     width: 40,
     height: 40,

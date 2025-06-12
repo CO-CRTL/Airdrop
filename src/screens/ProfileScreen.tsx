@@ -43,7 +43,7 @@ const ProfileScreen: React.FC = () => {
   const [userProfile, setUserProfile] = useState<UserProfile>({
     username: 'CardanoFan',
     email: 'user@example.com',
-    avatar: 'https://i.pravatar.cc/300?img=3',
+    avatar: require('../../assets/Profile/ape.png'),
     joined: new Date(2023, 0, 15), // January 15, 2023
     totalCo: 325.75,
     totalSteps: 24865,
@@ -59,8 +59,13 @@ const ProfileScreen: React.FC = () => {
   });
   
   const [isLoading, setIsLoading] = useState(false);
-  const [circleSize, setCircleSize] = useState<number>(2);
+  const [circleSize, setCircleSize] = useState<number>(7);
   const [maxCircleSize] = useState<number>(7);
+  const [expandedSections, setExpandedSections] = useState({
+    socials: false,
+    faq: false,
+    terms: false,
+  });
 
   // Dark mode toggle handler
   const toggleDarkMode = () => {
@@ -70,6 +75,14 @@ const ProfileScreen: React.FC = () => {
         ...prev.settings,
         darkMode: !prev.settings.darkMode
       }
+    }));
+  };
+
+  // Toggle dropdown sections
+  const toggleSection = (section: 'socials' | 'faq' | 'terms') => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
     }));
   };
 
@@ -148,7 +161,7 @@ const ProfileScreen: React.FC = () => {
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>
             {userProfile.avatar ? (
-              <Image source={{ uri: userProfile.avatar }} style={styles.avatar} />
+              <Image source={userProfile.avatar} style={styles.avatar} />
             ) : (
               <View style={styles.defaultAvatar}>
                 <Text style={styles.avatarText}>
@@ -176,31 +189,35 @@ const ProfileScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
           <View style={styles.membersContainer}>
-            {[...Array(7)].map((_, index) => (
-              <View key={index} style={[
-                styles.memberItem,
-                { opacity: index < 2 ? 1 : 0.4 }
-              ]}>
-                <View style={[
-                  styles.memberAvatar,
-                  { backgroundColor: index < 2 ? '#EBF5FF' : '#F3F4F6' }
+            {[...Array(7)].map((_, index) => {
+              const randomBondIndex = Math.floor(Math.random() * 87); // 87 online users from bonds
+              const bondImage = `https://i.pravatar.cc/150?img=${(randomBondIndex % 70) + 1}`;
+              const bondName = `User${randomBondIndex + 1}`;
+              return (
+                <View key={index} style={[
+                  styles.memberItem,
+                  { opacity: 1 } // All members are active/online
                 ]}>
-                  <Ionicons 
-                    name="person" 
-                    size={14} 
-                    color={index < 2 ? '#3154A5' : '#9CA3AF'} 
-                  />
+                  <View style={[
+                    styles.memberAvatar,
+                    { backgroundColor: '#EBF5FF' }
+                  ]}>
+                    <Image 
+                      source={{ uri: bondImage }}
+                      style={styles.memberAvatarImage}
+                    />
+                  </View>
+                  <Text style={[
+                    styles.memberName,
+                    { color: '#333333' }
+                  ]} numberOfLines={1}>{bondName}</Text>
+                  <Text style={[
+                    styles.memberStatus,
+                    { color: '#10B981' }
+                  ]}>Active</Text>
                 </View>
-                <Text style={[
-                  styles.memberName,
-                  { color: index < 2 ? '#333333' : '#9CA3AF' }
-                ]} numberOfLines={1}>Member{index + 1}</Text>
-                <Text style={[
-                  styles.memberStatus,
-                  { color: index < 2 ? '#10B981' : '#9CA3AF' }
-                ]}>{index < 2 ? 'Active' : 'Offline'}</Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
           <View style={styles.progressContainer}>
             <View style={styles.progressBarContainer}>
@@ -208,12 +225,12 @@ const ProfileScreen: React.FC = () => {
                 style={[
                   styles.progressBar, 
                   { 
-                    width: `${(circleSize / maxCircleSize) * 100}%`,
-                    backgroundColor: getProgressColor(circleSize)
+                    width: '100%',
+                    backgroundColor: '#8B5CF6'
                   }
                 ]} 
               >
-                <Text style={styles.progressText}>{getProgressStatus(circleSize)}</Text>
+                <Text style={styles.progressText}>7/7</Text>
               </View>
             </View>
           </View>
@@ -224,72 +241,207 @@ const ProfileScreen: React.FC = () => {
             <View style={styles.statsGrid}>
               <View style={styles.statGridItem}>
                 <Ionicons name="wallet-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.totalCo.toFixed(2)}</Text>
-                <Text style={styles.statGridLabel}>Total CO Earned</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.totalCo.toFixed(2)}</Text>
+                  <Text style={styles.statGridLabel}>Total CO Earned</Text>
+                </View>
               </View>
               
               <View style={styles.statGridItem}>
                 <Ionicons name="footsteps-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.totalSteps.toLocaleString()}</Text>
-                <Text style={styles.statGridLabel}>Total Steps</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.totalSteps.toLocaleString()}</Text>
+                  <Text style={styles.statGridLabel}>Total Steps</Text>
+                </View>
               </View>
               
               <View style={styles.statGridItem}>
                 <Ionicons name="finger-print-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.totalClicks.toLocaleString()}</Text>
-                <Text style={styles.statGridLabel}>Total Clicks</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.totalClicks.toLocaleString()}</Text>
+                  <Text style={styles.statGridLabel}>Total Clicks</Text>
+                </View>
               </View>
               
               <View style={styles.statGridItem}>
                 <Ionicons name="gift-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.totalAirdrops}</Text>
-                <Text style={styles.statGridLabel}>Total Airdrops</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.totalAirdrops}</Text>
+                  <Text style={styles.statGridLabel}>Total Airdrops</Text>
+                </View>
               </View>
               
               <View style={styles.statGridItem}>
                 <Ionicons name="power-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.totalTimesOnline}</Text>
-                <Text style={styles.statGridLabel}>Times Online</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.totalTimesOnline}</Text>
+                  <Text style={styles.statGridLabel}>Times Online</Text>
+                </View>
               </View>
               
               <View style={styles.statGridItem}>
                 <Ionicons name="flame-outline" size={24} color="#3154A5" />
-                <Text style={styles.statGridValue}>{userProfile.longestStreak}</Text>
-                <Text style={styles.statGridLabel}>Longest Streak</Text>
+                <View style={styles.statTextContainer}>
+                  <Text style={styles.statGridValue}>{userProfile.longestStreak}</Text>
+                  <Text style={styles.statGridLabel}>Longest Streak</Text>
+                </View>
               </View>
             </View>
           </View>
         </Card>
         
-        <Card title="Help & Support">
+        <Card title="Information">
           <View style={styles.supportContainer}>
-            <TouchableOpacity style={styles.supportItem}>
+            <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('socials')}>
+              <Ionicons name="share-social-outline" size={24} color="#333333" />
+              <Text style={styles.supportLabel}>Snek Socials</Text>
+              <View style={styles.arrowIcon}>
+                <Ionicons 
+                  name={expandedSections.socials ? "chevron-down" : "chevron-forward"} 
+                  size={20} 
+                  color="#6B7280" 
+                />
+              </View>
+            </TouchableOpacity>
+            
+            {expandedSections.socials && (
+              <View style={styles.socialsContainer}>
+                <View style={styles.socialsGrid}>
+                  <View style={styles.topRow}>
+                    <View style={styles.socialItemTop}>
+                      <Ionicons name="logo-twitter" size={20} color="#1DA1F2" />
+                      <Text style={styles.socialName}>X</Text>
+                    </View>
+                    <View style={styles.socialItemTop}>
+                      <Ionicons name="logo-discord" size={20} color="#5865F2" />
+                      <Text style={styles.socialName}>Discord</Text>
+                    </View>
+                    <View style={styles.socialItemTop}>
+                      <Ionicons name="trending-up" size={20} color="#8DC647" />
+                      <Text style={styles.socialName}>CoinGecko</Text>
+                    </View>
+                    <View style={styles.socialItemTop}>
+                      <Ionicons name="stats-chart" size={20} color="#17D4FE" />
+                      <Text style={styles.socialName}>CoinMarketCap</Text>
+                    </View>
+                  </View>
+                  <View style={styles.bottomRow}>
+                    <View style={styles.socialItemBottom}>
+                      <Ionicons name="paper-plane" size={20} color="#0088CC" />
+                      <Text style={styles.socialName}>Telegram</Text>
+                    </View>
+                    <View style={styles.socialItemBottom}>
+                      <Ionicons name="logo-reddit" size={20} color="#FF4500" />
+                      <Text style={styles.socialName}>Reddit</Text>
+                    </View>
+                    <View style={styles.socialItemBottom}>
+                      <Ionicons name="musical-notes" size={20} color="#000000" />
+                      <Text style={styles.socialName}>TikTok</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            )}
+            
+            <View style={styles.supportDivider} />
+            
+            <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('faq')}>
               <Ionicons name="help-circle-outline" size={24} color="#333333" />
               <Text style={styles.supportLabel}>FAQ</Text>
               <View style={styles.arrowIcon}>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                <Ionicons 
+                  name={expandedSections.faq ? "chevron-down" : "chevron-forward"} 
+                  size={20} 
+                  color="#6B7280" 
+                />
               </View>
             </TouchableOpacity>
             
-            <View style={styles.supportDivider} />
-            
-            <TouchableOpacity style={styles.supportItem}>
-              <Ionicons name="mail-outline" size={24} color="#333333" />
-              <Text style={styles.supportLabel}>Contact Support</Text>
-              <View style={styles.arrowIcon}>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+            {expandedSections.faq && (
+              <View style={styles.dropdownContent}>
+                <ScrollView style={styles.faqScrollView} showsVerticalScrollIndicator={false}>
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>What is Cardano Online?</Text>
+                    <Text style={styles.faqAnswer}>Cardano Online is mining and airdrop service acting as a accessible onramp to Cardano and Crypto for non-technical users through mobile and desktop.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>What is CO's Mission?</Text>
+                    <Text style={styles.faqAnswer}>CO strives for longevity with sound economic principles at its base to dispense rewards with Cardano-only capabilities thanks a continued contribution of collective verified people participating in equal rewards, enhancing decentralisation.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>Is CO real?</Text>
+                    <Text style={styles.faqAnswer}>CO is backed by the ability to dispense lots of tokens to the masses with a distributed social network back bone and sound mission, striving for success of the Cardano block-chain.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>How does it work?</Text>
+                    <Text style={styles.faqAnswer}>Sharing culture. Thanks to incentives, partnerships and collaborations enabling organic growth with real users for the platform and communities dispensing tokens. We do this with 24 hour windows to retain users and fairly distribute rewards on a mass scale thanks to advertisement verification.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>How do I claim my rewards?</Text>
+                    <Text style={styles.faqAnswer}>Please refer to the dispenser section to claim your airdrop(s)!</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>Will mining rate stay the same?</Text>
+                    <Text style={styles.faqAnswer}>Mining rate is a set calculation consisting of a base rate multiplied by boosters and bonuses. These multipliers stay consistent window to window when sharing incentives are maxed, making the max rewards possible consistent for users utilising the service regularly. Mining rate will increase in the future thanks to usage bonuses.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>How are my CNT rewards calculated?</Text>
+                    <Text style={styles.faqAnswer}>Your total CO represents your distribution of CNTs each window.{'\n'}Your CO/TotalCO</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>What is the utility of CO?</Text>
+                    <Text style={styles.faqAnswer}>CO dictates your share of Cardano native asset (CNA) rewards dispensed each window. 50% of CO is burnt when claiming.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>Who created CO?</Text>
+                    <Text style={styles.faqAnswer}>A young creative mind called Cnftharvey.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>How is the service free?</Text>
+                    <Text style={styles.faqAnswer}>Allowing users to earn Crypto for free is a conscious choice for the service to onboard users. We want to onboard people no matter their financial background to open the world of Crypto up for all. Users cover on-chain fees and a small service fee when claiming.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>Are you using my device for energy?</Text>
+                    <Text style={styles.faqAnswer}>Cardano Online does NOT use any more energy than any other ordinary apps. The app doesn't need to remain open and does not affect your phones battery or performance.</Text>
+                  </View>
+
+                  <View style={styles.faqItem}>
+                    <Text style={styles.faqQuestion}>How do we know Tokens are going to trusted users? Does this cause problems with the block-chain?</Text>
+                    <Text style={styles.faqAnswer}>The platforms verification appears when mining and interacting. This system, infused with sharing incentives, allows users to claim rewards unlike any other block-chain thanks to Cardano.</Text>
+                  </View>
+                </ScrollView>
               </View>
-            </TouchableOpacity>
+            )}
             
             <View style={styles.supportDivider} />
             
-            <TouchableOpacity style={styles.supportItem}>
+            <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('terms')}>
               <Ionicons name="document-text-outline" size={24} color="#333333" />
               <Text style={styles.supportLabel}>Terms & Privacy</Text>
               <View style={styles.arrowIcon}>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                <Ionicons 
+                  name={expandedSections.terms ? "chevron-down" : "chevron-forward"} 
+                  size={20} 
+                  color="#6B7280" 
+                />
               </View>
             </TouchableOpacity>
+            
+            {expandedSections.terms && (
+              <View style={styles.dropdownContent}>
+                <Text style={styles.dropdownText}>Terms & Privacy content will be added here.</Text>
+              </View>
+            )}
           </View>
         </Card>
         
@@ -444,13 +596,18 @@ const styles = StyleSheet.create({
     maxWidth: '13%',
   },
   memberAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#EBF5FF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
+  },
+  memberAvatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   memberName: {
     fontSize: 9,
@@ -496,23 +653,26 @@ const styles = StyleSheet.create({
   },
   statGridItem: {
     width: '48%',
+    flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#F9FAFB',
     borderRadius: 8,
     marginBottom: 12,
   },
+  statTextContainer: {
+    marginLeft: 12,
+    flex: 1,
+  },
   statGridValue: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333333',
-    marginTop: 8,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   statGridLabel: {
     fontSize: 12,
     color: '#6B7280',
-    textAlign: 'center',
   },
   statItem: {
     flexDirection: 'row',
@@ -565,6 +725,77 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 12,
     color: '#6B7280',
+  },
+  socialsContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  socialsGrid: {
+    gap: 12,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  bottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-evenly',
+  },
+  socialItemTop: {
+    alignItems: 'center',
+    padding: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    width: '23%',
+    minWidth: 60,
+  },
+  socialItemBottom: {
+    alignItems: 'center',
+    padding: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    width: '30%',
+    minWidth: 80,
+  },
+  socialName: {
+    fontSize: 12,
+    color: '#333333',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  dropdownContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#F9FAFB',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 6,
+  },
+  dropdownText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  faqScrollView: {
+    maxHeight: 300,
+  },
+  faqItem: {
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  faqQuestion: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  faqAnswer: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
   },
 });
 

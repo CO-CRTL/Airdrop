@@ -56,7 +56,7 @@ const WalletScreen: React.FC = () => {
   const [isWalletConnected, setIsWalletConnected] = useState<boolean>(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [windowTransactions, setWindowTransactions] = useState<WindowTransaction[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [claimAmount, setClaimAmount] = useState<string>('');
   const [claimLoading, setClaimLoading] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -83,10 +83,8 @@ const WalletScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    // Simulate loading data
+    // Load data immediately
     const loadData = async () => {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
       setBalance(335.75);
       await loadClaimableAirdrops();
       
@@ -109,7 +107,6 @@ const WalletScreen: React.FC = () => {
       });
       
       setWindowTransactions(windowData.sort((a, b) => b.window - a.window));
-      setLoading(false);
     };
     
     loadData();
@@ -351,14 +348,7 @@ const WalletScreen: React.FC = () => {
     ));
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3154A5" />
-        <Text style={styles.loadingText}>Loading wallet data...</Text>
-      </SafeAreaView>
-    );
-  }
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -376,7 +366,7 @@ const WalletScreen: React.FC = () => {
           </View>
         </View>
         
-        <Card title="Cardano Wallet">
+        <Card title="Dispenser">
           <View style={styles.walletContent}>
             {isWalletConnected ? (
               <>
@@ -471,17 +461,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F3F4F6',
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6B7280',
-  },
+
   scrollView: {
     flex: 1,
     padding: 16,

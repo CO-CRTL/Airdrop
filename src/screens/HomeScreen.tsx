@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   earningValue: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#3154A5',
+    color: '#333333',
   },
   walletButton: {
     flexDirection: 'row',
@@ -483,7 +483,7 @@ const styles = StyleSheet.create({
   mainValue: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#3154A5',
+    color: '#333333',
   },
 });
 
