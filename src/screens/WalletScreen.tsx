@@ -27,14 +27,18 @@ interface Transaction {
   id: string;
   type: 'mining' | 'referral' | 'gift' | 'purchase';
   amount: number;
+  window: number;
   date: Date;
   description: string;
 }
 
-interface GroupedTransactions {
-  date: string;
-  totalAmount: number;
-  transactions: Transaction[];
+interface WindowTransaction {
+  window: number;
+  amount: number;
+  type: 'mining' | 'referral' | 'gift' | 'purchase';
+  description: string;
+  date: Date;
+  isActive: boolean;
 }
 
 type RootStackParamList = {
@@ -51,13 +55,20 @@ const WalletScreen: React.FC = () => {
   const [walletAddress, setWalletAddress] = useState<string>('');
   const [isWalletConnected, setIsWalletConnected] = useState<boolean>(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [windowTransactions, setWindowTransactions] = useState<WindowTransaction[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [claimAmount, setClaimAmount] = useState<string>('');
   const [claimLoading, setClaimLoading] = useState<boolean>(false);
-  const [expanded, setExpanded] = useState(false);
-  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [claimableAirdrops, setClaimableAirdrops] = useState<UserAirdropClaim[]>([]);
   const [airdropLoading, setAirdropLoading] = useState<boolean>(false);
+  
+  // Window constants
+  const TOTAL_WINDOWS = 364;
+  const INACTIVE_WINDOWS = 274;
+  const ACTIVE_WINDOWS = 89;
+  const MAX_STREAK = 11;
+  const ITEMS_PER_PAGE = 20;
 
   const loadClaimableAirdrops = async () => {
     try {
@@ -78,50 +89,26 @@ const WalletScreen: React.FC = () => {
       
       setBalance(335.75);
       await loadClaimableAirdrops();
-      setTransactions([
-        {
-          id: '1',
-          type: 'mining',
-          amount: 12.5,
-          date: new Date(Date.now() - 86400000), // 1 day ago
-          description: 'Daily mining reward'
-        },
-        {
-          id: '2',
-          type: 'referral',
-          amount: 25,
-          date: new Date(Date.now() - 86400000 * 3), // 3 days ago
-          description: 'Referral bonus - user123'
-        },
-        {
-          id: '7',
-          type: 'mining',
-          amount: 11.75,
-          date: new Date(Date.now() - 86400000 * 3), // 3 days ago
-          description: 'Daily mining reward'
-        },
-        {
-          id: '3',
-          type: 'mining',
-          amount: 10.25,
-          date: new Date(Date.now() - 86400000 * 4), // 4 days ago
-          description: 'Daily mining reward'
-        },
-        {
-          id: '8',
-          type: 'mining',
-          amount: 12.25,
-          date: new Date(Date.now() - 86400000 * 7), // 7 days ago
-          description: 'Daily mining reward'
-        },
-        {
-          id: '5',
-          type: 'mining',
-          amount: 11.5,
-          date: new Date(Date.now() - 86400000 * 8), // 8 days ago
-          description: 'Daily mining reward'
-        }
-      ]);
+      
+      // Generate window-based transaction data
+      const windowData: WindowTransaction[] = [];
+      const activeWindows = [364, 363, 361, 360, 359, 358, 357, 350, 349, 348, 347]; // Sample active windows
+      
+      activeWindows.forEach((windowNum, index) => {
+        const baseDate = new Date();
+        baseDate.setDate(baseDate.getDate() - (364 - windowNum));
+        
+        windowData.push({
+          window: windowNum,
+          amount: 10 + Math.random() * 5, // Random amount between 10-15
+          type: index === 1 ? 'referral' : 'mining',
+          description: index === 1 ? 'Referral bonus - user123' : 'Daily mining reward',
+          date: baseDate,
+          isActive: true
+        });
+      });
+      
+      setWindowTransactions(windowData.sort((a, b) => b.window - a.window));
       setLoading(false);
     };
     
@@ -217,16 +204,17 @@ const WalletScreen: React.FC = () => {
         return newBalance;
       });
       
-      // Add transaction
-      const newTransaction: Transaction = {
-        id: Date.now().toString(),
+      // Add window transaction
+      const newWindowTransaction: WindowTransaction = {
+        window: TOTAL_WINDOWS + 1,
         type: 'mining',
         amount,
         date: new Date(),
-        description: `Claimed ${amount} CO tokens to wallet`
+        description: `Claimed ${amount} CO tokens to wallet`,
+        isActive: true
       };
       
-      setTransactions(prevTransactions => [newTransaction, ...prevTransactions]);
+      setWindowTransactions(prevTransactions => [newWindowTransaction, ...prevTransactions]);
       setClaimAmount('');
       
       Alert.alert(
@@ -281,87 +269,84 @@ const WalletScreen: React.FC = () => {
     }
   };
 
-  const groupTransactionsByDay = (transactions: Transaction[]): GroupedTransactions[] => {
-    const groups: { [key: string]: Transaction[] } = {};
-    
-    transactions.forEach(transaction => {
-      const dateStr = formatDate(transaction.date);
-      if (!groups[dateStr]) {
-        groups[dateStr] = [];
-      }
-      groups[dateStr].push(transaction);
-    });
-
-    return Object.entries(groups).map(([date, transactions]) => ({
-      date,
-      totalAmount: transactions.reduce((sum, t) => sum + t.amount, 0),
-      transactions: transactions.sort((a, b) => b.date.getTime() - a.date.getTime())
-    })).sort((a, b) => {
-      const dateA = new Date(a.transactions[0].date);
-      const dateB = new Date(b.transactions[0].date);
-      return dateB.getTime() - dateA.getTime();
-    });
+  const getPaginatedWindows = () => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return windowTransactions.slice(startIndex, endIndex);
   };
 
-  const toggleDayExpanded = (date: string) => {
-    setExpandedDays(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(date)) {
-        newSet.delete(date);
-      } else {
-        newSet.add(date);
-      }
-      return newSet;
-    });
+  const getTotalPages = () => {
+    return Math.ceil(windowTransactions.length / ITEMS_PER_PAGE);
   };
 
-  const renderDailyTransactions = () => {
-    const groupedTransactions = groupTransactionsByDay(transactions);
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
 
-    return groupedTransactions.map(group => (
-      <View key={group.date} style={styles.dayGroup}>
-        <TouchableOpacity 
-          style={styles.dayHeader}
-          onPress={() => toggleDayExpanded(group.date)}
-        >
-          <View style={styles.dayHeaderLeft}>
-            <Text style={styles.dayDate}>{group.date}</Text>
-            <Text style={styles.dayTotal}>
-              {group.totalAmount.toFixed(2)} CO
+  const renderPaginationControls = () => {
+    const totalPages = getTotalPages();
+    if (totalPages <= 1) return null;
+
+    const pageNumbers = [];
+    for (let i = 1; i <= totalPages; i++) {
+      pageNumbers.push(i);
+    }
+
+    return (
+      <View style={styles.paginationContainer}>
+        {pageNumbers.map(page => (
+          <TouchableOpacity
+            key={page}
+            style={[
+              styles.paginationButton,
+              currentPage === page && styles.paginationButtonActive
+            ]}
+            onPress={() => handlePageChange(page)}
+          >
+            <Text style={[
+              styles.paginationText,
+              currentPage === page && styles.paginationTextActive
+            ]}>
+              {page}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  };
+
+  const renderWindowTransactions = () => {
+    const paginatedWindows = getPaginatedWindows();
+
+    return paginatedWindows.map(windowTx => (
+      <View key={windowTx.window} style={styles.windowRow}>
+        <View style={styles.windowInfo}>
+          <View style={styles.windowHeader}>
+            <Text style={styles.windowNumber}>Window {windowTx.window}</Text>
+            <Text style={styles.windowDate}>
+              {formatDate(windowTx.date)}
             </Text>
           </View>
-          <Ionicons 
-            name={expandedDays.has(group.date) ? "chevron-up" : "chevron-down"} 
-            size={24} 
-            color="#3154A5" 
-          />
-        </TouchableOpacity>
-        
-        {expandedDays.has(group.date) && (
-          <View style={styles.dayTransactions}>
-            {group.transactions.map(transaction => (
-              <View key={transaction.id} style={styles.transactionDetail}>
-                <View style={styles.transactionIcon}>
-                  {getTransactionIcon(transaction.type)}
-                </View>
-                <View style={styles.transactionInfo}>
-                  <Text style={styles.transactionType}>
-                    {getTransactionLabel(transaction.type)}
-                  </Text>
-                  <Text style={styles.transactionDescription}>
-                    {transaction.description}
-                  </Text>
-                </View>
-                <Text style={[
-                  styles.transactionAmount,
-                  { color: transaction.amount >= 0 ? '#10B981' : '#EF4444' }
-                ]}>
-                  {transaction.amount >= 0 ? '+' : ''}{transaction.amount.toFixed(2)}
-                </Text>
-              </View>
-            ))}
+          <View style={styles.windowTransaction}>
+            <View style={styles.transactionIcon}>
+              {getTransactionIcon(windowTx.type)}
+            </View>
+            <View style={styles.transactionInfo}>
+              <Text style={styles.transactionType}>
+                {getTransactionLabel(windowTx.type)}
+              </Text>
+              <Text style={styles.transactionDescription}>
+                {windowTx.description}
+              </Text>
+            </View>
+            <Text style={[
+              styles.transactionAmount,
+              { color: windowTx.amount >= 0 ? '#10B981' : '#EF4444' }
+            ]}>
+              {windowTx.amount >= 0 ? '+' : ''}{windowTx.amount.toFixed(2)}
+            </Text>
           </View>
-        )}
+        </View>
       </View>
     ));
   };
@@ -463,10 +448,14 @@ const WalletScreen: React.FC = () => {
           </View>
         )}
         
-        <Card title="Transaction History">
+        <Card>
+          <View style={styles.transactionHeader}>
+            <Text style={styles.transactionTitle}>Transaction History</Text>
+            {renderPaginationControls()}
+          </View>
           <View style={styles.transactionsContainer}>
-            {transactions.length > 0 ? (
-              renderDailyTransactions()
+            {windowTransactions.length > 0 ? (
+              renderWindowTransactions()
             ) : (
               <Text style={styles.emptyText}>No transactions found</Text>
             )}
@@ -692,6 +681,73 @@ const styles = StyleSheet.create({
   transactionAmount: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  transactionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  transactionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  paginationButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  paginationButtonActive: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
+  },
+  paginationText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  paginationTextActive: {
+    color: '#FFFFFF',
+  },
+  windowRow: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  windowInfo: {
+    padding: 16,
+  },
+  windowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  windowNumber: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  windowDate: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  windowTransaction: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 });
 

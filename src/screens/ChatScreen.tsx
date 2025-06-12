@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ChatBubble from '../components/ChatBubble';
+import LanguageSelector from '../components/LanguageSelector';
 
 interface Message {
   id: string;
@@ -106,13 +107,15 @@ const ChatScreen: React.FC = () => {
     id: (i + 1).toString(),
     username: `User${i + 1}`,
     avatar: `https://i.pravatar.cc/150?img=${(i % 70) + 1}`, // Using 70 different avatars
-    status: i < 57 ? 'online' : 'offline',
-    lastActive: i >= 57 ? new Date(Date.now() - Math.random() * 86400000 * 7) : undefined, // Random time within last 7 days for offline users
+    status: i < 87 ? 'online' : 'offline',
+    lastActive: i >= 87 ? new Date(Date.now() - Math.random() * 86400000 * 7) : undefined, // Random time within last 7 days for offline users
     trustScore: Math.floor(Math.random() * 30) + 70 // Random score between 70 and 100
   })));
   const flatListRef = useRef<FlatList>(null);
   const [inputHeight, setInputHeight] = useState<number>(40); // Default single line height
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isBondsPressed, setIsBondsPressed] = useState<boolean>(false);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
 
   const currentUserId = 'current-user'; // In a real app, this would come from authentication
 
@@ -481,6 +484,11 @@ const ChatScreen: React.FC = () => {
     return [];
   };
 
+  const handleLanguageChange = (language: string) => {
+    setSelectedLanguage(language);
+    // Language switching logic will be implemented later
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -504,20 +512,28 @@ const ChatScreen: React.FC = () => {
             <Text style={styles.onlineText}>
               {showBonds 
                 ? `${onlineBondsCount}/${totalBondsCount} Bonds online`
-                : `${onlineBondsCount} Bonds online`
+                : `${onlineBondsCount} Online`
               }
             </Text>
           </View>
           <TouchableOpacity 
             style={styles.bondsButton}
             onPress={() => setShowBonds(!showBonds)}
+            onPressIn={() => setIsBondsPressed(true)}
+            onPressOut={() => setIsBondsPressed(false)}
+            onMouseEnter={() => setIsBondsPressed(true)}
+            onMouseLeave={() => setIsBondsPressed(false)}
           >
             <Ionicons 
-              name="git-merge-outline" 
+              name={showBonds || isBondsPressed ? "git-merge" : "git-merge-outline"} 
               size={36} 
               color={showBonds ? '#3154A5' : '#6B7280'}
             />
           </TouchableOpacity>
+          <LanguageSelector
+            selectedLanguage={selectedLanguage}
+            onLanguageChange={handleLanguageChange}
+          />
         </View>
       </View>
       
@@ -739,10 +755,17 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
   onlineIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   onlineDot: {
     width: 8,
@@ -754,6 +777,7 @@ const styles = StyleSheet.create({
   onlineText: {
     fontSize: 14,
     color: '#6B7280',
+    fontWeight: '500',
   },
   keyboardAvoidingView: {
     flex: 1,
@@ -1029,12 +1053,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bondsButton: {
-    marginLeft: 16,
-    padding: 8,
-    width: 52,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 12,
   },
   bondsActionButtons: {
     flexDirection: 'row',

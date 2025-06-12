@@ -19,6 +19,8 @@ import { Pedometer } from 'expo-sensors';
 import Card from '../components/Card';
 import StatsCard from '../components/StatsCard';
 import Button from '../components/Button';
+import LanguageSelector from '../components/LanguageSelector';
+import { getSelectedLanguageImage } from '../components/LanguageSelector';
 
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList & { 
   Wallet: undefined,
@@ -52,6 +54,8 @@ const HomeScreen: React.FC = () => {
   const [lastCheckedDate, setLastCheckedDate] = useState<string>('');
   const [lastClickTime, setLastClickTime] = useState<number>(0);
   const [clickBuffer, setClickBuffer] = useState<number>(0);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
+  const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
 
   useEffect(() => {
     fetchUserStats();
@@ -233,6 +237,11 @@ const HomeScreen: React.FC = () => {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   };
 
+  const handleLanguageChange = (language: string) => {
+    setSelectedLanguage(language);
+    // Language switching logic will be implemented later
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
@@ -245,15 +254,21 @@ const HomeScreen: React.FC = () => {
             <TouchableOpacity 
               style={styles.headerButton}
               onPress={() => {/* Share functionality */}}
+              onPressIn={() => setIsSharePressed(true)}
+              onPressOut={() => setIsSharePressed(false)}
+              onMouseEnter={() => setIsSharePressed(true)}
+              onMouseLeave={() => setIsSharePressed(false)}
             >
-              <Ionicons name="share-social" size={36} color="#3154A5" />
+              <Ionicons 
+                name={isSharePressed ? "share-social" : "share-social-outline"} 
+                size={36} 
+                color="#3154A5" 
+              />
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.languageButton}
-              onPress={() => {/* Language selection functionality to be implemented */}}
-            >
-              <Text style={styles.languageText}>EN</Text>
-            </TouchableOpacity>
+            <LanguageSelector
+              selectedLanguage={selectedLanguage}
+              onLanguageChange={handleLanguageChange}
+            />
           </View>
         </View>
 
@@ -352,20 +367,7 @@ const styles = StyleSheet.create({
   headerButton: {
     padding: 12,
   },
-  languageButton: {
-    backgroundColor: '#3154A5',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  languageText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+
   mainContent: {
     flex: 1,
     gap: 8,
