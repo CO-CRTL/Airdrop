@@ -366,7 +366,7 @@ const WalletScreen: React.FC = () => {
           </View>
         </View>
         
-        <Card title="Dispenser">
+        <Card title="Cardano Wallet">
           <View style={styles.walletContent}>
             {isWalletConnected ? (
               <>

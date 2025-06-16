@@ -1,5 +1,5 @@
-const AWS = require('aws-sdk');
-const { v4: uuidv4 } = require('uuid');
+import AWS from 'aws-sdk';
+import { v4 as uuidv4 } from 'uuid';
 
 // Initialize AWS services
 const s3 = new AWS.S3();
@@ -12,7 +12,7 @@ const CONTRACT_ENDPOINT = process.env.CARDANO_CONTRACT_ENDPOINT;
 const USERS_TABLE = process.env.USERS_TABLE_NAME;
 const SETTLEMENTS_TABLE = process.env.SETTLEMENTS_TABLE_NAME;
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
     console.log('Starting daily settlement process at 02:00 UTC');
     
     try {

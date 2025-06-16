@@ -43,7 +43,7 @@ const ProfileScreen: React.FC = () => {
   const [userProfile, setUserProfile] = useState<UserProfile>({
     username: 'CardanoFan',
     email: 'user@example.com',
-    avatar: require('../../assets/Profile/ape.png'),
+    avatar: 'https://i.pravatar.cc/300?img=3',
     joined: new Date(2023, 0, 15), // January 15, 2023
     totalCo: 325.75,
     totalSteps: 24865,
@@ -161,7 +161,7 @@ const ProfileScreen: React.FC = () => {
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>
             {userProfile.avatar ? (
-              <Image source={userProfile.avatar} style={styles.avatar} />
+              <Image source={{ uri: userProfile.avatar }} style={styles.avatar} />
             ) : (
               <View style={styles.defaultAvatar}>
                 <Text style={styles.avatarText}>
@@ -194,28 +194,28 @@ const ProfileScreen: React.FC = () => {
               const bondImage = `https://i.pravatar.cc/150?img=${(randomBondIndex % 70) + 1}`;
               const bondName = `User${randomBondIndex + 1}`;
               return (
-                <View key={index} style={[
-                  styles.memberItem,
+              <View key={index} style={[
+                styles.memberItem,
                   { opacity: 1 } // All members are active/online
-                ]}>
-                  <View style={[
-                    styles.memberAvatar,
+              ]}>
+                <View style={[
+                  styles.memberAvatar,
                     { backgroundColor: '#EBF5FF' }
-                  ]}>
+                ]}>
                     <Image 
                       source={{ uri: bondImage }}
                       style={styles.memberAvatarImage}
-                    />
-                  </View>
-                  <Text style={[
-                    styles.memberName,
+                  />
+                </View>
+                <Text style={[
+                  styles.memberName,
                     { color: '#333333' }
                   ]} numberOfLines={1}>{bondName}</Text>
-                  <Text style={[
-                    styles.memberStatus,
+                <Text style={[
+                  styles.memberStatus,
                     { color: '#10B981' }
                   ]}>Active</Text>
-                </View>
+              </View>
               );
             })}
           </View>

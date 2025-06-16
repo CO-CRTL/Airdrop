@@ -35,10 +35,10 @@ console.log('EXPO_PUBLIC_APP_AWS_REGION:', getEnvVar('EXPO_PUBLIC_APP_AWS_REGION
 // TEMPORARY: Hardcoded values for testing (REMOVE AFTER TESTING)
 // Fill these with your actual AWS values:
   const TEMP_TEST_VALUES = {
-    APP_AWS_REGION: 'eu-north-1',
-    COGNITO_USER_POOLS_ID: 'eu-north-1_a5MDRaYsb',
-    COGNITO_USER_POOL_CLIENT_ID: '4guebm581bvhmdg65dl2ive6gi',
-    COGNITO_IDENTITY_POOL_ID: 'eu-north-1:d86670d4-3534-4f2c-93eb-44aaf06cf139'
+    APP_AWS_REGION: 'APP_AWS_REGION',
+    COGNITO_USER_POOLS_ID: 'COGNITO_USER_POOLS_ID',
+    COGNITO_USER_POOL_CLIENT_ID: 'COGNITO_USER_POOL_CLIENT_ID',
+    COGNITO_IDENTITY_POOL_ID: 'COGNITO_IDENTITY_POOL_ID'
   };
 
 // Function to get env var with temp fallback for testing
@@ -62,10 +62,10 @@ const getEnvVarWithFallback = (key: string) => {
 // Check if we have required AWS config
 const hasRequiredConfig = () => {
   const required = [
-    getEnvVarWithFallback('APP_AWS_REGION'),
-    getEnvVarWithFallback('COGNITO_USER_POOLS_ID'),
-    getEnvVarWithFallback('COGNITO_USER_POOL_CLIENT_ID'),
-    getEnvVarWithFallback('COGNITO_IDENTITY_POOL_ID')
+    getEnvVar('APP_AWS_REGION'),
+    getEnvVar('COGNITO_USER_POOLS_ID'),
+    getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+    getEnvVar('COGNITO_IDENTITY_POOL_ID')
   ];
   return required.every(val => val && val !== 'undefined');
 };
@@ -95,16 +95,16 @@ const getOAuthConfig = () => {
 // AWS configuration
 const config = {
   Auth: {
-    region: getEnvVarWithFallback('APP_AWS_REGION'),
-    userPoolId: getEnvVarWithFallback('COGNITO_USER_POOLS_ID'),
-    userPoolWebClientId: getEnvVarWithFallback('COGNITO_USER_POOL_CLIENT_ID'),
-    identityPoolId: getEnvVarWithFallback('COGNITO_IDENTITY_POOL_ID'),
+    region: getEnvVar('APP_AWS_REGION'),
+    userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
+    userPoolWebClientId: getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+    identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'),
     mandatorySignIn: true,
     ...(getEnvVar('COGNITO_DOMAIN') && { oauth: getOAuthConfig() })
   },
   API: {
     aws_appsync_graphqlEndpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT'),
-    aws_appsync_region: getEnvVarWithFallback('APP_AWS_REGION'),
+    aws_appsync_region: getEnvVar('APP_AWS_REGION'),
     aws_appsync_authenticationType: 'AMAZON_COGNITO_USER_POOLS',
     ...(getEnvVar('APPSYNC_REALTIME_ENDPOINT') && { 
       aws_appsync_realtime_endpoint: getEnvVar('APPSYNC_REALTIME_ENDPOINT')
@@ -113,15 +113,15 @@ const config = {
   Storage: {
     AWSS3: {
       bucket: getEnvVar('S3_BUCKET_NAME') || '',
-      region: getEnvVarWithFallback('APP_AWS_REGION') || 'us-east-1',
+      region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
     }
   },
   Lambda: {
-    region: getEnvVarWithFallback('APP_AWS_REGION') || 'us-east-1',
+    region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
     dailySettlementFunction: getEnvVar('LAMBDA_DAILY_SETTLEMENT') || 'daily-settlement-function'
   },
   DynamoDB: {
-    region: getEnvVarWithFallback('APP_AWS_REGION') || 'us-east-1',
+    region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
     usersTable: getEnvVar('DYNAMODB_USERS_TABLE') || 'Users',
     settlementsTable: getEnvVar('DYNAMODB_SETTLEMENTS_TABLE') || 'Settlements',
     airdropsTable: getEnvVar('DYNAMODB_AIRDROPS_TABLE') || 'Airdrops',
