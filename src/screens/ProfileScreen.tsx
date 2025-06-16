@@ -45,12 +45,12 @@ const ProfileScreen: React.FC = () => {
     email: 'user@example.com',
     avatar: 'https://i.pravatar.cc/300?img=3',
     joined: new Date(2023, 0, 15), // January 15, 2023
-    totalCo: 325.75,
-    totalSteps: 24865,
+    totalCo: 1167.18,
+    totalSteps: 240865,
     totalClicks: 1247,
-    totalAirdrops: 15,
-    totalTimesOnline: 89,
-    longestStreak: 12,
+    totalAirdrops: 4,
+    totalTimesOnline: 21,
+    longestStreak: 4,
     settings: {
       notifications: true,
       darkMode: false,

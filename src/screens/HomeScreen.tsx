@@ -166,10 +166,10 @@ const HomeScreen: React.FC = () => {
     setStats({
       totalClicks: 1247,
       dailyClicks: 38,
-      totalSteps: 24865,
+      totalSteps: 240865,
       dailySteps: 1205,
       onlineTime: 75,
-      totalCOEarned: 325.75,
+      totalCOEarned: 1167.18,
     });
     
     const storedLastMined = null;
@@ -303,7 +303,7 @@ const HomeScreen: React.FC = () => {
                   onPress={() => navigation.navigate('Wallet')}
                 >
                   <Text style={styles.sectionLabel}>CO balance</Text>
-                  <Text style={styles.mainValue}>{(11.01 * 2.87 * 1.737).toFixed(2)}</Text>
+                  <Text style={styles.mainValue}>{stats.totalCOEarned.toFixed(2)}</Text>
                 </TouchableOpacity>
               </View>
             </Card>

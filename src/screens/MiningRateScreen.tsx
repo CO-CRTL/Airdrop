@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   divider: {
-    height: 2,
+    height: 1,
     backgroundColor: '#000000',
     marginVertical: 12,
     marginHorizontal: 8,
@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   baseRateBox: {
     backgroundColor: '#FEF3C7',
     borderColor: '#F59E0B',
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
   boostersBox: {
     backgroundColor: '#E9D5FF',
     borderColor: '#8B5CF6',
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   bonusesBox: {
     backgroundColor: '#D1FAE5',
     borderColor: '#10B981',
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -486,17 +486,17 @@ const styles = StyleSheet.create({
   baseRateCard: {
     backgroundColor: '#FEF3C7',
     borderColor: '#F59E0B',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   boostersCard: {
     backgroundColor: '#E9D5FF',
     borderColor: '#8B5CF6',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   bonusesCard: {
     backgroundColor: '#D1FAE5',
     borderColor: '#10B981',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   totalRateLabel: {
     fontSize: 18,

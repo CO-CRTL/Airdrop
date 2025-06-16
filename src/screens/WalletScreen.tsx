@@ -62,6 +62,7 @@ const WalletScreen: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [claimableAirdrops, setClaimableAirdrops] = useState<UserAirdropClaim[]>([]);
   const [airdropLoading, setAirdropLoading] = useState<boolean>(false);
+  const [expandedWindows, setExpandedWindows] = useState<{[key: number]: boolean}>({});
   
   // Window constants
   const TOTAL_WINDOWS = 364;
@@ -85,27 +86,63 @@ const WalletScreen: React.FC = () => {
   useEffect(() => {
     // Load data immediately
     const loadData = async () => {
-      setBalance(335.75);
       await loadClaimableAirdrops();
       
-      // Generate window-based transaction data
+      // Generate window-based transaction data with individual calculations for 21 windows
       const windowData: WindowTransaction[] = [];
-      const activeWindows = [364, 363, 361, 360, 359, 358, 357, 350, 349, 348, 347]; // Sample active windows
+      const currentWindow = 364;
+      const totalWindows = 21; // 21 days of activity
       
-      activeWindows.forEach((windowNum, index) => {
+      let totalCO = 0;
+      
+      // Generate data for 21 windows (364 down to 344)
+      for (let i = 0; i < totalWindows; i++) {
+        const windowNum = currentWindow - i;
+        const daysSinceStart = i;
+        
+        // Daily variations in activity (deterministic based on window number)
+        const dailySteps = 8000 + ((windowNum * 17) % 8000); // Deterministic steps between 8k-16k
+        const dailyClicks = 50 + ((windowNum * 7) % 100); // Deterministic clicks between 50-150
+        
+        // Calculate base rate for this specific day
+        const onlineRate = 10; // Fixed 10 CO for being online
+        const stepsRate = (dailySteps / 1000) * 0.1; // 0.1 CO per 1000 steps
+        const clicksRate = (dailyClicks / 1000) * 0.01; // 0.01 CO per 1000 clicks
+        const baseRate = onlineRate + stepsRate + clicksRate;
+        
+        // Boosters (consistent across all windows)
+        const boosters = 2.87; // 1 (online) + 1 (circle) + 0.87 (bonds)
+        
+        // Bonuses (streak builds up daily, capped at 20 days for 100%)
+        const streakDays = Math.min(totalWindows - daysSinceStart, 20); // Reverse: newer windows have higher streak
+        const streakBonus = streakDays * 0.05; // 5% per day
+        const bonuses = 1 + 0.187 + streakBonus; // 1 (online) + 0.187 (shares) + streak
+        
+        // Calculate total CO for this window
+        const windowCO = baseRate * boosters * bonuses;
+        totalCO += windowCO;
+        
         const baseDate = new Date();
-        baseDate.setDate(baseDate.getDate() - (364 - windowNum));
+        baseDate.setDate(baseDate.getDate() - i);
         
         windowData.push({
           window: windowNum,
-          amount: 10 + Math.random() * 5, // Random amount between 10-15
-          type: index === 1 ? 'referral' : 'mining',
-          description: index === 1 ? 'Referral bonus - user123' : 'Daily mining reward',
+          amount: windowCO,
+          type: windowNum % 10 === 0 ? 'referral' : 'mining', // Every 10th window is referral
+          description: `Daily mining: ${dailySteps.toLocaleString()} steps, ${dailyClicks} clicks, ${streakDays}-day streak`,
           date: baseDate,
           isActive: true
         });
+      }
+      
+      // Scale total to be 1167.18
+      const targetTotal = 1167.18;
+      const scaleFactor = targetTotal / totalCO;
+      windowData.forEach(window => {
+        window.amount = window.amount * scaleFactor;
       });
       
+      setBalance(targetTotal);
       setWindowTransactions(windowData.sort((a, b) => b.window - a.window));
     };
     
@@ -320,35 +357,36 @@ const WalletScreen: React.FC = () => {
         <View style={styles.windowInfo}>
           <View style={styles.windowHeader}>
             <Text style={styles.windowNumber}>Window {windowTx.window}</Text>
-            <Text style={styles.windowDate}>
-              {formatDate(windowTx.date)}
-            </Text>
-          </View>
-          <View style={styles.windowTransaction}>
-            <View style={styles.transactionIcon}>
-              {getTransactionIcon(windowTx.type)}
-            </View>
-            <View style={styles.transactionInfo}>
-              <Text style={styles.transactionType}>
-                {getTransactionLabel(windowTx.type)}
+            <View style={styles.windowRightSection}>
+              <Text style={[
+                styles.transactionAmount,
+                { color: windowTx.amount >= 0 ? '#10B981' : '#EF4444' }
+              ]}>
+                +{windowTx.amount.toFixed(2)} CO
               </Text>
-              <Text style={styles.transactionDescription}>
-                {windowTx.description}
-              </Text>
+              <TouchableOpacity 
+                style={styles.dropdownButton}
+                onPress={() => toggleWindowExpansion(windowTx.window)}
+              >
+                <Ionicons 
+                  name={expandedWindows[windowTx.window] ? "chevron-down" : "chevron-forward"} 
+                  size={16} 
+                  color="#6B7280" 
+                />
+              </TouchableOpacity>
             </View>
-            <Text style={[
-              styles.transactionAmount,
-              { color: windowTx.amount >= 0 ? '#10B981' : '#EF4444' }
-            ]}>
-              {windowTx.amount >= 0 ? '+' : ''}{windowTx.amount.toFixed(2)}
-            </Text>
           </View>
         </View>
       </View>
     ));
   };
 
-
+  const toggleWindowExpansion = (windowNumber: number) => {
+    setExpandedWindows(prev => ({
+      ...prev,
+      [windowNumber]: !prev[windowNumber]
+    }));
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -366,7 +404,7 @@ const WalletScreen: React.FC = () => {
           </View>
         </View>
         
-        <Card title="Cardano Wallet">
+        <Card title="Claim">
           <View style={styles.walletContent}>
             {isWalletConnected ? (
               <>
@@ -419,24 +457,22 @@ const WalletScreen: React.FC = () => {
           </View>
         </Card>
 
-        {isWalletConnected && (
-          <View style={styles.actionsContainer}>
-            <TouchableOpacity 
-              style={styles.actionButton}
-              onPress={() => navigation.navigate('Airdrop')}
-            >
-              <Ionicons name="gift-outline" size={24} color="#3154A5" />
-              <Text style={styles.actionText}>Airdrop</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.actionButton}
-              onPress={() => navigation.navigate('Convert')}
-            >
-              <Ionicons name="swap-horizontal" size={24} color="#3154A5" />
-              <Text style={styles.actionText}>Convert</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <View style={styles.actionsContainer}>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('Airdrop')}
+          >
+            <Ionicons name="gift-outline" size={24} color="#3154A5" />
+            <Text style={styles.actionText}>Airdrop</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('Convert')}
+          >
+            <Ionicons name="swap-horizontal" size={24} color="#3154A5" />
+            <Text style={styles.actionText}>Convert</Text>
+          </TouchableOpacity>
+        </View>
         
         <Card>
           <View style={styles.transactionHeader}>
@@ -721,13 +757,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#3154A5',
   },
+  windowRightSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dropdownButton: {
+    padding: 4,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+  },
+  windowDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  windowCalculation: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    fontStyle: 'italic',
+  },
   windowDate: {
     fontSize: 14,
     color: '#6B7280',
-  },
-  windowTransaction: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });
 
