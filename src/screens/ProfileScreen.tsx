@@ -38,6 +38,13 @@ interface UserProfile {
   }
 }
 
+interface CircleMember {
+  id: string;
+  name: string;
+  avatar: string;
+  isActive: boolean;
+}
+
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const [userProfile, setUserProfile] = useState<UserProfile>({
@@ -67,6 +74,17 @@ const ProfileScreen: React.FC = () => {
     terms: false,
   });
 
+  // Static circle members - some filled, some empty
+  const [circleMembers, setCircleMembers] = useState<(CircleMember | null)[]>([
+    { id: '1', name: 'Alice', avatar: 'https://i.pravatar.cc/150?img=1', isActive: true },
+    { id: '2', name: 'Bob', avatar: 'https://i.pravatar.cc/150?img=2', isActive: true },
+    { id: '3', name: 'Charlie', avatar: 'https://i.pravatar.cc/150?img=3', isActive: true },
+    { id: '4', name: 'Diana', avatar: 'https://i.pravatar.cc/150?img=4', isActive: true },
+    { id: '5', name: 'Eve', avatar: 'https://i.pravatar.cc/150?img=5', isActive: true },
+    null, // Empty slot
+    null, // Empty slot
+  ]);
+
   // Dark mode toggle handler
   const toggleDarkMode = () => {
     setUserProfile(prev => ({
@@ -84,6 +102,33 @@ const ProfileScreen: React.FC = () => {
       ...prev,
       [section]: !prev[section]
     }));
+  };
+
+  // Remove member from circle
+  const removeMember = (index: number) => {
+    Alert.alert(
+      'Remove Member',
+      'Are you sure you want to remove this member from your Circle of Trust?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          onPress: () => {
+            setCircleMembers(prev => {
+              const newMembers = [...prev];
+              newMembers[index] = null;
+              return newMembers;
+            });
+          },
+          style: 'destructive'
+        }
+      ]
+    );
+  };
+
+  // Navigate to bonds/groups section
+  const navigateToBonds = () => {
+    navigation.navigate('Groups');
   };
 
   const handleLogout = () => {
@@ -184,39 +229,54 @@ const ProfileScreen: React.FC = () => {
         <Card style={styles.circleCard}>
           <View style={styles.circleCardHeader}>
             <Text style={styles.circleCardTitle}>Circle of Trust</Text>
-            <TouchableOpacity style={styles.circleButton}>
+            <TouchableOpacity style={styles.circleButton} onPress={navigateToBonds}>
               <Ionicons name="add" size={20} color="#3154A5" />
             </TouchableOpacity>
           </View>
           <View style={styles.membersContainer}>
-            {[...Array(7)].map((_, index) => {
-              const randomBondIndex = Math.floor(Math.random() * 87); // 87 online users from bonds
-              const bondImage = `https://i.pravatar.cc/150?img=${(randomBondIndex % 70) + 1}`;
-              const bondName = `User${randomBondIndex + 1}`;
-              return (
-              <View key={index} style={[
-                styles.memberItem,
-                  { opacity: 1 } // All members are active/online
-              ]}>
-                <View style={[
-                  styles.memberAvatar,
-                    { backgroundColor: '#EBF5FF' }
-                ]}>
-                    <Image 
-                      source={{ uri: bondImage }}
-                      style={styles.memberAvatarImage}
-                  />
-                </View>
-                <Text style={[
-                  styles.memberName,
-                    { color: '#333333' }
-                  ]} numberOfLines={1}>{bondName}</Text>
-                <Text style={[
-                  styles.memberStatus,
-                    { color: '#10B981' }
-                  ]}>Active</Text>
-              </View>
-              );
+            {circleMembers.map((member, index) => {
+              if (member) {
+                // Existing member
+                return (
+                  <TouchableOpacity 
+                    key={index} 
+                    style={styles.memberItem}
+                    onLongPress={() => removeMember(index)}
+                  >
+                    <View style={[styles.memberAvatar, { backgroundColor: '#EBF5FF' }]}>
+                      <Image 
+                        source={{ uri: member.avatar }}
+                        style={styles.memberAvatarImage}
+                      />
+                    </View>
+                    <Text style={[styles.memberName, { color: '#333333' }]} numberOfLines={1}>
+                      {member.name}
+                    </Text>
+                    <Text style={[styles.memberStatus, { color: '#10B981' }]}>
+                      {member.isActive ? 'Active' : 'Offline'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              } else {
+                // Empty slot with + icon
+                return (
+                  <TouchableOpacity 
+                    key={index} 
+                    style={styles.memberItem}
+                    onPress={navigateToBonds}
+                  >
+                    <View style={[styles.memberAvatar, styles.emptySlot]}>
+                      <Ionicons name="add" size={24} color="#3154A5" />
+                    </View>
+                    <Text style={[styles.memberName, { color: '#6B7280' }]} numberOfLines={1}>
+                      Add Friend
+                    </Text>
+                    <Text style={[styles.memberStatus, { color: '#6B7280' }]}>
+                      Empty
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }
             })}
           </View>
           <View style={styles.progressContainer}>
@@ -225,12 +285,14 @@ const ProfileScreen: React.FC = () => {
                 style={[
                   styles.progressBar, 
                   { 
-                    width: '100%',
+                    width: `${(circleMembers.filter(m => m !== null).length / 7) * 100}%`,
                     backgroundColor: '#8B5CF6'
                   }
                 ]} 
               >
-                <Text style={styles.progressText}>7/7</Text>
+                <Text style={styles.progressText}>
+                  {circleMembers.filter(m => m !== null).length}/7
+                </Text>
               </View>
             </View>
           </View>
@@ -608,6 +670,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+  },
+  emptySlot: {
+    borderWidth: 2,
+    borderColor: '#3154A5',
+    borderStyle: 'dashed',
   },
   memberName: {
     fontSize: 9,

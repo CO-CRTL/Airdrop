@@ -21,6 +21,8 @@ import InputField from '../components/InputField';
 import TransactionItem from '../components/TransactionItem';
 import AirdropService, { UserAirdropClaim } from '../services/AirdropService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import DynamoDBService from '../services/DynamoDBService';
+import S3StorageService from '../services/S3StorageService';
 import { Auth } from 'aws-amplify';
 
 interface Transaction {
@@ -86,64 +88,40 @@ const WalletScreen: React.FC = () => {
   useEffect(() => {
     // Load data immediately
     const loadData = async () => {
-      await loadClaimableAirdrops();
-      
-      // Generate window-based transaction data with individual calculations for 21 windows
-      const windowData: WindowTransaction[] = [];
-      const currentWindow = 364;
-      const totalWindows = 21; // 21 days of activity
-      
-      let totalCO = 0;
-      
-      // Generate data for 21 windows (364 down to 344)
-      for (let i = 0; i < totalWindows; i++) {
-        const windowNum = currentWindow - i;
-        const daysSinceStart = i;
+      try {
+        await loadClaimableAirdrops();
         
-        // Daily variations in activity (deterministic based on window number)
-        const dailySteps = 8000 + ((windowNum * 17) % 8000); // Deterministic steps between 8k-16k
-        const dailyClicks = 50 + ((windowNum * 7) % 100); // Deterministic clicks between 50-150
-        
-        // Calculate base rate for this specific day
-        const onlineRate = 10; // Fixed 10 CO for being online
-        const stepsRate = (dailySteps / 1000) * 0.1; // 0.1 CO per 1000 steps
-        const clicksRate = (dailyClicks / 1000) * 0.01; // 0.01 CO per 1000 clicks
-        const baseRate = onlineRate + stepsRate + clicksRate;
-        
-        // Boosters (consistent across all windows)
-        const boosters = 2.87; // 1 (online) + 1 (circle) + 0.87 (bonds)
-        
-        // Bonuses (streak builds up daily, capped at 20 days for 100%)
-        const streakDays = Math.min(totalWindows - daysSinceStart, 20); // Reverse: newer windows have higher streak
-        const streakBonus = streakDays * 0.05; // 5% per day
-        const bonuses = 1 + 0.187 + streakBonus; // 1 (online) + 0.187 (shares) + streak
-        
-        // Calculate total CO for this window
-        const windowCO = baseRate * boosters * bonuses;
-        totalCO += windowCO;
-        
-        const baseDate = new Date();
-        baseDate.setDate(baseDate.getDate() - i);
-        
-        windowData.push({
-          window: windowNum,
-          amount: windowCO,
-          type: windowNum % 10 === 0 ? 'referral' : 'mining', // Every 10th window is referral
-          description: `Daily mining: ${dailySteps.toLocaleString()} steps, ${dailyClicks} clicks, ${streakDays}-day streak`,
-          date: baseDate,
-          isActive: true
-        });
+        const user = await Auth.currentAuthenticatedUser();
+        if (user) {
+          // Get real user stats from DynamoDB
+          const userStats = await DynamoDBService.getUserStats(user.username);
+          
+          if (userStats) {
+            setBalance(userStats.totalMined || 0);
+          }
+          
+          // Get real settlement history from S3/DynamoDB
+          const settlementHistory = await S3StorageService.getUserSettlementHistory(user.username);
+          
+          if (settlementHistory && settlementHistory.length > 0) {
+            const windowData: WindowTransaction[] = settlementHistory.map((settlement, index) => ({
+              window: 364 - index, // Assuming most recent first
+              amount: settlement.rewardAmount || 0,
+              type: 'mining',
+              description: `Daily mining: ${settlement.steps || 0} steps, ${settlement.clicks || 0} clicks`,
+              date: new Date(settlement.date),
+              isActive: true
+            }));
+            
+            setWindowTransactions(windowData);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading wallet data:', error);
+        // Fallback to placeholder if services fail
+        setBalance(0);
+        setWindowTransactions([]);
       }
-      
-      // Scale total to be 1167.18
-      const targetTotal = 1167.18;
-      const scaleFactor = targetTotal / totalCO;
-      windowData.forEach(window => {
-        window.amount = window.amount * scaleFactor;
-      });
-      
-      setBalance(targetTotal);
-      setWindowTransactions(windowData.sort((a, b) => b.window - a.window));
     };
     
     loadData();

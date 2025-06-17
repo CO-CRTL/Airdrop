@@ -72,15 +72,21 @@ export default function App() {
         // AWS is already configured in aws-config.ts when imported
         console.log('AWS configuration loaded from aws-config.ts');
 
-        // Register for push notifications
-        const token = await registerForPushNotificationsAsync();
-        if (token) {
-          console.log('Push Notification Token:', token);
-        }
-
-        // Set ready state
+        // Set ready state first, before notification registration
         console.log('App: Setting ready state');
         setIsReady(true);
+
+        // Register for push notifications in the background (non-blocking)
+        registerForPushNotificationsAsync()
+          .then((token) => {
+            if (token) {
+              console.log('Push Notification Token:', token);
+            }
+          })
+          .catch((err) => {
+            console.log('Notification registration failed (non-critical):', err);
+          });
+
       } catch (err) {
         console.error('Failed to initialize app:', err);
         setError(err instanceof Error ? err.message : 'Failed to initialize app');

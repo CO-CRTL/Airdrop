@@ -15,6 +15,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { Pedometer } from 'expo-sensors';
+import DynamoDBService from '../services/DynamoDBService';
+import { Auth } from 'aws-amplify';
 
 import Card from '../components/Card';
 import StatsCard from '../components/StatsCard';
@@ -162,19 +164,39 @@ const HomeScreen: React.FC = () => {
     };
   };
 
-  const fetchUserStats = () => {
-    setStats({
-      totalClicks: 1247,
-      dailyClicks: 38,
-      totalSteps: 240865,
-      dailySteps: 1205,
-      onlineTime: 75,
-      totalCOEarned: 1167.18,
-    });
-    
-    const storedLastMined = null;
-    if (storedLastMined) {
-      setLastMined(new Date(storedLastMined));
+  const fetchUserStats = async () => {
+    try {
+      const user = await Auth.currentAuthenticatedUser();
+      if (user) {
+        // Get real user stats from DynamoDB
+        const userStats = await DynamoDBService.getUserStats(user.username);
+        
+        if (userStats) {
+          setStats({
+            totalClicks: userStats.totalClicks || 0,
+            dailyClicks: userStats.dailyClicks || 0,
+            totalSteps: userStats.totalSteps || 0,
+            dailySteps: userStats.dailySteps || 0,
+            onlineTime: userStats.onlineTime || 0,
+            totalCOEarned: userStats.totalMined || 0,
+          });
+          
+          if (userStats.lastMined) {
+            setLastMined(new Date(userStats.lastMined));
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching user stats:', error);
+      // Fallback to placeholder data if service fails
+      setStats({
+        totalClicks: 0,
+        dailyClicks: 0,
+        totalSteps: 0,
+        dailySteps: 0,
+        onlineTime: 0,
+        totalCOEarned: 0,
+      });
     }
   };
 
