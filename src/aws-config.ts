@@ -32,8 +32,6 @@ console.log('NODE_ENV:', typeof process !== 'undefined' ? process.env.NODE_ENV :
 console.log('APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
 console.log('EXPO_PUBLIC_APP_AWS_REGION:', getEnvVar('EXPO_PUBLIC_APP_AWS_REGION'));
 
-// TEMPORARY: Hardcoded values for testing (REMOVE AFTER TESTING)
-// Fill these with your actual AWS values:
   const TEMP_TEST_VALUES = {
     APP_AWS_REGION: 'APP_AWS_REGION',
     COGNITO_USER_POOLS_ID: 'COGNITO_USER_POOLS_ID',
@@ -67,7 +65,15 @@ const hasRequiredConfig = () => {
     getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
     getEnvVar('COGNITO_IDENTITY_POOL_ID')
   ];
-  return required.every(val => val && val !== 'undefined');
+  
+  // Log what we have for debugging
+  console.log('🔍 AWS Config Check:');
+  console.log('- APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
+  console.log('- COGNITO_USER_POOLS_ID:', getEnvVar('COGNITO_USER_POOLS_ID') ? '✅ Set' : '❌ Missing');
+  console.log('- COGNITO_USER_POOL_CLIENT_ID:', getEnvVar('COGNITO_USER_POOL_CLIENT_ID') ? '✅ Set' : '❌ Missing');
+  console.log('- COGNITO_IDENTITY_POOL_ID:', getEnvVar('COGNITO_IDENTITY_POOL_ID') ? '✅ Set' : '❌ Missing');
+  
+  return required.every(val => val && val !== 'undefined' && val !== val?.toUpperCase());
 };
 
 // Platform-specific OAuth configuration
@@ -100,7 +106,8 @@ const config = {
     userPoolWebClientId: getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
     identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'),
     mandatorySignIn: true,
-    ...(getEnvVar('COGNITO_DOMAIN') && { oauth: getOAuthConfig() })
+    // Temporarily disable OAuth configuration to fix initialization errors
+    // ...(getEnvVar('COGNITO_DOMAIN') && { oauth: getOAuthConfig() })
   },
   API: {
     aws_appsync_graphqlEndpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT'),
@@ -112,13 +119,13 @@ const config = {
   },
   Storage: {
     AWSS3: {
-      bucket: getEnvVar('S3_BUCKET_NAME') || '',
-      region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
+      bucket: getEnvVar('S3_BUCKET_NAME') || getEnvVar('EXPO_PUBLIC_S3_BUCKET_NAME') || '',
+      region: getEnvVar('APP_AWS_REGION') || getEnvVar('EXPO_PUBLIC_APP_AWS_REGION') || 'us-east-1',
     }
   },
   Lambda: {
     region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
-    dailySettlementFunction: getEnvVar('LAMBDA_DAILY_SETTLEMENT') || 'daily-settlement-function'
+    dailySettlementFunction: getEnvVar('LAMBDA_DAILY_SETTLEMENT') || 'Mining-Function'
   },
   DynamoDB: {
     region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
@@ -141,17 +148,45 @@ try {
   console.log('🔧 Configuring AWS...');
   
   if (hasRequiredConfig()) {
+    console.log('📋 Attempting Amplify configuration with valid config...');
     Amplify.configure(config);
     isConfigured = true;
     console.log('✅ AWS configuration successful');
   } else {
-    console.error('❌ Missing required AWS environment variables');
-    console.error('💡 For Expo web, make sure your environment variables are prefixed with EXPO_PUBLIC_');
-    console.error('Example: EXPO_PUBLIC_APP_AWS_REGION, EXPO_PUBLIC_COGNITO_USER_POOLS_ID, etc.');
-    isConfigured = false;
+    console.warn('⚠️ Missing required AWS environment variables - authentication will be limited');
+    console.warn('💡 For Expo web, make sure your environment variables are prefixed with EXPO_PUBLIC_');
+    console.warn('Example: EXPO_PUBLIC_APP_AWS_REGION, EXPO_PUBLIC_COGNITO_USER_POOLS_ID, etc.');
+    
+    // For development, we can still initialize without full config
+    if (getEnvVar('APP_AWS_REGION')) {
+      console.log('🧪 Attempting partial configuration for development...');
+      try {
+        Amplify.configure({
+          Auth: {
+            region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
+            // Only include valid configs
+            ...(getEnvVar('COGNITO_USER_POOLS_ID') && getEnvVar('COGNITO_USER_POOLS_ID') !== 'COGNITO_USER_POOLS_ID' && {
+              userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
+            }),
+            ...(getEnvVar('COGNITO_USER_POOL_CLIENT_ID') && getEnvVar('COGNITO_USER_POOL_CLIENT_ID') !== 'COGNITO_USER_POOL_CLIENT_ID' && {
+              userPoolWebClientId: getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+            }),
+            mandatorySignIn: false, // More lenient for development
+          }
+        });
+        console.log('✅ Partial AWS configuration successful for development');
+        isConfigured = true;
+      } catch (partialError) {
+        console.warn('⚠️ Partial configuration also failed:', partialError);
+        isConfigured = false;
+      }
+    } else {
+      isConfigured = false;
+    }
   }
 } catch (error) {
   console.error('❌ Failed to configure AWS:', error);
+  console.error('🔧 This may be due to missing environment variables or invalid OAuth configuration');
   isConfigured = false;
 }
 

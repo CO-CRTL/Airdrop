@@ -1,5 +1,6 @@
 import { Storage } from 'aws-amplify';
 import { Auth } from 'aws-amplify';
+import { isConfigured } from '../aws-config';
 
 export interface DailyDataPackage {
   userId: string;
@@ -36,11 +37,25 @@ class S3StorageService {
     return S3StorageService.instance;
   }
 
+  private validateStorageConfig(): void {
+    if (!isConfigured) {
+      throw new Error('AWS Amplify is not properly configured. Please check your environment variables.');
+    }
+    
+    // Check if we have a bucket name configured
+    const bucket = process.env.EXPO_PUBLIC_S3_BUCKET_NAME || process.env.S3_BUCKET_NAME;
+    if (!bucket) {
+      throw new Error('S3 bucket name is not configured. Please set EXPO_PUBLIC_S3_BUCKET_NAME environment variable.');
+    }
+  }
+
   /**
    * Store daily user data to S3 for later settlement
    */
   public async storeDailyData(data: DailyDataPackage): Promise<string> {
     try {
+      this.validateStorageConfig();
+      
       const user = await Auth.currentAuthenticatedUser();
       if (!user) {
         throw new Error('User not authenticated');
