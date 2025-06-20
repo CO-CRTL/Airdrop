@@ -10,7 +10,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
-  Image
+  Image,
+  Modal,
+  Alert,
+  ScrollView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ChatBubble from '../components/ChatBubble';
@@ -50,12 +53,41 @@ interface Bond {
   trustScore: number;
 }
 
+interface UserProfileData {
+  id: string;
+  username: string;
+  avatar?: string;
+  email: string;
+  joined: Date;
+  totalCo: number;
+  totalSteps: number;
+  totalClicks: number;
+  totalAirdrops: number;
+  totalTimesOnline: number;
+  longestStreak: number;
+  bio: string;
+  circleMembers: Array<{
+    id: string;
+    name: string;
+    avatar: string;
+    isActive: boolean;
+  } | null>;
+  profileStats: {
+    created: number;
+    holding: number;
+    bonds: number;
+  };
+}
+
 type ChatType = 'direct' | 'announcements' | 'groups';
 
 const ChatScreen: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [directSearchQuery, setDirectSearchQuery] = useState('');
+  const [groupSearchQuery, setGroupSearchQuery] = useState('');
+  const [announcementSearchQuery, setAnnouncementSearchQuery] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [chatType, setChatType] = useState<ChatType>('groups');
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
@@ -103,7 +135,7 @@ const ChatScreen: React.FC = () => {
       isAnnouncement: false
     }
   ]);
-  const [bonds, setBonds] = useState<Bond[]>(Array.from({ length: 100 }, (_, i) => ({
+  const [bonds, setBonds] = useState<Bond[]>(Array.from({ length: 101 }, (_, i) => ({
     id: (i + 1).toString(),
     username: `User${i + 1}`,
     avatar: `https://i.pravatar.cc/150?img=${(i % 70) + 1}`, // Using 70 different avatars
@@ -116,6 +148,14 @@ const ChatScreen: React.FC = () => {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isBondsPressed, setIsBondsPressed] = useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
+  
+  // Add bond modal state
+  const [showAddBondModal, setShowAddBondModal] = useState(false);
+  const [newBondUsername, setNewBondUsername] = useState('');
+
+  // Profile modal state
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
 
   const currentUserId = 'current-user'; // In a real app, this would come from authentication
 
@@ -151,7 +191,7 @@ const ChatScreen: React.FC = () => {
   const [announcements] = useState<Group[]>([
     {
       id: 'ann1',
-      name: 'Cnftharvey\'s shoutout',
+      name: 'Cnftharvey\'s shout',
       description: 'Latest updates and shoutouts from Cnftharvey',
       memberCount: 1254,
       image: 'https://i.pravatar.cc/150?img=1',
@@ -172,6 +212,19 @@ const ChatScreen: React.FC = () => {
         text: '📢 Maintenance scheduled for tomorrow at 2 PM UTC',
         sender: 'CO Team',
         timestamp: new Date(Date.now() - 3600000 * 12),
+      },
+      isAnnouncement: true,
+    },
+    {
+      id: 'ann3',
+      name: 'Snek',
+      description: 'Official Snek token updates and community news',
+      memberCount: 892,
+      image: 'https://i.pravatar.cc/150?img=15',
+      lastMessage: {
+        text: '🐍 New Snek burn milestone reached! 1.3B tokens burned!',
+        sender: 'Snek Team',
+        timestamp: new Date(Date.now() - 3600000 * 6),
       },
       isAnnouncement: true,
     }
@@ -339,13 +392,18 @@ const ChatScreen: React.FC = () => {
     >
       <View style={styles.groupImageContainer}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.groupImage} />
+          <TouchableOpacity onPress={() => handleUserProfilePress(item.name, item.image)}>
+            <Image source={{ uri: item.image }} style={styles.groupImage} />
+          </TouchableOpacity>
         ) : (
-          <View style={styles.defaultGroupImage}>
+          <TouchableOpacity 
+            style={styles.defaultGroupImage}
+            onPress={() => handleUserProfilePress(item.name)}
+          >
             <Text style={styles.defaultGroupImageText}>
               {item.name.charAt(0).toUpperCase()}
             </Text>
-          </View>
+          </TouchableOpacity>
         )}
       </View>
       
@@ -391,7 +449,10 @@ const ChatScreen: React.FC = () => {
 
   const renderBondItem = ({ item }: { item: Bond }) => (
     <TouchableOpacity style={styles.bondItem}>
-      <View style={styles.bondAvatarContainer}>
+      <TouchableOpacity 
+        style={styles.bondAvatarContainer}
+        onPress={() => handleUserProfilePress(item.username, item.avatar)}
+      >
         {item.avatar ? (
           <Image source={{ uri: item.avatar }} style={styles.bondAvatar} />
         ) : (
@@ -402,7 +463,7 @@ const ChatScreen: React.FC = () => {
         <View style={[styles.statusIndicator, 
           item.status === 'online' ? styles.statusOnline : styles.statusOffline
         ]} />
-      </View>
+      </TouchableOpacity>
       
       <View style={styles.bondInfo}>
         <Text style={styles.bondUsername}>{item.username}</Text>
@@ -464,26 +525,127 @@ const ChatScreen: React.FC = () => {
   };
 
   const getCurrentData = () => {
+    let data: Group[] = [];
+    let searchTerm = '';
+    
     switch (chatType) {
       case 'groups':
-        return [...groups].sort((a, b) => 
+        data = [...groups].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
+        searchTerm = groupSearchQuery;
+        break;
       case 'direct':
-        return [...directChats].sort((a, b) => 
+        data = [...directChats].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
+        searchTerm = directSearchQuery;
+        break;
       case 'announcements':
-        return [...announcements].sort((a, b) => 
+        data = [...announcements].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
+        searchTerm = announcementSearchQuery;
+        break;
     }
-    return [];
+    
+    // Filter based on search term
+    if (searchTerm.trim()) {
+      data = data.filter(item => 
+        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (item.lastMessage?.text.toLowerCase().includes(searchTerm.toLowerCase()) || false)
+      );
+    }
+    
+    return data;
   };
 
   const handleLanguageChange = (language: string) => {
     setSelectedLanguage(language);
     // Language switching logic will be implemented later
+  };
+
+  // Handle add bond
+  const handleAddBondPress = () => {
+    setShowAddBondModal(true);
+  };
+
+  const handleAddBondSubmit = () => {
+    if (newBondUsername.trim() === '') {
+      Alert.alert('Error', 'Please enter a username');
+      return;
+    }
+
+    // Add bond logic - add to bonds list
+    const newBond: Bond = {
+      id: Date.now().toString(),
+      username: newBondUsername.trim(),
+      avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+      status: 'online',
+      trustScore: Math.floor(Math.random() * 30) + 70
+    };
+
+    setBonds(prev => [...prev, newBond]);
+    setNewBondUsername('');
+    setShowAddBondModal(false);
+    
+    Alert.alert(
+      'Bond Request Sent!', 
+      `Bond request sent to ${newBondUsername.trim()}`,
+      [{ text: 'OK' }]
+    );
+  };
+
+  const handleAddBondCancel = () => {
+    setNewBondUsername('');
+    setShowAddBondModal(false);
+  };
+
+  // Mock user profile data generator
+  const generateUserProfile = (username: string, avatar?: string): UserProfileData => {
+    const userId = Math.random().toString(36).substr(2, 9);
+    return {
+      id: userId,
+      username,
+      avatar: avatar || `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+      email: `addr1q${Math.random().toString(36).substr(2, 6)}...${Math.random().toString(36).substr(2, 6)}`,
+      joined: new Date(2024, Math.floor(Math.random() * 12), Math.floor(Math.random() * 28) + 1),
+      totalCo: Math.floor(Math.random() * 20000) + 5000,
+      totalSteps: Math.floor(Math.random() * 2000000) + 1000000,
+      totalClicks: Math.floor(Math.random() * 500000) + 100000,
+      totalAirdrops: Math.floor(Math.random() * 500) + 50,
+      totalTimesOnline: Math.floor(Math.random() * 300) + 50,
+      longestStreak: Math.floor(Math.random() * 200) + 50,
+      bio: "Mining enthusiast and Cardano supporter. Building connections in the community!",
+      circleMembers: Array.from({ length: 7 }, (_, i) => 
+        Math.random() > 0.3 ? {
+          id: `member-${i}`,
+          name: `Friend ${i + 1}`,
+          avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+          isActive: Math.random() > 0.2
+        } : null
+      ),
+      profileStats: {
+        created: Math.floor(Math.random() * 10) + 1,
+        holding: Math.floor(Math.random() * 25) + 5,
+        bonds: Math.floor(Math.random() * 150) + 50
+      }
+    };
+  };
+
+  const handleUserProfilePress = (username: string, avatar?: string) => {
+    const userProfile = generateUserProfile(username, avatar);
+    setSelectedUserProfile(userProfile);
+    setShowProfileModal(true);
+  };
+
+  const formatDate = (date: Date) => {
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
   };
 
   return (
@@ -594,7 +756,7 @@ const ChatScreen: React.FC = () => {
             <View style={styles.bondsActionButtons}>
               <TouchableOpacity 
                 style={styles.actionButton}
-                onPress={() => {/* TODO: Implement add bond */}}
+                onPress={handleAddBondPress}
               >
                 <Ionicons name="person-add-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.actionButtonText}>Add Bond</Text>
@@ -617,12 +779,9 @@ const ChatScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
             <View style={styles.searchContainer}>
-              <View style={styles.searchInputContainer}>
-                <View style={styles.searchIcon}>
-                  <Ionicons name="search" size={20} color="#6B7280" />
-                </View>
+              <View style={styles.bondsSearchContainer}>
                 <TextInput
-                  style={styles.searchInput}
+                  style={styles.bondsSearchInput}
                   placeholder="Search bonds by name or trust score..."
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -652,13 +811,41 @@ const ChatScreen: React.FC = () => {
             />
           </>
         ) : !getSelectedChat() ? (
-          <FlatList
-            data={getCurrentData()}
-            keyExtractor={item => item.id}
-            renderItem={({ item }) => renderGroupItem({ item })}
-            style={styles.groupsList}
-            contentContainerStyle={styles.groupsListContent}
-          />
+          <>
+            {/* Search Bar for Direct, Groups, and Announcements */}
+            <View style={styles.searchContainer}>
+              <TextInput
+                style={styles.chatSearchInput}
+                placeholder={`Search ${chatType}...`}
+                value={
+                  chatType === 'direct' ? directSearchQuery :
+                  chatType === 'groups' ? groupSearchQuery :
+                  announcementSearchQuery
+                }
+                onChangeText={(text) => {
+                  switch (chatType) {
+                    case 'direct':
+                      setDirectSearchQuery(text);
+                      break;
+                    case 'groups':
+                      setGroupSearchQuery(text);
+                      break;
+                    case 'announcements':
+                      setAnnouncementSearchQuery(text);
+                      break;
+                  }
+                }}
+                placeholderTextColor="#9CA3AF"
+              />
+            </View>
+            <FlatList
+              data={getCurrentData()}
+              keyExtractor={item => item.id}
+              renderItem={({ item }) => renderGroupItem({ item })}
+              style={styles.groupsList}
+              contentContainerStyle={styles.groupsListContent}
+            />
+          </>
         ) : (
           <>
         <FlatList
@@ -725,6 +912,242 @@ const ChatScreen: React.FC = () => {
           </>
         )}
       </KeyboardAvoidingView>
+
+      {/* Add Bond Modal */}
+      <Modal
+        visible={showAddBondModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleAddBondCancel}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add New Bond</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={handleAddBondCancel}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.modalDescription}>
+              Enter the username of the person you want to bond with.
+            </Text>
+            
+            <View style={styles.modalInputContainer}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <TextInput
+                style={styles.textInput}
+                value={newBondUsername}
+                onChangeText={setNewBondUsername}
+                placeholder="Enter username"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={handleAddBondCancel}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={handleAddBondSubmit}
+              >
+                <Text style={styles.modalSubmitText}>Add Bond</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Profile Modal */}
+      <Modal
+        visible={showProfileModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowProfileModal(false)}
+      >
+        <View style={styles.profileModalOverlay}>
+          <View style={styles.profileModalContent}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.profileModalHeader}>
+                <Text style={styles.profileModalTitle}>Profile</Text>
+                <TouchableOpacity 
+                  style={styles.profileModalCloseButton}
+                  onPress={() => setShowProfileModal(false)}
+                >
+                  <Ionicons name="close" size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+              
+              {selectedUserProfile && (
+                <>
+                  {/* Profile Section */}
+                  <View style={styles.profileModalSection}>
+                    <View style={styles.profileModalAvatarContainer}>
+                      {selectedUserProfile.avatar ? (
+                        <Image source={{ uri: selectedUserProfile.avatar }} style={styles.profileModalAvatar} />
+                      ) : (
+                        <View style={styles.profileModalDefaultAvatar}>
+                          <Text style={styles.profileModalAvatarText}>
+                            {selectedUserProfile.username.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    
+                    <Text style={styles.profileModalUsername}>{selectedUserProfile.username}</Text>
+                    <Text style={styles.profileModalEmail}>{selectedUserProfile.email}</Text>
+                    <Text style={styles.profileModalJoinedDate}>
+                      Joined {formatDate(selectedUserProfile.joined)}
+                    </Text>
+                    
+                    {/* Stats Section */}
+                    <View style={styles.profileModalStatsContainer}>
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.created}</Text>
+                        <Text style={styles.profileModalStatLabel}>Created</Text>
+                      </View>
+                      <View style={styles.profileModalStatDivider} />
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.holding}</Text>
+                        <Text style={styles.profileModalStatLabel}>Holding</Text>
+                      </View>
+                      <View style={styles.profileModalStatDivider} />
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.bonds}</Text>
+                        <Text style={styles.profileModalStatLabel}>Bonds</Text>
+                      </View>
+                    </View>
+                    
+                    {/* Bio Section */}
+                    <View style={styles.profileModalBioContainer}>
+                      <Text style={styles.profileModalBioText}>{selectedUserProfile.bio}</Text>
+                    </View>
+                  </View>
+                  
+                  {/* Circle of Trust */}
+                  <View style={styles.profileModalCard}>
+                    <Text style={styles.profileModalCardTitle}>Circle of Trust</Text>
+                    <View style={styles.profileModalMembersContainer}>
+                      {selectedUserProfile.circleMembers.map((member, index) => (
+                        <View key={index} style={styles.profileModalMemberItem}>
+                          {member ? (
+                            <>
+                              <View style={styles.profileModalMemberAvatar}>
+                                <Image 
+                                  source={{ uri: member.avatar }}
+                                  style={styles.profileModalMemberAvatarImage}
+                                />
+                              </View>
+                              <Text style={styles.profileModalMemberName} numberOfLines={1}>
+                                {member.name}
+                              </Text>
+                              <Text style={styles.profileModalMemberStatus}>
+                                {member.isActive ? 'Active' : 'Offline'}
+                              </Text>
+                            </>
+                          ) : (
+                            <>
+                              <View style={[styles.profileModalMemberAvatar, styles.profileModalEmptySlot]}>
+                                <Ionicons name="person" size={16} color="#9CA3AF" />
+                              </View>
+                              <Text style={[styles.profileModalMemberName, { color: '#9CA3AF' }]} numberOfLines={1}>
+                                Empty
+                              </Text>
+                              <Text style={[styles.profileModalMemberStatus, { color: '#9CA3AF' }]}>
+                                Slot
+                              </Text>
+                            </>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                    <View style={styles.profileModalProgressContainer}>
+                      <View style={styles.profileModalProgressBarContainer}>
+                        <View 
+                          style={[
+                            styles.profileModalProgressBar, 
+                            { 
+                              width: `${(selectedUserProfile.circleMembers.filter(m => m !== null).length / 7) * 100}%`,
+                            }
+                          ]} 
+                        >
+                          <Text style={styles.profileModalProgressText}>
+                            {selectedUserProfile.circleMembers.filter(m => m !== null).length}/7
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                  
+                  {/* Account Stats */}
+                  <View style={styles.profileModalCard}>
+                    <Text style={styles.profileModalCardTitle}>Account Stats</Text>
+                    <View style={styles.profileModalAccountStatsGrid}>
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="wallet-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalCo.toFixed(3)}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total CO Earned</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="footsteps-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalSteps.toLocaleString()}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Steps</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="finger-print-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalClicks.toLocaleString()}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Clicks</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="gift-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalAirdrops}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Airdrops</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="power-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalTimesOnline}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Times Online</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="flame-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.longestStreak}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Longest Streak</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -1073,10 +1496,11 @@ const styles = StyleSheet.create({
   searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     paddingHorizontal: 12,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   searchIcon: {
     marginRight: 8,
@@ -1091,6 +1515,343 @@ const styles = StyleSheet.create({
   },
   clearButton: {
     padding: 4,
+    position: 'absolute',
+    right: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 24,
+    lineHeight: 20,
+  },
+  modalInputContainer: {
+    marginBottom: 24,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#333333',
+    backgroundColor: '#F9FAFB',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalCancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    color: '#6B7280',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalSubmitButton: {
+    flex: 1,
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalSubmitText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Profile Modal Styles
+  profileModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  profileModalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  profileModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  profileModalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  profileModalCloseButton: {
+    padding: 4,
+  },
+  profileModalSection: {
+    alignItems: 'center',
+    padding: 20,
+  },
+  profileModalAvatarContainer: {
+    marginBottom: 12,
+  },
+  profileModalAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+  },
+  profileModalDefaultAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#3154A5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileModalAvatarText: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  profileModalUsername: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  profileModalEmail: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  profileModalJoinedDate: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 16,
+  },
+  profileModalStatsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  profileModalStatItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  profileModalStatValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  profileModalStatLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  profileModalStatDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 12,
+  },
+  profileModalBioContainer: {
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  profileModalBioText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 18,
+    fontStyle: 'italic',
+  },
+  profileModalCard: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  profileModalCardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  profileModalMembersContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 12,
+  },
+  profileModalMemberItem: {
+    alignItems: 'center',
+    flex: 1,
+    maxWidth: '13%',
+  },
+  profileModalMemberAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EBF5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  profileModalMemberAvatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  profileModalEmptySlot: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderStyle: 'dashed',
+    backgroundColor: '#F3F4F6',
+  },
+  profileModalMemberName: {
+    fontSize: 8,
+    fontWeight: '500',
+    color: '#333333',
+    marginBottom: 1,
+    textAlign: 'center',
+  },
+  profileModalMemberStatus: {
+    fontSize: 8,
+    color: '#10B981',
+    textAlign: 'center',
+  },
+  profileModalProgressContainer: {
+    paddingHorizontal: 2,
+  },
+  profileModalProgressBarContainer: {
+    height: 16,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  profileModalProgressBar: {
+    height: '100%',
+    borderRadius: 8,
+    backgroundColor: '#8B5CF6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 30,
+  },
+  profileModalProgressText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  profileModalAccountStatsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  profileModalAccountStatItem: {
+    width: '48%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  profileModalAccountStatTextContainer: {
+    marginLeft: 8,
+    flex: 1,
+  },
+  profileModalAccountStatValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  profileModalAccountStatLabel: {
+    fontSize: 10,
+    color: '#6B7280',
+  },
+  chatSearchInput: {
+    flex: 1,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    fontSize: 16,
+    color: '#333333',
+  },
+  bondsSearchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  bondsSearchInput: {
+    flex: 1,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    fontSize: 16,
+    color: '#333333',
   },
 });
 

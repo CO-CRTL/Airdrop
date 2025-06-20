@@ -8,7 +8,11 @@ import {
   TouchableOpacity, 
   Image,
   Switch,
-  Alert
+  Alert,
+  Modal,
+  TextInput,
+  Linking,
+  Clipboard
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, CommonActions } from '@react-navigation/native';
@@ -17,6 +21,11 @@ import { RootStackParamList } from '../navigation/types';
 
 import Card from '../components/Card';
 import Button from '../components/Button';
+
+// Import the local avatar image
+const avatarImage = require('../../assets/Profile/pfp.png');
+const circleNotFullImage = require('../../assets/Profile/Group 2354.png');
+const circleFullImage = require('../../assets/Profile/Group 2356.png');
 
 type ProfileScreenNavigationProp = StackNavigationProp<RootStackParamList>;
 
@@ -38,6 +47,32 @@ interface UserProfile {
   }
 }
 
+interface UserProfileData {
+  id: string;
+  username: string;
+  avatar?: string;
+  email: string;
+  joined: Date;
+  totalCo: number;
+  totalSteps: number;
+  totalClicks: number;
+  totalAirdrops: number;
+  totalTimesOnline: number;
+  longestStreak: number;
+  bio: string;
+  circleMembers: Array<{
+    id: string;
+    name: string;
+    avatar: string;
+    isActive: boolean;
+  } | null>;
+  profileStats: {
+    created: number;
+    holding: number;
+    bonds: number;
+  };
+}
+
 interface CircleMember {
   id: string;
   name: string;
@@ -49,15 +84,15 @@ const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const [userProfile, setUserProfile] = useState<UserProfile>({
     username: 'CardanoFan',
-    email: 'user@example.com',
-    avatar: 'https://i.pravatar.cc/300?img=3',
-    joined: new Date(2023, 0, 15), // January 15, 2023
-    totalCo: 1167.18,
-    totalSteps: 240865,
-    totalClicks: 1247,
-    totalAirdrops: 4,
-    totalTimesOnline: 21,
-    longestStreak: 4,
+    email: 'addr1q9nxf2m20d3jww4ctr26amxpclkgjfv2742vv829t9e4zdx3hlgsg0k3p2h07vh68wflqwgxg78naf5p7vrteumy6tjqg56dwv',
+    avatar: avatarImage, // Use the local image instead of URL
+    joined: new Date(2024, 5, 20), // June 20, 2024 (month is 0-indexed)
+    totalCo: 15254.382, // Match wallet balance
+    totalSteps: 5525132, // Set specific total value
+    totalClicks: 1022007, // Set specific total value
+    totalAirdrops: 315, // Set specific value
+    totalTimesOnline: 364, // Set specific value
+    longestStreak: 364, // Set specific value
     settings: {
       notifications: true,
       darkMode: false,
@@ -72,32 +107,92 @@ const ProfileScreen: React.FC = () => {
     socials: false,
     faq: false,
     terms: false,
+    services: false,
   });
 
-  // Static circle members - some filled, some empty
+  // Static circle members - all 7 slots filled
   const [circleMembers, setCircleMembers] = useState<(CircleMember | null)[]>([
     { id: '1', name: 'Alice', avatar: 'https://i.pravatar.cc/150?img=1', isActive: true },
     { id: '2', name: 'Bob', avatar: 'https://i.pravatar.cc/150?img=2', isActive: true },
     { id: '3', name: 'Charlie', avatar: 'https://i.pravatar.cc/150?img=3', isActive: true },
     { id: '4', name: 'Diana', avatar: 'https://i.pravatar.cc/150?img=4', isActive: true },
     { id: '5', name: 'Eve', avatar: 'https://i.pravatar.cc/150?img=5', isActive: true },
-    null, // Empty slot
-    null, // Empty slot
+    { id: '6', name: 'Frank', avatar: 'https://i.pravatar.cc/150?img=6', isActive: true },
+    { id: '7', name: 'Grace', avatar: 'https://i.pravatar.cc/150?img=7', isActive: true },
   ]);
 
-  // Dark mode toggle handler
-  const toggleDarkMode = () => {
+  // Referral state
+  const [showReferralModal, setShowReferralModal] = useState(false);
+  const [referralUsername, setReferralUsername] = useState('');
+  const [referralCompleted, setReferralCompleted] = useState(false);
+  const [referredUser, setReferredUser] = useState<string | null>(null);
+
+  // Edit profile state
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editBio, setEditBio] = useState('Insert your cool and creative bio here!');
+  const [tempBio, setTempBio] = useState(editBio);
+
+  // Theme selection state
+  const [selectedTheme, setSelectedTheme] = useState<'bright' | 'dark' | 'snake'>('bright');
+  const [showThemeDropdown, setShowThemeDropdown] = useState(false);
+
+  // Add bond modal state
+  const [showAddBondModal, setShowAddBondModal] = useState(false);
+  const [newBondUsername, setNewBondUsername] = useState('');
+
+  // Bonds modal state
+  const [showBondsModal, setShowBondsModal] = useState(false);
+  const [bondsList] = useState([
+    { id: '1', name: 'Alice Johnson', strength: 'Strong', duration: '6 months', avatar: 'https://i.pravatar.cc/150?img=1' },
+    { id: '2', name: 'Bob Smith', strength: 'Medium', duration: '3 months', avatar: 'https://i.pravatar.cc/150?img=2' },
+    { id: '3', name: 'Charlie Brown', strength: 'Strong', duration: '8 months', avatar: 'https://i.pravatar.cc/150?img=3' },
+    { id: '4', name: 'Diana Ross', strength: 'Weak', duration: '1 month', avatar: 'https://i.pravatar.cc/150?img=4' },
+    { id: '5', name: 'Eve Wilson', strength: 'Strong', duration: '12 months', avatar: 'https://i.pravatar.cc/150?img=5' },
+  ]);
+
+  // Circle of Trust management modal state
+  const [showCircleManageModal, setShowCircleManageModal] = useState(false);
+  const [circleManageWallet, setCircleManageWallet] = useState('');
+  const [circleManageAction, setCircleManageAction] = useState<'add' | 'remove'>('add');
+
+  // Profile modal state
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
+
+  // Theme selection handlers
+  const getThemeIcon = (theme: 'bright' | 'dark' | 'snake') => {
+    switch (theme) {
+      case 'bright': return 'sunny';
+      case 'dark': return 'moon';
+      case 'snake': return 'color-palette';
+      default: return 'sunny';
+    }
+  };
+
+  const getThemeColor = (theme: 'bright' | 'dark' | 'snake') => {
+    switch (theme) {
+      case 'bright': return '#F59E0B';
+      case 'dark': return '#9CA3AF';
+      case 'snake': return '#8B5CF6';
+      default: return '#F59E0B';
+    }
+  };
+
+  const handleThemeSelect = (theme: 'bright' | 'dark' | 'snake') => {
+    setSelectedTheme(theme);
+    setShowThemeDropdown(false);
+    // Update dark mode setting based on selection
     setUserProfile(prev => ({
       ...prev,
       settings: {
         ...prev.settings,
-        darkMode: !prev.settings.darkMode
+        darkMode: theme === 'dark'
       }
     }));
   };
 
   // Toggle dropdown sections
-  const toggleSection = (section: 'socials' | 'faq' | 'terms') => {
+  const toggleSection = (section: 'socials' | 'faq' | 'terms' | 'services') => {
     setExpandedSections(prev => ({
       ...prev,
       [section]: !prev[section]
@@ -129,6 +224,74 @@ const ProfileScreen: React.FC = () => {
   // Navigate to bonds/groups section
   const navigateToBonds = () => {
     navigation.navigate('Groups');
+  };
+
+  // Circle of Trust management handlers
+  const handleCircleManage = () => {
+    setShowCircleManageModal(true);
+  };
+
+  const handleCircleManageSubmit = () => {
+    if (circleManageWallet.trim() === '') {
+      Alert.alert('Error', 'Please enter a wallet address');
+      return;
+    }
+
+    if (circleManageAction === 'add') {
+      // Add member logic
+      const emptySlotIndex = circleMembers.findIndex(member => member === null);
+      if (emptySlotIndex !== -1) {
+        const newMember: CircleMember = {
+          id: Date.now().toString(),
+          name: `User ${circleManageWallet.slice(-4)}`,
+          avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+          isActive: true
+        };
+        
+        setCircleMembers(prev => {
+          const newMembers = [...prev];
+          newMembers[emptySlotIndex] = newMember;
+          return newMembers;
+        });
+        
+        Alert.alert('Success', `Added member with wallet ${circleManageWallet.slice(0, 6)}...${circleManageWallet.slice(-4)}`);
+      } else {
+        Alert.alert('Error', 'Circle of Trust is full');
+      }
+    } else {
+      // Remove member logic
+      Alert.alert('Remove Member', `Remove member with wallet ${circleManageWallet.slice(0, 6)}...${circleManageWallet.slice(-4)}?`, [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Remove', 
+          onPress: () => {
+            // Find and remove member (simplified logic)
+            setCircleMembers(prev => {
+              const newMembers = [...prev];
+              const removeIndex = newMembers.findIndex(member => member !== null);
+              if (removeIndex !== -1) {
+                newMembers[removeIndex] = null;
+              }
+              return newMembers;
+            });
+            Alert.alert('Success', 'Member removed from Circle of Trust');
+          },
+          style: 'destructive'
+        }
+      ]);
+    }
+
+    setCircleManageWallet('');
+    setShowCircleManageModal(false);
+  };
+
+  const handleCircleManageCancel = () => {
+    setCircleManageWallet('');
+    setShowCircleManageModal(false);
+  };
+
+  const isCircleFull = () => {
+    return circleMembers.every(member => member !== null);
   };
 
   const handleLogout = () => {
@@ -183,30 +346,204 @@ const ProfileScreen: React.FC = () => {
     return 'Weak';
   };
 
+  // Handle referral submission
+  const handleReferralSubmit = () => {
+    if (referralUsername.trim() === '') {
+      Alert.alert('Error', 'Please enter a username');
+      return;
+    }
+
+    // Simulate referral process
+    setReferredUser(referralUsername.trim());
+    setReferralCompleted(true);
+    setShowReferralModal(false);
+    setReferralUsername('');
+    
+    Alert.alert(
+      'Referral Sent!', 
+      `Referral invitation sent to ${referralUsername.trim()}`,
+      [{ text: 'OK' }]
+    );
+  };
+
+  // Handle referral button press (disabled when cooldown active)
+  const handleReferralPress = () => {
+    if (!referralCompleted) {
+      setShowReferralModal(true);
+    }
+  };
+
+  // Handle edit profile save
+  const handleEditSave = () => {
+    setEditBio(tempBio);
+    setShowEditModal(false);
+    Alert.alert('Success', 'Profile updated successfully!');
+  };
+
+  // Handle edit profile cancel
+  const handleEditCancel = () => {
+    setTempBio(editBio); // Reset to original value
+    setShowEditModal(false);
+  };
+
+  // Get bond strength color
+  const getBondStrengthColor = (strength: string) => {
+    switch (strength) {
+      case 'Strong': return '#10B981';
+      case 'Medium': return '#F59E0B';
+      case 'Weak': return '#EF4444';
+      default: return '#6B7280';
+    }
+  };
+
+  // Handle add bond
+  const handleAddBondPress = () => {
+    setShowAddBondModal(true);
+  };
+
+  const handleAddBondSubmit = () => {
+    if (newBondUsername.trim() === '') {
+      Alert.alert('Error', 'Please enter a username');
+      return;
+    }
+
+    setNewBondUsername('');
+    setShowAddBondModal(false);
+    
+    Alert.alert(
+      'Bond Request Sent!', 
+      `Bond request sent to ${newBondUsername.trim()}`,
+      [{ text: 'OK' }]
+    );
+  };
+
+  const handleAddBondCancel = () => {
+    setNewBondUsername('');
+    setShowAddBondModal(false);
+  };
+
+  // Mock user profile data generator
+  const generateUserProfile = (username: string, avatar?: string): UserProfileData => {
+    const userId = Math.random().toString(36).substr(2, 9);
+    return {
+      id: userId,
+      username,
+      avatar: avatar || `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+      email: `addr1q${Math.random().toString(36).substr(2, 6)}...${Math.random().toString(36).substr(2, 6)}`,
+      joined: new Date(2024, Math.floor(Math.random() * 12), Math.floor(Math.random() * 28) + 1),
+      totalCo: Math.floor(Math.random() * 20000) + 5000,
+      totalSteps: Math.floor(Math.random() * 2000000) + 1000000,
+      totalClicks: Math.floor(Math.random() * 500000) + 100000,
+      totalAirdrops: Math.floor(Math.random() * 500) + 50,
+      totalTimesOnline: Math.floor(Math.random() * 300) + 50,
+      longestStreak: Math.floor(Math.random() * 200) + 50,
+      bio: "Circle of Trust member and active in the Cardano community!",
+      circleMembers: Array.from({ length: 7 }, (_, i) => 
+        Math.random() > 0.3 ? {
+          id: `member-${i}`,
+          name: `Friend ${i + 1}`,
+          avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+          isActive: Math.random() > 0.2
+        } : null
+      ),
+      profileStats: {
+        created: Math.floor(Math.random() * 10) + 1,
+        holding: Math.floor(Math.random() * 25) + 5,
+        bonds: Math.floor(Math.random() * 150) + 50
+      }
+    };
+  };
+
+  const handleUserProfilePress = (username: string, avatar?: string) => {
+    const userProfile = generateUserProfile(username, avatar);
+    setSelectedUserProfile(userProfile);
+    setShowProfileModal(true);
+  };
+
+  const copyWalletAddress = () => {
+    Clipboard.setString(userProfile.email);
+    Alert.alert('Copied!', 'Wallet address copied to clipboard');
+  };
+
+  const openURL = async (url: string) => {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert(
+          'Unable to Open Link',
+          'Cannot open the link. Please check your internet connection.'
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        'Failed to open the link. Please try again.'
+      );
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Profile</Text>
-          <View style={styles.darkModeContainer}>
+          <TouchableOpacity 
+            style={styles.themeSelector}
+            onPress={() => setShowThemeDropdown(!showThemeDropdown)}
+          >
             <Ionicons 
-              name={userProfile.settings.darkMode ? "moon" : "sunny"} 
+              name={getThemeIcon(selectedTheme)} 
               size={22} 
-              color={userProfile.settings.darkMode ? "#9CA3AF" : "#F59E0B"} 
+              color={getThemeColor(selectedTheme)} 
             />
-            <Switch
-              value={userProfile.settings.darkMode}
-              onValueChange={toggleDarkMode}
-              trackColor={{ false: '#E5E7EB', true: '#3154A5' }}
-              thumbColor="#FFFFFF"
-            />
+            <Ionicons name="chevron-down" size={16} color="#6B7280" />
+          </TouchableOpacity>
+          
+          {showThemeDropdown && (
+            <View style={styles.themeDropdown}>
+              <TouchableOpacity 
+                style={[styles.themeOption, selectedTheme === 'bright' && styles.selectedThemeOption]}
+                onPress={() => handleThemeSelect('bright')}
+              >
+                <Ionicons name="sunny" size={20} color="#F59E0B" />
+                <Text style={[styles.themeOptionText, selectedTheme === 'bright' && styles.selectedThemeText]}>
+                  Bright
+                </Text>
+              </TouchableOpacity>
+              
+              <View style={styles.themeOptionDivider} />
+              
+              <TouchableOpacity 
+                style={[styles.themeOption, selectedTheme === 'dark' && styles.selectedThemeOption]}
+                onPress={() => handleThemeSelect('dark')}
+              >
+                <Ionicons name="moon" size={20} color="#9CA3AF" />
+                <Text style={[styles.themeOptionText, selectedTheme === 'dark' && styles.selectedThemeText]}>
+                  Dark
+                </Text>
+              </TouchableOpacity>
+              
+              <View style={styles.themeOptionDivider} />
+              
+              <TouchableOpacity 
+                style={[styles.themeOption, selectedTheme === 'snake' && styles.selectedThemeOption]}
+                onPress={() => handleThemeSelect('snake')}
+              >
+                <Ionicons name="color-palette" size={20} color="#8B5CF6" />
+                <Text style={[styles.themeOptionText, selectedTheme === 'snake' && styles.selectedThemeText]}>
+                  Snake
+                </Text>
+              </TouchableOpacity>
           </View>
+          )}
         </View>
         
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>
             {userProfile.avatar ? (
-              <Image source={{ uri: userProfile.avatar }} style={styles.avatar} />
+              <Image source={userProfile.avatar} style={styles.avatar} />
             ) : (
               <View style={styles.defaultAvatar}>
                 <Text style={styles.avatarText}>
@@ -214,23 +551,60 @@ const ProfileScreen: React.FC = () => {
                 </Text>
               </View>
             )}
-            <TouchableOpacity style={styles.changeAvatarButton}>
-              <Ionicons name="camera" size={24} color="#FFFFFF" />
+            <TouchableOpacity style={styles.changeAvatarButton} onPress={() => setShowEditModal(true)}>
+              <Ionicons name="pencil" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
           
           <Text style={styles.username}>{userProfile.username}</Text>
-          <Text style={styles.email}>{userProfile.email}</Text>
+          <View style={styles.addressRow}>
+            <Text style={styles.email}>
+              addr1q9nxf2...qg56dwv
+            </Text>
+            <TouchableOpacity 
+              style={styles.copyButton}
+              onPress={copyWalletAddress}
+            >
+              <Ionicons name="copy-outline" size={16} color="#3154A5" />
+            </TouchableOpacity>
+          </View>
           <Text style={styles.joinedDate}>
             Joined {formatDate(userProfile.joined)}
           </Text>
+          
+          {/* Stats Section */}
+          <View style={styles.profileStatsContainer}>
+            <View style={styles.profileStatItem}>
+              <Text style={styles.profileStatValue}>4</Text>
+              <Text style={styles.profileStatLabel}>Created</Text>
+            </View>
+            <View style={styles.profileStatDivider} />
+            <View style={styles.profileStatItem}>
+              <Text style={styles.profileStatValue}>15</Text>
+              <Text style={styles.profileStatLabel}>Holding</Text>
+            </View>
+            <View style={styles.profileStatDivider} />
+            <TouchableOpacity style={styles.profileStatItem} onPress={() => setShowBondsModal(true)}>
+              <Text style={styles.profileStatValue}>101</Text>
+              <Text style={styles.profileStatLabel}>Bonds</Text>
+            </TouchableOpacity>
+          </View>
+          
+          {/* Bio Section */}
+          <View style={styles.bioContainer}>
+            <Text style={styles.bioText}>{editBio}</Text>
+          </View>
         </View>
         
         <Card style={styles.circleCard}>
           <View style={styles.circleCardHeader}>
             <Text style={styles.circleCardTitle}>Circle of Trust</Text>
-            <TouchableOpacity style={styles.circleButton} onPress={navigateToBonds}>
-              <Ionicons name="add" size={20} color="#3154A5" />
+            <TouchableOpacity style={styles.circleButton} onPress={handleCircleManage}>
+              <Image 
+                source={isCircleFull() ? circleFullImage : circleNotFullImage}
+                style={styles.circleManageImage}
+                resizeMode="contain"
+              />
             </TouchableOpacity>
           </View>
           <View style={styles.membersContainer}>
@@ -241,6 +615,7 @@ const ProfileScreen: React.FC = () => {
                   <TouchableOpacity 
                     key={index} 
                     style={styles.memberItem}
+                    onPress={() => handleUserProfilePress(member.name, member.avatar)}
                     onLongPress={() => removeMember(index)}
                   >
                     <View style={[styles.memberAvatar, { backgroundColor: '#EBF5FF' }]}>
@@ -263,7 +638,7 @@ const ProfileScreen: React.FC = () => {
                   <TouchableOpacity 
                     key={index} 
                     style={styles.memberItem}
-                    onPress={navigateToBonds}
+                    onPress={handleCircleManage}
                   >
                     <View style={[styles.memberAvatar, styles.emptySlot]}>
                       <Ionicons name="add" size={24} color="#3154A5" />
@@ -304,7 +679,7 @@ const ProfileScreen: React.FC = () => {
               <View style={styles.statGridItem}>
                 <Ionicons name="wallet-outline" size={24} color="#3154A5" />
                 <View style={styles.statTextContainer}>
-                  <Text style={styles.statGridValue}>{userProfile.totalCo.toFixed(2)}</Text>
+                  <Text style={styles.statGridValue}>{userProfile.totalCo.toFixed(3)}</Text>
                   <Text style={styles.statGridLabel}>Total CO Earned</Text>
                 </View>
               </View>
@@ -354,6 +729,28 @@ const ProfileScreen: React.FC = () => {
         
         <Card title="Information">
           <View style={styles.supportContainer}>
+            <TouchableOpacity 
+              style={styles.supportItem} 
+              onPress={handleReferralPress}
+              disabled={referralCompleted}
+            >
+              <Ionicons name="person-add-outline" size={24} color="#333333" />
+              <Text style={styles.supportLabel}>
+                {referralCompleted ? `Referred: ${referredUser}` : 'Refer a Friend'}
+              </Text>
+              {referralCompleted ? (
+                <View style={styles.cooldownContainer}>
+                  <Text style={styles.cooldownText}>7 windows</Text>
+                </View>
+              ) : (
+                <View style={styles.arrowIcon}>
+                  <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                </View>
+              )}
+            </TouchableOpacity>
+            
+            <View style={styles.supportDivider} />
+            
             <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('socials')}>
               <Ionicons name="share-social-outline" size={24} color="#333333" />
               <Text style={styles.supportLabel}>Snek Socials</Text>
@@ -370,37 +767,115 @@ const ProfileScreen: React.FC = () => {
               <View style={styles.socialsContainer}>
                 <View style={styles.socialsGrid}>
                   <View style={styles.topRow}>
-                    <View style={styles.socialItemTop}>
+                    <TouchableOpacity 
+                      style={styles.socialItemTop}
+                      onPress={() => openURL('https://x.com/snek')}
+                    >
                       <Ionicons name="logo-twitter" size={20} color="#1DA1F2" />
                       <Text style={styles.socialName}>X</Text>
-                    </View>
-                    <View style={styles.socialItemTop}>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.socialItemTop}
+                      onPress={() => openURL('https://discord.com/invite/KB4GdmCNjh')}
+                    >
                       <Ionicons name="logo-discord" size={20} color="#5865F2" />
                       <Text style={styles.socialName}>Discord</Text>
-                    </View>
-                    <View style={styles.socialItemTop}>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.socialItemTop}
+                      onPress={() => openURL('https://www.coingecko.com/en/coins/snek')}
+                    >
                       <Ionicons name="trending-up" size={20} color="#8DC647" />
                       <Text style={styles.socialName}>CoinGecko</Text>
-                    </View>
-                    <View style={styles.socialItemTop}>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.socialItemTop}
+                      onPress={() => openURL('https://coinmarketcap.com/currencies/snek/')}
+                    >
                       <Ionicons name="stats-chart" size={20} color="#17D4FE" />
                       <Text style={styles.socialName}>CoinMarketCap</Text>
-                    </View>
+                    </TouchableOpacity>
                   </View>
                   <View style={styles.bottomRow}>
-                    <View style={styles.socialItemBottom}>
+                    <TouchableOpacity 
+                      style={styles.socialItemBottom}
+                      onPress={() => openURL('https://t.me/snekcoinada')}
+                    >
                       <Ionicons name="paper-plane" size={20} color="#0088CC" />
                       <Text style={styles.socialName}>Telegram</Text>
-                    </View>
-                    <View style={styles.socialItemBottom}>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.socialItemBottom}
+                      onPress={() => openURL('https://www.reddit.com/r/snekcoinada/')}
+                    >
                       <Ionicons name="logo-reddit" size={20} color="#FF4500" />
                       <Text style={styles.socialName}>Reddit</Text>
-                    </View>
-                    <View style={styles.socialItemBottom}>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.socialItemBottom}
+                      onPress={() => openURL('https://www.tiktok.com/@snek')}
+                    >
                       <Ionicons name="musical-notes" size={20} color="#000000" />
                       <Text style={styles.socialName}>TikTok</Text>
-                    </View>
+                    </TouchableOpacity>
                   </View>
+                </View>
+              </View>
+            )}
+            
+            <View style={styles.supportDivider} />
+            
+            <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('services')}>
+              <Ionicons name="apps-outline" size={24} color="#333333" />
+              <Text style={styles.supportLabel}>Snek Services</Text>
+              <View style={styles.arrowIcon}>
+                <Ionicons 
+                  name={expandedSections.services ? "chevron-down" : "chevron-forward"} 
+                  size={20} 
+                  color="#6B7280" 
+                />
+              </View>
+            </TouchableOpacity>
+            
+            {expandedSections.services && (
+              <View style={styles.servicesContainer}>
+                <View style={styles.servicesGrid}>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('https://www.snek.com/')}
+                  >
+                    <Text style={styles.serviceText}>Snek.com</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('https://snekkies.com/')}
+                  >
+                    <Text style={styles.serviceText}>Snekkies</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('http://snek.energy/')}
+                  >
+                    <Text style={styles.serviceText}>Snek Energy</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('https://snekbot.io/')}
+                  >
+                    <Text style={styles.serviceText}>Snekbot</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('https://www.snek.fun/')}
+                  >
+                    <Text style={styles.serviceText}>Snek.fun</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.serviceButton}
+                    onPress={() => openURL('https://snekx.io/')}
+                  >
+                    <Text style={styles.serviceText}>Snekx</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             )}
@@ -521,6 +996,429 @@ const ProfileScreen: React.FC = () => {
           <Text style={styles.versionText}>Version 1.0.0</Text>
         </View>
       </ScrollView>
+
+      {/* Referral Modal */}
+      <Modal
+        visible={showReferralModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowReferralModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Refer a Friend</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={() => setShowReferralModal(false)}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.modalDescription}>
+              Enter your friend's username to dedicte your share. Unlocked at a full circle of trust.
+            </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <TextInput
+                style={styles.textInput}
+                value={referralUsername}
+                onChangeText={setReferralUsername}
+                placeholder="Enter username"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={() => setShowReferralModal(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={handleReferralSubmit}
+              >
+                <Text style={styles.modalSubmitText}>Send Referral</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={showEditModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleEditCancel}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Profile</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={handleEditCancel}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.modalDescription}>
+              Update your bio and avatar information.
+            </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Bio</Text>
+              <TextInput
+                style={[styles.textInput, styles.bioInput]}
+                value={tempBio}
+                onChangeText={setTempBio}
+                placeholder="Enter your bio"
+                placeholderTextColor="#9CA3AF"
+                multiline={true}
+                numberOfLines={4}
+                textAlignVertical="top"
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={handleEditCancel}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={handleEditSave}
+              >
+                <Text style={styles.modalSubmitText}>Save Changes</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Add Bond Modal */}
+      <Modal
+        visible={showAddBondModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleAddBondCancel}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add New Bond</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={handleAddBondCancel}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.modalDescription}>
+              Enter the username of the person you want to bond with.
+            </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <TextInput
+                style={styles.textInput}
+                value={newBondUsername}
+                onChangeText={setNewBondUsername}
+                placeholder="Enter username"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={handleAddBondCancel}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={handleAddBondSubmit}
+              >
+                <Text style={styles.modalSubmitText}>Add Bond</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Circle of Trust Management Modal */}
+      <Modal
+        visible={showCircleManageModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleCircleManageCancel}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Manage Circle of Trust</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={handleCircleManageCancel}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.modalDescription}>
+              Add or remove members from your Circle of Trust by wallet address.
+            </Text>
+            
+            <View style={styles.actionToggle}>
+              <TouchableOpacity 
+                style={[styles.toggleButton, circleManageAction === 'add' && styles.toggleButtonActive]}
+                onPress={() => setCircleManageAction('add')}
+              >
+                <Text style={[styles.toggleButtonText, circleManageAction === 'add' && styles.toggleButtonTextActive]}>
+                  Add Member
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.toggleButton, circleManageAction === 'remove' && styles.toggleButtonActive]}
+                onPress={() => setCircleManageAction('remove')}
+              >
+                <Text style={[styles.toggleButtonText, circleManageAction === 'remove' && styles.toggleButtonTextActive]}>
+                  Remove Member
+                </Text>
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Wallet Address</Text>
+              <TextInput
+                style={styles.textInput}
+                value={circleManageWallet}
+                onChangeText={setCircleManageWallet}
+                placeholder="Enter wallet address"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={handleCircleManageCancel}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={handleCircleManageSubmit}
+              >
+                <Text style={styles.modalSubmitText}>
+                  {circleManageAction === 'add' ? 'Add Member' : 'Remove Member'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Profile Modal */}
+      <Modal
+        visible={showProfileModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowProfileModal(false)}
+      >
+        <View style={styles.profileModalOverlay}>
+          <View style={styles.profileModalContent}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.profileModalHeader}>
+                <Text style={styles.profileModalTitle}>Profile</Text>
+                <TouchableOpacity 
+                  style={styles.profileModalCloseButton}
+                  onPress={() => setShowProfileModal(false)}
+                >
+                  <Ionicons name="close" size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+              
+              {selectedUserProfile && (
+                <>
+                  {/* Profile Section */}
+                  <View style={styles.profileModalSection}>
+                    <View style={styles.profileModalAvatarContainer}>
+                      {selectedUserProfile.avatar ? (
+                        <Image source={{ uri: selectedUserProfile.avatar }} style={styles.profileModalAvatar} />
+                      ) : (
+                        <View style={styles.profileModalDefaultAvatar}>
+                          <Text style={styles.profileModalAvatarText}>
+                            {selectedUserProfile.username.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    
+                    <Text style={styles.profileModalUsername}>{selectedUserProfile.username}</Text>
+                    <Text style={styles.profileModalEmail}>{selectedUserProfile.email}</Text>
+                    <Text style={styles.profileModalJoinedDate}>
+                      Joined {formatDate(selectedUserProfile.joined)}
+                    </Text>
+                    
+                    {/* Stats Section */}
+                    <View style={styles.profileModalStatsContainer}>
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.created}</Text>
+                        <Text style={styles.profileModalStatLabel}>Created</Text>
+                      </View>
+                      <View style={styles.profileModalStatDivider} />
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.holding}</Text>
+                        <Text style={styles.profileModalStatLabel}>Holding</Text>
+                      </View>
+                      <View style={styles.profileModalStatDivider} />
+                      <View style={styles.profileModalStatItem}>
+                        <Text style={styles.profileModalStatValue}>{selectedUserProfile.profileStats.bonds}</Text>
+                        <Text style={styles.profileModalStatLabel}>Bonds</Text>
+                      </View>
+                    </View>
+                    
+                    {/* Bio Section */}
+                    <View style={styles.profileModalBioContainer}>
+                      <Text style={styles.profileModalBioText}>{selectedUserProfile.bio}</Text>
+                    </View>
+                  </View>
+                  
+                  {/* Circle of Trust */}
+                  <View style={styles.profileModalCard}>
+                    <Text style={styles.profileModalCardTitle}>Circle of Trust</Text>
+                    <View style={styles.profileModalMembersContainer}>
+                      {selectedUserProfile.circleMembers.map((member, index) => (
+                        <View key={index} style={styles.profileModalMemberItem}>
+                          {member ? (
+                            <>
+                              <View style={styles.profileModalMemberAvatar}>
+                                <Image 
+                                  source={{ uri: member.avatar }}
+                                  style={styles.profileModalMemberAvatarImage}
+                                />
+                              </View>
+                              <Text style={styles.profileModalMemberName} numberOfLines={1}>
+                                {member.name}
+                              </Text>
+                              <Text style={styles.profileModalMemberStatus}>
+                                {member.isActive ? 'Active' : 'Offline'}
+                              </Text>
+                            </>
+                          ) : (
+                            <>
+                              <View style={[styles.profileModalMemberAvatar, styles.profileModalEmptySlot]}>
+                                <Ionicons name="person" size={16} color="#9CA3AF" />
+                              </View>
+                              <Text style={[styles.profileModalMemberName, { color: '#9CA3AF' }]} numberOfLines={1}>
+                                Empty
+                              </Text>
+                              <Text style={[styles.profileModalMemberStatus, { color: '#9CA3AF' }]}>
+                                Slot
+                              </Text>
+                            </>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                    <View style={styles.profileModalProgressContainer}>
+                      <View style={styles.profileModalProgressBarContainer}>
+                        <View 
+                          style={[
+                            styles.profileModalProgressBar, 
+                            { 
+                              width: `${(selectedUserProfile.circleMembers.filter(m => m !== null).length / 7) * 100}%`,
+                            }
+                          ]} 
+                        >
+                          <Text style={styles.profileModalProgressText}>
+                            {selectedUserProfile.circleMembers.filter(m => m !== null).length}/7
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                  
+                  {/* Account Stats */}
+                  <View style={styles.profileModalCard}>
+                    <Text style={styles.profileModalCardTitle}>Account Stats</Text>
+                    <View style={styles.profileModalAccountStatsGrid}>
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="wallet-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalCo.toFixed(3)}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total CO Earned</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="footsteps-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalSteps.toLocaleString()}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Steps</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="finger-print-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalClicks.toLocaleString()}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Clicks</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="gift-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalAirdrops}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Total Airdrops</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="power-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.totalTimesOnline}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Times Online</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.profileModalAccountStatItem}>
+                        <Ionicons name="flame-outline" size={20} color="#3154A5" />
+                        <View style={styles.profileModalAccountStatTextContainer}>
+                          <Text style={styles.profileModalAccountStatValue}>{selectedUserProfile.longestStreak}</Text>
+                          <Text style={styles.profileModalAccountStatLabel}>Longest Streak</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -545,20 +1443,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333333',
   },
-  darkModeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 1,
-    elevation: 1,
-  },
+
   profileSection: {
     alignItems: 'center',
     padding: 20,
@@ -610,6 +1495,18 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginBottom: 4,
   },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  copyButton: {
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#EBF5FF',
+    marginLeft: 8,
+  },
   joinedDate: {
     fontSize: 14,
     color: '#6B7280',
@@ -641,6 +1538,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#3154A5',
+  },
+  circleManageImage: {
+    width: 51,
+    height: 51,
+    margin: 6,
   },
   membersContainer: {
     flexDirection: 'row',
@@ -863,6 +1765,513 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     lineHeight: 20,
+  },
+  referralButton: {
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  referralButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+  },
+  referralButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  referralButtonTextDisabled: {
+    color: '#6B7280',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 24,
+    lineHeight: 20,
+  },
+  inputContainer: {
+    marginBottom: 24,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#333333',
+    backgroundColor: '#F9FAFB',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalCancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    color: '#6B7280',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalSubmitButton: {
+    flex: 1,
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalSubmitText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  removeButton: {
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#FEF2F2',
+    marginLeft: 8,
+  },
+  profileStatsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+    paddingHorizontal: 24,
+  },
+  profileStatItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  profileStatValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  profileStatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  profileStatDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 16,
+  },
+  bioContainer: {
+    marginTop: 16,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  bioText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    fontStyle: 'italic',
+  },
+  bioInput: {
+    height: 80,
+    textAlignVertical: 'top',
+    paddingTop: 12,
+  },
+
+  cooldownContainer: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+  },
+  cooldownText: {
+    fontSize: 12,
+    color: '#92400E',
+    fontWeight: '600',
+  },
+  themeSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 1,
+    elevation: 1,
+    position: 'relative',
+  },
+  themeDropdown: {
+    position: 'absolute',
+    top: 60,
+    right: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
+    zIndex: 1000,
+    minWidth: 140,
+  },
+  themeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  selectedThemeOption: {
+    backgroundColor: '#EBF5FF',
+  },
+  themeOptionText: {
+    fontSize: 14,
+    color: '#333333',
+    fontWeight: '500',
+  },
+  selectedThemeText: {
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  themeOptionDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 16,
+  },
+  actionToggle: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  toggleButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+  },
+  toggleButtonActive: {
+    borderColor: '#3154A5',
+  },
+  toggleButtonText: {
+    fontSize: 16,
+    color: '#333333',
+    fontWeight: '600',
+  },
+  toggleButtonTextActive: {
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  servicesContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  servicesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  serviceButton: {
+    width: '31%',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+    marginBottom: 8,
+  },
+  serviceText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#3154A5',
+  },
+  // Profile Modal Styles
+  profileModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  profileModalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  profileModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  profileModalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  profileModalCloseButton: {
+    padding: 4,
+  },
+  profileModalSection: {
+    alignItems: 'center',
+    padding: 20,
+  },
+  profileModalAvatarContainer: {
+    marginBottom: 12,
+  },
+  profileModalAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+  },
+  profileModalDefaultAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#3154A5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileModalAvatarText: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  profileModalUsername: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  profileModalEmail: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  profileModalJoinedDate: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 16,
+  },
+  profileModalStatsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  profileModalStatItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  profileModalStatValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  profileModalStatLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  profileModalStatDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 12,
+  },
+  profileModalBioContainer: {
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  profileModalBioText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 18,
+    fontStyle: 'italic',
+  },
+  profileModalCard: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  profileModalCardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  profileModalMembersContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 12,
+  },
+  profileModalMemberItem: {
+    alignItems: 'center',
+    flex: 1,
+    maxWidth: '13%',
+  },
+  profileModalMemberAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EBF5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  profileModalMemberAvatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  profileModalEmptySlot: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderStyle: 'dashed',
+    backgroundColor: '#F3F4F6',
+  },
+  profileModalMemberName: {
+    fontSize: 8,
+    fontWeight: '500',
+    color: '#333333',
+    marginBottom: 1,
+    textAlign: 'center',
+  },
+  profileModalMemberStatus: {
+    fontSize: 8,
+    color: '#10B981',
+    textAlign: 'center',
+  },
+  profileModalProgressContainer: {
+    paddingHorizontal: 2,
+  },
+  profileModalProgressBarContainer: {
+    height: 16,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  profileModalProgressBar: {
+    height: '100%',
+    borderRadius: 8,
+    backgroundColor: '#8B5CF6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 30,
+  },
+  profileModalProgressText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  profileModalAccountStatsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  profileModalAccountStatItem: {
+    width: '48%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  profileModalAccountStatTextContainer: {
+    marginLeft: 8,
+    flex: 1,
+  },
+  profileModalAccountStatValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  profileModalAccountStatLabel: {
+    fontSize: 10,
+    color: '#6B7280',
   },
 });
 

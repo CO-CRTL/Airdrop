@@ -110,10 +110,12 @@ const SignInScreen: React.FC = () => {
   };
 
   const handleSocialAuth = async (provider: 'google' | 'apple') => {
-    // TODO: Implement social authentication
-    Alert.alert(
-      'Coming Soon',
-      `${provider === 'google' ? 'Google' : 'Apple'} authentication will be available soon.`
+    // Navigate to main screen (HomeScreen)
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'Main' }],
+      })
     );
   };
 
@@ -204,6 +206,11 @@ const SignInScreen: React.FC = () => {
                 </TouchableOpacity>
                 
                 <TouchableOpacity onPress={handleLogin} style={[styles.bottomButton, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
+                  <Image
+                    source={require('../../assets/SignIn/snektwitter.png')}
+                    style={styles.snekIcon}
+                    resizeMode="contain"
+                  />
                   <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
                     {loading ? 'Signing In...' : 'Sign In'}
                   </Text>
@@ -346,6 +353,7 @@ const styles = StyleSheet.create({
   },
   bottomButton: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
@@ -366,6 +374,11 @@ const styles = StyleSheet.create({
   },
   bottomButtonTextDisabled: {
     color: '#9CA3AF',
+  },
+  snekIcon: {
+    width: 20,
+    height: 20,
+    marginRight: 10,
   },
 });
 

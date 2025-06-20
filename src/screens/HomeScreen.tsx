@@ -8,7 +8,8 @@ import {
   Platform,
   Image,
   ScrollView,
-  AccessibilityInfo
+  AccessibilityInfo,
+  Linking
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -43,12 +44,12 @@ const HomeScreen: React.FC = () => {
   const [lastMined, setLastMined] = useState<Date | null>(null);
   const [activeMinerCount] = useState<number>(12354); // Will be replaced with actual API data
   const [stats, setStats] = useState<ActivityStats>({
-    totalClicks: 0,
-    dailyClicks: 0,
-    totalSteps: 0,
-    dailySteps: 0,
+    totalClicks: 1022007,
+    dailyClicks: 1432,
+    totalSteps: 5525132,
+    dailySteps: 10777,
     onlineTime: 0,
-    totalCOEarned: 0,
+    totalCOEarned: 15254.382,
   });
   const [isScreenReaderEnabled, setIsScreenReaderEnabled] = useState(false);
   const [isPedometerAvailable, setIsPedometerAvailable] = useState(false);
@@ -58,6 +59,39 @@ const HomeScreen: React.FC = () => {
   const [clickBuffer, setClickBuffer] = useState<number>(0);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
+
+  // Token list from WalletScreen send section
+  const claimableTokens = [
+    // Priority tokens at the top
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'logo-bitcoin', color: '#F7931A' },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'logo-bitcoin', color: '#3154A5' },
+    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', amount: 50000, icon: 'color-palette', color: '#00D4AA' },
+    { id: 'IAG', name: 'Indigo', symbol: 'IAG', amount: 2500, icon: 'fish', color: '#6366F1' },
+    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'logo-usd', color: '#10B981' },
+    // Other tokens
+    { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', amount: 22760, icon: 'fish', color: '#FF69B4' },
+    { id: 'CLAY', name: 'Clay', symbol: 'CLAY', amount: 395.12, icon: 'cube', color: '#8B4513' },
+    { id: 'COPIUM', name: 'Copium', symbol: 'COPIUM', amount: 253405730, icon: 'happy', color: '#FFD700' },
+    { id: 'FREN', name: 'Fren', symbol: 'FREN', amount: 288568, icon: 'people', color: '#32CD32' },
+    { id: 'HOSKY', name: 'Hosky', symbol: 'HOSKY', amount: 10309246, icon: 'paw', color: '#000000' },
+    { id: 'SHARDS', name: 'Shards', symbol: 'SHARDS', amount: 1.766627, icon: 'diamond', color: '#4169E1' },
+    { id: 'SUGR', name: 'Sugar', symbol: 'SUGR', amount: 1112, icon: 'cafe', color: '#FF6347' },
+    { id: 'TALOS', name: 'Talos', symbol: 'TALOS', amount: 78, icon: 'shield', color: '#708090' },
+    { id: 'VIPER', name: 'Viper', symbol: 'VIPER', amount: 61816, icon: 'flash', color: '#FF4500' },
+    { id: 'RUNEV2', name: 'Rune V2', symbol: 'RUNEV2', amount: 15000, icon: 'thunderstorm', color: '#9333EA' },
+  ];
+
+  const formatTokenAmount = (amount: number) => {
+    if (amount >= 1000000) {
+      return (amount / 1000000).toFixed(1) + 'M';
+    } else if (amount >= 1000) {
+      return (amount / 1000).toFixed(1) + 'K';
+    } else if (amount < 1) {
+      return amount.toFixed(6);
+    } else {
+      return amount.toLocaleString();
+    }
+  };
 
   useEffect(() => {
     fetchUserStats();
@@ -174,11 +208,11 @@ const HomeScreen: React.FC = () => {
         if (userStats) {
           setStats({
             totalClicks: userStats.totalClicks || 0,
-            dailyClicks: userStats.dailyClicks || 0,
+            dailyClicks: 1432,
             totalSteps: userStats.totalSteps || 0,
-            dailySteps: userStats.dailySteps || 0,
-            onlineTime: userStats.onlineTime || 0,
-            totalCOEarned: userStats.totalMined || 0,
+            dailySteps: 10777,
+            onlineTime: 0,
+            totalCOEarned: 15254.382,
           });
           
           if (userStats.lastMined) {
@@ -190,12 +224,12 @@ const HomeScreen: React.FC = () => {
       console.error('Error fetching user stats:', error);
       // Fallback to placeholder data if service fails
       setStats({
-        totalClicks: 0,
-        dailyClicks: 0,
-        totalSteps: 0,
-        dailySteps: 0,
+        totalClicks: 1022007,
+        dailyClicks: 1432,
+        totalSteps: 5525132,
+        dailySteps: 10777,
         onlineTime: 0,
-        totalCOEarned: 0,
+        totalCOEarned: 15254.382,
       });
     }
   };
@@ -264,10 +298,22 @@ const HomeScreen: React.FC = () => {
     // Language switching logic will be implemented later
   };
 
+  const handleBurnRatesPress = () => {
+    Linking.openURL('https://pool.pm/$burnsnek');
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
+          <View style={styles.burnRatesRow}>
+            <TouchableOpacity style={styles.snekBurnContainer} onPress={handleBurnRatesPress}>
+              <Text style={styles.snekBurntText}>SNEK burn: 1,379,135,700</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.coBurnContainer} onPress={handleBurnRatesPress}>
+              <Text style={styles.coBurntText}>CO dispensed: 1,057,810,200</Text>
+            </TouchableOpacity>
+          </View>
           <View style={styles.headerRight}>
             <View style={styles.onlineIndicator}>
               <View style={styles.onlineDot} />
@@ -296,7 +342,7 @@ const HomeScreen: React.FC = () => {
 
         <View style={styles.mainContent}>
           <View style={styles.topCardsRow}>
-            <Card style={{...styles.miningCard, ...styles.topCard}}>
+            <Card style={styles.miningCard}>
               <View style={styles.miningInfo}>
                 <Text style={styles.miningTitle}>Mining</Text>
                 <Text style={styles.miningSubtitle}>Mine once a day to earn CO tokens</Text>
@@ -311,22 +357,19 @@ const HomeScreen: React.FC = () => {
               </View>
             </Card>
 
-            <Card style={{...styles.earningsCard, ...styles.topCard}}>
-              <View style={styles.splitContainer}>
-                <TouchableOpacity 
-                  style={styles.leftSection}
-                  onPress={() => navigation.navigate('Wallet')}
-                >
-                  <Text style={styles.sectionLabel}>CO Today</Text>
-                  <Text style={styles.mainValue}>54.8869419</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.rightSection}
-                  onPress={() => navigation.navigate('Wallet')}
-                >
-                  <Text style={styles.sectionLabel}>CO balance</Text>
-                  <Text style={styles.mainValue}>{stats.totalCOEarned.toFixed(2)}</Text>
-                </TouchableOpacity>
+            <Card style={styles.coEarningsCard}>
+              <View style={styles.coEarningsInfo}>
+                <Text style={styles.coEarningsTitle}>CO</Text>
+                <View style={styles.coStatsContainer}>
+                  <View style={styles.coStat}>
+                    <Text style={styles.coStatLabel}>Today</Text>
+                    <Text style={styles.coStatValue}>54.8869419</Text>
+                  </View>
+                  <View style={styles.coStat}>
+                    <Text style={styles.coStatLabel}>Total</Text>
+                    <Text style={styles.coStatValue}>15254.382</Text>
+                  </View>
+                </View>
               </View>
             </Card>
           </View>
@@ -337,26 +380,55 @@ const HomeScreen: React.FC = () => {
             stats={[
               { 
                 label: 'Total Clicks',
-                value: stats.totalClicks,
+                value: '1,022,007',
                 icon: <Ionicons name="finger-print" size={20} color="#3154A5" />
               },
               { 
                 label: 'Today\'s Clicks',
-                value: stats.dailyClicks,
+                value: '1,432',
                 icon: <Ionicons name="today" size={20} color="#3154A5" />
               },
               { 
                 label: 'Total Steps',
-                value: stats.totalSteps,
+                value: '5,525,132',
                 icon: <Ionicons name="footsteps" size={20} color="#3154A5" />
               },
               { 
                 label: 'Today\'s Steps',
-                value: stats.dailySteps,
+                value: '10,777',
                 icon: <Ionicons name="stopwatch" size={20} color="#3154A5" />
               },
             ]}
           />
+
+          <Card style={styles.tokensCard}>
+            <View style={styles.tokensHeader}>
+              <Text style={styles.tokensTitle}>Dispensed Tokens</Text>
+            </View>
+            <ScrollView style={styles.tokensList} showsVerticalScrollIndicator={false}>
+              {claimableTokens.map((token) => (
+                <View key={token.id} style={styles.tokenRow}>
+                  <View style={styles.tokenLeft}>
+                    <View style={[styles.tokenIcon, { backgroundColor: `${token.color}20` }]}>
+                      <Ionicons name={token.icon as any} size={16} color={token.color} />
+                    </View>
+                    <View style={styles.tokenInfo}>
+                      <Text style={styles.tokenSymbol}>{token.symbol}</Text>
+                      <Text style={styles.tokenName}>{token.name}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.tokenAmount}>{formatTokenAmount(token.amount)}</Text>
+                </View>
+              ))}
+            </ScrollView>
+            <TouchableOpacity 
+              style={styles.balanceFooter}
+              onPress={() => navigation.navigate('Wallet')}
+            >
+              <Text style={styles.balanceLabel}>Total ₳ Value:</Text>
+              <Text style={styles.balanceValue}>7,001.235</Text>
+            </TouchableOpacity>
+          </Card>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -377,14 +449,41 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
+  },
+  headerLeft: {
+    flex: 1,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  burnRatesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  snekBurnContainer: {
+    padding: 12,
+    borderWidth: 2,
+    borderColor: '#FF8C00',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 140, 0, 0.1)',
+  },
+  coBurnContainer: {
+    padding: 12,
+    borderWidth: 2,
+    borderColor: '#8B5CF6',
+    borderRadius: 12,
+    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+  },
+  snekBurntText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FF8C00',
   },
   headerButton: {
     padding: 12,
@@ -398,12 +497,18 @@ const styles = StyleSheet.create({
   topCardsRow: {
     flexDirection: 'row',
     gap: 8,
+    alignItems: 'stretch',
+  },
+  leftColumn: {
+    flex: 1,
+    gap: 8,
   },
   topCard: {
     flex: 1,
   },
   miningCard: {
     padding: 16,
+    flex: 1,
   },
   miningInfo: {
     gap: 8,
@@ -421,32 +526,33 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   earningsCard: {
-    padding: 16,
   },
-  earningsContainer: {
+  splitContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    alignItems: 'center',
+    padding: 16,
+    height: '100%',
+    minHeight: 120,
   },
-  earningValue: {
+  leftSection: {
+    flex: 1,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  rightSection: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  sectionLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  mainValue: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#333333',
-  },
-  walletButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#3154A5',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    gap: 6,
-  },
-  walletButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 14,
   },
   statsCard: {
   },
@@ -484,28 +590,132 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
   },
-  splitContainer: {
+  // Token card styles
+  tokensCard: {
+    padding: 0,
+    borderRadius: 16,
+    overflow: 'hidden',
+    height: 320,
+  },
+  tokensHeader: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  tokensTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  viewAllText: {
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
+  },
+  tokensList: {
+    flex: 1,
+    paddingHorizontal: 16,
+    maxHeight: 220, // Allow space for header and footer with increased card height
+  },
+  tokenRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  tokenLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  tokenIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  tokenInfo: {
+    flex: 1,
+  },
+  tokenSymbol: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  tokenName: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  tokenAmount: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  balanceFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
-  leftSection: {
-    flex: 1,
-    alignItems: 'flex-start',
-  },
-  rightSection: {
-    alignItems: 'flex-end',
-  },
-  sectionLabel: {
-    fontSize: 14,
+  balanceLabel: {
+    fontSize: 16,
+    fontWeight: '600',
     color: '#6B7280',
-    marginBottom: 4,
   },
-  mainValue: {
-    fontSize: 24,
+  balanceValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#3154A5',
+  },
+  coBurntText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#8B5CF6',
+  },
+  coEarningsCard: {
+    padding: 16,
+    flex: 1,
+  },
+  coEarningsInfo: {
+    gap: 8,
+    height: '100%',
+    justifyContent: 'space-between',
+  },
+  coEarningsTitle: {
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#333333',
+  },
+  coStatsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  coStat: {
+    flexDirection: 'column',
+    alignItems: 'center',
+  },
+  coStatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  coStatValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
   },
 });
 

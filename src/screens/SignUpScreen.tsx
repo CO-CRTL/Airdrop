@@ -11,6 +11,7 @@ import {
   Alert,
   TextInput,
   SafeAreaView,
+  Linking,
 } from 'react-native';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -56,71 +57,17 @@ const SignUpScreen: React.FC = () => {
   };
 
   const handleRegister = async () => {
-    // Clear previous errors
-    setErrors({
-      username: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      general: '',
-    });
-
-    if (!registerData.email || !registerData.password || !registerData.username) {
-      setErrors(prev => ({ ...prev, general: 'Please fill in all fields' }));
-      return;
-    }
-
-    if (!validateEmail(registerData.email)) {
-      setErrors(prev => ({ ...prev, general: 'Please enter a valid email address' }));
-      return;
-    }
-
-    if (!validatePassword(registerData.password)) {
-      setErrors(prev => ({ ...prev, general: 'Password must be at least 8 characters long' }));
-      return;
-    }
-
-    if (registerData.password !== registerData.confirmPassword) {
-      setErrors(prev => ({ ...prev, general: 'Passwords do not match' }));
-      return;
-    }
-
-    setLoading(true);
+    // Open Lace wallet website
+    const laceUrl = 'https://www.lace.io/?gad_source=1&gad_campaignid=21873495778&gbraid=0AAAAA9y8MPKBjqO9t2SKcPulnVZex7p68&gclid=Cj0KCQjwjdTCBhCLARIsAEu8bpJkrRRsSpJJE0FQHc9CN1O5oXG5ggeZ9ECeysPjcfL2UKuSPDpGeK8aAosMEALw_wcB';
+    
     try {
-      const success = await register(
-        registerData.email,
-        registerData.password,
-        registerData.username
+      await Linking.openURL(laceUrl);
+    } catch (error) {
+      console.error('Failed to open Lace wallet URL:', error);
+      Alert.alert(
+        'Error',
+        'Unable to open the Lace wallet website. Please try again later.'
       );
-      if (success) {
-        Alert.alert(
-          'Registration Successful',
-          'Your account has been created successfully. Please check your email to confirm your account before signing in.',
-          [{ text: 'OK', onPress: () => navigation.navigate('SignIn') }]
-        );
-        // Clear registration form
-        setRegisterData({
-          username: '',
-          email: '',
-          password: '',
-          confirmPassword: '',
-        });
-      }
-    } catch (error: any) {
-      console.error('Registration error:', error);
-      let errorMessage = 'Registration failed. Please try again.';
-      
-      if (error.code === 'UsernameExistsException') {
-        errorMessage = 'An account with this email already exists.';
-      } else if (error.code === 'InvalidPasswordException') {
-        errorMessage = 'Password does not meet requirements.';
-      } else if (error.code === 'InvalidParameterException') {
-        errorMessage = 'Invalid email format.';
-      }
-      
-      setErrors(prev => ({ ...prev, general: errorMessage }));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -164,7 +111,7 @@ const SignUpScreen: React.FC = () => {
                   <Ionicons name="arrow-back" size={24} color="#374151" />
                 </TouchableOpacity>
                 <View style={styles.centerContainer}>
-                  <Text style={styles.title}>Create Account</Text>
+                  <Text style={styles.title}>Sign Up</Text>
                 </View>
                 <View style={styles.logoButton}>
                   <Image
@@ -176,7 +123,7 @@ const SignUpScreen: React.FC = () => {
               </View>
 
               <Text style={styles.subtitle}>
-                Mining and Airdrops for everyone, everyday.
+                The fast and easy way to explore Web3 on Cardano
               </Text>
 
               {errors.general ? (
@@ -249,9 +196,9 @@ const SignUpScreen: React.FC = () => {
               </View>
 
               <View style={styles.bottomSection}>
-                <TouchableOpacity onPress={handleRegister} style={[styles.bottomButtonFull, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
-                  <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
-                    {loading ? 'Creating Account...' : 'Sign Up'}
+                <TouchableOpacity onPress={handleRegister} style={styles.bottomButtonFull}>
+                  <Text style={styles.bottomButtonText}>
+                    Sign Up
                   </Text>
                 </TouchableOpacity>
               </View>

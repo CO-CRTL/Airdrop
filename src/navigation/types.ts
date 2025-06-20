@@ -7,8 +7,6 @@ export type RootStackParamList = {
   Main: undefined;
   Mining: undefined;
   Wallet: undefined;
-  Airdrop: undefined;
-  Convert: undefined;
 };
 
 export type AuthStackParamList = {
@@ -24,7 +22,7 @@ export type MainTabParamList = {
   Home: undefined;
   Chat: undefined;
   'Mining Rate': undefined;
-  Wallet: undefined;
+  Dispenser: undefined;
   Profile: undefined;
 };
 

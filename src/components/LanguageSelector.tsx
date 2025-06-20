@@ -8,6 +8,7 @@ import {
   Modal,
   Dimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 interface Language {
   code: string;
@@ -106,6 +107,10 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     }
   };
 
+  const closeModal = () => {
+    setIsDropdownVisible(false);
+  };
+
   return (
     <View style={styles.container}>
       <TouchableOpacity style={styles.triggerButton} onPress={toggleDropdown}>
@@ -120,13 +125,24 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         visible={isDropdownVisible}
         transparent={true}
         animationType="fade"
-        onRequestClose={() => setIsDropdownVisible(false)}
+        onRequestClose={closeModal}
       >
         <TouchableOpacity
           style={styles.modalOverlay}
-          onPress={() => setIsDropdownVisible(false)}
+          onPress={closeModal}
+          activeOpacity={1}
         >
           <View style={[styles.dropdownContainer, { width: Math.min(screenWidth * 0.8, 300) }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Language</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={closeModal}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
             <View style={styles.languageGrid}>
               {languages.map((language) => (
                 <TouchableOpacity
@@ -174,11 +190,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dropdownContainer: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 20,
-    borderWidth: 3,
-    borderColor: '#000000',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  modalCloseButton: {
+    padding: 4,
   },
   languageGrid: {
     flexDirection: 'row',

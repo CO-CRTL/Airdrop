@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -9,7 +9,11 @@ import {
   Alert,
   ActivityIndicator,
   Image,
-  Platform
+  Platform,
+  TextInput,
+  Linking,
+  Clipboard,
+  Modal
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -46,13 +50,15 @@ interface WindowTransaction {
 type RootStackParamList = {
   Wallet: undefined;
   Airdrop: undefined;
-  Convert: undefined;
 };
 
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  
+  // PIN input refs
+  const pinInputRefs = useRef<(any | null)[]>([null, null, null, null]);
   const [balance, setBalance] = useState<number>(0);
   const [walletAddress, setWalletAddress] = useState<string>('');
   const [isWalletConnected, setIsWalletConnected] = useState<boolean>(false);
@@ -66,12 +72,81 @@ const WalletScreen: React.FC = () => {
   const [airdropLoading, setAirdropLoading] = useState<boolean>(false);
   const [expandedWindows, setExpandedWindows] = useState<{[key: number]: boolean}>({});
   
+  // PIN entry states
+  const [showPinEntry, setShowPinEntry] = useState<boolean>(false);
+  const [pinValues, setPinValues] = useState<string[]>(['', '', '', '']);
+  const [pinLoading, setPinLoading] = useState<boolean>(false);
+  
+  // Tab state for claim section
+  const [activeTab, setActiveTab] = useState<'wallet' | 'airdrop' | 'windows'>('windows');
+  
+  // Wallet action state
+  const [walletAction, setWalletAction] = useState<'receive' | 'send' | 'convert'>('receive');
+  
+  // Airdrop states
+  const [autoDispenseEnabled, setAutoDispenseEnabled] = useState<boolean>(true);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedToken, setSelectedToken] = useState<string>('');
+  const [airdropQuantity, setAirdropQuantity] = useState<number>(50);
+  const [airdropDuration, setAirdropDuration] = useState<number>(1);
+  const [customQuantity, setCustomQuantity] = useState<string>('');
+  const [customDuration, setCustomDuration] = useState<string>('');
+  const [showCustomQuantity, setShowCustomQuantity] = useState<boolean>(false);
+  const [showCustomDuration, setShowCustomDuration] = useState<boolean>(false);
+  
+  // Airdrop confirmation modal states
+  const [showWalletModal, setShowWalletModal] = useState<boolean>(false);
+  const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
+  const [userWalletAddress, setUserWalletAddress] = useState<string>('');
+  const [paymentAddress] = useState<string>('addr1qxy2lwangkj27ul8x9drrz65lmph3ntf8f8a6pk5qm8dmf9k82mfhxllcax8p92f8v3hvqhm7q3mg42j6xkxey8rdacas7sjm5');
+  const [timeRemaining, setTimeRemaining] = useState<number>(30 * 60); // 30 minutes in seconds
+  
+  // Claim states
+  const [selectedClaimTokens, setSelectedClaimTokens] = useState<{[key: string]: boolean}>({
+    'BBSNEK': true // BBSNEK is selected by default as shown in the image
+  });
+  
+  // Available tokens for airdrop
+  const availableTokens = [
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', icon: 'logo-bitcoin', color: '#F7931A' },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', icon: 'logo-bitcoin', color: '#3154A5' },
+    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', icon: 'color-palette', color: '#00D4AA' },
+    { id: 'USDM', name: 'USDM', symbol: 'USDM', icon: 'logo-usd', color: '#10B981' },
+  ];
+
+  // Available claimable tokens
+  const claimableTokens = [
+    // Priority tokens at the top
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'logo-bitcoin', color: '#F7931A', selected: false },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'logo-bitcoin', color: '#3154A5', selected: false },
+    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', amount: 50000, icon: 'color-palette', color: '#00D4AA', selected: false },
+    { id: 'IAG', name: 'Indigo', symbol: 'IAG', amount: 2500, icon: 'fish', color: '#6366F1', selected: false },
+    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'logo-usd', color: '#10B981', selected: false },
+    // Other tokens
+    { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', amount: 22760, icon: 'fish', color: '#FF69B4', selected: true },
+    { id: 'CLAY', name: 'Clay', symbol: 'CLAY', amount: 395.12, icon: 'cube', color: '#8B4513', selected: false },
+    { id: 'COPIUM', name: 'Copium', symbol: 'COPIUM', amount: 253405730, icon: 'happy', color: '#FFD700', selected: false },
+    { id: 'FREN', name: 'Fren', symbol: 'FREN', amount: 288568, icon: 'people', color: '#32CD32', selected: false },
+    { id: 'HOSKY', name: 'Hosky', symbol: 'HOSKY', amount: 10309246, icon: 'paw', color: '#000000', selected: false },
+    { id: 'SHARDS', name: 'Shards', symbol: 'SHARDS', amount: 1.766627, icon: 'diamond', color: '#4169E1', selected: false },
+    { id: 'SUGR', name: 'Sugar', symbol: 'SUGR', amount: 1112, icon: 'cafe', color: '#FF6347', selected: false },
+    { id: 'TALOS', name: 'Talos', symbol: 'TALOS', amount: 78, icon: 'shield', color: '#708090', selected: false },
+    { id: 'VIPER', name: 'Viper', symbol: 'VIPER', amount: 61816, icon: 'flash', color: '#FF4500', selected: false },
+    { id: 'RUNEV2', name: 'Rune V2', symbol: 'RUNEV2', amount: 15000, icon: 'thunderstorm', color: '#9333EA', selected: false },
+  ];
+  
   // Window constants
   const TOTAL_WINDOWS = 364;
-  const INACTIVE_WINDOWS = 274;
-  const ACTIVE_WINDOWS = 89;
-  const MAX_STREAK = 11;
   const ITEMS_PER_PAGE = 20;
+  
+  // Reward profiles based on spreadsheet
+  const REWARD_PROFILES = {
+    DEFAULT: 10.0,      // Window 1-9: New user
+    BEGINNER: 11.54,    // Window 10-29: Friend introduction
+    AVERAGE: 22.5,      // Window 30-49: Average user (estimated)
+    ACTIVE: 31.17,      // Window 50-99: Active crypto user
+    TOP: 59.4           // Window 100+: Top influencer (mixed with active)
+  };
 
   const loadClaimableAirdrops = async () => {
     try {
@@ -85,42 +160,117 @@ const WalletScreen: React.FC = () => {
     }
   };
 
+  // Generate 364 windows with appropriate reward profiles
+  const generateWindowTransactions = (): WindowTransaction[] => {
+    const windows: WindowTransaction[] = [];
+    const today = new Date();
+    
+    // CNA names pool for generating airdrop data
+    const cnaNames = [
+      'AlexCrypto', 'BlockchainBob', 'CardanoCarl', 'DeFiDave', 'EthanETH',
+      'FridaFi', 'GenesisGary', 'HashHannah', 'IvanIota', 'JuliaJava',
+      'KryptoKev', 'LunaLedger', 'MikeMinswap', 'NinaNFT', 'OliverOracle',
+      'PetraPay', 'QuinnQR', 'RyanRPC', 'SarahSnek', 'TonyToken',
+      'UmaUTXO', 'VioletValidator', 'WalletWill', 'XavierXRP', 'YaraYield',
+      'ZackZero', 'AdaAmbassador', 'BlockBella', 'CoinCarter', 'DigitalDiana'
+    ];
+    
+    for (let i = 1; i <= TOTAL_WINDOWS; i++) {
+      // Calculate date (going backwards from today)
+      const windowDate = new Date(today);
+      windowDate.setDate(today.getDate() - (TOTAL_WINDOWS - i));
+      
+      // Determine reward amount based on window number
+      let rewardAmount: number;
+      let profileType: string;
+      
+      if (i <= 9) {
+        rewardAmount = REWARD_PROFILES.DEFAULT;
+        profileType = 'Default';
+      } else if (i <= 29) {
+        rewardAmount = REWARD_PROFILES.BEGINNER;
+        profileType = 'Beginner';
+      } else if (i <= 49) {
+        rewardAmount = REWARD_PROFILES.AVERAGE;
+        profileType = 'Average';
+      } else if (i <= 99) {
+        rewardAmount = REWARD_PROFILES.ACTIVE;
+        profileType = 'Active';
+      } else {
+        // Mix of Top and Active for windows 100+
+        const isTopProfile = Math.random() > 0.4; // 60% chance of top profile
+        rewardAmount = isTopProfile ? REWARD_PROFILES.TOP : REWARD_PROFILES.ACTIVE;
+        profileType = isTopProfile ? 'Top' : 'Active';
+      }
+      
+      // Add some realistic variation (±5%)
+      const variation = 0.9 + (Math.random() * 0.2);
+      let finalAmount = Math.round((rewardAmount * variation) * 100) / 100;
+      
+      // Ensure CO rewards never go below 10.0
+      finalAmount = Math.max(finalAmount, 10.0);
+      
+      // Add random third decimal place (0-9)
+      const randomThirdDecimal = Math.floor(Math.random() * 10);
+      finalAmount = Math.round(finalAmount * 100) / 100 + (randomThirdDecimal / 1000);
+      
+      // Special case for page 19, window 3 (which is window 347 in our system: 364 - (19-1)*20 - 2 = 347)
+      if (i === 347) {
+        finalAmount = 10.170;
+      }
+      
+      // Special case for window 2
+      if (i === 2) {
+        finalAmount = 10.107;
+      }
+      
+      // Generate CNA airdrop data
+      const numAirdrops = Math.floor(Math.random() * 5) + 1; // 1-5 airdrops per window
+      const cnaAirdrops = [];
+      
+      for (let j = 0; j < numAirdrops; j++) {
+        const randomCNA = cnaNames[Math.floor(Math.random() * cnaNames.length)];
+        const randomToken = claimableTokens[Math.floor(Math.random() * claimableTokens.length)];
+        const randomAmount = (Math.random() * 1000 + 10).toFixed(2);
+        
+        cnaAirdrops.push(`${randomCNA}: ${randomAmount} ${randomToken.symbol}`);
+      }
+      
+      const airdropDescription = `CNAs airdropped:\n${cnaAirdrops.join('\n')}`;
+      
+      windows.push({
+        window: i,
+        amount: finalAmount,
+        type: 'mining',
+        description: airdropDescription,
+        date: windowDate,
+        isActive: true
+      });
+    }
+    
+    return windows.reverse(); // Most recent first
+  };
+
   useEffect(() => {
     // Load data immediately
     const loadData = async () => {
       try {
         await loadClaimableAirdrops();
         
-        const user = await Auth.currentAuthenticatedUser();
-        if (user) {
-          // Get real user stats from DynamoDB
-          const userStats = await DynamoDBService.getUserStats(user.username);
-          
-          if (userStats) {
-            setBalance(userStats.totalMined || 0);
-          }
-          
-          // Get real settlement history from S3/DynamoDB
-          const settlementHistory = await S3StorageService.getUserSettlementHistory(user.username);
-          
-          if (settlementHistory && settlementHistory.length > 0) {
-            const windowData: WindowTransaction[] = settlementHistory.map((settlement, index) => ({
-              window: 364 - index, // Assuming most recent first
-              amount: settlement.rewardAmount || 0,
-              type: 'mining',
-              description: `Daily mining: ${settlement.steps || 0} steps, ${settlement.clicks || 0} clicks`,
-              date: new Date(settlement.date),
-              isActive: true
-            }));
-            
-            setWindowTransactions(windowData);
-          }
-        }
+        // Generate 364 windows of transaction data
+        const generatedWindows = generateWindowTransactions();
+        setWindowTransactions(generatedWindows);
+        
+        // Use consistent balance across all screens (3 decimal places)
+        setBalance(15254.382);
+        
       } catch (error) {
         console.error('Error loading wallet data:', error);
         // Fallback to placeholder if services fail
-        setBalance(0);
-        setWindowTransactions([]);
+        const fallbackWindows = generateWindowTransactions();
+        setWindowTransactions(fallbackWindows);
+        // Use consistent balance across all screens (3 decimal places)
+        setBalance(15254.382);
       }
     };
     
@@ -128,14 +278,62 @@ const WalletScreen: React.FC = () => {
   }, []);
 
   const connectWallet = async () => {
-    try {
-      setLoading(true);
-    // In a real app, this would integrate with a Cardano wallet
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate wallet connection
+    // PIN entry is now the first step - no separate connect step
+    // This function is now only called when PIN verification succeeds
+  };
+
+  const handlePinChange = (index: number, value: string) => {
+    if (value.length <= 1 && /^\d*$/.test(value)) {
+      const newPinValues = [...pinValues];
+      newPinValues[index] = value;
+      setPinValues(newPinValues);
       
-      const mockWalletAddress = 'addr1qxy8m9h80pfz73hmxvhwehyaunnfnl05xhyczmzajf3jn5phqf950gzp6g3g39rz4l0c8yt2lmzc3l58qmeymm7tjcs2j0yyn';
+      // Auto-focus to next input
+      if (value && index < 3) {
+        pinInputRefs.current[index + 1]?.focus();
+      }
+      
+      // Auto-confirm when all 4 digits are entered
+      if (value && index === 3) {
+        const completedPin = [...newPinValues];
+        if (completedPin.every(pin => pin !== '')) {
+          // Small delay to show the last digit before confirming
+          setTimeout(() => {
+            verifyPinAndConnect();
+          }, 100);
+        }
+      }
+    }
+  };
+
+  const handlePinKeyPress = (index: number, key: string) => {
+    // Handle backspace to move to previous input
+    if (key === 'Backspace' && pinValues[index] === '' && index > 0) {
+      pinInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const verifyPinAndConnect = async () => {
+    try {
+      setPinLoading(true);
+      
+      // Check if all PIN fields are filled
+      const isComplete = pinValues.every(pin => pin !== '');
+      if (!isComplete) {
+        Alert.alert('Incomplete PIN', 'Please enter all 4 digits of your PIN.');
+        return;
+      }
+
+      // Simulate PIN verification (any 4 digits work for now)
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Simulate wallet connection
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const mockWalletAddress = 'addr1q9nxf2m20d3jww4ctr26amxpclkgjfv2742vv829t9e4zdx3hlgsg0k3p2h07vh68wflqwgxg78naf5p7vrteumy6tjqg56dwv';
       setWalletAddress(mockWalletAddress);
     setIsWalletConnected(true);
+      setPinValues(['', '', '', '']); // Reset PIN
       
       Alert.alert(
         'Wallet Connected',
@@ -147,14 +345,27 @@ const WalletScreen: React.FC = () => {
         'Failed to connect wallet. Please try again.'
       );
     } finally {
-      setLoading(false);
+      setPinLoading(false);
     }
+  };
+
+  const clearPinEntry = () => {
+    setPinValues(['', '', '', '']);
+    // Focus back to first input after clearing
+    setTimeout(() => {
+      pinInputRefs.current[0]?.focus();
+    }, 100);
+  };
+
+  const copyWalletAddress = () => {
+    Clipboard.setString(walletAddress);
+    Alert.alert('Copied!', 'Wallet address copied to clipboard');
   };
 
   const disconnectWallet = () => {
     Alert.alert(
       'Disconnect Wallet',
-      'Are you sure you want to disconnect your wallet? You will need to reconnect it to claim tokens.',
+      'Are you sure you want to disconnect your wallet? You will need to re-enter your PIN to reconnect.',
       [
         {
           text: 'Cancel',
@@ -165,6 +376,7 @@ const WalletScreen: React.FC = () => {
           onPress: () => {
             setWalletAddress('');
             setIsWalletConnected(false);
+            setPinValues(['', '', '', '']); // Reset PIN for next connection
             Alert.alert('Wallet Disconnected', 'Your wallet has been successfully disconnected.');
           },
           style: 'destructive'
@@ -295,6 +507,17 @@ const WalletScreen: React.FC = () => {
     setCurrentPage(page);
   };
 
+  const renderArrowNavigation = () => {
+    const totalPages = getTotalPages();
+    if (totalPages <= 1) return null;
+
+    return (
+      <Text style={styles.pageIndicator}>
+        Page {currentPage} of {totalPages}
+      </Text>
+    );
+  };
+
   const renderPaginationControls = () => {
     const totalPages = getTotalPages();
     if (totalPages <= 1) return null;
@@ -306,6 +529,18 @@ const WalletScreen: React.FC = () => {
 
     return (
       <View style={styles.paginationContainer}>
+        <TouchableOpacity
+          style={[styles.arrowButton, currentPage === 1 && styles.arrowButtonDisabled]}
+          onPress={() => currentPage > 1 && handlePageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+        >
+          <Ionicons 
+            name="chevron-back" 
+            size={20} 
+            color={currentPage === 1 ? '#D1D5DB' : '#3154A5'} 
+          />
+        </TouchableOpacity>
+        
         {pageNumbers.map(page => (
           <TouchableOpacity
             key={page}
@@ -323,6 +558,18 @@ const WalletScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
         ))}
+        
+        <TouchableOpacity
+          style={[styles.arrowButton, currentPage === totalPages && styles.arrowButtonDisabled]}
+          onPress={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+        >
+          <Ionicons 
+            name="chevron-forward" 
+            size={20} 
+            color={currentPage === totalPages ? '#D1D5DB' : '#3154A5'} 
+          />
+        </TouchableOpacity>
       </View>
     );
   };
@@ -330,33 +577,44 @@ const WalletScreen: React.FC = () => {
   const renderWindowTransactions = () => {
     const paginatedWindows = getPaginatedWindows();
 
-    return paginatedWindows.map(windowTx => (
-      <View key={windowTx.window} style={styles.windowRow}>
+    return paginatedWindows.map((windowTx, index) => {
+      // Calculate actual window number (364 down to 1, most recent first)
+      const actualWindowNumber = TOTAL_WINDOWS - ((currentPage - 1) * ITEMS_PER_PAGE + index);
+      
+      return (
+        <View key={`window-${actualWindowNumber}`} style={styles.windowRow}>
         <View style={styles.windowInfo}>
           <View style={styles.windowHeader}>
-            <Text style={styles.windowNumber}>Window {windowTx.window}</Text>
+              <Text style={styles.windowNumber}>Window {actualWindowNumber}</Text>
             <View style={styles.windowRightSection}>
               <Text style={[
                 styles.transactionAmount,
                 { color: windowTx.amount >= 0 ? '#10B981' : '#EF4444' }
               ]}>
-                +{windowTx.amount.toFixed(2)} CO
+                  +{windowTx.amount.toFixed(3)} CO
               </Text>
               <TouchableOpacity 
                 style={styles.dropdownButton}
-                onPress={() => toggleWindowExpansion(windowTx.window)}
+                  onPress={() => toggleWindowExpansion(actualWindowNumber)}
               >
                 <Ionicons 
-                  name={expandedWindows[windowTx.window] ? "chevron-down" : "chevron-forward"} 
+                    name={expandedWindows[actualWindowNumber] ? "chevron-down" : "chevron-forward"} 
                   size={16} 
                   color="#6B7280" 
                 />
               </TouchableOpacity>
             </View>
+            </View>
+            {expandedWindows[actualWindowNumber] && (
+              <View style={styles.windowDetails}>
+                <Text style={styles.windowDescription}>{windowTx.description}</Text>
+                <Text style={styles.windowDate}>{formatDate(windowTx.date)}</Text>
+              </View>
+            )}
           </View>
         </View>
-      </View>
-    ));
+      );
+    });
   };
 
   const toggleWindowExpansion = (windowNumber: number) => {
@@ -364,6 +622,213 @@ const WalletScreen: React.FC = () => {
       ...prev,
       [windowNumber]: !prev[windowNumber]
     }));
+  };
+
+  const getFilteredTokens = () => {
+    if (!searchQuery.trim()) {
+      return [];
+    }
+    return availableTokens.filter(token => 
+      token.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      token.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  };
+
+  const toggleAutoDispense = () => {
+    setAutoDispenseEnabled(prev => !prev);
+  };
+
+  const selectToken = (tokenId: string) => {
+    // Allow deselection if clicking the same token
+    if (selectedToken === tokenId) {
+      setSelectedToken('');
+    } else {
+      setSelectedToken(tokenId);
+    }
+    setSearchQuery('');
+  };
+
+  const toggleClaimToken = (tokenId: string) => {
+    setSelectedClaimTokens(prev => ({
+      ...prev,
+      [tokenId]: !prev[tokenId]
+    }));
+  };
+
+  const areAllTokensSelected = () => {
+    return claimableTokens.every(token => selectedClaimTokens[token.id]);
+  };
+
+  const toggleAllClaimTokens = () => {
+    if (areAllTokensSelected()) {
+      // Deselect all
+      setSelectedClaimTokens({});
+    } else {
+      // Select all
+      const allSelected: {[key: string]: boolean} = {};
+      claimableTokens.forEach(token => {
+        allSelected[token.id] = true;
+      });
+      setSelectedClaimTokens(allSelected);
+    }
+  };
+
+  // Airdrop slider functions
+  const airdropQuantityValues = [50, 500, 1000, 10000, 50000];
+  const airdropDurationValues = [1, 10, 20, 200, 1000];
+
+  const getEffectiveQuantity = () => {
+    return showCustomQuantity && customQuantity ? parseInt(customQuantity) || 0 : airdropQuantity;
+  };
+
+  const getEffectiveDuration = () => {
+    return showCustomDuration && customDuration ? parseInt(customDuration) || 0 : airdropDuration;
+  };
+
+  const getAdaPerWindow = () => {
+    const quantity = getEffectiveQuantity();
+    const duration = getEffectiveDuration();
+    return duration > 0 ? quantity / duration : 0;
+  };
+
+  const isValidConfiguration = () => {
+    return getAdaPerWindow() >= 50 && selectedToken !== '';
+  };
+
+  const cycleQuantityValue = () => {
+    if (showCustomQuantity) {
+      // If already in custom mode, cycle back to first value
+      setAirdropQuantity(airdropQuantityValues[0]);
+      setShowCustomQuantity(false);
+      setCustomQuantity('');
+    } else {
+      const currentIndex = airdropQuantityValues.indexOf(airdropQuantity);
+      if (currentIndex === airdropQuantityValues.length - 1) {
+        // At max value, enable custom input
+        setShowCustomQuantity(true);
+        setCustomQuantity('');
+      } else {
+        const nextIndex = currentIndex + 1;
+        const newQuantity = airdropQuantityValues[nextIndex];
+        setAirdropQuantity(newQuantity);
+      }
+    }
+  };
+
+  const cycleDurationValue = () => {
+    if (showCustomDuration) {
+      // If already in custom mode, cycle back to first value
+      setAirdropDuration(airdropDurationValues[0]);
+      setShowCustomDuration(false);
+      setCustomDuration('');
+    } else {
+      const currentIndex = airdropDurationValues.indexOf(airdropDuration);
+      if (currentIndex === airdropDurationValues.length - 1) {
+        // At max value, enable custom input
+        setShowCustomDuration(true);
+        setCustomDuration('');
+      } else {
+        const nextIndex = currentIndex + 1;
+        const newDuration = airdropDurationValues[nextIndex];
+        setAirdropDuration(newDuration);
+      }
+    }
+  };
+
+  const handleCustomQuantityChange = (value: string) => {
+    setCustomQuantity(value);
+  };
+
+  const handleCustomDurationChange = (value: string) => {
+    setCustomDuration(value);
+  };
+
+  const getQuantitySliderPosition = () => {
+    if (showCustomQuantity) return 1; // Max position for custom
+    const index = airdropQuantityValues.indexOf(airdropQuantity);
+    return index / (airdropQuantityValues.length - 1);
+  };
+
+  const getDurationSliderPosition = () => {
+    if (showCustomDuration) return 1; // Max position for custom
+    const index = airdropDurationValues.indexOf(airdropDuration);
+    return index / (airdropDurationValues.length - 1);
+  };
+
+  const getSelectedClaimTokensCount = () => {
+    return Object.values(selectedClaimTokens).filter(Boolean).length;
+  };
+
+  const formatTokenAmount = (amount: number) => {
+    if (amount >= 1000000) {
+      return (amount / 1000000).toFixed(1) + 'M';
+    } else if (amount >= 1000) {
+      return (amount / 1000).toFixed(1) + 'K';
+    } else if (amount < 1) {
+      return amount.toFixed(6);
+    } else {
+      return amount.toLocaleString();
+    }
+  };
+
+  const openURL = async (url: string) => {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert(
+          'Unable to Open Link',
+          'Cannot open the link. Please check your internet connection.'
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        'Failed to open the link. Please try again.'
+      );
+    }
+  };
+
+  // Airdrop confirmation functions
+  const handleAirdropConfirm = () => {
+    setShowWalletModal(true);
+  };
+
+  const handleWalletSubmit = () => {
+    if (!userWalletAddress.trim()) {
+      Alert.alert('Error', 'Please enter your wallet address');
+      return;
+    }
+    
+    // Validate wallet address format (basic validation)
+    if (userWalletAddress.length < 50) {
+      Alert.alert('Error', 'Please enter a valid Cardano wallet address');
+      return;
+    }
+    
+    setShowWalletModal(false);
+    setShowPaymentModal(true);
+    
+    // Start countdown timer
+    setTimeRemaining(30 * 60);
+  };
+
+  const copyPaymentAddress = () => {
+    Clipboard.setString(paymentAddress);
+    Alert.alert('Copied!', 'Payment address copied to clipboard');
+  };
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+    setUserWalletAddress('');
+    setTimeRemaining(30 * 60);
+  };
+
+  const formatTimeRemaining = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -377,95 +842,561 @@ const WalletScreen: React.FC = () => {
                 source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
                 style={styles.balanceLogo}
               />
-              <Text style={styles.balanceAmount}>{balance.toFixed(2)}</Text>
+              <Text style={styles.balanceAmount}>{balance.toFixed(3)}</Text>
             </View>
           </View>
         </View>
         
-        <Card title="Claim">
+        <Card>
           <View style={styles.walletContent}>
-            {isWalletConnected ? (
-              <>
-                <View style={styles.addressContainer}>
-                  <Text style={styles.addressLabel}>Connected Wallet</Text>
-                  <Text style={styles.addressValue}>
-                    {`${walletAddress.substr(0, 12)}...${walletAddress.substr(-8)}`}
-                  </Text>
+            {!isWalletConnected ? (
+              <View style={styles.pinContainer}>
+                <Text style={styles.pinTitle}>Enter Security PIN</Text>
+                <Text style={styles.pinSubtitle}>Please enter your 4-digit PIN to access wallet features</Text>
+                
+                <View style={styles.pinInputContainer}>
+                  {pinValues.map((pin, index) => (
+                    <TextInput
+                      key={index}
+                      ref={(ref) => (pinInputRefs.current[index] = ref)}
+                      style={styles.pinInput}
+                      value={pin}
+                      onChangeText={(value) => handlePinChange(index, value)}
+                      onKeyPress={({ nativeEvent }) => handlePinKeyPress(index, nativeEvent.key)}
+                      keyboardType="numeric"
+                      maxLength={1}
+                      secureTextEntry
+                      textAlign="center"
+                      autoFocus={index === 0}
+                      selectTextOnFocus
+                    />
+                  ))}
                 </View>
+                
+                <View style={styles.pinButtonContainer}>
                 <TouchableOpacity 
-                  style={styles.disconnectButton}
-                  onPress={disconnectWallet}
+                    style={styles.pinCancelButton}
+                    onPress={clearPinEntry}
                 >
-                  <Text style={styles.disconnectText}>Disconnect</Text>
+                    <Text style={styles.pinCancelText}>Clear</Text>
                 </TouchableOpacity>
-              </>
-            ) : (
-              <View style={styles.connectContainer}>
-                <Text style={styles.connectText}>
-                  Connect your Cardano wallet to claim CO tokens
-                </Text>
+                  
                 <Button
-                  title="Connect Wallet"
-                  onPress={connectWallet}
-                  style={styles.connectButton}
+                    title="Verify PIN"
+                    onPress={verifyPinAndConnect}
+                    loading={pinLoading}
+                    disabled={!pinValues.every(pin => pin !== '')}
+                    style={styles.pinVerifyButton}
                 />
               </View>
-            )}
-            
-            {isWalletConnected && (
-              <View style={styles.claimContainer}>
-                <Text style={styles.claimTitle}>Claim CO Tokens</Text>
-                <Text style={styles.burnWarning}>50% of CO claimed is burnt!</Text>
-                <InputField
-                  label="Amount"
-                  placeholder="Enter amount to claim"
-                  value={claimAmount}
-                  onChangeText={setClaimAmount}
-                  keyboardType="numeric"
-                />
-                <Button
-                  title="Claim to Wallet"
-                  onPress={handleClaim}
-                  loading={claimLoading}
-                  disabled={!claimAmount || parseFloat(claimAmount) <= 0 || parseFloat(claimAmount) > balance}
-                  style={styles.claimButton}
-                />
-              </View>
-            )}
           </View>
-        </Card>
-
-        <View style={styles.actionsContainer}>
+            ) : (
+              <>
+                {/* Tab Navigation - moved to top */}
+                <View style={styles.tabContainer}>
           <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={() => navigation.navigate('Airdrop')}
+                    style={[styles.tab, activeTab === 'windows' && styles.activeTab]}
+                    onPress={() => setActiveTab('windows')}
           >
-            <Ionicons name="gift-outline" size={24} color="#3154A5" />
-            <Text style={styles.actionText}>Airdrop</Text>
+                    <Text style={[styles.tabText, activeTab === 'windows' && styles.activeTabText]}>
+                      Windows
+                    </Text>
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={() => navigation.navigate('Convert')}
-          >
-            <Ionicons name="swap-horizontal" size={24} color="#3154A5" />
-            <Text style={styles.actionText}>Convert</Text>
+                    style={[styles.tab, activeTab === 'airdrop' && styles.activeTab]}
+                    onPress={() => setActiveTab('airdrop')}
+                  >
+                    <Text style={[styles.tabText, activeTab === 'airdrop' && styles.activeTabText]}>
+                      Airdrop
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.tab, activeTab === 'wallet' && styles.activeTab]}
+                    onPress={() => setActiveTab('wallet')}
+                  >
+                    <Text style={[styles.tabText, activeTab === 'wallet' && styles.activeTabText]}>
+                      Wallet
+                    </Text>
           </TouchableOpacity>
         </View>
         
-        <Card>
+                {/* Tab Content */}
+                {activeTab === 'windows' ? (
+                  <View style={styles.tabContent}>
+                    <View style={styles.historySection}>
           <View style={styles.transactionHeader}>
             <Text style={styles.transactionTitle}>Transaction History</Text>
-            {renderPaginationControls()}
           </View>
           <View style={styles.transactionsContainer}>
             {windowTransactions.length > 0 ? (
               renderWindowTransactions()
             ) : (
               <Text style={styles.emptyText}>No transactions found</Text>
+                        )}
+                      </View>
+                      {renderPaginationControls()}
+                    </View>
+                  </View>
+                ) : activeTab === 'airdrop' ? (
+                  <View style={styles.tabContent}>
+                    <View style={styles.airdropContainer}>
+                      <Text style={styles.airdropDescriptionBlock}>
+                        Airdropping means you're committing to dispense tokens to active CO users starting from the next mining window.
+                      </Text>
+                      
+
+                      
+                      {/* Token Selection */}
+                      <View style={styles.tokenSelectionContainer}>
+                        <Text style={styles.tokenSelectionTitle}>Select Token for Airdrop</Text>
+                        
+                        {/* Search for Tokens */}
+                        <View style={styles.searchContainer}>
+                          <TextInput
+                            style={styles.searchInput}
+                            placeholder="Search tokens..."
+                            placeholderTextColor="#9CA3AF"
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                          />
+                        </View>
+                        <Text style={styles.verifiedNote}>
+                          <Ionicons name="checkmark-circle" size={16} color="#3154A5" /> Only verified tokens will appear.
+                        </Text>
+                        
+                        {/* Default Token Options - filtered by search */}
+                        <View style={styles.defaultTokensList}>
+                          {availableTokens
+                            .filter(token => 
+                              searchQuery.trim() === '' || 
+                              token.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                              token.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+                            )
+                            .map((token) => (
+                            <TouchableOpacity 
+                              key={token.id}
+                              style={[
+                                styles.defaultTokenOption,
+                                selectedToken === token.id && styles.selectedTokenOption
+                              ]}
+                              onPress={() => selectToken(token.id)}
+                            >
+                              <View style={styles.tokenOptionLeft}>
+                                <View style={[styles.tokenIcon, { backgroundColor: `${token.color}20` }]}>
+                                  <Ionicons name={token.icon as any} size={20} color={token.color} />
+                                </View>
+                                <Text style={styles.tokenName}>{token.name} ({token.symbol})</Text>
+                              </View>
+                              <View style={[
+                                styles.tokenCheckbox,
+                                selectedToken === token.id && styles.tokenCheckboxSelected
+                              ]}>
+                                {selectedToken === token.id && (
+                                  <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                                )}
+                              </View>
+                            </TouchableOpacity>
+                          ))}
+                          {availableTokens
+                            .filter(token => 
+                              searchQuery.trim() === '' || 
+                              token.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                              token.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+                            ).length === 0 && searchQuery.trim() !== '' && (
+                            <Text style={styles.noResultsText}>No tokens found</Text>
+                          )}
+                        </View>
+                      </View>
+                      
+                      {/* Airdrop Configuration */}
+                      <View style={styles.configSection}>
+                        <Text style={styles.configTitle}>1. Airdrop (ADA) quantity</Text>
+                        <View style={styles.sliderContainer}>
+                          <TouchableOpacity style={styles.sliderTrack} onPress={cycleQuantityValue}>
+                            <View style={[styles.sliderFill, { width: `${getQuantitySliderPosition() * 100}%` }]} />
+                            <View style={[styles.sliderThumb, { left: `${getQuantitySliderPosition() * 100}%` }]} />
+                          </TouchableOpacity>
+                          <View style={styles.sliderLabels}>
+                            <Text style={styles.sliderLabel}>₳50</Text>
+                            <Text style={styles.sliderLabel}>₳500</Text>
+                            <Text style={styles.sliderLabel}>₳1K</Text>
+                            <Text style={styles.sliderLabel}>₳10K</Text>
+                            <Text style={styles.sliderLabel}>₳50K</Text>
+                          </View>
+                          <View style={styles.customQuantityContainer}>
+                            {showCustomQuantity ? (
+                              <View style={styles.customInputContainer}>
+                                <TextInput
+                                  style={styles.customQuantityInput}
+                                  value={customQuantity}
+                                  onChangeText={handleCustomQuantityChange}
+                                  placeholder="Enter amount"
+                                  keyboardType="numeric"
+                                  placeholderTextColor="#9CA3AF"
+                                  autoFocus={true}
+                                />
+                                <Text style={styles.customInputLabel}>Enter custom amount</Text>
+                              </View>
+                            ) : (
+                              <TouchableOpacity style={styles.customQuantityButton}>
+                                <Text style={styles.customQuantityValue}>
+                                  {airdropQuantity === 50000 ? 'Custom' : `₳${airdropQuantity.toLocaleString()}`}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.configSection}>
+                        <Text style={styles.configTitle}>2. Airdrop duration (Windows)</Text>
+                        <View style={styles.sliderContainer}>
+                          <TouchableOpacity style={styles.sliderTrack} onPress={cycleDurationValue}>
+                            <View style={[styles.sliderFill, { width: `${getDurationSliderPosition() * 100}%` }]} />
+                            <View style={[styles.sliderThumb, { left: `${getDurationSliderPosition() * 100}%` }]} />
+                          </TouchableOpacity>
+                          <View style={styles.sliderLabels}>
+                            <Text style={styles.sliderLabel}>1 W</Text>
+                            <Text style={styles.sliderLabel}>10 W</Text>
+                            <Text style={styles.sliderLabel}>20 W</Text>
+                            <Text style={styles.sliderLabel}>200 W</Text>
+                            <Text style={styles.sliderLabel}>1000 W</Text>
+                          </View>
+                          <View style={styles.customQuantityContainer}>
+                            {showCustomDuration ? (
+                              <View style={styles.customInputContainer}>
+                                <TextInput
+                                  style={styles.customQuantityInput}
+                                  value={customDuration}
+                                  onChangeText={handleCustomDurationChange}
+                                  placeholder="Enter windows"
+                                  keyboardType="numeric"
+                                  placeholderTextColor="#9CA3AF"
+                                  autoFocus={true}
+                                />
+                                <Text style={styles.customInputLabel}>Enter custom windows</Text>
+                              </View>
+                            ) : (
+                              <TouchableOpacity style={styles.customQuantityButton}>
+                                <Text style={styles.customQuantityValue}>
+                                  {airdropDuration === 1000 ? 'Custom' : `${airdropDuration} Window${airdropDuration > 1 ? 's' : ''}`}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      </View>
+                      
+                      {/* Validation Info */}
+                      <View style={styles.validationContainer}>
+                        <Text style={[
+                          styles.validationText,
+                          { color: isValidConfiguration() ? '#10B981' : '#EF4444' }
+                        ]}>
+                          ₳{getAdaPerWindow().toFixed(2)} per window
+                          {getAdaPerWindow() < 50 && ' (Minimum ₳50 required)'}
+                          {selectedToken === '' && ' • Please select a token'}
+                        </Text>
+                      </View>
+
+                      {/* Confirm Button */}
+                      <Button
+                        title="Confirm"
+                        onPress={handleAirdropConfirm}
+                        style={[
+                          styles.confirmButton,
+                          !isValidConfiguration() && styles.confirmButtonDisabled
+                        ]}
+                        disabled={!isValidConfiguration()}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.tabContent}>
+                    {/* Wallet Action Tabs */}
+                    <View style={styles.walletActionsContainer}>
+                      <TouchableOpacity 
+                        style={[styles.walletActionButton, walletAction === 'receive' && styles.activeWalletTab]}
+                        onPress={() => setWalletAction('receive')}
+                      >
+                        <Ionicons 
+                          name="arrow-down-outline" 
+                          size={24} 
+                          color={walletAction === 'receive' ? '#3154A5' : '#6B7280'} 
+                        />
+                        <Text style={[styles.walletActionText, walletAction === 'receive' && styles.activeWalletText]}>
+                          Receive
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={[styles.walletActionButton, walletAction === 'send' && styles.activeWalletTab]}
+                        onPress={() => setWalletAction('send')}
+                      >
+                        <Ionicons 
+                          name="arrow-up-outline" 
+                          size={24} 
+                          color={walletAction === 'send' ? '#3154A5' : '#6B7280'} 
+                        />
+                        <Text style={[styles.walletActionText, walletAction === 'send' && styles.activeWalletText]}>
+                          Send
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={[styles.walletActionButton, walletAction === 'convert' && styles.activeWalletTab]}
+                        onPress={() => setWalletAction('convert')}
+                      >
+                        <Ionicons 
+                          name="swap-horizontal-outline" 
+                          size={24} 
+                          color={walletAction === 'convert' ? '#3154A5' : '#6B7280'} 
+                        />
+                        <Text style={[styles.walletActionText, walletAction === 'convert' && styles.activeWalletText]}>
+                          Convert
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    
+                    {/* Wallet Action Content */}
+                    {walletAction === 'receive' && (
+                      <View style={styles.addressContainer}>
+                        <Text style={styles.addressLabel}>Connected Wallet</Text>
+                        <View style={styles.addressRow}>
+                          <Text style={styles.addressValue}>
+                            addr1q9nxf2...qg56dwv
+                          </Text>
+                          <TouchableOpacity 
+                            style={styles.copyButton}
+                            onPress={copyWalletAddress}
+                          >
+                            <Ionicons name="copy-outline" size={16} color="#3154A5" />
+                          </TouchableOpacity>
+                        </View>
+                        
+                        {/* QR Code */}
+                        <View style={styles.qrContainer}>
+                          <Text style={styles.qrLabel}>Scan to receive</Text>
+                          <View style={styles.qrCodeWrapper}>
+                            <Image 
+                              source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(walletAddress)}` }}
+                              style={styles.qrCode}
+                              resizeMode="contain"
+                            />
+                          </View>
+                        </View>
+                      </View>
+                    )}
+
+                    {walletAction === 'send' && (
+                      <View style={styles.claimContainer}>
+                        <Text style={styles.burnWarning}>⚠️ WARNING: Transaction Burn Policy</Text>
+                        <Text style={styles.featureDescription}>
+                          Any transactions made from this wallet will automatically burn 50% of your CO balance. This is a permanent action and cannot be reversed.
+                        </Text>
+
+
+                        {/* Token List */}
+                        <ScrollView style={styles.tokenListContainer} showsVerticalScrollIndicator={false}>
+                          {claimableTokens.map((token) => (
+                            <TouchableOpacity
+                              key={token.id}
+                              style={styles.claimTokenRow}
+                              onPress={() => toggleClaimToken(token.id)}
+                            >
+                              <View style={styles.claimTokenLeft}>
+                                <View style={[styles.claimTokenIcon, { backgroundColor: `${token.color}20` }]}>
+                                  <Ionicons name={token.icon as any} size={24} color={token.color} />
+                                </View>
+                                <View style={styles.claimTokenInfo}>
+                                  <Text style={styles.claimTokenAmount}>{formatTokenAmount(token.amount)}</Text>
+                                  <Text style={styles.claimTokenSymbol}>{token.symbol}</Text>
+                                </View>
+                              </View>
+                              <View style={[
+                                styles.claimTokenCheckbox, 
+                                selectedClaimTokens[token.id] && styles.claimTokenCheckboxSelected
+                              ]}>
+                                {selectedClaimTokens[token.id] && (
+                                  <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                                )}
+                              </View>
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
+
+                        {/* Action Buttons */}
+                        <View style={styles.claimButtonContainer}>
+                          <TouchableOpacity 
+                            style={styles.selectAllButton}
+                            onPress={toggleAllClaimTokens}
+                          >
+                            <Text style={styles.selectAllButtonText}>
+                              {areAllTokensSelected() ? 'Deselect all' : 'Select all'}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.claimMainButton}>
+                            <Text style={styles.claimMainButtonText}>
+                              Claim ~{getSelectedClaimTokensCount() > 0 ? '7,001.235' : '0'}
+                            </Text>
+                            <View style={styles.cardanoIcon}>
+                              <Text style={styles.adaSymbol}>₳</Text>
+                            </View>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+                    {walletAction === 'convert' && (
+                      <View style={styles.claimContainer}>
+                        <Text style={styles.claimTitle}>Check what the Cardano ecosystem has to offer!</Text>
+                        <Text style={styles.featureDescription}>
+                          Explore powerful tools and services built on the Cardano blockchain.
+                        </Text>
+                        
+                        <View style={styles.ecosystemContainer}>
+                          <TouchableOpacity 
+                            style={styles.ecosystemButton}
+                            onPress={() => openURL('https://www.taptools.io/charts/token/f5808c2c990d86da54bfc97d89cee6efa20cd8461616359478d96b4c.2ffadbb87144e875749122e0bbb9f535eeaa7f5660c6c4a91bcc4121e477f08d')}
+                          >
+                            <View style={styles.ecosystemIconContainer}>
+                              <Ionicons name="bar-chart" size={24} color="#3154A5" />
+                            </View>
+                            <View style={styles.ecosystemInfo}>
+                              <Text style={styles.ecosystemTitle}>TapTools</Text>
+                              <Text style={styles.ecosystemDescription}>Token charts and analytics platform</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                          </TouchableOpacity>
+                          
+                          <TouchableOpacity 
+                            style={styles.ecosystemButton}
+                            onPress={() => openURL('https://cardanoscan.io/token/279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b')}
+                          >
+                            <View style={styles.ecosystemIconContainer}>
+                              <Ionicons name="search" size={24} color="#3154A5" />
+                            </View>
+                            <View style={styles.ecosystemInfo}>
+                              <Text style={styles.ecosystemTitle}>CardanoScan</Text>
+                              <Text style={styles.ecosystemDescription}>Blockchain explorer and analytics</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                          </TouchableOpacity>
+                          
+                          <TouchableOpacity 
+                            style={styles.ecosystemButton}
+                            onPress={() => openURL('https://minswap.org/tokens/snek')}
+                          >
+                            <View style={styles.ecosystemIconContainer}>
+                              <Ionicons name="swap-horizontal" size={24} color="#3154A5" />
+                            </View>
+                            <View style={styles.ecosystemInfo}>
+                              <Text style={styles.ecosystemTitle}>Minswap</Text>
+                              <Text style={styles.ecosystemDescription}>Decentralized exchange on Cardano</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </>
             )}
           </View>
         </Card>
       </ScrollView>
+
+      {/* Wallet Address Input Modal */}
+      <Modal
+        visible={showWalletModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowWalletModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>Enter Your Wallet Address</Text>
+            <Text style={styles.modalSubtitle}>
+              Please enter the Cardano wallet address where you want to receive the airdrop tokens.
+            </Text>
+            
+            <TextInput
+              style={styles.walletAddressInput}
+              value={userWalletAddress}
+              onChangeText={setUserWalletAddress}
+              placeholder="addr1q9nxf2..."
+              placeholderTextColor="#9CA3AF"
+              multiline={true}
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+            
+            <View style={styles.modalButtonContainer}>
+              <TouchableOpacity
+                style={styles.modalCancelButton}
+                onPress={() => setShowWalletModal(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={styles.modalConfirmButton}
+                onPress={handleWalletSubmit}
+              >
+                <Text style={styles.modalConfirmText}>Confirm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Payment Instructions Modal */}
+      <Modal
+        visible={showPaymentModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={closePaymentModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.timerContainer}>
+              <Ionicons name="time-outline" size={24} color="#EF4444" />
+              <Text style={styles.timerText}>{formatTimeRemaining(timeRemaining)}</Text>
+            </View>
+            
+            <Text style={styles.modalTitle}>Payment Required</Text>
+            <Text style={styles.paymentInstructions}>
+              You have 30 minutes to send{' '}
+              <Text style={styles.highlightText}>₳{getEffectiveQuantity().toLocaleString()}</Text>
+              {' '}to the address below:
+            </Text>
+            
+            <View style={styles.addressContainer}>
+              <Text style={styles.paymentAddressText}>{paymentAddress}</Text>
+              <TouchableOpacity
+                style={styles.copyAddressButton}
+                onPress={copyPaymentAddress}
+              >
+                <Ionicons name="copy-outline" size={20} color="#3154A5" />
+                <Text style={styles.copyButtonText}>Copy</Text>
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.warningContainer}>
+              <Ionicons name="warning-outline" size={20} color="#F59E0B" />
+              <Text style={styles.warningText}>
+                Make sure to send the exact amount from your registered wallet address.
+              </Text>
+            </View>
+            
+            <TouchableOpacity
+              style={styles.modalCloseButton}
+              onPress={closePaymentModal}
+            >
+              <Text style={styles.modalCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -534,9 +1465,21 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginBottom: 4,
   },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   addressValue: {
     fontSize: 16,
     color: '#333333',
+    flex: 1,
+  },
+  copyButton: {
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#EBF5FF',
+    marginLeft: 8,
   },
   disconnectButton: {
     alignSelf: 'flex-end',
@@ -692,19 +1635,16 @@ const styles = StyleSheet.create({
   paginationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+    marginTop: 16,
   },
   paginationButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   paginationButtonActive: {
-    backgroundColor: '#3154A5',
-    borderColor: '#3154A5',
+    // No visual styling for active state
   },
   paginationText: {
     fontSize: 14,
@@ -712,7 +1652,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   paginationTextActive: {
-    color: '#FFFFFF',
+    color: '#3154A5',
+    fontWeight: '600',
   },
   windowRow: {
     backgroundColor: '#FFFFFF',
@@ -749,6 +1690,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     marginBottom: 4,
+    lineHeight: 16,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
   windowCalculation: {
     fontSize: 11,
@@ -758,6 +1701,897 @@ const styles = StyleSheet.create({
   windowDate: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  windowDetails: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  // PIN entry styles
+  pinContainer: {
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+  },
+  pinTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  pinSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  pinInputContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+    marginBottom: 24,
+  },
+  pinInput: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  pinButtonContainer: {
+    flexDirection: 'row',
+    gap: 16,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  pinCancelButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+  },
+  pinCancelText: {
+    fontSize: 16,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  pinVerifyButton: {
+    minWidth: 120,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 16,
+  },
+  tab: {
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  activeTab: {
+    backgroundColor: '#3154A5',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  activeTabText: {
+    color: '#FFFFFF',
+  },
+  tabContent: {
+    padding: 16,
+  },
+  actionButtonsContainer: {
+    marginBottom: 16,
+  },
+  tabActionButton: {
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  tabActionText: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#333333',
+  },
+  historySection: {
+    marginTop: 16,
+  },
+  walletActionsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    marginBottom: 16,
+    marginHorizontal: -16,
+  },
+  walletActionButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  activeWalletTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: '#3154A5',
+  },
+  walletActionText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  activeWalletText: {
+    color: '#3154A5',
+    fontWeight: 'bold',
+  },
+  featureDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  qrContainer: {
+    alignItems: 'center',
+    marginTop: 24,
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+  },
+  qrLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  qrCodeWrapper: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    marginBottom: 16,
+  },
+  qrCode: {
+    width: 200,
+    height: 200,
+  },
+  qrDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  snekServicesContainer: {
+    marginTop: 24,
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  snekServicesTitleContainer: {
+    alignItems: 'center',
+    marginBottom: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  snekServicesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  snekServiceButton: {
+    width: '48%',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  snekServiceText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#3154A5',
+  },
+  arrowNavigationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+  },
+  arrowButton: {
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  arrowButtonDisabled: {
+    backgroundColor: '#F9FAFB',
+    borderColor: '#F3F4F6',
+  },
+  pageIndicator: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+  },
+  airdropContainer: {
+    flex: 1,
+  },
+  airdropTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  airdropDescriptionBlock: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  airdropDescription: {
+    backgroundColor: '#3B82F6',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  airdropDescriptionText: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  checkboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 20,
+    paddingHorizontal: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    backgroundColor: '#10B981',
+    borderRadius: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    marginTop: 2,
+  },
+  checkboxUnchecked: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  checkboxLabel: {
+    fontSize: 14,
+    color: '#333333',
+    flex: 1,
+    lineHeight: 20,
+  },
+  tokenSelectionContainer: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  tokenSelectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  defaultTokensList: {
+    marginBottom: 20,
+  },
+  defaultTokenOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  selectedTokenOption: {
+    borderColor: '#3154A5',
+    backgroundColor: '#EBF5FF',
+  },
+  tokenOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  tokenCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tokenCheckboxSelected: {
+    backgroundColor: '#10B981',
+    borderColor: '#10B981',
+  },
+  searchContainer: {
+    marginBottom: 12,
+  },
+  searchInput: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  verifiedNote: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tokenOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  selectedToken: {
+    borderColor: '#3154A5',
+    backgroundColor: '#EBF5FF',
+  },
+  tokenName: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333333',
+  },
+  tokenIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  configSection: {
+    marginBottom: 24,
+  },
+  configTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 16,
+  },
+  sliderContainer: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+  },
+  sliderTrack: {
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    position: 'relative',
+    marginBottom: 12,
+  },
+  sliderFill: {
+    height: '100%',
+    backgroundColor: '#3154A5',
+    borderRadius: 3,
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  sliderThumb: {
+    width: 20,
+    height: 20,
+    backgroundColor: '#3154A5',
+    borderRadius: 10,
+    position: 'absolute',
+    top: -7,
+    marginLeft: -10,
+  },
+  sliderLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  sliderLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  customQuantityContainer: {
+    alignSelf: 'flex-end',
+  },
+  customQuantityButton: {
+    backgroundColor: '#E5E7EB',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  customInputContainer: {
+    alignItems: 'center',
+  },
+  customQuantityInput: {
+    backgroundColor: '#E5E7EB',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+    minWidth: 80,
+    marginBottom: 4,
+  },
+  customInputLabel: {
+    fontSize: 10,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  customQuantityValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  estimationContainer: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  estimationLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  estimationValue: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#3B82F6',
+    marginBottom: 4,
+  },
+  estimationPer: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  confirmButton: {
+    backgroundColor: '#3B82F6',
+    marginTop: 8,
+  },
+  confirmButtonDisabled: {
+    backgroundColor: '#D1D5DB',
+    opacity: 0.6,
+  },
+  validationContainer: {
+    alignItems: 'center',
+    marginBottom: 16,
+    padding: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  validationText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  tokenSearchResults: {
+    marginTop: 12,
+  },
+  noResultsText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    padding: 16,
+  },
+  selectedTokenContainer: {
+    marginTop: 12,
+  },
+  snekServicesTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#3154A5',
+    textAlign: 'center',
+  },
+  // Claim section styles
+  claimSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  claimActionsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+    gap: 12,
+  },
+  historyButton: {
+    flex: 1,
+    backgroundColor: '#EBF5FF',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  historyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  selectAllButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  selectAllButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  tokenListContainer: {
+    maxHeight: 400,
+    marginBottom: 20,
+  },
+  claimTokenRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  claimTokenLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  claimTokenIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  claimTokenInfo: {
+    flex: 1,
+  },
+  claimTokenAmount: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  claimTokenSymbol: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  claimTokenCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  claimTokenCheckboxSelected: {
+    backgroundColor: '#10B981',
+    borderColor: '#10B981',
+  },
+  claimButtonContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 16,
+    gap: 12,
+  },
+  claimMainButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  claimMainButtonText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginRight: 12,
+  },
+  cardanoIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EBF5FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  // Ecosystem section styles
+  ecosystemContainer: {
+    marginTop: 20,
+  },
+  ecosystemButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  ecosystemIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#EBF5FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  ecosystemInfo: {
+    flex: 1,
+  },
+  ecosystemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  ecosystemDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 18,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  walletAddressInput: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 16,
+    fontSize: 14,
+    color: '#333333',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 20,
+    height: 80,
+    textAlignVertical: 'top',
+  },
+  modalButtonContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  modalCancelButton: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  modalConfirmButton: {
+    flex: 1,
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  modalConfirmText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  timerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  timerText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#EF4444',
+    marginLeft: 8,
+  },
+  paymentInstructions: {
+    fontSize: 16,
+    color: '#333333',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 22,
+  },
+  highlightText: {
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  paymentAddressText: {
+    fontSize: 14,
+    color: '#333333',
+    backgroundColor: '#F9FAFB',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 12,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  copyAddressButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EBF5FF',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 20,
+  },
+  copyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginLeft: 8,
+  },
+  warningContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#FFFBEB',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 20,
+  },
+  warningText: {
+    fontSize: 14,
+    color: '#D97706',
+    marginLeft: 8,
+    flex: 1,
+    lineHeight: 18,
+  },
+  modalCloseButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  adaSymbol: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
   },
 });
 
