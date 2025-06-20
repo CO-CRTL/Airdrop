@@ -7,7 +7,7 @@ A cross-platform mobile and web application for logging in and watching an adver
 - **Mining**: Click mine once a day and verify you're human by watching an advert.
 - **Chat features**: Chat, make groups and create announcements.
 - **User Activity Tracking**: Earn CO tokens for being Online, Clicking and Walking.
-- **Cardano Rewards**: Connect your Cardano wallet and claim CO.
+- **Cardano Rewards**: Settled in & on ADA, Connect your Cardano wallet and claim CO.
 - **AWS Solution**: Secure authentication and data management.
 
 ## Tech Stack
@@ -28,13 +28,14 @@ A cross-platform mobile and web application for logging in and watching an adver
 - AWS CLI configured
 
 - AWS services:
+- Amplify
 - DynamoDB
-- EventBridge
+- EventBridge (CloudWatch)
 - Cognito User Pool
 - S3 Bucket
 - AppSync API
 - Lambda 
-- CloudWatch
+- SNS
 
 ### Installation
 
@@ -72,40 +73,89 @@ npx expo --android
 ## Project Structure
 
 ```
-CardanoOnline/
+COHW/
 ├── src/
 │   ├── components/          # Reusable UI components
-│   │   ├── Button/         # Button components
-│   │   ├── Card/          # Card components
-│   │   └── common/        # Common UI elements
+│   │   ├── Button.tsx      # Button component
+│   │   ├── Card.tsx        # Card component
+│   │   ├── ChatBubble.tsx  # Chat bubble component
+│   │   ├── InputField.tsx  # Input field component
+│   │   ├── LanguageSelector.tsx # Language selection component
+│   │   ├── MiningButton.tsx # Mining button component
+│   │   ├── ProgressBar.tsx # Progress bar component
+│   │   ├── StatsCard.tsx   # Statistics card component
+│   │   └── TransactionItem.tsx # Transaction item component
 │   ├── screens/            # Screen components
-│   │   ├── auth/          # Authentication screens
-│   │   ├── mining/        # Mining related screens
-│   │   ├── wallet/        # Wallet management screens
-│   │   └── profile/       # User profile screens
+│   │   ├── chat/          # Chat related screens (subfolder)
+│   │   ├── ChatScreen.tsx # Main chat screen
+│   │   ├── CircleOfTrustScreen.tsx # Circle of Trust screen
+│   │   ├── GroupsScreen.tsx # Groups management screen
+│   │   ├── HomeScreen.tsx  # Home/dashboard screen
+│   │   ├── MiningRateScreen.tsx # Mining rate screen
+│   │   ├── MiningScreen.tsx # Mining screen
+│   │   ├── ProfileScreen.tsx # User profile screen
+│   │   ├── SignInScreen.tsx # Sign in screen
+│   │   ├── SignUpScreen.tsx # Sign up screen
+│   │   └── WalletScreen.tsx # Wallet management screen
 │   ├── navigation/         # Navigation configuration
 │   │   ├── types.ts       # Navigation type definitions
 │   │   └── index.tsx      # Navigation setup
 │   ├── context/           # React Context providers
-│   │   └── AWSAuthContext.tsx  # AWS Authentication context
+│   │   └── AWSAuthContext.tsx # AWS Authentication context
 │   ├── services/          # API and external services
-│   │   ├── AWSAuthService.ts   # AWS Authentication service
-│   │   ├── DynamoDBService.ts  # DynamoDB operations
-│   │   └── AppSyncService.ts   # GraphQL operations
-│   ├── hooks/             # Custom React hooks
-│   ├── utils/             # Utility functions
+│   │   ├── AdService.ts   # Advertisement service
+│   │   ├── AdService.web.ts # Web advertisement service
+│   │   ├── AirdropService.ts # Airdrop management service
+│   │   ├── AWSAuthService.ts # AWS Authentication service
+│   │   ├── CardanoBlockchainService.ts # Cardano blockchain integration
+│   │   ├── ClickService.ts # Click tracking service
+│   │   ├── DynamoDBService.ts # DynamoDB operations
+│   │   ├── HealthService.ts # Health check service
+│   │   ├── RewardCalculationService.ts # Reward calculation logic
+│   │   ├── S3StorageService.ts # S3 storage operations
+│   │   ├── SettlementOrchestratorService.ts # Settlement orchestration
+│   │   └── VerificationService.ts # User verification service
 │   ├── graphql/           # GraphQL operations
-│   │   ├── queries/      # GraphQL queries
-│   │   ├── mutations/    # GraphQL mutations
-│   │   └── subscriptions/# GraphQL subscriptions
-│   └── types/            # TypeScript type definitions
+│   │   └── schema.graphql # GraphQL schema definition
+│   ├── types/            # TypeScript type definitions
+│   │   ├── global.d.ts   # Global type definitions
+│   │   ├── navigation.d.ts # Navigation type definitions
+│   │   ├── react-app.d.ts # React app type definitions
+│   │   └── react-native.d.ts # React Native type definitions
+│   ├── utils/            # Utility functions (folder)
+│   └── aws-config.ts     # AWS service configuration
 ├── assets/               # Static assets
-│   ├── images/          # Image assets
-│   └── icons/           # Icon assets
+│   ├── Airdrop/         # Airdrop related images
+│   ├── BalanceDashboard/ # Balance dashboard images
+│   ├── Chat/            # Chat interface images
+│   ├── CircleOfTrust/   # Circle of Trust images
+│   ├── ClaimPage/       # Claim page images
+│   ├── Homescreen/      # Home screen images
+│   ├── Language/        # Language selection images
+│   ├── MenuPannel/      # Menu panel images
+│   ├── MiningRate/      # Mining rate images
+│   ├── Profile/         # Profile related images
+│   ├── SignIn/          # Sign in images
+│   ├── Windows/         # Windows interface images
+│   ├── adaptive-icon.png # Adaptive app icon
+│   ├── favicon.png      # Favicon
+│   ├── icon.png         # App icon
+│   └── splash-icon.png  # Splash screen icon
+├── infrastructure/       # Infrastructure code
+│   └── lambda/          # AWS Lambda functions
+│       └── dailySettlement.js # Daily settlement function
 ├── App.tsx              # Main app component
+├── index.ts             # Entry point
 ├── app.config.js        # Expo configuration
-├── aws-config.ts        # AWS service configuration
-└── package.json         # Dependencies
+├── amplify.yml          # AWS Amplify configuration
+├── babel.config.js      # Babel configuration
+├── eas.json            # Expo Application Services configuration
+├── eslint.config.js    # ESLint configuration
+├── metro.config.js     # Metro bundler configuration
+├── tsconfig.json       # TypeScript configuration
+├── package.json        # Dependencies and scripts
+├── yarn.lock           # Yarn lockfile
+└── README.md           # Project documentation
 ```
 
 ## Cardano Integration
@@ -129,49 +179,6 @@ Rewards are distributed in CO tokens. The app includes functionality to:
 - **Cognito**: User authentication
 - **AppSync**: GraphQL API
 - **Analytics**: User action tracking
-
-## Amplify Deployment Configuration
-
-### Required Environment Variables
-
-To enable authentication on your Amplify deployment, you must configure the following environment variables in the Amplify Console:
-
-1. Go to your Amplify app in the AWS Console
-2. Navigate to **App settings** → **Environment variables**
-3. Add the following variables:
-
-```
-APP_AWS_REGION=your-aws-region (e.g., us-east-1)
-COGNITO_USER_POOL_ID=your-cognito-user-pool-id
-COGNITO_CLIENT_ID=your-cognito-app-client-id  
-COGNITO_IDENTITY_POOL_ID=your-cognito-identity-pool-id
-APPSYNC_GRAPHQL_ENDPOINT=your-appsync-graphql-endpoint
-APPSYNC_REALTIME_ENDPOINT=your-appsync-realtime-endpoint
-COGNITO_DOMAIN=your-cognito-domain (optional, for OAuth)
-```
-
-### Troubleshooting Authentication Issues
-
-If sign in/sign up is not working on Amplify:
-
-1. **Check Environment Variables**: Ensure all required environment variables are set in Amplify Console
-2. **Check Build Logs**: Look for AWS configuration errors in the build logs
-3. **Check Browser Console**: Look for authentication errors in the browser developer tools
-4. **Verify Cognito Configuration**: Ensure your Cognito User Pool allows the web domain as a valid callback URL
-
-### Common Issues
-
-- **"AWS not configured" errors**: Missing environment variables in Amplify Console
-- **CORS issues**: Cognito app client may need to allow your Amplify domain
-- **OAuth redirect errors**: Check that your Cognito hosted UI allows your Amplify domain as a callback URL
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a Pull Request
 
 ## License
 
