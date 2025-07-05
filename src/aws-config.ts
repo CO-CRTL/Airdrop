@@ -2,13 +2,10 @@ import { Amplify } from 'aws-amplify';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-const { extra } = Constants.expoConfig || {};
+// Prevent AWS initialization during build time
+const isBuildTime = typeof window === 'undefined' && typeof global !== 'undefined' && !(global as any).__DEV__;
 
-// Check if we're in a build environment
-const isBuildTime = process.env.EAS_BUILD_RUNNER || 
-                   process.env.EXPO_BUILD_RUNNER || 
-                   process.env.EAS_BUILD || 
-                   process.env.CI;
+const { extra } = Constants.expoConfig || {};
 
 // Simple function to get environment variables with Expo web support
 const getEnvVar = (key: string) => {
@@ -32,7 +29,7 @@ const getEnvVar = (key: string) => {
   return undefined;
 };
 
-// Only log debug info if not in build time
+// Only run debug logging at runtime, not during build
 if (!isBuildTime) {
   // TEST: Check if ANY environment variables are working
   console.log('🔧 Environment Variable Test:');
@@ -51,21 +48,17 @@ if (!isBuildTime) {
 // Function to get env var with proper logging
 const getEnvVarWithFallback = (key: string) => {
   const envValue = getEnvVar(key);
-  if (envValue && !isBuildTime) {
+  if (envValue) {
     console.log(`✅ Found ${key} in environment`);
     return envValue;
   }
   
-  if (!isBuildTime) {
-    console.log(`❌ Missing ${key}`);
-  }
+  console.log(`❌ Missing ${key}`);
   return undefined;
 };
 
 // Check if we have required AWS config
 const hasRequiredConfig = () => {
-  if (isBuildTime) return false;
-  
   const required = [
     getEnvVar('APP_AWS_REGION'),
     getEnvVar('COGNITO_USER_POOLS_ID'),
@@ -105,13 +98,13 @@ const getOAuthConfig = () => {
   }
 };
 
-// AWS configuration - only create if not in build time
-const config = isBuildTime ? {} : {
+// AWS configuration
+const config = {
   Auth: {
     region: getEnvVar('APP_AWS_REGION'),
     userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
     userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
-    // identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'), // Temporarily commented out
+    identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'),
     mandatorySignIn: true,
     // Temporarily disable OAuth configuration to fix initialization errors
     // ...(getEnvVar('COGNITO_DOMAIN') && { oauth: getOAuthConfig() })
@@ -151,10 +144,8 @@ const config = isBuildTime ? {} : {
 
 let isConfigured = false;
 
-if (isBuildTime) {
-  console.log('🚫 Build environment detected - completely skipping all AWS configuration');
-  isConfigured = false;
-} else {
+// Only initialize AWS at runtime, not during build
+if (!isBuildTime) {
   try {
     console.log('🔧 Configuring AWS...');
     
@@ -200,6 +191,9 @@ if (isBuildTime) {
     console.error('🔧 This may be due to missing environment variables or invalid OAuth configuration');
     isConfigured = false;
   }
+} else {
+  console.log('🏗️ Build time detected - skipping AWS initialization');
+  isConfigured = false;
 }
 
 export default config;
