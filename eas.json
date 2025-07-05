@@ -9,24 +9,7 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "NODE_ENV": "development",
-        "ANDROID_APP_ID": "$ANDROID_APP_ID",
-        "ANDROID_MINING_FUNCTION": "$ANDROID_MINING_FUNCTION",
-        "APP_AWS_REGION": "$APP_AWS_REGION",
-        "COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "COGNITO_USER_POOL_CLIENT_ID": "$COGNITO_USER_POOL_CLIENT_ID",
-        "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT",
-        "COGNITO_IDENTITY_POOL_ID": "$COGNITO_IDENTITY_POOL_ID",
-        "APPSYNC_REALTIME_ENDPOINT": "$APPSYNC_REALTIME_ENDPOINT",
-        "EXPO_ID": "$EXPO_ID",
-        "EXPO_UPDATE_URL": "$EXPO_UPDATE_URL",
-        "G_PROJECT_ID": "$G_PROJECT_ID",
-        "G_PROJECT_NUMBER": "$G_PROJECT_NUMBER",
-        "IOS_APP_ID": "$IOS_APP_ID",
-        "IOS_MINING_FUNCTION": "$IOS_MINING_FUNCTION",
-        "S3_BUCKET_NAME": "$S3_BUCKET_NAME",
-        "EXPO_PUBLIC_S3_BUCKET_NAME": "$EXPO_PUBLIC_S3_BUCKET_NAME",
-        "EXPO_PUBLIC_APP_AWS_REGION": "$EXPO_PUBLIC_APP_AWS_REGION"
+        "NODE_ENV": "development"
       },
       "ios": {
         "simulator": false,
@@ -41,24 +24,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "NODE_ENV": "production",
-        "ANDROID_APP_ID": "$ANDROID_APP_ID",
-        "ANDROID_MINING_FUNCTION": "$ANDROID_MINING_FUNCTION",
-        "APP_AWS_REGION": "$APP_AWS_REGION",
-        "COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "COGNITO_USER_POOL_CLIENT_ID": "$COGNITO_USER_POOL_CLIENT_ID",
-        "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT",
-        "COGNITO_IDENTITY_POOL_ID": "$COGNITO_IDENTITY_POOL_ID",
-        "APPSYNC_REALTIME_ENDPOINT": "$APPSYNC_REALTIME_ENDPOINT",
-        "EXPO_ID": "$EXPO_ID",
-        "EXPO_UPDATE_URL": "$EXPO_UPDATE_URL",
-        "G_PROJECT_ID": "$G_PROJECT_ID",
-        "G_PROJECT_NUMBER": "$G_PROJECT_NUMBER",
-        "IOS_APP_ID": "$IOS_APP_ID",
-        "IOS_MINING_FUNCTION": "$IOS_MINING_FUNCTION",
-        "S3_BUCKET_NAME": "$S3_BUCKET_NAME",
-        "EXPO_PUBLIC_S3_BUCKET_NAME": "$EXPO_PUBLIC_S3_BUCKET_NAME",
-        "EXPO_PUBLIC_APP_AWS_REGION": "$EXPO_PUBLIC_APP_AWS_REGION"
+        "NODE_ENV": "production"
       },
       "ios": {
         "simulator": false,
@@ -74,24 +40,7 @@
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "NODE_ENV": "production",
-        "ANDROID_APP_ID": "$ANDROID_APP_ID",
-        "ANDROID_MINING_FUNCTION": "$ANDROID_MINING_FUNCTION",
-        "APP_AWS_REGION": "$APP_AWS_REGION",
-        "COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "COGNITO_USER_POOL_CLIENT_ID": "$COGNITO_USER_POOL_CLIENT_ID",
-        "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT",
-        "COGNITO_IDENTITY_POOL_ID": "$COGNITO_IDENTITY_POOL_ID",
-        "APPSYNC_REALTIME_ENDPOINT": "$APPSYNC_REALTIME_ENDPOINT",
-        "EXPO_ID": "$EXPO_ID",
-        "EXPO_UPDATE_URL": "$EXPO_UPDATE_URL",
-        "G_PROJECT_ID": "$G_PROJECT_ID",
-        "G_PROJECT_NUMBER": "$G_PROJECT_NUMBER",
-        "IOS_APP_ID": "$IOS_APP_ID",
-        "IOS_MINING_FUNCTION": "$IOS_MINING_FUNCTION",
-        "S3_BUCKET_NAME": "$S3_BUCKET_NAME",
-        "EXPO_PUBLIC_S3_BUCKET_NAME": "$EXPO_PUBLIC_S3_BUCKET_NAME",
-        "EXPO_PUBLIC_APP_AWS_REGION": "$EXPO_PUBLIC_APP_AWS_REGION"
+        "NODE_ENV": "production"
       },
       "ios": {
         "resourceClass": "m-medium",
