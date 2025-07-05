@@ -4,6 +4,12 @@ import { Platform } from 'react-native';
 
 const { extra } = Constants.expoConfig || {};
 
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
+
 // Simple function to get environment variables with Expo web support
 const getEnvVar = (key: string) => {
   // First try from Expo config
@@ -26,33 +32,40 @@ const getEnvVar = (key: string) => {
   return undefined;
 };
 
-// TEST: Check if ANY environment variables are working
-console.log('🔧 Environment Variable Test:');
-console.log('NODE_ENV:', typeof process !== 'undefined' ? process.env.NODE_ENV : 'N/A');
-console.log('APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
-console.log('EXPO_PUBLIC_APP_AWS_REGION:', getEnvVar('EXPO_PUBLIC_APP_AWS_REGION'));
+// Only log debug info if not in build time
+if (!isBuildTime) {
+  // TEST: Check if ANY environment variables are working
+  console.log('🔧 Environment Variable Test:');
+  console.log('NODE_ENV:', typeof process !== 'undefined' ? process.env.NODE_ENV : 'N/A');
+  console.log('APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
+  console.log('EXPO_PUBLIC_APP_AWS_REGION:', getEnvVar('EXPO_PUBLIC_APP_AWS_REGION'));
 
-// DEBUG: Check GraphQL-related variables
-console.log('📊 GraphQL Config Debug:');
-console.log('- APPSYNC_GRAPHQL_ENDPOINT:', getEnvVar('APPSYNC_GRAPHQL_ENDPOINT'));
-console.log('- APPSYNC_REALTIME_ENDPOINT:', getEnvVar('APPSYNC_REALTIME_ENDPOINT'));
-console.log('- COGNITO_USER_POOLS_ID:', getEnvVar('COGNITO_USER_POOLS_ID'));
-console.log('- COGNITO_USER_POOLS_CLIENT_ID:', getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') ? '✅ Set' : '❌ Missing');
+  // DEBUG: Check GraphQL-related variables
+  console.log('📊 GraphQL Config Debug:');
+  console.log('- APPSYNC_GRAPHQL_ENDPOINT:', getEnvVar('APPSYNC_GRAPHQL_ENDPOINT'));
+  console.log('- APPSYNC_REALTIME_ENDPOINT:', getEnvVar('APPSYNC_REALTIME_ENDPOINT'));
+  console.log('- COGNITO_USER_POOLS_ID:', getEnvVar('COGNITO_USER_POOLS_ID'));
+  console.log('- COGNITO_USER_POOLS_CLIENT_ID:', getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') ? '✅ Set' : '❌ Missing');
+}
 
 // Function to get env var with proper logging
 const getEnvVarWithFallback = (key: string) => {
   const envValue = getEnvVar(key);
-  if (envValue) {
+  if (envValue && !isBuildTime) {
     console.log(`✅ Found ${key} in environment`);
     return envValue;
   }
   
-  console.log(`❌ Missing ${key}`);
+  if (!isBuildTime) {
+    console.log(`❌ Missing ${key}`);
+  }
   return undefined;
 };
 
 // Check if we have required AWS config
 const hasRequiredConfig = () => {
+  if (isBuildTime) return false;
+  
   const required = [
     getEnvVar('APP_AWS_REGION'),
     getEnvVar('COGNITO_USER_POOLS_ID'),
@@ -92,8 +105,8 @@ const getOAuthConfig = () => {
   }
 };
 
-// AWS configuration
-const config = {
+// AWS configuration - only create if not in build time
+const config = isBuildTime ? {} : {
   Auth: {
     region: getEnvVar('APP_AWS_REGION'),
     userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
@@ -138,14 +151,8 @@ const config = {
 
 let isConfigured = false;
 
-// Check if we're in a build environment
-const isBuildTime = process.env.EAS_BUILD_RUNNER || 
-                   process.env.EXPO_BUILD_RUNNER || 
-                   process.env.EAS_BUILD || 
-                   process.env.CI;
-
 if (isBuildTime) {
-  console.log('🚫 Build environment detected - skipping all AWS configuration');
+  console.log('🚫 Build environment detected - completely skipping all AWS configuration');
   isConfigured = false;
 } else {
   try {

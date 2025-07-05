@@ -9,9 +9,6 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Amplify } from 'aws-amplify';
 
-// Import AWS configuration
-import awsConfig from './src/aws-config';
-
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';
 import Button from './src/components/Button';
@@ -26,6 +23,12 @@ try {
 
 // Check if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || __DEV__;
+
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
 
 // Configure notifications only if not in Expo Go
 if (!__DEV__ || !isDev) {
@@ -69,8 +72,15 @@ export default function App() {
       try {
         console.log('App: Starting initialization');
         
-        // AWS is already configured in aws-config.ts when imported
-        console.log('AWS configuration loaded from aws-config.ts');
+        // Only import and configure AWS at runtime, not during build
+        if (!isBuildTime) {
+          console.log('App: Loading AWS configuration...');
+          // Dynamic import to avoid loading during build
+          const { default: awsConfig } = await import('./src/aws-config');
+          console.log('AWS configuration loaded from aws-config.ts');
+        } else {
+          console.log('App: Skipping AWS configuration during build');
+        }
 
         // Set ready state first, before notification registration
         console.log('App: Setting ready state');
