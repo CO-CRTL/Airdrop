@@ -15,6 +15,11 @@ const {
   IOS_MINING_FUNCTION
 } = process.env;
 
+// Debug: Log the EXPO_ID to see what we're getting
+console.log('🔍 EXPO_ID from env:', EXPO_ID);
+console.log('🔍 EXPO_ID type:', typeof EXPO_ID);
+console.log('🔍 EXPO_ID length:', EXPO_ID?.length);
+
 export default {
   expo: {
     name: "co",
@@ -29,7 +34,7 @@ export default {
     },
     extra: {
       eas: {
-        projectId: EXPO_ID
+        // projectId: EXPO_ID  // Temporarily commented out to test UUID error
       },
       ANDROID_APP_ID: ANDROID_APP_ID,
       ANDROID_MINING_FUNCTION: ANDROID_MINING_FUNCTION,
