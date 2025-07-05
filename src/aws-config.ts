@@ -98,7 +98,7 @@ const config = {
     region: getEnvVar('APP_AWS_REGION'),
     userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
     userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
-    identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'),
+    // identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'), // Temporarily commented out
     mandatorySignIn: true,
     // Temporarily disable OAuth configuration to fix initialization errors
     // ...(getEnvVar('COGNITO_DOMAIN') && { oauth: getOAuthConfig() })
@@ -141,7 +141,11 @@ let isConfigured = false;
 try {
   console.log('🔧 Configuring AWS...');
   
-  if (hasRequiredConfig()) {
+  // Skip AWS configuration during build time
+  if (process.env.EAS_BUILD_RUNNER || process.env.EXPO_BUILD_RUNNER) {
+    console.log('⏭️ Skipping AWS configuration during build');
+    isConfigured = false;
+  } else if (hasRequiredConfig()) {
     console.log('📋 Attempting Amplify configuration with valid config...');
     Amplify.configure(config);
     isConfigured = true;
