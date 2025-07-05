@@ -34,7 +34,7 @@ export default {
     },
     extra: {
       eas: {
-        // projectId: EXPO_ID  // Temporarily commented out to test UUID error
+        // projectId: EXPO_ID  // Temporarily commented out to test
       },
       ANDROID_APP_ID: ANDROID_APP_ID,
       ANDROID_MINING_FUNCTION: ANDROID_MINING_FUNCTION,

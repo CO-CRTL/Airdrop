@@ -32,6 +32,13 @@ console.log('NODE_ENV:', typeof process !== 'undefined' ? process.env.NODE_ENV :
 console.log('APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
 console.log('EXPO_PUBLIC_APP_AWS_REGION:', getEnvVar('EXPO_PUBLIC_APP_AWS_REGION'));
 
+// DEBUG: Check GraphQL-related variables
+console.log('📊 GraphQL Config Debug:');
+console.log('- APPSYNC_GRAPHQL_ENDPOINT:', getEnvVar('APPSYNC_GRAPHQL_ENDPOINT'));
+console.log('- APPSYNC_REALTIME_ENDPOINT:', getEnvVar('APPSYNC_REALTIME_ENDPOINT'));
+console.log('- COGNITO_USER_POOLS_ID:', getEnvVar('COGNITO_USER_POOLS_ID'));
+console.log('- COGNITO_USER_POOLS_CLIENT_ID:', getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') ? '✅ Set' : '❌ Missing');
+
 // Function to get env var with proper logging
 const getEnvVarWithFallback = (key: string) => {
   const envValue = getEnvVar(key);
@@ -49,7 +56,7 @@ const hasRequiredConfig = () => {
   const required = [
     getEnvVar('APP_AWS_REGION'),
     getEnvVar('COGNITO_USER_POOLS_ID'),
-    getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+    getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
     getEnvVar('COGNITO_IDENTITY_POOL_ID')
   ];
   
@@ -57,7 +64,7 @@ const hasRequiredConfig = () => {
   console.log('🔍 AWS Config Check:');
   console.log('- APP_AWS_REGION:', getEnvVar('APP_AWS_REGION'));
   console.log('- COGNITO_USER_POOLS_ID:', getEnvVar('COGNITO_USER_POOLS_ID') ? '✅ Set' : '❌ Missing');
-  console.log('- COGNITO_USER_POOL_CLIENT_ID:', getEnvVar('COGNITO_USER_POOL_CLIENT_ID') ? '✅ Set' : '❌ Missing');
+  console.log('- COGNITO_USER_POOLS_CLIENT_ID:', getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') ? '✅ Set' : '❌ Missing');
   console.log('- COGNITO_IDENTITY_POOL_ID:', getEnvVar('COGNITO_IDENTITY_POOL_ID') ? '✅ Set' : '❌ Missing');
   
   return required.every(val => val && val !== 'undefined');
@@ -90,7 +97,7 @@ const config = {
   Auth: {
     region: getEnvVar('APP_AWS_REGION'),
     userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
-    userPoolWebClientId: getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+    userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
     identityPoolId: getEnvVar('COGNITO_IDENTITY_POOL_ID'),
     mandatorySignIn: true,
     // Temporarily disable OAuth configuration to fix initialization errors
@@ -155,8 +162,8 @@ try {
             ...(getEnvVar('COGNITO_USER_POOLS_ID') && {
               userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
             }),
-            ...(getEnvVar('COGNITO_USER_POOL_CLIENT_ID') && {
-              userPoolWebClientId: getEnvVar('COGNITO_USER_POOL_CLIENT_ID'),
+            ...(getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') && {
+              userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
             }),
             mandatorySignIn: false, // More lenient for development
           }
