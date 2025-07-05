@@ -104,7 +104,7 @@ export default {
       "expo-font",
       "expo-av",
       "expo-sensors",
-      "expo-screen-orientation",
+      "expo-screen-orientation"
     ]
   },
   owner: "cnftharvey",
