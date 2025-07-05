@@ -138,54 +138,61 @@ const config = {
 
 let isConfigured = false;
 
-try {
-  console.log('🔧 Configuring AWS...');
-  
-  // Skip AWS configuration during build time
-  if (process.env.EAS_BUILD_RUNNER || process.env.EXPO_BUILD_RUNNER) {
-    console.log('⏭️ Skipping AWS configuration during build');
-    isConfigured = false;
-  } else if (hasRequiredConfig()) {
-    console.log('📋 Attempting Amplify configuration with valid config...');
-    Amplify.configure(config);
-    isConfigured = true;
-    console.log('✅ AWS configuration successful');
-  } else {
-    console.warn('⚠️ Missing required AWS environment variables - authentication will be limited');
-    console.warn('💡 For Expo web, make sure your environment variables are prefixed with EXPO_PUBLIC_');
-    console.warn('Example: EXPO_PUBLIC_APP_AWS_REGION, EXPO_PUBLIC_COGNITO_USER_POOLS_ID, etc.');
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
+
+if (isBuildTime) {
+  console.log('🚫 Build environment detected - skipping all AWS configuration');
+  isConfigured = false;
+} else {
+  try {
+    console.log('🔧 Configuring AWS...');
     
-    // For development, we can still initialize without full config
-    if (getEnvVar('APP_AWS_REGION')) {
-      console.log('🧪 Attempting partial configuration for development...');
-      try {
-        Amplify.configure({
-          Auth: {
-            region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
-            // Only include valid configs
-            ...(getEnvVar('COGNITO_USER_POOLS_ID') && {
-              userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
-            }),
-            ...(getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') && {
-              userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
-            }),
-            mandatorySignIn: false, // More lenient for development
-          }
-        });
-        console.log('✅ Partial AWS configuration successful for development');
-        isConfigured = true;
-      } catch (partialError) {
-        console.warn('⚠️ Partial configuration also failed:', partialError);
+    if (hasRequiredConfig()) {
+      console.log('📋 Attempting Amplify configuration with valid config...');
+      Amplify.configure(config);
+      isConfigured = true;
+      console.log('✅ AWS configuration successful');
+    } else {
+      console.warn('⚠️ Missing required AWS environment variables - authentication will be limited');
+      console.warn('💡 For Expo web, make sure your environment variables are prefixed with EXPO_PUBLIC_');
+      console.warn('Example: EXPO_PUBLIC_APP_AWS_REGION, EXPO_PUBLIC_COGNITO_USER_POOLS_ID, etc.');
+      
+      // For development, we can still initialize without full config
+      if (getEnvVar('APP_AWS_REGION')) {
+        console.log('🧪 Attempting partial configuration for development...');
+        try {
+          Amplify.configure({
+            Auth: {
+              region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
+              // Only include valid configs
+              ...(getEnvVar('COGNITO_USER_POOLS_ID') && {
+                userPoolId: getEnvVar('COGNITO_USER_POOLS_ID'),
+              }),
+              ...(getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') && {
+                userPoolWebClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID'),
+              }),
+              mandatorySignIn: false, // More lenient for development
+            }
+          });
+          console.log('✅ Partial AWS configuration successful for development');
+          isConfigured = true;
+        } catch (partialError) {
+          console.warn('⚠️ Partial configuration also failed:', partialError);
+          isConfigured = false;
+        }
+      } else {
         isConfigured = false;
       }
-    } else {
-      isConfigured = false;
     }
+  } catch (error) {
+    console.error('❌ Failed to configure AWS:', error);
+    console.error('🔧 This may be due to missing environment variables or invalid OAuth configuration');
+    isConfigured = false;
   }
-} catch (error) {
-  console.error('❌ Failed to configure AWS:', error);
-  console.error('🔧 This may be due to missing environment variables or invalid OAuth configuration');
-  isConfigured = false;
 }
 
 export default config;

@@ -26,9 +26,23 @@ export interface WalletInfo {
   lastClaimed: string;
 }
 
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
+
 class DynamoDBService {
+  private checkBuildTime() {
+    if (isBuildTime) {
+      console.log('🚫 DynamoDBService: Skipping GraphQL call during build');
+      throw new Error('GraphQL calls disabled during build time');
+    }
+  }
+
   // Mining Records
   async createMiningRecord(record: Omit<MiningRecord, 'id'>): Promise<MiningRecord> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         mutation CreateMiningRecord($input: CreateMiningRecordInput!) {
@@ -50,6 +64,7 @@ class DynamoDBService {
   }
 
   async getUserMiningRecords(userId: string): Promise<MiningRecord[]> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         query GetUserMiningRecords($userId: String!) {
@@ -74,6 +89,7 @@ class DynamoDBService {
 
   // User Stats
   async updateUserStats(stats: Partial<UserStats> & { userId: string }): Promise<UserStats> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         mutation UpdateUserStats($input: UpdateUserStatsInput!) {
@@ -96,6 +112,7 @@ class DynamoDBService {
   }
 
   async getUserStats(userId: string): Promise<UserStats> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         query GetUserStats($userId: String!) {
@@ -119,6 +136,7 @@ class DynamoDBService {
 
   // Wallet Info
   async updateWalletInfo(wallet: Partial<WalletInfo> & { userId: string }): Promise<WalletInfo> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         mutation UpdateWalletInfo($input: UpdateWalletInfoInput!) {
@@ -139,6 +157,7 @@ class DynamoDBService {
   }
 
   async getWalletInfo(userId: string): Promise<WalletInfo> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         query GetWalletInfo($userId: String!) {
@@ -160,6 +179,7 @@ class DynamoDBService {
 
   // User Profile
   async updateUserProfile(userId: string, profile: Partial<UserInfo>): Promise<UserInfo> {
+    this.checkBuildTime();
     try {
       const result = await API.graphql(graphqlOperation(`
         mutation UpdateUserProfile($input: UpdateUserProfileInput!) {
