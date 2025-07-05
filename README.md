@@ -103,7 +103,11 @@ COHW/
 │   ├── context/           # React Context providers
 │   │   └── AWSAuthContext.tsx # AWS Authentication context
 │   ├── services/          # API and external services
+<<<<<<< HEAD
 │   │   ├── AdService.ts   # Advertisement service
+=======
+│   │   ├── AdService.ts   # Mobile Advertisement service
+>>>>>>> d9aa94fb2b158c7ead4ab00466396e2672a24f9d
 │   │   ├── AdService.web.ts # Web advertisement service
 │   │   ├── AirdropService.ts # Airdrop management service
 │   │   ├── AWSAuthService.ts # AWS Authentication service
@@ -172,8 +176,9 @@ Rewards are distributed in CO tokens. The app includes functionality to:
 - Track reward and balance history
 - Claim CO rewards to a Cardano wallet
 
-## AWS Configuration
+## Acknowledgments
 
+<<<<<<< HEAD
 - **DynamoDB**: Data storage
 - **S3**: Media storage
 - **Cognito**: User authentication
@@ -189,3 +194,27 @@ GNU v3 General Public License.
 - Cardano Blockchain!
 - React Native Community!
 - EXPO!
+=======
+- Cardano Blockchain!
+- React Native Community!
+- EXPO!
+
+### Required Environment Variables
+
+To enable authentication on your Amplify deployment, you must configure the following environment variables in the Amplify Console:
+
+1. Go to your Amplify app in the AWS Console
+2. Navigate to **App settings** → **Environment variables**
+3. Add the following variables:
+
+```
+APP_AWS_REGION=your-aws-region (e.g., us-east-1)
+COGNITO_USER_POOL_ID=your-cognito-user-pool-id
+COGNITO_CLIENT_ID=your-cognito-app-client-id  
+COGNITO_IDENTITY_POOL_ID=your-cognito-identity-pool-id
+APPSYNC_GRAPHQL_ENDPOINT=your-appsync-graphql-endpoint
+APPSYNC_REALTIME_ENDPOINT=your-appsync-realtime-endpoint
+COGNITO_DOMAIN=your-cognito-domain (optional, for OAuth)
+```
+
+>>>>>>> d9aa94fb2b158c7ead4ab00466396e2672a24f9d
