@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AWSAuthService, { UserInfo } from '../services/AWSAuthService';
-import { isConfigured } from '../aws-config';
 
 interface AuthContextType {
   user: UserInfo | null;
@@ -17,6 +16,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,6 +37,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const initializeAuth = async () => {
     try {
       console.log('Auth: Starting initialization');
+      
+      // Skip AWS initialization during build time
+      if (isBuildTime) {
+        console.log('Auth: Skipping initialization during build');
+        setIsLoading(false);
+        return;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
       
       if (!isConfigured) {
         console.warn('AWS not configured, skipping authentication initialization');
@@ -64,6 +86,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     try {
       console.log('Auth: Attempting login for:', email);
+      
+      if (isBuildTime) {
+        console.error('Cannot perform login during build time');
+        return false;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
       
       if (!isConfigured) {
         console.error('AWS not configured, cannot perform login');
@@ -121,6 +158,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting registration for:', email);
       
+      if (isBuildTime) {
+        console.error('Cannot perform registration during build time');
+        return false;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
+      
       if (!isConfigured) {
         console.error('AWS not configured, cannot perform registration');
         throw new Error('Authentication service not configured. Please check your environment variables.');
@@ -151,6 +203,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting logout');
       
+      if (isBuildTime) {
+        console.warn('Performing local logout only during build time');
+        setUser(null);
+        return;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
+      
       if (!isConfigured) {
         console.warn('AWS not configured, performing local logout only');
         setUser(null);
@@ -176,6 +244,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting forgot password for:', email);
       
+      if (isBuildTime) {
+        console.warn('Cannot perform forgot password during build time');
+        return false;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
+      
       if (!isConfigured) {
         console.warn('AWS not configured, cannot perform forgot password');
         return false;
@@ -199,18 +282,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
     try {
-      console.log('Auth: Attempting password reset confirmation for:', email);
+      console.log('Auth: Attempting confirm forgot password for:', email);
+      
+      if (isBuildTime) {
+        console.warn('Cannot perform confirm forgot password during build time');
+        return false;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
       
       if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform password reset');
+        console.warn('AWS not configured, cannot perform confirm forgot password');
         return false;
       }
 
       const result = await AWSAuthService.confirmForgotPassword(email, code, newPassword);
-      console.log('Auth: Password reset confirmation result:', result);
+      console.log('Auth: Confirm forgot password result:', result);
       return result;
     } catch (error) {
-      console.error('Password reset confirmation failed:', error);
+      console.error('Confirm forgot password failed:', error);
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
@@ -224,7 +322,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = async (updates: Partial<UserInfo>) => {
     try {
-      console.log('Auth: Attempting profile update:', updates);
+      console.log('Auth: Attempting profile update');
+      
+      if (isBuildTime) {
+        console.warn('Cannot perform profile update during build time');
+        return false;
+      }
+
+      // Dynamically check if AWS is configured
+      let isConfigured = false;
+      try {
+        const { isConfigured: awsConfigured } = await import('../aws-config');
+        isConfigured = awsConfigured;
+      } catch (error) {
+        console.warn('Could not load AWS config:', error);
+        isConfigured = false;
+      }
       
       if (!isConfigured) {
         console.warn('AWS not configured, cannot perform profile update');

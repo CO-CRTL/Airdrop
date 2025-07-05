@@ -1,4 +1,3 @@
-import { Auth } from 'aws-amplify';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface UserInfo {
@@ -13,21 +12,49 @@ export interface UserInfo {
   };
 }
 
+// Check if we're in a build environment
+const isBuildTime = process.env.EAS_BUILD_RUNNER || 
+                   process.env.EXPO_BUILD_RUNNER || 
+                   process.env.EAS_BUILD || 
+                   process.env.CI;
+
 class AWSAuthService {
   private user: UserInfo | null = null;
   private isInitialized: boolean = false;
+  private Auth: any = null;
 
   constructor() {
-    this.initializeAuth();
+    // Don't initialize during build time
+    if (!isBuildTime) {
+      this.initializeAuth();
+    }
+  }
+
+  private async getAuth() {
+    if (!this.Auth) {
+      const { Auth } = await import('aws-amplify');
+      this.Auth = Auth;
+    }
+    return this.Auth;
+  }
+
+  private checkBuildTime() {
+    if (isBuildTime) {
+      console.log('🚫 AWSAuthService: Skipping AWS call during build');
+      throw new Error('AWS Auth calls disabled during build time');
+    }
   }
 
   private async initializeAuth() {
+    this.checkBuildTime();
     await this.loadFromStorage();
     await this.setupAuthStateListener();
   }
 
   private async setupAuthStateListener() {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       // Check current authenticated user
       const user = await Auth.currentAuthenticatedUser();
       if (user) {
@@ -80,7 +107,9 @@ class AWSAuthService {
   }
 
   async initialize(): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       const currentUser = await Auth.currentAuthenticatedUser();
       if (currentUser) {
         await this.updateUserInfo(currentUser);
@@ -97,7 +126,9 @@ class AWSAuthService {
   }
 
   async login(email: string, password: string): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       const user = await Auth.signIn(email, password);
       await this.updateUserInfo(user);
       return true;
@@ -108,7 +139,9 @@ class AWSAuthService {
   }
 
   async register(email: string, password: string, username?: string): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       const { user } = await Auth.signUp({
         username: email,
         password,
@@ -131,7 +164,9 @@ class AWSAuthService {
   }
 
   async confirmSignUp(email: string, code: string): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       await Auth.confirmSignUp(email, code);
       return true;
     } catch (error) {
@@ -141,7 +176,9 @@ class AWSAuthService {
   }
 
   async updateProfile(updates: Partial<UserInfo>): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       const user = await Auth.currentAuthenticatedUser();
       if (!user) return false;
 
@@ -178,7 +215,9 @@ class AWSAuthService {
   }
 
   async forgotPassword(email: string): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       await Auth.forgotPassword(email);
       return true;
     } catch (error) {
@@ -188,7 +227,9 @@ class AWSAuthService {
   }
 
   async confirmForgotPassword(email: string, code: string, newPassword: string): Promise<boolean> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       await Auth.forgotPasswordSubmit(email, code, newPassword);
       return true;
     } catch (error) {
@@ -198,7 +239,9 @@ class AWSAuthService {
   }
 
   async logout(): Promise<void> {
+    this.checkBuildTime();
     try {
+      const Auth = await this.getAuth();
       await Auth.signOut();
       this.user = null;
       await this.saveToStorage();
@@ -213,7 +256,7 @@ class AWSAuthService {
   }
 
   isAuthenticated(): boolean {
-    return !!this.user;
+    return this.user !== null;
   }
 
   getIsInitialized(): boolean {
