@@ -1,5 +1,13 @@
-import { Auth } from 'aws-amplify';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Import Auth conditionally to prevent crashes
+let Auth: any = null;
+try {
+  const amplify = require('aws-amplify');
+  Auth = amplify.Auth;
+} catch (error) {
+  console.warn('AWS Amplify not available:', error);
+}
 
 export interface UserInfo {
   id: string;
@@ -16,17 +24,29 @@ export interface UserInfo {
 class AWSAuthService {
   private user: UserInfo | null = null;
   private isInitialized: boolean = false;
+  private isAmplifyAvailable: boolean = false;
 
   constructor() {
+    this.isAmplifyAvailable = Auth !== null;
     this.initializeAuth();
   }
 
   private async initializeAuth() {
-    await this.loadFromStorage();
-    await this.setupAuthStateListener();
+    try {
+      await this.loadFromStorage();
+      if (this.isAmplifyAvailable) {
+        await this.setupAuthStateListener();
+      } else {
+        console.warn('AWS Amplify not available - authentication features will be limited');
+      }
+    } catch (error) {
+      console.error('Failed to initialize auth service:', error);
+    }
   }
 
   private async setupAuthStateListener() {
+    if (!this.isAmplifyAvailable) return;
+    
     try {
       // Check current authenticated user
       const user = await Auth.currentAuthenticatedUser();
@@ -63,24 +83,34 @@ class AWSAuthService {
   }
 
   private async updateUserInfo(user: any) {
-    if (user) {
-      this.user = {
-        id: user.username,
-        email: user.attributes.email,
-        username: user.attributes.name || user.username,
-        profileIcon: user.attributes.picture || null,
-        socialAccounts: {
-          twitter: user.attributes['custom:twitter'] || undefined,
-          telegram: user.attributes['custom:telegram'] || undefined,
-          discord: user.attributes['custom:discord'] || undefined,
-        },
-      };
-      await this.saveToStorage();
+    try {
+      if (user) {
+        this.user = {
+          id: user.username || user.sub || 'unknown',
+          email: user.attributes?.email || user.email || 'unknown@example.com',
+          username: user.attributes?.name || user.username || 'Unknown User',
+          profileIcon: user.attributes?.picture || null,
+          socialAccounts: {
+            twitter: user.attributes?.['custom:twitter'] || undefined,
+            telegram: user.attributes?.['custom:telegram'] || undefined,
+            discord: user.attributes?.['custom:discord'] || undefined,
+          },
+        };
+        await this.saveToStorage();
+      }
+    } catch (error) {
+      console.error('Failed to update user info:', error);
     }
   }
 
   async initialize(): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        console.warn('AWS Amplify not available - skipping authentication initialization');
+        this.isInitialized = true;
+        return false;
+      }
+
       const currentUser = await Auth.currentAuthenticatedUser();
       if (currentUser) {
         await this.updateUserInfo(currentUser);
@@ -98,6 +128,10 @@ class AWSAuthService {
 
   async login(email: string, password: string): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        throw new Error('AWS Amplify not configured. Cannot perform login.');
+      }
+
       const user = await Auth.signIn(email, password);
       await this.updateUserInfo(user);
       return true;
@@ -109,6 +143,10 @@ class AWSAuthService {
 
   async register(email: string, password: string, username?: string): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        throw new Error('AWS Amplify not configured. Cannot perform registration.');
+      }
+
       const { user } = await Auth.signUp({
         username: email,
         password,
@@ -132,6 +170,10 @@ class AWSAuthService {
 
   async confirmSignUp(email: string, code: string): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        throw new Error('AWS Amplify not configured. Cannot confirm sign up.');
+      }
+
       await Auth.confirmSignUp(email, code);
       return true;
     } catch (error) {
@@ -142,6 +184,16 @@ class AWSAuthService {
 
   async updateProfile(updates: Partial<UserInfo>): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        console.warn('AWS Amplify not configured - updating local profile only');
+        if (this.user) {
+          this.user = { ...this.user, ...updates };
+          await this.saveToStorage();
+          return true;
+        }
+        return false;
+      }
+
       const user = await Auth.currentAuthenticatedUser();
       if (!user) return false;
 
@@ -179,6 +231,10 @@ class AWSAuthService {
 
   async forgotPassword(email: string): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        throw new Error('AWS Amplify not configured. Cannot reset password.');
+      }
+
       await Auth.forgotPassword(email);
       return true;
     } catch (error) {
@@ -189,6 +245,10 @@ class AWSAuthService {
 
   async confirmForgotPassword(email: string, code: string, newPassword: string): Promise<boolean> {
     try {
+      if (!this.isAmplifyAvailable) {
+        throw new Error('AWS Amplify not configured. Cannot confirm password reset.');
+      }
+
       await Auth.forgotPasswordSubmit(email, code, newPassword);
       return true;
     } catch (error) {
@@ -199,12 +259,16 @@ class AWSAuthService {
 
   async logout(): Promise<void> {
     try {
-      await Auth.signOut();
+      if (this.isAmplifyAvailable) {
+        await Auth.signOut();
+      }
       this.user = null;
       await this.saveToStorage();
     } catch (error) {
       console.error('Logout failed:', error);
-      throw error;
+      // Clear local state even if AWS logout fails
+      this.user = null;
+      await this.saveToStorage();
     }
   }
 
@@ -213,11 +277,15 @@ class AWSAuthService {
   }
 
   isAuthenticated(): boolean {
-    return !!this.user;
+    return this.user !== null;
   }
 
   getIsInitialized(): boolean {
     return this.isInitialized;
+  }
+
+  getIsAmplifyAvailable(): boolean {
+    return this.isAmplifyAvailable;
   }
 }
 

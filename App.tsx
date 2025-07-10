@@ -1,91 +1,164 @@
-import React, { useState, useEffect } from 'react';
+// CRITICAL: This import MUST be first for React Native to work properly
 import 'react-native-get-random-values';
+
+import React, { useState, useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Amplify } from 'aws-amplify';
 
-// Import AWS configuration
-import awsConfig from './src/aws-config';
+// Import AWS configuration (this should happen after polyfills)
+import { isConfigured } from './src/aws-config';
 
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';
 import Button from './src/components/Button';
 
-// Conditionally import AppNavigator
-let AppNavigator: any;
-try {
-  AppNavigator = require('./src/navigation').default;
-} catch (error) {
-  console.error('Failed to load AppNavigator:', error);
+// Error Boundary Component
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
 }
 
-// Check if we're in development mode
-const isDev = process.env.NODE_ENV === 'development' || __DEV__;
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
 
-// Configure notifications only if not in Expo Go
-if (!__DEV__ || !isDev) {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('App Error Boundary caught an error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <SafeAreaProvider>
+          <GestureHandlerRootView style={styles.container}>
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>
+                App crashed: {this.state.error?.message || 'Unknown error'}
+              </Text>
+              <Button
+                title="Restart App"
+                onPress={() => {
+                  this.setState({ hasError: false, error: null });
+                }}
+              />
+            </View>
+          </GestureHandlerRootView>
+        </SafeAreaProvider>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+// Safe navigation import
+const AppNavigator = React.lazy(() => {
+  return import('./src/navigation').then((module) => {
+    return { default: module.default };
+  }).catch((error) => {
+    console.error('Failed to load AppNavigator:', error);
+    // Return a fallback component
+    return {
+      default: () => (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>Navigation failed to load</Text>
+        </View>
+      )
+    };
   });
+});
+
+// Check if we're in development mode
+const isDev = __DEV__ || process.env.NODE_ENV === 'development';
+
+// Configure notifications safely
+let notificationsConfigured = false;
+try {
+  if (!isDev && Platform.OS !== 'web') {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      }),
+    });
+    notificationsConfigured = true;
+  }
+} catch (error) {
+  console.warn('Failed to configure notifications:', error);
+  notificationsConfigured = false;
 }
 
 async function registerForPushNotificationsAsync() {
-  // Skip notification registration in Expo Go
-  if (__DEV__ && isDev) {
-    console.log('Skipping push notification registration in Expo Go');
+  // Skip notification registration in development or if configuration failed
+  if (isDev || !notificationsConfigured) {
+    console.log('Skipping push notification registration in development');
     return null;
   }
 
-  let token;
-  if (Device.isDevice) {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
+  try {
+    let token;
+    if (Device.isDevice) {
+      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
+      if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+      if (finalStatus === 'granted') {
+        token = (await Notifications.getExpoPushTokenAsync()).data;
+      }
     }
-    if (finalStatus === 'granted') {
-      token = (await Notifications.getExpoPushTokenAsync()).data;
-    }
+    return token;
+  } catch (error) {
+    console.warn('Failed to register for push notifications:', error);
+    return null;
   }
-  return token;
 }
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [navigationReady, setNavigationReady] = useState(false);
   
   useEffect(() => {
     const initializeApp = async () => {
       try {
         console.log('App: Starting initialization');
         
-        // AWS is already configured in aws-config.ts when imported
-        console.log('AWS configuration loaded from aws-config.ts');
+        // Check AWS configuration status
+        console.log('AWS configuration status:', isConfigured ? '✅ Configured' : '⚠️ Not configured');
 
-        // Set ready state first, before notification registration
+        // Set ready state first
         console.log('App: Setting ready state');
         setIsReady(true);
 
         // Register for push notifications in the background (non-blocking)
-        registerForPushNotificationsAsync()
-          .then((token) => {
-            if (token) {
-              console.log('Push Notification Token:', token);
-            }
-          })
-          .catch((err) => {
-            console.log('Notification registration failed (non-critical):', err);
-          });
+        if (notificationsConfigured) {
+          registerForPushNotificationsAsync()
+            .then((token) => {
+              if (token) {
+                console.log('Push Notification Token:', token);
+              }
+            })
+            .catch((err) => {
+              console.log('Notification registration failed (non-critical):', err);
+            });
+        }
 
       } catch (err) {
         console.error('Failed to initialize app:', err);
@@ -99,68 +172,69 @@ export default function App() {
   // If there's an error, show it
   if (error) {
     return (
-      <SafeAreaProvider>
-        <GestureHandlerRootView style={styles.container}>
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Button
-              title="Retry"
-              onPress={() => {
-                setError(null);
-                setIsReady(false);
-              }}
-            />
-          </View>
-        </GestureHandlerRootView>
-      </SafeAreaProvider>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <GestureHandlerRootView style={styles.container}>
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Button
+                title="Retry"
+                onPress={() => {
+                  setError(null);
+                  setIsReady(false);
+                }}
+              />
+            </View>
+          </GestureHandlerRootView>
+        </SafeAreaProvider>
+      </ErrorBoundary>
     );
   }
 
-  // If not ready, show loading or wait
+  // If not ready, show loading
   if (!isReady) {
     return (
-      <SafeAreaProvider>
-        <GestureHandlerRootView style={styles.container}>
-          <View style={styles.loadingContainer}>
-            <Text>Loading...</Text>
-          </View>
-        </GestureHandlerRootView>
-      </SafeAreaProvider>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          <GestureHandlerRootView style={styles.container}>
+            <View style={styles.loadingContainer}>
+              <Text>Loading...</Text>
+            </View>
+          </GestureHandlerRootView>
+        </SafeAreaProvider>
+      </ErrorBoundary>
     );
   }
 
-  // If AppNavigator failed to load, show error
-  if (!AppNavigator) {
-    return (
-      <SafeAreaProvider>
-        <GestureHandlerRootView style={styles.container}>
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>Failed to load navigation</Text>
-            <Button
-              title="Retry"
-              onPress={() => {
-                setError(null);
-                setIsReady(false);
-              }}
-            />
-          </View>
-        </GestureHandlerRootView>
-      </SafeAreaProvider>
-    );
-  }
-
-  // Use the regular app with AWS configuration
+  // Main app with error boundary
   return (
-    <SafeAreaProvider>
-      <GestureHandlerRootView style={styles.container}>
-        <AuthProvider>
-          <NavigationContainer>
-            <StatusBar style="auto" />
-            <AppNavigator />
-          </NavigationContainer>
-        </AuthProvider>
-      </GestureHandlerRootView>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <GestureHandlerRootView style={styles.container}>
+          <AuthProvider>
+            <NavigationContainer
+              onReady={() => setNavigationReady(true)}
+              fallback={
+                <View style={styles.loadingContainer}>
+                  <Text>Loading Navigation...</Text>
+                </View>
+              }
+            >
+              <StatusBar style="auto" />
+              <React.Suspense 
+                fallback={
+                  <View style={styles.loadingContainer}>
+                    <Text>Loading App...</Text>
+                  </View>
+                }
+              >
+                <AppNavigator />
+              </React.Suspense>
+            </NavigationContainer>
+          </AuthProvider>
+        </GestureHandlerRootView>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
