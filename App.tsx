@@ -17,6 +17,9 @@ import { isConfigured } from './src/aws-config';
 import { AuthProvider } from './src/context/AWSAuthContext';
 import Button from './src/components/Button';
 
+// Import navigation directly
+import AppNavigator from './src/navigation';
+
 // Error Boundary Component
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -64,23 +67,6 @@ class ErrorBoundary extends React.Component<
     return this.props.children;
   }
 }
-
-// Safe navigation import
-const AppNavigator = React.lazy(() => {
-  return import('./src/navigation').then((module) => {
-    return { default: module.default };
-  }).catch((error) => {
-    console.error('Failed to load AppNavigator:', error);
-    // Return a fallback component
-    return {
-      default: () => (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Navigation failed to load</Text>
-        </View>
-      )
-    };
-  });
-});
 
 // Check if we're in development mode
 const isDev = __DEV__ || process.env.NODE_ENV === 'development';
@@ -133,7 +119,6 @@ async function registerForPushNotificationsAsync() {
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [navigationReady, setNavigationReady] = useState(false);
   
   useEffect(() => {
     const initializeApp = async () => {
@@ -212,24 +197,9 @@ export default function App() {
       <SafeAreaProvider>
         <GestureHandlerRootView style={styles.container}>
           <AuthProvider>
-            <NavigationContainer
-              onReady={() => setNavigationReady(true)}
-              fallback={
-                <View style={styles.loadingContainer}>
-                  <Text>Loading Navigation...</Text>
-                </View>
-              }
-            >
+            <NavigationContainer>
               <StatusBar style="auto" />
-              <React.Suspense 
-                fallback={
-                  <View style={styles.loadingContainer}>
-                    <Text>Loading App...</Text>
-                  </View>
-                }
-              >
-                <AppNavigator />
-              </React.Suspense>
+              <AppNavigator />
             </NavigationContainer>
           </AuthProvider>
         </GestureHandlerRootView>
@@ -253,8 +223,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
     backgroundColor: '#fff',
+    padding: 20,
   },
   errorText: {
     fontSize: 16,
