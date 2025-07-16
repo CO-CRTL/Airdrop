@@ -15,11 +15,6 @@ const {
   IOS_MINING_FUNCTION
 } = process.env;
 
-// Debug: Log the EXPO_ID to see what we're getting
-console.log('🔍 EXPO_ID from env:', EXPO_ID);
-console.log('🔍 EXPO_ID type:', typeof EXPO_ID);
-console.log('🔍 EXPO_ID length:', EXPO_ID?.length);
-
 export default {
   expo: {
     name: "co",
@@ -34,7 +29,7 @@ export default {
     },
     extra: {
       eas: {
-        projectId: EXPO_ID
+        projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
       ANDROID_APP_ID: ANDROID_APP_ID,
       ANDROID_MINING_FUNCTION: ANDROID_MINING_FUNCTION,
@@ -44,7 +39,7 @@ export default {
       APPSYNC_GRAPHQL_ENDPOINT: APPSYNC_GRAPHQL_ENDPOINT,
       COGNITO_IDENTITY_POOL_ID: COGNITO_IDENTITY_POOL_ID,
       APPSYNC_REALTIME_ENDPOINT: APPSYNC_REALTIME_ENDPOINT,
-      EXPO_ID: EXPO_ID,
+      EXPO_ID: "your-actual-project-id-here",
       EXPO_UPDATE_URL: EXPO_UPDATE_URL,
       G_PROJECT_ID: G_PROJECT_ID,
       G_PROJECT_NUMBER: G_PROJECT_NUMBER,

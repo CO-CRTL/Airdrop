@@ -30,79 +30,79 @@ const ErrorScreen = ({ error }: { error: string }) => (
 
 // Auth navigator
 const AuthNavigator = () => {
-  return (
-    <AuthStack.Navigator
-      screenOptions={{
-        headerShown: false,
-      }}
-      initialRouteName="SignIn"
-    >
-      <AuthStack.Screen name="SignIn" component={SignInScreen} />
-      <AuthStack.Screen name="SignUp" component={SignUpScreen} />
-    </AuthStack.Navigator>
-  );
+    return (
+      <AuthStack.Navigator
+        screenOptions={{
+          headerShown: false,
+        }}
+        initialRouteName="SignIn"
+      >
+        <AuthStack.Screen name="SignIn" component={SignInScreen} />
+        <AuthStack.Screen name="SignUp" component={SignUpScreen} />
+      </AuthStack.Navigator>
+    );
 };
 
 // Main tab navigator
 const MainNavigator = () => {
-  return (
-    <Tab.Navigator
-      screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
-        headerShown: false,
-        tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'home';
+    return (
+      <Tab.Navigator
+        screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
+          headerShown: false,
+          tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
+            let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
-          if (route.name === 'Home') {
-            iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'Chat') {
-            iconName = focused ? 'chatbubble' : 'chatbubble-outline';
-          } else if (route.name === 'Mining Rate') {
-            iconName = focused ? 'flash' : 'flash-outline';
-          } else if (route.name === 'Dispenser') {
-            iconName = focused ? 'wallet' : 'wallet-outline';
-          } else if (route.name === 'Profile') {
-            iconName = focused ? 'person' : 'person-outline';
-          }
+              if (route.name === 'Home') {
+                iconName = focused ? 'home' : 'home-outline';
+              } else if (route.name === 'Chat') {
+                iconName = focused ? 'chatbubble' : 'chatbubble-outline';
+              } else if (route.name === 'Mining Rate') {
+                iconName = focused ? 'flash' : 'flash-outline';
+              } else if (route.name === 'Dispenser') {
+                iconName = focused ? 'wallet' : 'wallet-outline';
+              } else if (route.name === 'Profile') {
+                iconName = focused ? 'person' : 'person-outline';
+              }
 
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: '#3154A5',
-        tabBarInactiveTintColor: '#6B7280',
-        tabBarLabelStyle: {
-          fontSize: 12,
-        },
-      })}
-    >
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Chat" component={ChatScreen} />
-      <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
-      <Tab.Screen name="Dispenser" component={WalletScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
-    </Tab.Navigator>
-  );
+              return <Ionicons name={iconName} size={size} color={color} />;
+          },
+          tabBarActiveTintColor: '#3154A5',
+          tabBarInactiveTintColor: '#6B7280',
+          tabBarLabelStyle: {
+            fontSize: 12,
+          },
+        })}
+      >
+        <Tab.Screen name="Home" component={HomeScreen} />
+        <Tab.Screen name="Chat" component={ChatScreen} />
+        <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
+        <Tab.Screen name="Dispenser" component={WalletScreen} />
+        <Tab.Screen name="Profile" component={ProfileScreen} />
+      </Tab.Navigator>
+    );
 };
 
 // Root navigator
 const AppNavigator = () => {
   const { isAuthenticated } = useAuth();
 
-  return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false,
-      }}
-    >
-      {!isAuthenticated ? (
-        <Stack.Screen name="AuthStack" component={AuthNavigator} />
-      ) : (
-        <>
-          <Stack.Screen name="Main" component={MainNavigator} />
-          <Stack.Screen name="Mining" component={MiningScreen} />
-          <Stack.Screen name="Wallet" component={WalletScreen} />
-        </>
-      )}
-    </Stack.Navigator>
-  );
+    return (
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+        }}
+      >
+        {!isAuthenticated ? (
+          <Stack.Screen name="AuthStack" component={AuthNavigator} />
+        ) : (
+          <>
+            <Stack.Screen name="Main" component={MainNavigator} />
+            <Stack.Screen name="Mining" component={MiningScreen} />
+            <Stack.Screen name="Wallet" component={WalletScreen} />
+          </>
+        )}
+      </Stack.Navigator>
+    );
 };
 
 const styles = StyleSheet.create({

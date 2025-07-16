@@ -199,7 +199,7 @@ export default function App() {
           <AuthProvider>
             <NavigationContainer>
               <StatusBar style="auto" />
-              <AppNavigator />
+                <AppNavigator />
             </NavigationContainer>
           </AuthProvider>
         </GestureHandlerRootView>
