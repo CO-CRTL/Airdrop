@@ -12,7 +12,9 @@ const {
   G_PROJECT_ID,
   G_PROJECT_NUMBER,
   IOS_APP_ID,
-  IOS_MINING_FUNCTION
+  IOS_MINING_FUNCTION,
+  GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
+  GOOGLE_MOBILE_ADS_APP_ID_IOS
 } = process.env;
 
 export default {
@@ -39,7 +41,7 @@ export default {
       APPSYNC_GRAPHQL_ENDPOINT: APPSYNC_GRAPHQL_ENDPOINT,
       COGNITO_IDENTITY_POOL_ID: COGNITO_IDENTITY_POOL_ID,
       APPSYNC_REALTIME_ENDPOINT: APPSYNC_REALTIME_ENDPOINT,
-      EXPO_ID: "your-actual-project-id-here",
+      EXPO_ID: "e2812b61-d573-426c-8909-1aebd3b13d83",
       EXPO_UPDATE_URL: EXPO_UPDATE_URL,
       G_PROJECT_ID: G_PROJECT_ID,
       G_PROJECT_NUMBER: G_PROJECT_NUMBER,
@@ -104,7 +106,14 @@ export default {
       "expo-font",
       "expo-av",
       "expo-sensors",
-      "expo-screen-orientation"
+      "expo-screen-orientation",
+      [
+        "react-native-google-mobile-ads",
+        {
+          android_app_id: GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
+          ios_app_id: GOOGLE_MOBILE_ADS_APP_ID_IOS,
+        }
+      ]
     ]
   },
   owner: "cnftharvey",
