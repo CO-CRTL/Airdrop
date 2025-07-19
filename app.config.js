@@ -17,6 +17,10 @@ const {
   GOOGLE_MOBILE_ADS_APP_ID_IOS
 } = process.env;
 
+// Fallback to test app IDs if environment variables are not set
+const ANDROID_ADS_APP_ID = GOOGLE_MOBILE_ADS_APP_ID_ANDROID || 'ca-app-pub-3940256099942544~3347511713';
+const IOS_ADS_APP_ID = GOOGLE_MOBILE_ADS_APP_ID_IOS || 'ca-app-pub-3940256099942544~1458002511';
+
 export default {
   expo: {
     name: "co",
@@ -110,8 +114,8 @@ export default {
       [
         "react-native-google-mobile-ads",
         {
-          androidAppId: GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
-          iosAppId: GOOGLE_MOBILE_ADS_APP_ID_IOS,
+          androidAppId: ANDROID_ADS_APP_ID,
+          iosAppId: IOS_ADS_APP_ID,
         }
       ]
     ]
