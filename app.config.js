@@ -110,8 +110,8 @@ export default {
       [
         "react-native-google-mobile-ads",
         {
-          android_app_id: GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
-          ios_app_id: GOOGLE_MOBILE_ADS_APP_ID_IOS,
+          androidAppId: GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
+          iosAppId: GOOGLE_MOBILE_ADS_APP_ID_IOS,
         }
       ]
     ]

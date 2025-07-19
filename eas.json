@@ -9,9 +9,7 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "NODE_ENV": "development",
-        "GOOGLE_MOBILE_ADS_APP_ID_ANDROID": "ca-app-pub-3940256099942544~3347511713",
-        "GOOGLE_MOBILE_ADS_APP_ID_IOS": "ca-app-pub-3940256099942544~1458002511"
+        "NODE_ENV": "development"
       },
       "ios": {
         "simulator": false,
@@ -26,9 +24,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "NODE_ENV": "production",
-        "GOOGLE_MOBILE_ADS_APP_ID_ANDROID": "ca-app-pub-3940256099942544~3347511713",
-        "GOOGLE_MOBILE_ADS_APP_ID_IOS": "ca-app-pub-3940256099942544~1458002511"
+        "NODE_ENV": "production"
       },
       "ios": {
         "simulator": false,
@@ -44,9 +40,7 @@
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "NODE_ENV": "production",
-        "GOOGLE_MOBILE_ADS_APP_ID_ANDROID": "ca-app-pub-3940256099942544~3347511713",
-        "GOOGLE_MOBILE_ADS_APP_ID_IOS": "ca-app-pub-3940256099942544~1458002511"
+        "NODE_ENV": "production"
       },
       "ios": {
         "resourceClass": "m-medium",
@@ -58,29 +52,5 @@
         "gradleCommand": ":app:bundleRelease"
       }
     }
-  },
-  "submit": {
-    "development": {
-      "ios": {},
-      "android": {
-        "track": "internal",
-        "releaseStatus": "draft"
-      }
-    },
-    "preview": {
-      "ios": {},
-      "android": {
-        "track": "alpha",
-        "releaseStatus": "draft"
-      }
-    },
-    "production": {
-      "ios": {},
-      "android": {
-        "serviceAccountKeyPath": "./google-service-account.json",
-        "track": "production",
-        "releaseStatus": "completed"
-      }
-    }
   }
-} 
+}
