@@ -1,0 +1,67 @@
+# Minimal GraphQL Schema for CO Mining App
+# Core functionality: User auth, CO balance, ad verification, daily settlement
+
+type User @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  email: String!
+  username: String!
+  
+  # Core balance tracking
+  coBalance: Float! @default(value: 0)
+  totalMined: Float! @default(value: 0)
+  lastMined: AWSDateTime
+  
+  # Cardano wallet for settlement
+  walletAddress: String
+  
+  # Minimal profile
+  createdAt: AWSDateTime!
+}
+
+# Daily settlement record (for Lambda processing)
+type Settlement @model @auth(rules: [{ allow: owner }]) {
+  id: ID!
+  userId: ID! @index(name: "byUser")
+  date: AWSDate!
+  coAmount: Float!
+  cardanoTxHash: String
+  status: SettlementStatus!
+  createdAt: AWSDateTime!
+  
+  # Relationship
+  user: User @belongsTo(fields: ["userId"])
+}
+
+enum SettlementStatus {
+  PENDING
+  PROCESSING  
+  COMPLETED
+  FAILED
+}
+
+# Queries
+type Query {
+  # Get user balance and stats
+  getUserBalance(userId: ID!): User
+  
+  # Get settlement history
+  getUserSettlements(userId: ID!, limit: Int): [Settlement]
+}
+
+# Mutations  
+type Mutation {
+  # Core mining operation
+  mineCoins(amount: Float!): User
+  
+  # Cardano settlement (called by Lambda)
+  processSettlement(userId: ID!, amount: Float!, txHash: String!): Settlement
+  
+  # Update wallet address
+  updateWalletAddress(address: String!): User
+}
+
+# Subscriptions (minimal)
+type Subscription {
+  onSettlementUpdate(userId: ID!): Settlement
+    @aws_subscribe(mutations: ["processSettlement"])
+} 

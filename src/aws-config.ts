@@ -238,5 +238,9 @@ if (!isBuildTime) {
   isConfigured = false;
 }
 
-export default extendedConfig;
-export { isConfigured };
+// TODO: After testing, replace this entire file with aws-config-minimal.ts
+// For now, we'll use the minimal config
+import minimalConfig, { isConfigured as minimalConfigured } from './aws-config-minimal';
+
+export default minimalConfig;
+export { minimalConfigured as isConfigured };
