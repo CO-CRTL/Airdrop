@@ -9,7 +9,11 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "NODE_ENV": "development"
+        "NODE_ENV": "development",
+        "EXPO_PUBLIC_APP_AWS_REGION": "us-east-1",
+        "EXPO_PUBLIC_COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
+        "EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
+        "EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
       },
       "ios": {
         "simulator": false,
@@ -21,10 +25,11 @@
       }
     },
     "preview": {
+      "developmentClient": false,
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "NODE_ENV": "production"
+        "NODE_ENV": "preview"
       },
       "ios": {
         "simulator": false,
