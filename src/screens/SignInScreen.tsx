@@ -180,7 +180,13 @@ const SignInScreen: React.FC = () => {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="next"
+                    textContentType="emailAddress"
+                    autoComplete="email"
                   />
+                  {errors.email ? (
+                    <Text style={styles.fieldErrorText}>{errors.email}</Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -193,7 +199,14 @@ const SignInScreen: React.FC = () => {
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="done"
+                    textContentType="password"
+                    autoComplete="password"
+                    onSubmitEditing={handleLogin}
                   />
+                  {errors.password ? (
+                    <Text style={styles.fieldErrorText}>{errors.password}</Text>
+                  ) : null}
                   <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotPassword}>
                     <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
                   </TouchableOpacity>
@@ -234,34 +247,40 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 20,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
   },
   content: {
     flex: 1,
-    padding: 20,
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: '100%',
   },
   mainContent: {
     flex: 1,
     alignItems: 'center',
+    width: '100%',
+    paddingTop: 32,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 12,
     color: '#1F2937',
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 15,
+    marginBottom: 32,
+    lineHeight: 24,
+    paddingHorizontal: 16,
   },
   logoContainer: {
-    width: 100,
-    height: 100,
-    marginBottom: 15,
+    width: 120,
+    height: 120,
+    marginBottom: 24,
   },
   authImage: {
     width: '100%',
@@ -269,46 +288,60 @@ const styles = StyleSheet.create({
   },
   formContainer: {
     width: '100%',
-    marginTop: 5,
-    paddingBottom: 20,
+    marginTop: 8,
+    paddingBottom: 32,
   },
   inputContainer: {
-    marginBottom: 8,
+    marginBottom: 20,
   },
   inputLabel: {
-    fontSize: 14,
+    fontSize: 16,
     color: '#374151',
-    marginBottom: 5,
+    marginBottom: 8,
+    fontWeight: '500',
   },
   input: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     fontSize: 16,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   inputError: {
     borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
   },
   errorText: {
     color: '#EF4444',
     fontSize: 14,
-    marginBottom: 10,
+    marginBottom: 16,
     textAlign: 'center',
+    paddingHorizontal: 16,
+  },
+  fieldErrorText: {
+    color: '#EF4444',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
   },
   forgotPassword: {
     alignSelf: 'flex-end',
-    marginTop: 3,
+    marginTop: 8,
     marginBottom: 0,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
   forgotPasswordText: {
     color: '#3154A5',
     fontSize: 14,
+    fontWeight: '500',
   },
   button: {
-    marginTop: 12,
-    marginBottom: 12,
+    marginTop: 16,
+    marginBottom: 16,
   },
   switchPageLink: {
     alignSelf: 'center',
@@ -324,53 +357,56 @@ const styles = StyleSheet.create({
   socialButtonsContainer: {
     flexDirection: 'row',
     width: '100%',
-    marginBottom: 20,
-    gap: 10,
+    marginBottom: 32,
+    gap: 12,
   },
   socialButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   socialButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#374151',
-    marginLeft: 10,
+    marginLeft: 8,
+    fontWeight: '500',
   },
   bottomSection: {
     flexDirection: 'row',
     width: '100%',
-    gap: 10,
-    paddingBottom: 20,
-    marginTop: 0,
+    gap: 12,
+    paddingBottom: 24,
+    marginTop: 16,
   },
   bottomButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   bottomButtonDisabled: {
     backgroundColor: '#E5E7EB',
     borderColor: '#D1D5DB',
   },
   bottomButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#374151',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   bottomButtonTextDisabled: {
     color: '#9CA3AF',
@@ -378,7 +414,7 @@ const styles = StyleSheet.create({
   snekIcon: {
     width: 20,
     height: 20,
-    marginRight: 10,
+    marginRight: 8,
   },
 });
 

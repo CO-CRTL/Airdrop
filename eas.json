@@ -24,7 +24,7 @@
         "gradleCommand": ":app:assembleDebug"
       }
     },
-    "preview": {
+    "Preview": {
       "developmentClient": false,
       "distribution": "internal",
       "channel": "preview",

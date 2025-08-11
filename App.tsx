@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 
 // Import AWS configuration (this should happen after polyfills)
-import { isConfigured } from './src/aws-config';
+import { isConfigured, configureAWS } from './src/aws-config';
 
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';
@@ -125,10 +125,12 @@ export default function App() {
       try {
         console.log('App: Starting initialization');
         
-        // Check AWS configuration status
-        console.log('AWS configuration status:', isConfigured ? '✅ Configured' : '⚠️ Not configured');
+        // Configure AWS first
+        console.log('🔧 Configuring AWS...');
+        const awsConfigured = configureAWS();
+        console.log('AWS configuration status:', awsConfigured ? '✅ Configured' : '⚠️ Not configured');
 
-        // Set ready state first
+        // Set ready state after AWS configuration
         console.log('App: Setting ready state');
         setIsReady(true);
 

@@ -152,7 +152,13 @@ const SignUpScreen: React.FC = () => {
                     placeholder="Choose a username"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="next"
+                    textContentType="username"
+                    autoComplete="username"
                   />
+                  {errors.username ? (
+                    <Text style={styles.fieldErrorText}>{errors.username}</Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -165,7 +171,13 @@ const SignUpScreen: React.FC = () => {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="next"
+                    textContentType="emailAddress"
+                    autoComplete="email"
                   />
+                  {errors.email ? (
+                    <Text style={styles.fieldErrorText}>{errors.email}</Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -178,7 +190,13 @@ const SignUpScreen: React.FC = () => {
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="next"
+                    textContentType="newPassword"
+                    autoComplete="password-new"
                   />
+                  {errors.password ? (
+                    <Text style={styles.fieldErrorText}>{errors.password}</Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -191,7 +209,14 @@ const SignUpScreen: React.FC = () => {
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
+                    returnKeyType="done"
+                    textContentType="newPassword"
+                    autoComplete="password-new"
+                    onSubmitEditing={handleRegister}
                   />
+                  {errors.confirmPassword ? (
+                    <Text style={styles.fieldErrorText}>{errors.confirmPassword}</Text>
+                  ) : null}
                 </View>
               </View>
 
@@ -220,40 +245,47 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 20,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
   },
   content: {
     flex: 1,
-    padding: 20,
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: '100%',
   },
   mainContent: {
     flex: 1,
     alignItems: 'center',
+    width: '100%',
+    paddingTop: 16,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
     justifyContent: 'space-between',
-    marginBottom: 5,
+    marginBottom: 24,
   },
   backButton: {
-    padding: 8,
-    borderRadius: 8,
+    padding: 12,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     marginRight: 12,
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
   },
   logoButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -262,105 +294,123 @@ const styles = StyleSheet.create({
     height: 40,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 0,
+    marginBottom: 8,
     color: '#1F2937',
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 15,
+    marginBottom: 32,
+    lineHeight: 24,
+    paddingHorizontal: 16,
   },
   formContainer: {
     width: '100%',
-    marginTop: 5,
-    paddingBottom: 10,
+    marginTop: 8,
+    paddingBottom: 24,
   },
   inputContainer: {
-    marginBottom: 6,
+    marginBottom: 20,
   },
   inputLabel: {
-    fontSize: 14,
+    fontSize: 16,
     color: '#374151',
-    marginBottom: 5,
+    marginBottom: 8,
+    fontWeight: '500',
   },
   input: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     fontSize: 16,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   inputError: {
     borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
   },
   errorText: {
     color: '#EF4444',
     fontSize: 14,
-    marginBottom: 10,
+    marginBottom: 16,
     textAlign: 'center',
+    paddingHorizontal: 16,
+  },
+  fieldErrorText: {
+    color: '#EF4444',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
   },
   socialButtonsContainer: {
     flexDirection: 'row',
     width: '100%',
-    marginBottom: 20,
-    gap: 10,
+    marginBottom: 32,
+    gap: 12,
   },
   socialButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   socialButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#374151',
-    marginLeft: 10,
+    marginLeft: 8,
+    fontWeight: '500',
   },
   bottomSection: {
     width: '100%',
-    paddingBottom: 20,
-    marginTop: 0,
+    paddingBottom: 24,
+    marginTop: 16,
   },
   bottomButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   bottomButtonFull: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#F9FAFB',
+    minHeight: 48,
   },
   bottomButtonDisabled: {
     backgroundColor: '#E5E7EB',
     borderColor: '#D1D5DB',
   },
   bottomButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#374151',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   bottomButtonTextDisabled: {
     color: '#9CA3AF',

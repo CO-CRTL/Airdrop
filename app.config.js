@@ -1,3 +1,7 @@
+// Load environment variables from .env if present
+// This allows using EXPO_PUBLIC_* and non-prefixed keys locally without exporting in the shell
+require('dotenv').config();
+
 const {
   EXPO_PUBLIC_ANDROID_APP_ID,
   EXPO_PUBLIC_ANDROID_MINING_FUNCTION,
@@ -36,7 +40,13 @@ const {
 
 // Function to get env var with EXPO_PUBLIC_ fallback
 const getEnvVar = (publicKey, fallbackKey, defaultValue = undefined) => {
-  return process.env[publicKey] || process.env[fallbackKey] || defaultValue;
+  const value = process.env[publicKey] || process.env[fallbackKey] || defaultValue;
+  console.log(`🔍 app.config.js - Looking for: ${publicKey} or ${fallbackKey}`);
+  console.log(`📄 All process.env keys:`, Object.keys(process.env).length);
+  console.log(`📄 AWS-related keys:`, Object.keys(process.env).filter(k => k.includes('AWS') || k.includes('COGNITO') || k.includes('APPSYNC') || k.includes('EXPO_PUBLIC')));
+  console.log(`📦 Found value:`, value ? `${value.substring(0, 10)}...` : 'undefined');
+  console.log(`📦 Direct check - ${publicKey}:`, process.env[publicKey] ? 'EXISTS' : 'MISSING');
+  return value;
 };
 
 // Fallback to test app IDs if environment variables are not set
@@ -64,10 +74,10 @@ export default {
       APP_AWS_REGION: getEnvVar('EXPO_PUBLIC_APP_AWS_REGION', 'APP_AWS_REGION'),
       COGNITO_USER_POOLS_ID: getEnvVar('EXPO_PUBLIC_COGNITO_USER_POOLS_ID', 'COGNITO_USER_POOLS_ID'),
       COGNITO_USER_POOLS_CLIENT_ID: getEnvVar('EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID', 'COGNITO_USER_POOLS_CLIENT_ID'),
-      // Keep these server-side only for better security
-      // APPSYNC_GRAPHQL_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT', 'APPSYNC_GRAPHQL_ENDPOINT'),
-      // COGNITO_IDENTITY_POOL_ID: getEnvVar('EXPO_PUBLIC_COGNITO_IDENTITY_POOL_ID', 'COGNITO_IDENTITY_POOL_ID'), 
-      // APPSYNC_REALTIME_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_REALTIME_ENDPOINT', 'APPSYNC_REALTIME_ENDPOINT'),
+      // Expose required runtime values for native clients
+      APPSYNC_GRAPHQL_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT', 'APPSYNC_GRAPHQL_ENDPOINT'),
+      COGNITO_IDENTITY_POOL_ID: getEnvVar('EXPO_PUBLIC_COGNITO_IDENTITY_POOL_ID', 'COGNITO_IDENTITY_POOL_ID'), 
+      APPSYNC_REALTIME_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_REALTIME_ENDPOINT', 'APPSYNC_REALTIME_ENDPOINT'),
       EXPO_ID: getEnvVar('EXPO_PUBLIC_EXPO_ID', 'EXPO_ID', "e2812b61-d573-426c-8909-1aebd3b13d83"),
       EXPO_UPDATE_URL: getEnvVar('EXPO_PUBLIC_EXPO_UPDATE_URL', 'EXPO_UPDATE_URL'),
       G_PROJECT_ID: getEnvVar('EXPO_PUBLIC_G_PROJECT_ID', 'G_PROJECT_ID'),
