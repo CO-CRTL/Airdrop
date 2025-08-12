@@ -27,7 +27,21 @@ interface Message {
     id: string;
     username: string;
     avatar?: string;
-  }
+  };
+  reactions?: Array<{
+    emoji: string;
+    count: number;
+    userReacted: boolean;
+  }>;
+  isDelivered?: boolean;
+  isRead?: boolean;
+  replyTo?: {
+    id: string;
+    username: string;
+    message: string;
+  };
+  messageType?: 'text' | 'image' | 'voice' | 'file';
+  attachmentUrl?: string;
 }
 
 interface Group {
@@ -42,6 +56,23 @@ interface Group {
     timestamp: Date;
   };
   isAnnouncement: boolean;
+  isPrivate?: boolean;
+  adminIds?: string[];
+  members?: GroupMember[];
+  settings?: {
+    allowMemberInvites: boolean;
+    requireApprovalToJoin: boolean;
+    mutedUntil?: Date;
+  };
+}
+
+interface GroupMember {
+  id: string;
+  username: string;
+  avatar?: string;
+  role: 'admin' | 'moderator' | 'member';
+  joinedAt: Date;
+  isOnline: boolean;
 }
 
 interface Bond {
@@ -94,6 +125,19 @@ const ChatScreen: React.FC = () => {
   const [selectedDirectChat, setSelectedDirectChat] = useState<Group | null>(null);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Group | null>(null);
   const [showBonds, setShowBonds] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [isTyping, setIsTyping] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  const [showAttachmentOptions, setShowAttachmentOptions] = useState(false);
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDescription, setNewGroupDescription] = useState('');
+  const [newGroupPrivate, setNewGroupPrivate] = useState(false);
+  const [onlineCount, setOnlineCount] = useState(0);
+  
+  const currentUserId = 'current-user'; // In a real app, this would come from authentication
+  
   const [groups] = useState<Group[]>([
     {
       id: '1',
@@ -106,7 +150,18 @@ const ChatScreen: React.FC = () => {
         sender: 'Admin',
         timestamp: new Date(Date.now() - 3600000), // 1 hour ago
       },
-      isAnnouncement: true
+      isAnnouncement: true,
+      isPrivate: false,
+      adminIds: ['admin'],
+      members: [
+        { id: 'admin', username: 'Admin', role: 'admin', joinedAt: new Date(2024, 0, 1), isOnline: true },
+        { id: 'user1', username: 'CryptoFan', role: 'member', joinedAt: new Date(2024, 1, 15), isOnline: true },
+        { id: 'user2', username: 'ADALover', role: 'member', joinedAt: new Date(2024, 2, 10), isOnline: false },
+      ],
+      settings: {
+        allowMemberInvites: false,
+        requireApprovalToJoin: true,
+      }
     },
     {
       id: '2',
@@ -119,7 +174,20 @@ const ChatScreen: React.FC = () => {
         sender: 'CryptoFan',
         timestamp: new Date(Date.now() - 1800000), // 30 minutes ago
       },
-      isAnnouncement: false
+      isAnnouncement: false,
+      isPrivate: false,
+      adminIds: [currentUserId],
+      members: Array.from({ length: 15 }, (_, i) => ({
+        id: `member-${i}`,
+        username: `User${i + 1}`,
+        role: i === 0 ? 'admin' : i < 3 ? 'moderator' : 'member',
+        joinedAt: new Date(2024, Math.floor(Math.random() * 12), Math.floor(Math.random() * 28) + 1),
+        isOnline: Math.random() > 0.3,
+      })) as GroupMember[],
+      settings: {
+        allowMemberInvites: true,
+        requireApprovalToJoin: false,
+      }
     },
     {
       id: '3',
@@ -132,7 +200,13 @@ const ChatScreen: React.FC = () => {
         sender: 'ADALover',
         timestamp: new Date(Date.now() - 7200000), // 2 hours ago
       },
-      isAnnouncement: false
+      isAnnouncement: false,
+      isPrivate: false,
+      adminIds: ['other-admin'],
+      settings: {
+        allowMemberInvites: true,
+        requireApprovalToJoin: false,
+      }
     }
   ]);
   const [bonds, setBonds] = useState<Bond[]>(Array.from({ length: 101 }, (_, i) => ({
@@ -156,8 +230,6 @@ const ChatScreen: React.FC = () => {
   // Profile modal state
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
-
-  const currentUserId = 'current-user'; // In a real app, this would come from authentication
 
   const [directChats] = useState<Group[]>([
     {
@@ -239,6 +311,26 @@ const ChatScreen: React.FC = () => {
   const totalBondsCount = bonds.length;
 
   useEffect(() => {
+    // Set initial online count
+    setOnlineCount(87);
+    
+    // Simulate real-time online count updates
+    const onlineInterval = setInterval(() => {
+      setOnlineCount(87); // Fixed at 87 for direct/groups/announcements pages
+    }, 10000); // Update every 10 seconds
+
+    // Simulate typing indicators
+    const typingInterval = setInterval(() => {
+      if (Math.random() > 0.7) { // 30% chance of someone typing
+        const usernames = ['Alice', 'Bob', 'CryptoFan', 'ADALover'];
+        const randomUser = usernames[Math.floor(Math.random() * usernames.length)];
+        setTypingUsers([randomUser]);
+        
+        // Clear typing after 3 seconds
+        setTimeout(() => setTypingUsers([]), 3000);
+      }
+    }, 15000); // Check every 15 seconds
+
     // Load sample messages based on chat type and selection
     const sampleMessages: Message[] = 
       chatType === 'groups' && selectedGroup ? [
@@ -326,6 +418,8 @@ const ChatScreen: React.FC = () => {
     return () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
+      clearInterval(onlineInterval);
+      clearInterval(typingInterval);
     };
   }, [chatType, selectedGroup, selectedDirectChat, selectedAnnouncement]);
 
@@ -335,8 +429,8 @@ const ChatScreen: React.FC = () => {
     }
   };
 
-  const sendMessage = () => {
-    if (!inputText.trim()) return;
+  const sendMessage = (messageType: 'text' | 'image' | 'voice' | 'file' = 'text', attachmentUrl?: string) => {
+    if (!inputText.trim() && messageType === 'text') return;
     
     const newMessage: Message = {
       id: Date.now().toString(),
@@ -344,13 +438,137 @@ const ChatScreen: React.FC = () => {
       timestamp: new Date(),
       sender: {
         id: currentUserId,
-        username: 'You'
-      }
+        username: 'You',
+        avatar: 'https://i.pravatar.cc/150?img=3'
+      },
+      messageType,
+      attachmentUrl,
+      isDelivered: true,
+      isRead: false,
+      reactions: [],
+      replyTo: replyingTo ? {
+        id: replyingTo.id,
+        username: replyingTo.sender.username,
+        message: replyingTo.text
+      } : undefined
     };
     
     setMessages(prevMessages => [...prevMessages, newMessage]);
     setInputText('');
+    setReplyingTo(null);
+    setShowAttachmentOptions(false);
     scrollToBottom();
+  };
+
+  const handleReaction = (messageId: string, emoji: string) => {
+    setMessages(prevMessages => 
+      prevMessages.map(message => {
+        if (message.id === messageId) {
+          const reactions = message.reactions || [];
+          const existingReaction = reactions.find(r => r.emoji === emoji);
+          
+          if (existingReaction) {
+            if (existingReaction.userReacted) {
+              // Remove reaction
+              if (existingReaction.count === 1) {
+                return {
+                  ...message,
+                  reactions: reactions.filter(r => r.emoji !== emoji)
+                };
+              } else {
+                return {
+                  ...message,
+                  reactions: reactions.map(r => 
+                    r.emoji === emoji 
+                      ? { ...r, count: r.count - 1, userReacted: false }
+                      : r
+                  )
+                };
+              }
+            } else {
+              // Add reaction
+              return {
+                ...message,
+                reactions: reactions.map(r => 
+                  r.emoji === emoji 
+                    ? { ...r, count: r.count + 1, userReacted: true }
+                    : r
+                )
+              };
+            }
+          } else {
+            // New reaction
+            return {
+              ...message,
+              reactions: [...reactions, { emoji, count: 1, userReacted: true }]
+            };
+          }
+        }
+        return message;
+      })
+    );
+  };
+
+  const handleReply = (message: Message) => {
+    setReplyingTo(message);
+  };
+
+  const cancelReply = () => {
+    setReplyingTo(null);
+  };
+
+  const handleCreateGroup = () => {
+    setShowCreateGroup(true);
+  };
+
+  const submitCreateGroup = () => {
+    if (newGroupName.trim() === '') {
+      Alert.alert('Error', 'Please enter a group name');
+      return;
+    }
+
+    // Create new group logic here
+    Alert.alert(
+      'Group Created!', 
+      `Group "${newGroupName.trim()}" has been created successfully.`,
+      [{ text: 'OK' }]
+    );
+
+    setNewGroupName('');
+    setNewGroupDescription('');
+    setNewGroupPrivate(false);
+    setShowCreateGroup(false);
+  };
+
+  const cancelCreateGroup = () => {
+    setNewGroupName('');
+    setNewGroupDescription('');
+    setNewGroupPrivate(false);
+    setShowCreateGroup(false);
+  };
+
+  const isCurrentUserAdmin = (group: Group | null) => {
+    if (!group) return false;
+    return group.adminIds?.includes(currentUserId) || false;
+  };
+
+  const handleLeaveGroup = () => {
+    const selectedChat = getSelectedChat();
+    Alert.alert(
+      'Leave Group',
+      `Are you sure you want to leave "${selectedChat?.name}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Leave', 
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert('Left Group', `You have left the group.`);
+            handleBackToList();
+          }
+        }
+      ]
+    );
   };
 
   const handleChatSelect = (item: Group) => {
@@ -657,6 +875,12 @@ const ChatScreen: React.FC = () => {
               <Ionicons name="arrow-back" size={24} color="#333333" />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>{getSelectedChat()?.name}</Text>
+            <TouchableOpacity 
+              style={styles.groupInfoButton}
+              onPress={() => setShowGroupInfo(true)}
+            >
+              <Ionicons name="information-circle-outline" size={24} color="#333333" />
+            </TouchableOpacity>
           </View>
         ) : (
           <Text style={styles.headerTitle}>
@@ -670,8 +894,8 @@ const ChatScreen: React.FC = () => {
             <View style={styles.onlineDot} />
             <Text style={styles.onlineText}>
               {showBonds 
-                ? `${onlineBondsCount}/${totalBondsCount} Bonds online`
-                : `${onlineBondsCount} Online`
+                ? `${onlineBondsCount}/${totalBondsCount} Bonds`
+                : `${onlineCount} Online`
               }
             </Text>
           </View>
@@ -764,7 +988,7 @@ const ChatScreen: React.FC = () => {
               
               <TouchableOpacity 
                 style={styles.actionButton}
-                onPress={() => {/* TODO: Implement create group */}}
+                onPress={handleCreateGroup}
               >
                 <Ionicons name="people-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.actionButtonText}>Create Group</Text>
@@ -861,45 +1085,127 @@ const ChatScreen: React.FC = () => {
               isCurrentUser={item.sender.id === currentUserId}
               username={item.sender.username}
               avatar={item.sender.avatar}
+              reactions={item.reactions}
+              isDelivered={item.isDelivered}
+              isRead={item.isRead}
+              replyTo={item.replyTo}
+              messageType={item.messageType}
+              attachmentUrl={item.attachmentUrl}
+              onReact={(emoji) => handleReaction(item.id, emoji)}
+              onReply={() => handleReply(item)}
+              onAvatarPress={() => handleUserProfilePress(item.sender.username, item.sender.avatar)}
             />
           )}
           onContentSizeChange={scrollToBottom}
           onLayout={scrollToBottom}
         />
         
+        {/* Typing indicator */}
+        {typingUsers.length > 0 && (
+          <View style={styles.typingContainer}>
+            <View style={styles.typingDots}>
+              <View style={[styles.typingDot, styles.typingDot1]} />
+              <View style={[styles.typingDot, styles.typingDot2]} />
+              <View style={[styles.typingDot, styles.typingDot3]} />
+            </View>
+            <Text style={styles.typingText}>
+              {typingUsers.length === 1 
+                ? `${typingUsers[0]} is typing...`
+                : `${typingUsers.length} people are typing...`}
+            </Text>
+          </View>
+        )}
+        
+        {/* Reply preview */}
+        {replyingTo && (
+          <View style={styles.replyPreview}>
+            <View style={styles.replyPreviewContent}>
+              <Text style={styles.replyPreviewTitle}>Replying to {replyingTo.sender.username}</Text>
+              <Text style={styles.replyPreviewMessage} numberOfLines={1}>
+                {replyingTo.text}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={cancelReply} style={styles.cancelReplyButton}>
+              <Ionicons name="close" size={20} color="#6B7280" />
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Attachment options */}
+        {showAttachmentOptions && (
+          <View style={styles.attachmentOptions}>
+            <TouchableOpacity 
+              style={styles.attachmentOption}
+              onPress={() => sendMessage('image', 'https://picsum.photos/400/300')}
+            >
+              <Ionicons name="image" size={24} color="#3154A5" />
+              <Text style={styles.attachmentOptionText}>Image</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.attachmentOption}
+              onPress={() => sendMessage('voice')}
+            >
+              <Ionicons name="mic" size={24} color="#3154A5" />
+              <Text style={styles.attachmentOptionText}>Voice</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.attachmentOption}
+              onPress={() => sendMessage('file')}
+            >
+              <Ionicons name="document-attach" size={24} color="#3154A5" />
+              <Text style={styles.attachmentOptionText}>File</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.attachmentOption}
+              onPress={() => setShowAttachmentOptions(false)}
+            >
+              <Ionicons name="close" size={24} color="#EF4444" />
+              <Text style={styles.attachmentOptionText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.inputContainer}>
+          <TouchableOpacity 
+            style={styles.attachmentButton}
+            onPress={() => setShowAttachmentOptions(!showAttachmentOptions)}
+          >
+            <Ionicons name="add" size={24} color="#6B7280" />
+          </TouchableOpacity>
+          
           <TextInput
-                style={[
-                  styles.input,
-                  { height: inputHeight }
-                ]}
+            style={[
+              styles.input,
+              { height: inputHeight }
+            ]}
             placeholder="Type a message..."
             value={inputText}
             onChangeText={setInputText}
             multiline
-                numberOfLines={isInputFocused ? 3 : 1}
+            numberOfLines={isInputFocused ? 3 : 1}
             maxLength={500}
             autoCapitalize="none"
             returnKeyType="send"
-            onSubmitEditing={sendMessage}
-                onFocus={() => setIsInputFocused(true)}
-                onBlur={() => {
-                  setIsInputFocused(false);
-                  setInputHeight(40);
-                }}
-                onContentSizeChange={(e) => {
-                  if (isInputFocused) {
-                    const height = Math.min(e.nativeEvent.contentSize.height, 80);
-                    setInputHeight(Math.max(40, height));
-                  }
-                }}
+            onSubmitEditing={() => sendMessage()}
+            onFocus={() => setIsInputFocused(true)}
+            onBlur={() => {
+              setIsInputFocused(false);
+              setInputHeight(40);
+            }}
+            onContentSizeChange={(e) => {
+              if (isInputFocused) {
+                const height = Math.min(e.nativeEvent.contentSize.height, 80);
+                setInputHeight(Math.max(40, height));
+              }
+            }}
           />
+          
           <TouchableOpacity 
             style={[
               styles.sendButton,
               !inputText.trim() && styles.sendButtonDisabled
             ]}
-            onPress={sendMessage}
+            onPress={() => sendMessage()}
             disabled={!inputText.trim()}
           >
             <Ionicons 
@@ -964,6 +1270,161 @@ const ChatScreen: React.FC = () => {
                 <Text style={styles.modalSubmitText}>Add Bond</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Create Group Modal */}
+      <Modal
+        visible={showCreateGroup}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={cancelCreateGroup}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Create New Group</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={cancelCreateGroup}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.modalInputContainer}>
+              <Text style={styles.inputLabel}>Group Name</Text>
+              <TextInput
+                style={styles.textInput}
+                value={newGroupName}
+                onChangeText={setNewGroupName}
+                placeholder="Enter group name"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="words"
+                maxLength={50}
+              />
+            </View>
+
+            <View style={styles.modalInputContainer}>
+              <Text style={styles.inputLabel}>Description</Text>
+              <TextInput
+                style={[styles.textInput, { height: 80 }]}
+                value={newGroupDescription}
+                onChangeText={setNewGroupDescription}
+                placeholder="Enter group description"
+                placeholderTextColor="#9CA3AF"
+                multiline
+                maxLength={200}
+              />
+            </View>
+
+            <View style={styles.switchContainer}>
+              <Text style={styles.inputLabel}>Private Group</Text>
+              <TouchableOpacity 
+                style={[styles.switchButton, newGroupPrivate && styles.switchActive]}
+                onPress={() => setNewGroupPrivate(!newGroupPrivate)}
+              >
+                <View style={[styles.switchThumb, newGroupPrivate && styles.switchThumbActive]} />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalCancelButton}
+                onPress={cancelCreateGroup}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.modalSubmitButton}
+                onPress={submitCreateGroup}
+              >
+                <Text style={styles.modalSubmitText}>Create Group</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Group Info Modal */}
+      <Modal
+        visible={showGroupInfo}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowGroupInfo(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { maxHeight: '80%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Group Info</Text>
+              <TouchableOpacity 
+                style={styles.modalCloseButton}
+                onPress={() => setShowGroupInfo(false)}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            {getSelectedChat() && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={styles.groupInfoContent}>
+                  <View style={styles.groupInfoHeader}>
+                    {getSelectedChat()?.image ? (
+                      <Image source={{ uri: getSelectedChat()?.image }} style={styles.groupInfoImage} />
+                    ) : (
+                      <View style={styles.groupInfoDefaultImage}>
+                        <Text style={styles.groupInfoImageText}>
+                          {getSelectedChat()?.name?.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <Text style={styles.groupInfoName}>{getSelectedChat()?.name}</Text>
+                    <Text style={styles.groupInfoDescription}>{getSelectedChat()?.description}</Text>
+                    <Text style={styles.groupInfoMembers}>{getSelectedChat()?.memberCount} members</Text>
+                  </View>
+
+                  {isCurrentUserAdmin(getSelectedChat()) && (
+                    <View style={styles.adminControls}>
+                      <Text style={styles.adminControlsTitle}>Admin Controls</Text>
+                      <TouchableOpacity style={styles.adminControlButton}>
+                        <Ionicons name="person-add" size={20} color="#3154A5" />
+                        <Text style={styles.adminControlText}>Add Members</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.adminControlButton}>
+                        <Ionicons name="settings" size={20} color="#3154A5" />
+                        <Text style={styles.adminControlText}>Group Settings</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.adminControlButton}>
+                        <Ionicons name="ban" size={20} color="#EF4444" />
+                        <Text style={[styles.adminControlText, { color: '#EF4444' }]}>Manage Members</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <View style={styles.groupInfoActions}>
+                    <TouchableOpacity style={styles.groupActionButton}>
+                      <Ionicons name="volume-mute" size={20} color="#6B7280" />
+                      <Text style={styles.groupActionText}>Mute</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity style={styles.groupActionButton}>
+                      <Ionicons name="search" size={20} color="#6B7280" />
+                      <Text style={styles.groupActionText}>Search</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity 
+                      style={[styles.groupActionButton, styles.leaveButton]}
+                      onPress={handleLeaveGroup}
+                    >
+                      <Ionicons name="exit" size={20} color="#EF4444" />
+                      <Text style={[styles.groupActionText, { color: '#EF4444' }]}>Leave</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </ScrollView>
+            )}
           </View>
         </View>
       </Modal>
@@ -1215,7 +1676,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
-    alignItems: 'flex-end', // Align items to bottom for variable height
+    alignItems: 'flex-end',
+  },
+  attachmentButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
   input: {
     flex: 1,
@@ -1224,8 +1694,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     fontSize: 16,
-    minHeight: 40, // Single line height
-    maxHeight: 80, // Three lines height
+    minHeight: 40,
+    maxHeight: 80,
   },
   sendButton: {
     width: 40,
@@ -1238,6 +1708,87 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: '#E5E7EB',
+  },
+  // Reply preview styles
+  replyPreview: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    padding: 12,
+    alignItems: 'center',
+  },
+  replyPreviewContent: {
+    flex: 1,
+    paddingLeft: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: '#3154A5',
+  },
+  replyPreviewTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginBottom: 2,
+  },
+  replyPreviewMessage: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  cancelReplyButton: {
+    padding: 4,
+  },
+  // Attachment options styles
+  attachmentOptions: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    justifyContent: 'space-around',
+  },
+  attachmentOption: {
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  attachmentOptionText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  // Typing indicator styles
+  typingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#F9FAFB',
+  },
+  typingDots: {
+    flexDirection: 'row',
+    marginRight: 8,
+  },
+  typingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#6B7280',
+    marginHorizontal: 1,
+  },
+  typingDot1: {
+    animationDelay: '0s',
+  },
+  typingDot2: {
+    animationDelay: '0.2s',
+  },
+  typingDot3: {
+    animationDelay: '0.4s',
+  },
+  typingText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontStyle: 'italic',
   },
   chatTypesContainer: {
     flexDirection: 'row',
@@ -1852,6 +2403,132 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     fontSize: 16,
     color: '#333333',
+  },
+  // Header styles
+  groupInfoButton: {
+    padding: 4,
+    marginLeft: 16,
+  },
+  // Group management styles
+  switchContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  switchButton: {
+    width: 50,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#E5E7EB',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  switchActive: {
+    backgroundColor: '#3154A5',
+  },
+  switchThumb: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  switchThumbActive: {
+    alignSelf: 'flex-end',
+  },
+  // Group info modal styles
+  groupInfoContent: {
+    padding: 20,
+  },
+  groupInfoHeader: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  groupInfoImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    marginBottom: 12,
+  },
+  groupInfoDefaultImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#3154A5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  groupInfoImageText: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  groupInfoName: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  groupInfoDescription: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  groupInfoMembers: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  adminControls: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  adminControlsTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  adminControlButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  adminControlText: {
+    fontSize: 16,
+    color: '#333333',
+    marginLeft: 12,
+  },
+  groupInfoActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+  },
+  groupActionButton: {
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  leaveButton: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+  },
+  groupActionText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
   },
 });
 

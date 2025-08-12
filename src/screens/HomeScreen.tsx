@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -9,7 +9,9 @@ import {
   Image,
   ScrollView,
   AccessibilityInfo,
-  Linking
+  Linking,
+  Animated,
+  Dimensions
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -61,6 +63,52 @@ const HomeScreen: React.FC = () => {
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   const [showTotalStats, setShowTotalStats] = useState<boolean>(false);
   const [showTotalTokens, setShowTotalTokens] = useState<boolean>(false);
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const screenWidth = Dimensions.get('window').width;
+
+  // Format number with commas
+  const formatNumber = (num: number): string => {
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  };
+
+  // Top bar animated content
+  const topBarItems = [
+    { 
+      id: 'snek-burn', 
+      text: 'SNEK burn: 1,379,135,700', 
+      color: '#FF8C00',
+      backgroundColor: 'rgba(255, 140, 0, 0.1)',
+      borderColor: '#FF8C00'
+    },
+    { 
+      id: 'co-dispensed', 
+      text: 'CO dispensed: 1,057,810,200', 
+      color: '#8B5CF6',
+      backgroundColor: 'rgba(139, 92, 246, 0.1)',
+      borderColor: '#8B5CF6'
+    },
+    { 
+      id: 'active-miners', 
+      text: `${formatNumber(activeMinerCount)} miners online`, 
+      color: '#10B981',
+      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+      borderColor: '#10B981'
+    },
+    { 
+      id: 'total-co', 
+      text: 'Total CO earned: 15,254.382', 
+      color: '#3154A5',
+      backgroundColor: 'rgba(49, 84, 165, 0.1)',
+      borderColor: '#3154A5'
+    },
+    { 
+      id: 'daily-clicks', 
+      text: 'Daily clicks: 1,432', 
+      color: '#F59E0B',
+      backgroundColor: 'rgba(245, 158, 11, 0.1)',
+      borderColor: '#F59E0B'
+    }
+  ];
 
   // Top dispensed tokens with today and total amounts
   const dispensedTokens = [
@@ -99,10 +147,35 @@ const HomeScreen: React.FC = () => {
       setIsScreenReaderEnabled
     );
 
+    // Start the top bar animation
+    const startAnimation = () => {
+      const itemWidth = screenWidth * 0.8; // Each item takes 80% of screen width
+      const totalWidth = itemWidth * topBarItems.length;
+      
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(scrollX, {
+            toValue: -totalWidth,
+            duration: 15000, // 15 seconds for full cycle
+            useNativeDriver: true,
+          }),
+          Animated.timing(scrollX, {
+            toValue: 0,
+            duration: 0,
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    };
+
+    // Start animation after a short delay
+    const animationTimeout = setTimeout(startAnimation, 1000);
+
     return () => {
       subscription.remove();
+      clearTimeout(animationTimeout);
     };
-  }, []);
+  }, [screenWidth, topBarItems.length, scrollX]);
 
   const checkPedometerAvailability = async () => {
     try {
@@ -278,11 +351,6 @@ const HomeScreen: React.FC = () => {
     navigation.navigate('Mining');
   };
 
-  // Format number with commas
-  const formatNumber = (num: number): string => {
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  };
-
   const handleLanguageChange = (language: string) => {
     setSelectedLanguage(language);
     // Language switching logic will be implemented later
@@ -296,19 +364,7 @@ const HomeScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <View style={styles.burnRatesRow}>
-            <TouchableOpacity style={styles.snekBurnContainer} onPress={handleBurnRatesPress}>
-              <Text style={styles.snekBurntText}>SNEK burn: 1,379,135,700</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.coBurnContainer} onPress={handleBurnRatesPress}>
-              <Text style={styles.coBurntText}>CO dispensed: 1,057,810,200</Text>
-            </TouchableOpacity>
-          </View>
           <View style={styles.headerRight}>
-            <View style={styles.onlineIndicator}>
-              <View style={styles.onlineDot} />
-              <Text style={styles.onlineText}>{formatNumber(activeMinerCount)} online</Text>
-            </View>
             <TouchableOpacity 
               style={styles.headerButton}
               onPress={() => {/* Share functionality */}}
@@ -328,6 +384,39 @@ const HomeScreen: React.FC = () => {
               onLanguageChange={handleLanguageChange}
             />
           </View>
+        </View>
+
+        <View style={styles.animatedTopBarContainer}>
+          <Animated.View 
+            style={[
+              {
+                flexDirection: 'row' as const,
+                alignItems: 'center' as const,
+                height: '100%' as const,
+              },
+              {
+                transform: [{ translateX: scrollX }]
+              }
+            ]}
+          >
+            {[...topBarItems, ...topBarItems].map((item, index) => (
+              <TouchableOpacity 
+                key={`${item.id}-${index}`}
+                style={[
+                  styles.animatedTopBarItem,
+                  {
+                    backgroundColor: item.backgroundColor,
+                    borderColor: item.borderColor,
+                  }
+                ]}
+                onPress={handleBurnRatesPress}
+              >
+                <Text style={[styles.animatedTopBarText, { color: item.color }]}>
+                  {item.text}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </Animated.View>
         </View>
 
         <Card style={styles.topMiningCard}>
@@ -459,9 +548,31 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
+    marginBottom: 12,
+  },
+  // Animated top bar styles
+  animatedTopBarContainer: {
+    height: 50,
+    overflow: 'hidden',
     marginBottom: 16,
+  },
+
+  animatedTopBarItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 2,
+    borderRadius: 12,
+    marginRight: 12,
+    minWidth: Dimensions.get('window').width * 0.7,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  animatedTopBarText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   headerLeft: {
     flex: 1,
