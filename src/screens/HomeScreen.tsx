@@ -59,26 +59,16 @@ const HomeScreen: React.FC = () => {
   const [clickBuffer, setClickBuffer] = useState<number>(0);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
+  const [showTotalStats, setShowTotalStats] = useState<boolean>(false);
+  const [showTotalTokens, setShowTotalTokens] = useState<boolean>(false);
 
-  // Token list from WalletScreen send section
-  const claimableTokens = [
-    // Priority tokens at the top
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'logo-bitcoin', color: '#F7931A' },
-    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'logo-bitcoin', color: '#3154A5' },
-    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', amount: 50000, icon: 'color-palette', color: '#00D4AA' },
-    { id: 'IAG', name: 'Indigo', symbol: 'IAG', amount: 2500, icon: 'fish', color: '#6366F1' },
-    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'logo-usd', color: '#10B981' },
-    // Other tokens
-    { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', amount: 22760, icon: 'fish', color: '#FF69B4' },
-    { id: 'CLAY', name: 'Clay', symbol: 'CLAY', amount: 395.12, icon: 'cube', color: '#8B4513' },
-    { id: 'COPIUM', name: 'Copium', symbol: 'COPIUM', amount: 253405730, icon: 'happy', color: '#FFD700' },
-    { id: 'FREN', name: 'Fren', symbol: 'FREN', amount: 288568, icon: 'people', color: '#32CD32' },
-    { id: 'HOSKY', name: 'Hosky', symbol: 'HOSKY', amount: 10309246, icon: 'paw', color: '#000000' },
-    { id: 'SHARDS', name: 'Shards', symbol: 'SHARDS', amount: 1.766627, icon: 'diamond', color: '#4169E1' },
-    { id: 'SUGR', name: 'Sugar', symbol: 'SUGR', amount: 1112, icon: 'cafe', color: '#FF6347' },
-    { id: 'TALOS', name: 'Talos', symbol: 'TALOS', amount: 78, icon: 'shield', color: '#708090' },
-    { id: 'VIPER', name: 'Viper', symbol: 'VIPER', amount: 61816, icon: 'flash', color: '#FF4500' },
-    { id: 'RUNEV2', name: 'Rune V2', symbol: 'RUNEV2', amount: 15000, icon: 'thunderstorm', color: '#9333EA' },
+  // Top dispensed tokens with today and total amounts
+  const dispensedTokens = [
+    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', todayAmount: 12500, totalAmount: 50000, icon: 'color-palette', color: '#00D4AA' },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', todayAmount: 850.25, totalAmount: 3000.36784, icon: 'logo-bitcoin', color: '#3154A5' },
+    { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', todayAmount: 5200, totalAmount: 22760, icon: 'fish', color: '#FF69B4' },
+    { id: 'HOSKY', name: 'Hosky', symbol: 'HOSKY', todayAmount: 2850000, totalAmount: 10309246, icon: 'paw', color: '#000000' },
+    { id: 'VIPER', name: 'Viper', symbol: 'VIPER', todayAmount: 18500, totalAmount: 61816, icon: 'flash', color: '#FF4500' },
   ];
 
   const formatTokenAmount = (amount: number) => {
@@ -340,94 +330,114 @@ const HomeScreen: React.FC = () => {
           </View>
         </View>
 
-        <View style={styles.mainContent}>
-          <View style={styles.topCardsRow}>
-            <Card style={styles.miningCard}>
-              <View style={styles.miningInfo}>
-                <Text style={styles.miningTitle}>Mining</Text>
-                <Text style={styles.miningSubtitle}>Mine once a day to earn CO tokens</Text>
+        <Card style={styles.topMiningCard}>
+          <View style={styles.topMiningInfo}>
+            <Text style={styles.topMiningTitle}>Mining</Text>
+            <Text style={styles.topMiningSubtitle}>Mine once a day to earn CO tokens</Text>
                 <Button
                   title={canMineToday() ? "Mine" : "Already Mined"}
                   onPress={handleMining}
                   disabled={!canMineToday()}
                   variant={canMineToday() ? "primary" : "outline"}
-                  style={styles.miningButton}
-                  size="small"
+              style={styles.topMiningButton}
+              size="medium"
                 />
               </View>
             </Card>
 
-            <Card style={styles.coEarningsCard}>
-              <View style={styles.coEarningsInfo}>
-                <Text style={styles.coEarningsTitle}>CO</Text>
-                <View style={styles.coStatsContainer}>
-                  <View style={styles.coStat}>
-                    <Text style={styles.coStatLabel}>Today</Text>
-                    <Text style={styles.coStatValue}>54.8869419</Text>
-                  </View>
-                  <View style={styles.coStat}>
-                    <Text style={styles.coStatLabel}>Total</Text>
-                    <Text style={styles.coStatValue}>15254.382</Text>
-                  </View>
+        <View style={styles.mainContent}>
+
+          <Card style={styles.activityStatsCard}>
+            <View style={styles.activityStatsHeader}>
+              <Text style={styles.activityStatsTitleText}>
+                CO - {showTotalStats ? 'Total' : 'Today'}
+              </Text>
+              <TouchableOpacity 
+                style={styles.coEarningsInline}
+                onPress={() => setShowTotalStats(!showTotalStats)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.coStatInline}>
+                  <Text style={styles.coStatInlineValue}>
+                    {showTotalStats ? '15,254' : '54.89'}
+                  </Text>
                 </View>
+              </TouchableOpacity>
+                  </View>
+            
+            <View style={styles.activityStatsGrid}>
+              <TouchableOpacity 
+                style={styles.activityStatItem}
+                onPress={() => setShowTotalStats(!showTotalStats)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.activityStatIconContainer}>
+                  <Ionicons name="finger-print" size={20} color="#3154A5" />
+                  </View>
+                <Text style={styles.activityStatLabel}>Clicks</Text>
+                <Text style={styles.activityStatValue}>
+                  {showTotalStats ? '1,022,007' : '1,432'}
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.activityStatItem}
+                onPress={() => setShowTotalStats(!showTotalStats)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.activityStatIconContainer}>
+                  <Ionicons name="footsteps" size={20} color="#3154A5" />
+                </View>
+                <Text style={styles.activityStatLabel}>Steps</Text>
+                <Text style={styles.activityStatValue}>
+                  {showTotalStats ? '5,525,132' : '10,777'}
+                </Text>
+              </TouchableOpacity>
               </View>
             </Card>
-          </View>
 
-          <StatsCard
-            title="Activity Stats"
-            style={styles.statsCard}
-            stats={[
-              { 
-                label: 'Total Clicks',
-                value: '1,022,007',
-                icon: <Ionicons name="finger-print" size={20} color="#3154A5" />
-              },
-              { 
-                label: 'Today\'s Clicks',
-                value: '1,432',
-                icon: <Ionicons name="today" size={20} color="#3154A5" />
-              },
-              { 
-                label: 'Total Steps',
-                value: '5,525,132',
-                icon: <Ionicons name="footsteps" size={20} color="#3154A5" />
-              },
-              { 
-                label: 'Today\'s Steps',
-                value: '10,777',
-                icon: <Ionicons name="stopwatch" size={20} color="#3154A5" />
-              },
-            ]}
-          />
-
-          <Card style={styles.tokensCard}>
-            <View style={styles.tokensHeader}>
-              <Text style={styles.tokensTitle}>Dispensed Tokens</Text>
+          <Card style={styles.dispensedTokensCard}>
+            <View style={styles.dispensedTokensHeader}>
+              <Text style={styles.dispensedTokensTitle}>Top dispensed tokens</Text>
+              <TouchableOpacity 
+                style={styles.tokenToggleButton}
+                onPress={() => setShowTotalTokens(!showTotalTokens)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.tokenToggleText}>
+                  {showTotalTokens ? 'Total' : 'Today'}
+                </Text>
+                <Ionicons 
+                  name="swap-horizontal" 
+                  size={16} 
+                  color="#3154A5" 
+                />
+              </TouchableOpacity>
             </View>
-            <ScrollView style={styles.tokensList} showsVerticalScrollIndicator={false}>
-              {claimableTokens.map((token) => (
-                <View key={token.id} style={styles.tokenRow}>
-                  <View style={styles.tokenLeft}>
-                    <View style={[styles.tokenIcon, { backgroundColor: `${token.color}20` }]}>
+            
+            <View style={styles.dispensedTokensList}>
+              {dispensedTokens.map((token, index) => (
+                <TouchableOpacity 
+                  key={token.id} 
+                  style={styles.dispensedTokenRow}
+                  onPress={() => setShowTotalTokens(!showTotalTokens)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.dispensedTokenLeft}>
+                    <View style={[styles.dispensedTokenIcon, { backgroundColor: `${token.color}20` }]}>
                       <Ionicons name={token.icon as any} size={16} color={token.color} />
                     </View>
-                    <View style={styles.tokenInfo}>
-                      <Text style={styles.tokenSymbol}>{token.symbol}</Text>
-                      <Text style={styles.tokenName}>{token.name}</Text>
+                    <View style={styles.dispensedTokenInfo}>
+                      <Text style={styles.dispensedTokenSymbol}>{token.symbol}</Text>
+                      <Text style={styles.dispensedTokenName}>{token.name}</Text>
                     </View>
                   </View>
-                  <Text style={styles.tokenAmount}>{formatTokenAmount(token.amount)}</Text>
-                </View>
+                  <Text style={styles.dispensedTokenAmount}>
+                    {formatTokenAmount(showTotalTokens ? token.totalAmount : token.todayAmount)}
+                  </Text>
+                </TouchableOpacity>
               ))}
-            </ScrollView>
-            <TouchableOpacity 
-              style={styles.balanceFooter}
-              onPress={() => navigation.navigate('Wallet')}
-            >
-              <Text style={styles.balanceLabel}>Total ₳ Value:</Text>
-              <Text style={styles.balanceValue}>7,001.235</Text>
-            </TouchableOpacity>
+            </View>
           </Card>
         </View>
       </ScrollView>
@@ -494,6 +504,42 @@ const styles = StyleSheet.create({
     gap: 8,
     flexDirection: 'column',
   },
+  topMiningCard: {
+    padding: 20,
+    marginBottom: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  topMiningInfo: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  topMiningTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  topMiningSubtitle: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  topMiningButton: {
+    minWidth: 200,
+    marginTop: 8,
+  },
   topCardsRow: {
     flexDirection: 'row',
     gap: 8,
@@ -556,6 +602,72 @@ const styles = StyleSheet.create({
   },
   statsCard: {
   },
+  activityStatsCard: {
+    padding: 0,
+    marginBottom: 8,
+  },
+  activityStatsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  activityStatsTitleText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  coEarningsInline: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  coStatInline: {
+    alignItems: 'center',
+  },
+  coStatInlineLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  coStatInlineValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
+  },
+  activityStatsGrid: {
+    flexDirection: 'row',
+    padding: 16,
+    gap: 16,
+  },
+  activityStatItem: {
+    flex: 1,
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    gap: 8,
+  },
+  activityStatIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#E0E7FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  activityStatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  activityStatValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    textAlign: 'center',
+  },
   onlineIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -590,37 +702,48 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
   },
-  // Token card styles
-  tokensCard: {
+  // Dispensed tokens card styles
+  dispensedTokensCard: {
     padding: 0,
     borderRadius: 16,
     overflow: 'hidden',
-    height: 320,
+    marginBottom: 8,
   },
-  tokensHeader: {
+  dispensedTokensHeader: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  tokensTitle: {
+  dispensedTokensTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333333',
   },
-  viewAllText: {
+  tokenToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  tokenToggleText: {
     fontSize: 14,
+    fontWeight: '600',
     color: '#3154A5',
-    fontWeight: '500',
+    marginRight: 4,
   },
-  tokensList: {
-    flex: 1,
+
+  dispensedTokensList: {
     paddingHorizontal: 16,
-    maxHeight: 220, // Allow space for header and footer with increased card height
+    paddingVertical: 8,
   },
-  tokenRow: {
+  dispensedTokenRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -628,12 +751,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
-  tokenLeft: {
+  dispensedTokenLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
   },
-  tokenIcon: {
+  dispensedTokenIcon: {
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -641,44 +764,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  tokenInfo: {
+  dispensedTokenInfo: {
     flex: 1,
   },
-  tokenSymbol: {
+  dispensedTokenSymbol: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333333',
     marginBottom: 2,
   },
-  tokenName: {
+  dispensedTokenName: {
     fontSize: 12,
     color: '#6B7280',
   },
-  tokenAmount: {
+  dispensedTokenAmount: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333333',
-  },
-  balanceFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
-  },
-  balanceLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  balanceValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#3154A5',
   },
   coBurntText: {
     fontSize: 14,
@@ -714,6 +816,41 @@ const styles = StyleSheet.create({
   },
   coStatValue: {
     fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
+  },
+  fullWidthCoCard: {
+    padding: 20,
+    marginBottom: 8,
+  },
+  fullWidthCoInfo: {
+    alignItems: 'center',
+    gap: 16,
+  },
+  fullWidthCoTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  fullWidthCoStatsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    width: '100%',
+  },
+  fullWidthCoStat: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    flex: 1,
+  },
+  fullWidthCoStatLabel: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  fullWidthCoStatValue: {
+    fontSize: 24,
     fontWeight: 'bold',
     color: '#3154A5',
   },

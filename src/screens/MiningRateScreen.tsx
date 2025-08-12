@@ -339,6 +339,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
+    paddingHorizontal: 8,
   },
   headerTitle: {
     fontSize: 32,
@@ -350,8 +351,9 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   headerFormulaBig: {
-    fontSize: 54,
+    fontSize: 24,
     color: '#6B7280',
+    marginHorizontal: 2,
   },
   calculationBreakdown: {
     alignItems: 'flex-end',
@@ -446,6 +448,9 @@ const styles = StyleSheet.create({
   calculationBoxes: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flex: 1,
+    paddingHorizontal: 0,
   },
   baseRateBox: {
     backgroundColor: '#FEF3C7',
@@ -453,7 +458,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
+    width: 100,
+    alignItems: 'center',
+    alignSelf: 'flex-start',
   },
   boostersBox: {
     backgroundColor: '#E9D5FF',
@@ -461,7 +469,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
+    width: 100,
+    alignItems: 'center',
   },
   bonusesBox: {
     backgroundColor: '#D1FAE5',
@@ -469,19 +479,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
+    width: 100,
+    alignItems: 'center',
+    alignSelf: 'flex-end',
   },
   calculationBoxText: {
-    fontSize: 34,
+    fontSize: 12,
     fontWeight: '600',
     color: '#000000',
+    textAlign: 'center',
   },
   calculationValueText: {
-    fontSize: 24,
+    fontSize: 14,
     fontWeight: 'bold',
     color: '#000000',
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 2,
   },
   baseRateCard: {
     backgroundColor: '#FEF3C7',

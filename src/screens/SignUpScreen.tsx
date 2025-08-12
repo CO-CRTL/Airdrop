@@ -11,7 +11,6 @@ import {
   Alert,
   TextInput,
   SafeAreaView,
-  Linking,
 } from 'react-native';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -57,17 +56,87 @@ const SignUpScreen: React.FC = () => {
   };
 
   const handleRegister = async () => {
-    // Open Lace wallet website
-    const laceUrl = 'https://www.lace.io/?gad_source=1&gad_campaignid=21873495778&gbraid=0AAAAA9y8MPKBjqO9t2SKcPulnVZex7p68&gclid=Cj0KCQjwjdTCBhCLARIsAEu8bpJkrRRsSpJJE0FQHc9CN1O5oXG5ggeZ9ECeysPjcfL2UKuSPDpGeK8aAosMEALw_wcB';
-    
+    // Clear previous errors
+    setErrors({
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      general: '',
+    });
+
+    // Validate form
+    let hasErrors = false;
+    const newErrors = {
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      general: '',
+    };
+
+    if (!registerData.username.trim()) {
+      newErrors.username = 'Username is required';
+      hasErrors = true;
+    }
+
+    if (!registerData.email.trim()) {
+      newErrors.email = 'Email is required';
+      hasErrors = true;
+    } else if (!validateEmail(registerData.email)) {
+      newErrors.email = 'Please enter a valid email address';
+      hasErrors = true;
+    }
+
+    if (!registerData.password) {
+      newErrors.password = 'Password is required';
+      hasErrors = true;
+    } else if (!validatePassword(registerData.password)) {
+      newErrors.password = 'Password must be at least 8 characters long';
+      hasErrors = true;
+    }
+
+    if (!registerData.confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+      hasErrors = true;
+    } else if (registerData.password !== registerData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+      hasErrors = true;
+    }
+
+    if (hasErrors) {
+      setErrors(newErrors);
+      return;
+    }
+
+    setLoading(true);
     try {
-      await Linking.openURL(laceUrl);
-    } catch (error) {
-      console.error('Failed to open Lace wallet URL:', error);
-      Alert.alert(
-        'Error',
-        'Unable to open the Lace wallet website. Please try again later.'
-      );
+      const success = await register(registerData.email, registerData.password, registerData.username);
+      if (success) {
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: 'Main' }],
+          })
+        );
+      } else {
+        setErrors(prev => ({ ...prev, general: 'Failed to create account. Please try again.' }));
+      }
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      let errorMessage = 'Failed to create account. Please try again.';
+      
+      if (error.code === 'UsernameExistsException') {
+        errorMessage = 'An account with this email already exists.';
+      } else if (error.code === 'InvalidPasswordException') {
+        errorMessage = 'Password does not meet requirements.';
+      } else if (error.code === 'InvalidParameterException') {
+        errorMessage = 'Please check your input and try again.';
+      }
+      
+      setErrors(prev => ({ ...prev, general: errorMessage }));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -221,9 +290,13 @@ const SignUpScreen: React.FC = () => {
               </View>
 
               <View style={styles.bottomSection}>
-                <TouchableOpacity onPress={handleRegister} style={styles.bottomButtonFull}>
-                  <Text style={styles.bottomButtonText}>
-                    Sign Up
+                <TouchableOpacity 
+                  onPress={handleRegister} 
+                  style={[styles.bottomButtonFull, !isFormValid && styles.bottomButtonDisabled]} 
+                  disabled={!isFormValid || loading}
+                >
+                  <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
+                    {loading ? 'Creating Account...' : 'Sign Up'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -258,7 +331,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     width: '100%',
-    paddingTop: 16,
+    paddingTop: 28,
   },
   header: {
     flexDirection: 'row',

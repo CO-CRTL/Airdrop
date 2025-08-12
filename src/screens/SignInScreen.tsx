@@ -211,23 +211,25 @@ const SignInScreen: React.FC = () => {
                     <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
 
-              <View style={styles.bottomSection}>
-                <TouchableOpacity onPress={navigateToSignUp} style={styles.bottomButton}>
-                  <Text style={styles.bottomButtonText}>Sign Up</Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity onPress={handleLogin} style={[styles.bottomButton, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
-                  <Image
-                    source={require('../../assets/SignIn/snektwitter.png')}
-                    style={styles.snekIcon}
-                    resizeMode="contain"
-                  />
-                  <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
-                    {loading ? 'Signing In...' : 'Sign In'}
-                  </Text>
-                </TouchableOpacity>
+                <View style={styles.bottomSection}>
+                  <TouchableOpacity onPress={handleLogin} style={[styles.bottomButtonFull, !isFormValid && styles.bottomButtonDisabled]} disabled={!isFormValid || loading}>
+                    <Image
+                      source={require('../../assets/SignIn/snektwitter.png')}
+                      style={styles.snekIcon}
+                      resizeMode="contain"
+                    />
+                    <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
+                      {loading ? 'Signing In...' : 'Sign In'}
+                    </Text>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity onPress={navigateToSignUp} style={[styles.bottomButtonFull, styles.signUpButton]}>
+                    <Text style={[styles.bottomButtonText, styles.signUpButtonText]}>
+                      Don't have an account? <Text style={styles.signUpLinkText}>Sign Up</Text>
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           </View>
@@ -260,12 +262,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     width: '100%',
-    paddingTop: 32,
+    paddingTop: 37,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 12,
+    marginBottom: 17,
     color: '#1F2937',
     textAlign: 'center',
   },
@@ -273,14 +275,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 37,
     lineHeight: 24,
     paddingHorizontal: 16,
   },
   logoContainer: {
     width: 120,
     height: 120,
-    marginBottom: 24,
+    marginBottom: 29,
   },
   authImage: {
     width: '100%',
@@ -288,16 +290,16 @@ const styles = StyleSheet.create({
   },
   formContainer: {
     width: '100%',
-    marginTop: 8,
-    paddingBottom: 32,
+    marginTop: 13,
+    paddingBottom: 24,
   },
   inputContainer: {
-    marginBottom: 20,
+    marginBottom: 25,
   },
   inputLabel: {
     fontSize: 16,
     color: '#374151',
-    marginBottom: 8,
+    marginBottom: 13,
     fontWeight: '500',
   },
   input: {
@@ -357,7 +359,7 @@ const styles = StyleSheet.create({
   socialButtonsContainer: {
     flexDirection: 'row',
     width: '100%',
-    marginBottom: 32,
+    marginBottom: 37,
     gap: 12,
   },
   socialButton: {
@@ -380,14 +382,26 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   bottomSection: {
-    flexDirection: 'row',
     width: '100%',
+    paddingBottom: 0,
+    marginTop: 24,
     gap: 12,
-    paddingBottom: 24,
-    marginTop: 16,
   },
   bottomButton: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 12,
+    backgroundColor: '#F9FAFB',
+    minHeight: 48,
+  },
+  bottomButtonFull: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -415,6 +429,21 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     marginRight: 8,
+  },
+  signUpButton: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    marginTop: 8,
+  },
+  signUpButtonText: {
+    color: '#6B7280',
+    fontWeight: '400',
+    fontSize: 14,
+  },
+  signUpLinkText: {
+    color: '#3154A5',
+    fontWeight: '500',
+    fontSize: 14,
   },
 });
 
