@@ -40,13 +40,7 @@ const {
 
 // Function to get env var with EXPO_PUBLIC_ fallback
 const getEnvVar = (publicKey, fallbackKey, defaultValue = undefined) => {
-  const value = process.env[publicKey] || process.env[fallbackKey] || defaultValue;
-  console.log(`🔍 app.config.js - Looking for: ${publicKey} or ${fallbackKey}`);
-  console.log(`📄 All process.env keys:`, Object.keys(process.env).length);
-  console.log(`📄 AWS-related keys:`, Object.keys(process.env).filter(k => k.includes('AWS') || k.includes('COGNITO') || k.includes('APPSYNC') || k.includes('EXPO_PUBLIC')));
-  console.log(`📦 Found value:`, value ? `${value.substring(0, 10)}...` : 'undefined');
-  console.log(`📦 Direct check - ${publicKey}:`, process.env[publicKey] ? 'EXISTS' : 'MISSING');
-  return value;
+  return process.env[publicKey] || process.env[fallbackKey] || defaultValue;
 };
 
 // Fallback to test app IDs if environment variables are not set

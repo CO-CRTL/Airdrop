@@ -24,16 +24,12 @@
         "gradleCommand": ":app:assembleDebug"
       }
     },
-    "Preview": {
+    "preview": {
       "developmentClient": false,
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "NODE_ENV": "preview",
-        "EXPO_PUBLIC_APP_AWS_REGION": "us-east-1",
-        "EXPO_PUBLIC_COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
-        "EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
+        "NODE_ENV": "preview"
       },
       "ios": {
         "simulator": false,
@@ -59,6 +55,19 @@
       "android": {
         "buildType": "app-bundle",
         "gradleCommand": ":app:bundleRelease"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascApiKeyId": "$ASC_API_KEY_ID",
+        "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID",
+        "ascApiKey": "$ASC_API_KEY",
+        "appleTeamId": "$APPLE_TEAM_ID"
+      },
+      "android": {
+        "serviceAccountKey": "$GOOGLE_SERVICE_ACCOUNT_KEY"
       }
     }
   }
