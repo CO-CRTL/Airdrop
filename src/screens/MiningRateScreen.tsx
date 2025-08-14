@@ -10,6 +10,8 @@ import {
   Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Share } from 'react-native';
+import LanguageSelector from '../components/LanguageSelector';
 
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
@@ -62,7 +64,9 @@ const MiningRateScreen: React.FC = () => {
   const [circleSize, setCircleSize] = useState<number>(2);
   const [maxCircleSize, setMaxCircleSize] = useState<number>(7);
   const [showExactMiningBonus, setShowExactMiningBonus] = useState<boolean>(false);
-  const [dailyStreak, setDailyStreak] = useState<number>(11); // Current daily streak
+  const [dailyStreak, setDailyStreak] = useState<number>(20); // Current daily streak
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
+  const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   const [miningRates, setMiningRates] = useState<MiningRates>({
     baseRates: {
       online: 10,
@@ -99,9 +103,9 @@ const MiningRateScreen: React.FC = () => {
         total: 0.187 // 18.7%
       },
       dailyStreak: {
-        days: 11,
+        days: 20,
         ratePerDay: 0.05, // 5% per day
-        total: 0.55, // 55% (11 days * 5%)
+        total: 1.0, // 100% (20 days * 5% capped)
         maxBonus: 1.0 // 100% cap
       }
     }
@@ -138,6 +142,20 @@ const MiningRateScreen: React.FC = () => {
     return baseTotal * boosterMultiplier * bonusMultiplier;
   };
 
+  const handleLanguageChange = (language: string) => {
+    setSelectedLanguage(language);
+  };
+
+  const handleShare = async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      await Share.share(
+        { message: "I'm mining CO on Cardano Online! Check out my rates." },
+        { dialogTitle: 'Share Cardano Online' }
+      );
+    } catch {}
+  };
+
   const getCalculationBreakdown = () => {
     const { baseRates, boosters, bonuses } = miningRates;
     const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
@@ -156,6 +174,32 @@ const MiningRateScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
+        <View style={styles.topHeader}>
+          <View style={styles.onlineIndicator}>
+            <View style={styles.onlineDot} />
+            <Text style={styles.onlineText}>12,435 Online</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity 
+              style={styles.headerButton}
+              onPress={handleShare}
+              onPressIn={() => setIsSharePressed(true)}
+              onPressOut={() => setIsSharePressed(false)}
+              onMouseEnter={() => setIsSharePressed(true)}
+              onMouseLeave={() => setIsSharePressed(false)}
+            >
+              <Ionicons 
+                name={isSharePressed ? 'share-social' : 'share-social-outline'}
+                size={36}
+                color="#3154A5"
+              />
+            </TouchableOpacity>
+            <LanguageSelector
+              selectedLanguage={selectedLanguage}
+              onLanguageChange={handleLanguageChange}
+            />
+          </View>
+        </View>
         <View style={styles.header}>
           <View style={styles.calculationBoxes}>
             <View style={styles.baseRateBox}>
@@ -202,7 +246,7 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Physically walk to register steps. Each 1000 steps accounts for {miningRates.baseRates.walking.ratePerStep} CO. Not available on the future desktop version.
+              Physically walk to register steps. Each 1000 steps accounts for 0.1 CO
             </Text>
           </View>
 
@@ -219,7 +263,7 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Manually click, registered per full progress bar loaded (1000 clicks) to earn {miningRates.baseRates.clicking.ratePerClick} CO. Clicks are capped at 1 Clicks Per Second (CPS) to ensure timegated distribution, casual gameplay and deter malicious actors.
+              Manually click to earn 0.01 CO every 1000 clicks. Clicks are timegated at 1 click per second.
             </Text>
           </View>
         </Card>
@@ -248,7 +292,7 @@ const MiningRateScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              For this window, your Circle of Trust has declared {miningRates.boosters.circleOfTrust.members} members online, the magic number Snek has cemented in Cardano culture. You must have {miningRates.boosters.circleOfTrust.members} members online each window to be dispensed CNA airdrops.
+              You must have 7 members online each window to be dispensed CNA airdrops, the magic number Snek has cemented in Cardano culture.
             </Text>
           </View>
 
@@ -333,6 +377,42 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
     paddingTop: Platform.OS === 'android' ? 40 : 16,
+  },
+  topHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerButton: {
+    padding: 12,
+  },
+  onlineIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  onlineText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
   },
   header: {
     flexDirection: 'row',

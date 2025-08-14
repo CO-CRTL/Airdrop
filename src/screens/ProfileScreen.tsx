@@ -12,9 +12,11 @@ import {
   Modal,
   TextInput,
   Linking,
-  Clipboard
+  Clipboard,
+  Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import LanguageSelector from '../components/LanguageSelector';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/types';
@@ -82,6 +84,7 @@ interface CircleMember {
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [userProfile, setUserProfile] = useState<UserProfile>({
     username: 'CardanoFan',
     email: 'addr1q9nxf2m20d3jww4ctr26amxpclkgjfv2742vv829t9e4zdx3hlgsg0k3p2h07vh68wflqwgxg78naf5p7vrteumy6tjqg56dwv',
@@ -167,6 +170,10 @@ const ProfileScreen: React.FC = () => {
       case 'snake': return 'color-palette';
       default: return 'sunny';
     }
+  };
+
+  const handleLanguageChange = (language: string) => {
+    setSelectedLanguage(language);
   };
 
   const getThemeColor = (theme: 'bright' | 'dark' | 'snake') => {
@@ -488,19 +495,27 @@ const ProfileScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Profile</Text>
-          <TouchableOpacity 
-            style={styles.themeSelector}
-            onPress={() => setShowThemeDropdown(!showThemeDropdown)}
-          >
-            <Ionicons 
-              name={getThemeIcon(selectedTheme)} 
-              size={22} 
-              color={getThemeColor(selectedTheme)} 
+          <View style={styles.onlineIndicator}>
+            <View style={styles.onlineDot} />
+            <Text style={styles.onlineText}>12,435 Online</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity 
+              style={styles.themeSelector}
+              onPress={() => setShowThemeDropdown(!showThemeDropdown)}
+            >
+              <Ionicons 
+                name={getThemeIcon(selectedTheme)} 
+                size={22} 
+                color={getThemeColor(selectedTheme)} 
+              />
+              <Ionicons name="chevron-down" size={16} color="#6B7280" />
+            </TouchableOpacity>
+            <LanguageSelector
+              selectedLanguage={selectedLanguage}
+              onLanguageChange={handleLanguageChange}
             />
-            <Ionicons name="chevron-down" size={16} color="#6B7280" />
-          </TouchableOpacity>
-          
+          </View>
           {showThemeDropdown && (
             <View style={styles.themeDropdown}>
               <TouchableOpacity 
@@ -512,9 +527,7 @@ const ProfileScreen: React.FC = () => {
                   Bright
                 </Text>
               </TouchableOpacity>
-              
               <View style={styles.themeOptionDivider} />
-              
               <TouchableOpacity 
                 style={[styles.themeOption, selectedTheme === 'dark' && styles.selectedThemeOption]}
                 onPress={() => handleThemeSelect('dark')}
@@ -524,9 +537,7 @@ const ProfileScreen: React.FC = () => {
                   Dark
                 </Text>
               </TouchableOpacity>
-              
               <View style={styles.themeOptionDivider} />
-              
               <TouchableOpacity 
                 style={[styles.themeOption, selectedTheme === 'snake' && styles.selectedThemeOption]}
                 onPress={() => handleThemeSelect('snake')}
@@ -536,7 +547,7 @@ const ProfileScreen: React.FC = () => {
                   Snake
                 </Text>
               </TouchableOpacity>
-          </View>
+            </View>
           )}
         </View>
         
@@ -1435,8 +1446,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'android' ? 40 : 16,
+    marginBottom: 12,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  onlineIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  onlineText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
   },
   headerTitle: {
     fontSize: 28,

@@ -883,13 +883,6 @@ const ChatScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <Text style={styles.headerTitle}>
-            {showBonds ? 'Bonds' :
-             chatType === 'direct' ? 'Direct Messages' :
-             chatType === 'announcements' ? 'Announcements' : 'Groups'}
-          </Text>
-        )}
-        <View style={styles.headerRight}>
           <View style={styles.onlineIndicator}>
             <View style={styles.onlineDot} />
             <Text style={styles.onlineText}>
@@ -899,20 +892,24 @@ const ChatScreen: React.FC = () => {
               }
             </Text>
           </View>
-          <TouchableOpacity 
-            style={styles.bondsButton}
-            onPress={() => setShowBonds(!showBonds)}
-            onPressIn={() => setIsBondsPressed(true)}
-            onPressOut={() => setIsBondsPressed(false)}
-            onMouseEnter={() => setIsBondsPressed(true)}
-            onMouseLeave={() => setIsBondsPressed(false)}
-          >
-            <Ionicons 
-              name={showBonds || isBondsPressed ? "git-merge" : "git-merge-outline"} 
-              size={36} 
-              color={showBonds ? '#3154A5' : '#6B7280'}
-            />
-          </TouchableOpacity>
+        )}
+        <View style={styles.headerRight}>
+          {!getSelectedChat() && (
+            <TouchableOpacity 
+              style={styles.bondsButton}
+              onPress={() => setShowBonds(!showBonds)}
+              onPressIn={() => setIsBondsPressed(true)}
+              onPressOut={() => setIsBondsPressed(false)}
+              onMouseEnter={() => setIsBondsPressed(true)}
+              onMouseLeave={() => setIsBondsPressed(false)}
+            >
+              <Ionicons 
+                name={showBonds || isBondsPressed ? "git-merge" : "git-merge-outline"} 
+                size={36} 
+                color={showBonds ? '#3154A5' : '#6B7280'}
+              />
+            </TouchableOpacity>
+          )}
           <LanguageSelector
             selectedLanguage={selectedLanguage}
             onLanguageChange={handleLanguageChange}
@@ -1038,29 +1035,60 @@ const ChatScreen: React.FC = () => {
           <>
             {/* Search Bar for Direct, Groups, and Announcements */}
             <View style={styles.searchContainer}>
-              <TextInput
-                style={styles.chatSearchInput}
-                placeholder={`Search ${chatType}...`}
-                value={
+              <View style={styles.bondsSearchContainer}>
+                <TextInput
+                  style={styles.bondsSearchInput}
+                  placeholder={`Search ${chatType}...`}
+                  value={
+                    chatType === 'direct' ? directSearchQuery :
+                    chatType === 'groups' ? groupSearchQuery :
+                    announcementSearchQuery
+                  }
+                  onChangeText={(text) => {
+                    switch (chatType) {
+                      case 'direct':
+                        setDirectSearchQuery(text);
+                        break;
+                      case 'groups':
+                        setGroupSearchQuery(text);
+                        break;
+                      case 'announcements':
+                        setAnnouncementSearchQuery(text);
+                        break;
+                    }
+                  }}
+                  placeholderTextColor="#6B7280"
+                  underlineColorAndroid="transparent"
+                  selectionColor="#3154A5"
+                  blurOnSubmit={true}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                />
+                {(
                   chatType === 'direct' ? directSearchQuery :
                   chatType === 'groups' ? groupSearchQuery :
                   announcementSearchQuery
-                }
-                onChangeText={(text) => {
-                  switch (chatType) {
-                    case 'direct':
-                      setDirectSearchQuery(text);
-                      break;
-                    case 'groups':
-                      setGroupSearchQuery(text);
-                      break;
-                    case 'announcements':
-                      setAnnouncementSearchQuery(text);
-                      break;
-                  }
-                }}
-                placeholderTextColor="#9CA3AF"
-              />
+                ).length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      switch (chatType) {
+                        case 'direct':
+                          setDirectSearchQuery('');
+                          break;
+                        case 'groups':
+                          setGroupSearchQuery('');
+                          break;
+                        case 'announcements':
+                          setAnnouncementSearchQuery('');
+                          break;
+                      }
+                    }}
+                    style={styles.clearButton}
+                  >
+                    <Ionicons name="close-circle" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
             <FlatList
               data={getCurrentData()}
@@ -1619,14 +1647,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
   },
   header: {
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'android' ? 40 : 16,
+    marginBottom: 12,
   },
   headerTitle: {
     fontSize: 18,
@@ -2071,7 +2097,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -2161,7 +2187,7 @@ const styles = StyleSheet.create({
   // Profile Modal Styles
   profileModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,

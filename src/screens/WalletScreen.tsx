@@ -16,10 +16,12 @@ import {
   Modal
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 
 import Card from '../components/Card';
+import LanguageSelector from '../components/LanguageSelector';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
 import TransactionItem from '../components/TransactionItem';
@@ -56,6 +58,8 @@ type NavigationProp = StackNavigationProp<RootStackParamList>;
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
+  const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   
   // PIN input refs
   const pinInputRefs = useRef<(any | null)[]>([null, null, null, null]);
@@ -360,6 +364,20 @@ const WalletScreen: React.FC = () => {
   const copyWalletAddress = () => {
     Clipboard.setString(walletAddress);
     Alert.alert('Copied!', 'Wallet address copied to clipboard');
+  };
+
+  const handleLanguageChange = (language: string) => {
+    setSelectedLanguage(language);
+  };
+
+  const handleShare = async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      await Share.share(
+        { message: "I'm using Cardano Online!" },
+        { dialogTitle: 'Share Cardano Online' }
+      );
+    } catch {}
   };
 
   const disconnectWallet = () => {
@@ -833,22 +851,36 @@ const WalletScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.balanceCard}>
-          <View style={styles.balanceTextContainer}>
-            <Text style={styles.balanceLabel}>Your CO Balance</Text>
-            <View style={styles.balanceAmountContainer}>
-              <Image 
-                source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
-                style={styles.balanceLogo}
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.topHeader}>
+          <View style={styles.onlineIndicator}>
+            <View style={styles.onlineDot} />
+            <Text style={styles.onlineText}>12,435 Online</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity 
+              style={styles.headerButton}
+              onPress={handleShare}
+              onPressIn={() => setIsSharePressed(true)}
+              onPressOut={() => setIsSharePressed(false)}
+              onMouseEnter={() => setIsSharePressed(true)}
+              onMouseLeave={() => setIsSharePressed(false)}
+            >
+              <Ionicons 
+                name={isSharePressed ? 'share-social' : 'share-social-outline'}
+                size={36}
+                color="#3154A5"
               />
-              <Text style={styles.balanceAmount}>{balance.toFixed(3)}</Text>
-            </View>
+            </TouchableOpacity>
+            <LanguageSelector
+              selectedLanguage={selectedLanguage}
+              onLanguageChange={handleLanguageChange}
+            />
           </View>
         </View>
-        
-        <Card>
-          <View style={styles.walletContent}>
+        <View style={!isWalletConnected ? styles.centerWrap : undefined}>
+          <Card>
+            <View style={styles.walletContent}>
             {!isWalletConnected ? (
               <View style={styles.pinContainer}>
                 <Text style={styles.pinTitle}>Enter Security PIN</Text>
@@ -888,9 +920,9 @@ const WalletScreen: React.FC = () => {
                     disabled={!pinValues.every(pin => pin !== '')}
                     style={styles.pinVerifyButton}
                 />
-              </View>
-          </View>
-            ) : (
+                </View>
+                </View>
+              ) : (
               <>
                 {/* Tab Navigation - moved to top */}
                 <View style={styles.tabContainer}>
@@ -1113,6 +1145,20 @@ const WalletScreen: React.FC = () => {
                   </View>
                 ) : (
                   <View style={styles.tabContent}>
+                    {/* CO Balance (wallet tab only) */}
+                    <View style={styles.balanceCard}>
+                      <View style={styles.balanceTextContainer}>
+                        <Text style={styles.balanceLabel}>Your CO Balance</Text>
+                        <View style={styles.balanceAmountContainer}>
+                          <Image 
+                            source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                            style={styles.balanceLogo}
+                          />
+                          <Text style={styles.balanceAmount}>{balance.toFixed(3)}</Text>
+                        </View>
+                      </View>
+                    </View>
+
                     {/* Wallet Action Tabs */}
                     <View style={styles.walletActionsContainer}>
                       <TouchableOpacity 
@@ -1299,10 +1345,11 @@ const WalletScreen: React.FC = () => {
                     )}
                   </View>
                 )}
-              </>
-            )}
-          </View>
-        </Card>
+                </>
+              )}
+            </View>
+          </Card>
+        </View>
       </ScrollView>
 
       {/* Wallet Address Input Modal */}
@@ -1411,6 +1458,49 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
     paddingTop: Platform.OS === 'android' ? 40 : 16,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  centerWrap: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  topHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  headerButton: {
+    padding: 12,
+  },
+  onlineIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  onlineText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
   },
   balanceCard: {
     borderRadius: 16,

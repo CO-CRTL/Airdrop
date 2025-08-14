@@ -13,6 +13,7 @@ import {
   Animated,
   Dimensions
 } from 'react-native';
+import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -360,14 +361,37 @@ const HomeScreen: React.FC = () => {
     Linking.openURL('https://pool.pm/$burnsnek');
   };
 
+  const handleShare = async () => {
+    if (Platform.OS === 'web') {
+      return;
+    }
+    try {
+      const message = 'I\'m mining CO on Cardano Online! Join me.';
+      await Share.share(
+        {
+          message,
+        },
+        {
+          dialogTitle: 'Share Cardano Online',
+        }
+      );
+    } catch (error) {
+      // Silently ignore share cancellation/errors
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
+          <View style={styles.onlineIndicator}>
+            <View style={styles.onlineDot} />
+            <Text style={styles.onlineText}>12,435 Online</Text>
+          </View>
           <View style={styles.headerRight}>
             <TouchableOpacity 
               style={styles.headerButton}
-              onPress={() => {/* Share functionality */}}
+              onPress={handleShare}
               onPressIn={() => setIsSharePressed(true)}
               onPressOut={() => setIsSharePressed(false)}
               onMouseEnter={() => setIsSharePressed(true)}
@@ -548,7 +572,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
