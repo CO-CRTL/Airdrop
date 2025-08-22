@@ -63,11 +63,11 @@
       "ios": {
         "ascApiKeyId": "$ASC_API_KEY_ID",
         "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID",
-        "ascApiKey": "$ASC_API_KEY",
+        "ascApiKeyPath": "$ASC_API_KEY_PATH",
         "appleTeamId": "$APPLE_TEAM_ID"
       },
       "android": {
-        "serviceAccountKey": "$GOOGLE_SERVICE_ACCOUNT_KEY"
+        "serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY_PATH"
       }
     }
   }

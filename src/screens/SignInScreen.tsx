@@ -16,6 +16,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList, RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AWSAuthContext';
 import Button from '../components/Button';
+import LegalDocumentModal from '../components/LegalDocumentModal';
+import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
 
 type SignInScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -29,6 +31,8 @@ const SignInScreen: React.FC = () => {
   const [showSeedPhraseModal, setShowSeedPhraseModal] = useState(false);
   const [seedPhrase, setSeedPhrase] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
+  const [showTermsOfService, setShowTermsOfService] = useState(false);
 
   const navigateToSignUp = () => {
     navigation.navigate('SignUp');
@@ -57,11 +61,11 @@ const SignInScreen: React.FC = () => {
   };
 
   const handleTermsPress = () => {
-    Alert.alert('Terms of Service', 'Terms of Service content will be displayed here.');
+    setShowTermsOfService(true);
   };
 
   const handlePrivacyPress = () => {
-    Alert.alert('Privacy Policy', 'Privacy Policy content will be displayed here.');
+    setShowPrivacyPolicy(true);
   };
 
   const handleConnectWallet = () => {
@@ -216,6 +220,21 @@ const SignInScreen: React.FC = () => {
             </View>
           </SafeAreaView>
         </Modal>
+
+        {/* Legal Document Modals */}
+        <LegalDocumentModal
+          visible={showPrivacyPolicy}
+          onClose={() => setShowPrivacyPolicy(false)}
+          title={DOCUMENT_TITLES.PRIVACY_POLICY}
+          content={PRIVACY_POLICY}
+        />
+
+        <LegalDocumentModal
+          visible={showTermsOfService}
+          onClose={() => setShowTermsOfService(false)}
+          title={DOCUMENT_TITLES.TERMS_OF_SERVICE}
+          content={TERMS_OF_SERVICE}
+        />
       </View>
     </SafeAreaView>
   );

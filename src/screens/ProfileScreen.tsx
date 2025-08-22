@@ -23,6 +23,8 @@ import { RootStackParamList } from '../navigation/types';
 
 import Card from '../components/Card';
 import Button from '../components/Button';
+import LegalDocumentModal from '../components/LegalDocumentModal';
+import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
 
 // Import the local avatar image
 const avatarImage = require('../../assets/Profile/pfp.png');
@@ -109,9 +111,12 @@ const ProfileScreen: React.FC = () => {
   const [expandedSections, setExpandedSections] = useState({
     socials: false,
     faq: false,
-    terms: false,
     services: false,
   });
+
+  // Legal document modal states
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
+  const [showTermsOfService, setShowTermsOfService] = useState(false);
 
   // Static circle members - all 7 slots filled
   const [circleMembers, setCircleMembers] = useState<(CircleMember | null)[]>([
@@ -199,11 +204,20 @@ const ProfileScreen: React.FC = () => {
   };
 
   // Toggle dropdown sections
-  const toggleSection = (section: 'socials' | 'faq' | 'terms' | 'services') => {
+  const toggleSection = (section: 'socials' | 'faq' | 'services') => {
     setExpandedSections(prev => ({
       ...prev,
       [section]: !prev[section]
     }));
+  };
+
+  // Legal document handlers
+  const handleTermsPress = () => {
+    setShowTermsOfService(true);
+  };
+
+  const handlePrivacyPress = () => {
+    setShowPrivacyPolicy(true);
   };
 
   // Remove member from circle
@@ -973,23 +987,23 @@ const ProfileScreen: React.FC = () => {
             
             <View style={styles.supportDivider} />
             
-            <TouchableOpacity style={styles.supportItem} onPress={() => toggleSection('terms')}>
+            <TouchableOpacity style={styles.supportItem} onPress={handleTermsPress}>
               <Ionicons name="document-text-outline" size={24} color="#333333" />
-              <Text style={styles.supportLabel}>Terms & Privacy</Text>
+              <Text style={styles.supportLabel}>Terms of Service</Text>
               <View style={styles.arrowIcon}>
-                <Ionicons 
-                  name={expandedSections.terms ? "chevron-down" : "chevron-forward"} 
-                  size={20} 
-                  color="#6B7280" 
-                />
+                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
               </View>
             </TouchableOpacity>
             
-            {expandedSections.terms && (
-              <View style={styles.dropdownContent}>
-                <Text style={styles.dropdownText}>Terms & Privacy content will be added here.</Text>
+            <View style={styles.supportDivider} />
+            
+            <TouchableOpacity style={styles.supportItem} onPress={handlePrivacyPress}>
+              <Ionicons name="shield-checkmark-outline" size={24} color="#333333" />
+              <Text style={styles.supportLabel}>Privacy Policy</Text>
+              <View style={styles.arrowIcon}>
+                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
               </View>
-            )}
+            </TouchableOpacity>
           </View>
         </Card>
         
@@ -1430,6 +1444,21 @@ const ProfileScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Legal Document Modals */}
+      <LegalDocumentModal
+        visible={showPrivacyPolicy}
+        onClose={() => setShowPrivacyPolicy(false)}
+        title={DOCUMENT_TITLES.PRIVACY_POLICY}
+        content={PRIVACY_POLICY}
+      />
+
+      <LegalDocumentModal
+        visible={showTermsOfService}
+        onClose={() => setShowTermsOfService(false)}
+        title={DOCUMENT_TITLES.TERMS_OF_SERVICE}
+        content={TERMS_OF_SERVICE}
+      />
     </SafeAreaView>
   );
 };
