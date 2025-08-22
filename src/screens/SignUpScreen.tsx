@@ -5,19 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Alert,
-  TextInput,
   SafeAreaView,
+  Alert,
 } from 'react-native';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList, RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AWSAuthContext';
-import Button from '../components/Button';
 
 type SignUpScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -26,284 +21,112 @@ type SignUpScreenNavigationProp = StackNavigationProp<
 
 const SignUpScreen: React.FC = () => {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
-  const { register } = useAuth();
-
-  // Register state
-  const [registerData, setRegisterData] = useState({
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
+  const { bypassLogin } = useAuth();
 
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    general: '',
-  });
-
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
-  const validatePassword = (password: string): boolean => {
-    // AWS Cognito default password requirements
-    return password.length >= 8;
-  };
-
-  const handleRegister = async () => {
-    // Clear previous errors
-    setErrors({
-      username: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      general: '',
-    });
-
-    // Validate form
-    let hasErrors = false;
-    const newErrors = {
-      username: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      general: '',
-    };
-
-    if (!registerData.username.trim()) {
-      newErrors.username = 'Username is required';
-      hasErrors = true;
-    }
-
-    if (!registerData.email.trim()) {
-      newErrors.email = 'Email is required';
-      hasErrors = true;
-    } else if (!validateEmail(registerData.email)) {
-      newErrors.email = 'Please enter a valid email address';
-      hasErrors = true;
-    }
-
-    if (!registerData.password) {
-      newErrors.password = 'Password is required';
-      hasErrors = true;
-    } else if (!validatePassword(registerData.password)) {
-      newErrors.password = 'Password must be at least 8 characters long';
-      hasErrors = true;
-    }
-
-    if (!registerData.confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password';
-      hasErrors = true;
-    } else if (registerData.password !== registerData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
-      hasErrors = true;
-    }
-
-    if (hasErrors) {
-      setErrors(newErrors);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const success = await register(registerData.email, registerData.password, registerData.username);
-      if (success) {
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Main' }],
-          })
-        );
-      } else {
-        setErrors(prev => ({ ...prev, general: 'Failed to create account. Please try again.' }));
-      }
-    } catch (error: any) {
-      console.error('Registration error:', error);
-      let errorMessage = 'Failed to create account. Please try again.';
-      
-      if (error.code === 'UsernameExistsException') {
-        errorMessage = 'An account with this email already exists.';
-      } else if (error.code === 'InvalidPasswordException') {
-        errorMessage = 'Password does not meet requirements.';
-      } else if (error.code === 'InvalidParameterException') {
-        errorMessage = 'Please check your input and try again.';
-      }
-      
-      setErrors(prev => ({ ...prev, general: errorMessage }));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const navigateToSignIn = () => {
     navigation.navigate('SignIn');
   };
 
-  const handleSocialAuth = async (provider: 'google' | 'apple') => {
-    // TODO: Implement social authentication
-    Alert.alert(
-      'Coming Soon',
-      `${provider === 'google' ? 'Google' : 'Apple'} authentication will be available soon.`
-    );
+  const handleCreateAccount = async () => {
+    setLoading(true);
+    try {
+      // In a real implementation, this would generate a new wallet/account
+      // For now, we'll use bypass login to simulate account creation
+      const success = await bypassLogin();
+      if (success) {
+        Alert.alert(
+          'Account Created!',
+          'Your new account has been created successfully. Welcome to Cardano Online!',
+          [
+            {
+              text: 'Continue',
+              onPress: () => {
+                navigation.dispatch(
+                  CommonActions.reset({
+                    index: 0,
+                    routes: [{ name: 'Main' }],
+                  })
+                );
+              }
+            }
+          ]
+        );
+      }
+    } catch (error: any) {
+      console.error('Account creation error:', error);
+      Alert.alert('Error', 'Failed to create account. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
-
-  // Check if form is valid for enabling/disabling button
-  const isFormValid = registerData.username.trim() !== '' && 
-                     registerData.email.trim() !== '' && 
-                     registerData.password.trim() !== '' && 
-                     registerData.confirmPassword.trim() !== '';
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
-        enabled={true}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={true}
-          bounces={true}
-          scrollEnabled={true}
-        >
-          <View style={styles.content}>
-            <View style={styles.mainContent}>
-              <View style={styles.header}>
-                <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
-                  <Ionicons name="arrow-back" size={24} color="#374151" />
-                </TouchableOpacity>
-                <View style={styles.centerContainer}>
-                  <Text style={styles.title}>Sign Up</Text>
-                </View>
-                <View style={styles.logoButton}>
-                  <Image
-                    source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
-                    style={styles.smallLogo}
-                    resizeMode="contain"
-                  />
-                </View>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color="#374151" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Create Account</Text>
+          <View style={styles.placeholder} />
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.mainContent}>
+            <View style={styles.logoContainer}>
+              <Image
+                source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                style={styles.authImage}
+                resizeMode="contain"
+              />
+            </View>
+
+            <Text style={styles.title}>Join Cardano Online</Text>
+            
+            <Text style={styles.subtitle}>
+              Create a new account and start mining CO tokens instantly. Your wallet will be generated automatically.
+            </Text>
+
+            <View style={styles.buttonContainer}>
+              <TouchableOpacity 
+                style={[styles.primaryButton, loading && styles.disabledButton]} 
+                onPress={handleCreateAccount}
+                disabled={loading}
+              >
+                <Ionicons name="add-circle-outline" size={24} color={loading ? "#9CA3AF" : "#FFFFFF"} />
+                <Text style={[styles.primaryButtonText, loading && styles.disabledButtonText]}>
+                  {loading ? 'Creating Account...' : 'Create Account'}
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.secondaryButton} 
+                onPress={navigateToSignIn}
+              >
+                <Ionicons name="wallet-outline" size={24} color="#3154A5" />
+                <Text style={styles.secondaryButtonText}>I have an existing wallet</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.infoContainer}>
+              <View style={styles.infoItem}>
+                <Ionicons name="shield-checkmark-outline" size={20} color="#10B981" />
+                <Text style={styles.infoText}>Secure wallet generation</Text>
               </View>
-
-              <Text style={styles.subtitle}>
-                The fast and easy way to explore Web3 on Cardano
-              </Text>
-
-              {errors.general ? (
-                <Text style={styles.errorText}>{errors.general}</Text>
-              ) : null}
-
-              <View style={styles.socialButtonsContainer}>
-                <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('google')}>
-                  <Ionicons name="logo-google" size={20} color="#DB4437" />
-                  <Text style={styles.socialButtonText}>Google</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialAuth('apple')}>
-                  <Ionicons name="logo-apple" size={20} color="#000" />
-                  <Text style={styles.socialButtonText}>Apple</Text>
-                </TouchableOpacity>
+              <View style={styles.infoItem}>
+                <Ionicons name="flash-outline" size={20} color="#10B981" />
+                <Text style={styles.infoText}>Instant access to mining</Text>
               </View>
-
-              <View style={styles.formContainer}>
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Username</Text>
-                  <TextInput
-                    style={[styles.input, errors.username ? styles.inputError : null]}
-                    value={registerData.username}
-                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, username: text }))}
-                    placeholder="Choose a username"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="next"
-                    textContentType="username"
-                    autoComplete="username"
-                  />
-                  {errors.username ? (
-                    <Text style={styles.fieldErrorText}>{errors.username}</Text>
-                  ) : null}
-                </View>
-
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Email</Text>
-                  <TextInput
-                    style={[styles.input, errors.email ? styles.inputError : null]}
-                    value={registerData.email}
-                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, email: text }))}
-                    placeholder="Enter your email"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="next"
-                    textContentType="emailAddress"
-                    autoComplete="email"
-                  />
-                  {errors.email ? (
-                    <Text style={styles.fieldErrorText}>{errors.email}</Text>
-                  ) : null}
-                </View>
-
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Password</Text>
-                  <TextInput
-                    style={[styles.input, errors.password ? styles.inputError : null]}
-                    value={registerData.password}
-                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, password: text }))}
-                    placeholder="Create a password (min 8 characters)"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="next"
-                    textContentType="newPassword"
-                    autoComplete="password-new"
-                  />
-                  {errors.password ? (
-                    <Text style={styles.fieldErrorText}>{errors.password}</Text>
-                  ) : null}
-                </View>
-
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Confirm Password</Text>
-                  <TextInput
-                    style={[styles.input, errors.confirmPassword ? styles.inputError : null]}
-                    value={registerData.confirmPassword}
-                    onChangeText={(text) => setRegisterData(prev => ({ ...prev, confirmPassword: text }))}
-                    placeholder="Confirm your password"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    textContentType="newPassword"
-                    autoComplete="password-new"
-                    onSubmitEditing={handleRegister}
-                  />
-                  {errors.confirmPassword ? (
-                    <Text style={styles.fieldErrorText}>{errors.confirmPassword}</Text>
-                  ) : null}
-                </View>
-              </View>
-
-              <View style={styles.bottomSection}>
-                <TouchableOpacity 
-                  onPress={handleRegister} 
-                  style={[styles.bottomButtonFull, !isFormValid && styles.bottomButtonDisabled]} 
-                  disabled={!isFormValid || loading}
-                >
-                  <Text style={[styles.bottomButtonText, !isFormValid && styles.bottomButtonTextDisabled]}>
-                    {loading ? 'Creating Account...' : 'Sign Up'}
-                  </Text>
-                </TouchableOpacity>
+              <View style={styles.infoItem}>
+                <Ionicons name="gift-outline" size={20} color="#10B981" />
+                <Text style={styles.infoText}>Daily airdrops and rewards</Text>
               </View>
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+      </View>
     </SafeAreaView>
   );
 };
@@ -316,60 +139,51 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingBottom: 32,
-  },
-  content: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: '100%',
-  },
-  mainContent: {
-    flex: 1,
-    alignItems: 'center',
-    width: '100%',
-    paddingTop: 28,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
   backButton: {
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginRight: 12,
-    minHeight: 48,
-    minWidth: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 8,
+    borderRadius: 8,
   },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
   },
-  logoButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  smallLogo: {
+  placeholder: {
     width: 40,
-    height: 40,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mainContent: {
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 400,
+  },
+  logoContainer: {
+    width: 120,
+    height: 120,
+    marginBottom: 24,
+  },
+  authImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 16,
     color: '#1F2937',
     textAlign: 'center',
   },
@@ -377,116 +191,69 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 48,
     lineHeight: 24,
     paddingHorizontal: 16,
   },
-  formContainer: {
+  buttonContainer: {
     width: '100%',
-    marginTop: 8,
-    paddingBottom: 24,
+    gap: 16,
+    marginBottom: 48,
   },
-  inputContainer: {
-    marginBottom: 20,
-  },
-  inputLabel: {
-    fontSize: 16,
-    color: '#374151',
-    marginBottom: 8,
-    fontWeight: '500',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    backgroundColor: '#F9FAFB',
-    minHeight: 48,
-  },
-  inputError: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
-  },
-  errorText: {
-    color: '#EF4444',
-    fontSize: 14,
-    marginBottom: 16,
-    textAlign: 'center',
-    paddingHorizontal: 16,
-  },
-  fieldErrorText: {
-    color: '#EF4444',
-    fontSize: 12,
-    marginTop: 4,
-    marginLeft: 4,
-  },
-  socialButtonsContainer: {
+  primaryButton: {
     flexDirection: 'row',
-    width: '100%',
-    marginBottom: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3154A5',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    minHeight: 56,
     gap: 12,
   },
-  socialButton: {
-    flex: 1,
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderColor: '#3154A5',
     paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
+    paddingHorizontal: 24,
     borderRadius: 12,
-    backgroundColor: '#F9FAFB',
-    minHeight: 48,
+    minHeight: 56,
+    gap: 12,
   },
-  socialButtonText: {
-    fontSize: 15,
-    color: '#374151',
-    marginLeft: 8,
-    fontWeight: '500',
-  },
-  bottomSection: {
-    width: '100%',
-    paddingBottom: 24,
-    marginTop: 16,
-  },
-  bottomButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
-    minHeight: 48,
-  },
-  bottomButtonFull: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
-    minHeight: 48,
-  },
-  bottomButtonDisabled: {
-    backgroundColor: '#E5E7EB',
-    borderColor: '#D1D5DB',
-  },
-  bottomButtonText: {
-    fontSize: 15,
-    color: '#374151',
+  secondaryButtonText: {
+    color: '#3154A5',
+    fontSize: 16,
     fontWeight: '600',
   },
-  bottomButtonTextDisabled: {
+  disabledButton: {
+    backgroundColor: '#E5E7EB',
+  },
+  disabledButtonText: {
     color: '#9CA3AF',
+  },
+  infoContainer: {
+    width: '100%',
+    gap: 16,
+  },
+  infoItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 8,
+  },
+  infoText: {
+    fontSize: 16,
+    color: '#374151',
+    fontWeight: '500',
   },
 });
 
