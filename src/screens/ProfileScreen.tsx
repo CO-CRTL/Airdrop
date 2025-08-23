@@ -139,6 +139,7 @@ const ProfileScreen: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editBio, setEditBio] = useState('Insert your cool and creative bio here!');
   const [tempBio, setTempBio] = useState(editBio);
+  const [tempUsername, setTempUsername] = useState(userProfile.username);
 
   // Theme selection state
   const [selectedTheme, setSelectedTheme] = useState<'bright' | 'dark' | 'snake'>('bright');
@@ -166,6 +167,11 @@ const ProfileScreen: React.FC = () => {
   // Profile modal state
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
+
+  // Update temp values when modal opens or user profile changes
+  useEffect(() => {
+    setTempUsername(userProfile.username);
+  }, [userProfile.username]);
 
   // Theme selection handlers
   const getThemeIcon = (theme: 'bright' | 'dark' | 'snake') => {
@@ -397,6 +403,10 @@ const ProfileScreen: React.FC = () => {
   // Handle edit profile save
   const handleEditSave = () => {
     setEditBio(tempBio);
+    setUserProfile(prev => ({
+      ...prev,
+      username: tempUsername
+    }));
     setShowEditModal(false);
     Alert.alert('Success', 'Profile updated successfully!');
   };
@@ -404,6 +414,7 @@ const ProfileScreen: React.FC = () => {
   // Handle edit profile cancel
   const handleEditCancel = () => {
     setTempBio(editBio); // Reset to original value
+    setTempUsername(userProfile.username); // Reset to original username
     setShowEditModal(false);
   };
 
@@ -1097,8 +1108,21 @@ const ProfileScreen: React.FC = () => {
             </View>
             
             <Text style={styles.modalDescription}>
-              Update your bio and avatar information.
+              Update your username, bio and avatar information.
             </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Username</Text>
+              <TextInput
+                style={styles.textInput}
+                value={tempUsername}
+                onChangeText={setTempUsername}
+                placeholder="Enter your username"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
             
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Bio</Text>

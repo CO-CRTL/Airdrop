@@ -11,7 +11,10 @@ import {
   AccessibilityInfo,
   Linking,
   Animated,
-  Dimensions
+  Dimensions,
+  TextInput,
+  Modal,
+  ActivityIndicator
 } from 'react-native';
 import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -42,6 +45,78 @@ interface ActivityStats {
   totalCOEarned: number;
 }
 
+interface CryptoCoin {
+  id: string;
+  name: string;
+  symbol: string;
+  current_price: number;
+  price_change_percentage_24h: number;
+  market_cap_rank: number;
+  image: string;
+  market_cap: number;
+  total_volume: number;
+  high_24h: number;
+  low_24h: number;
+  price_change_24h: number;
+  market_cap_change_24h: number;
+  market_cap_change_percentage_24h: number;
+  circulating_supply: number;
+  total_supply: number;
+  max_supply: number;
+  ath: number;
+  ath_change_percentage: number;
+  ath_date: string;
+  atl: number;
+  atl_change_percentage: number;
+  atl_date: string;
+}
+
+interface DetailedCoinInfo {
+  id: string;
+  name: string;
+  symbol: string;
+  description: {
+    en: string;
+  };
+  image: {
+    thumb: string;
+    small: string;
+    large: string;
+  };
+  market_data: {
+    current_price: { usd: number };
+    market_cap: { usd: number };
+    total_volume: { usd: number };
+    high_24h: { usd: number };
+    low_24h: { usd: number };
+    price_change_24h: number;
+    price_change_percentage_24h: number;
+    market_cap_change_24h: number;
+    market_cap_change_percentage_24h: number;
+    circulating_supply: number;
+    total_supply: number;
+    max_supply: number;
+    ath: { usd: number };
+    ath_change_percentage: { usd: number };
+    ath_date: { usd: string };
+    atl: { usd: number };
+    atl_change_percentage: { usd: number };
+    atl_date: { usd: string };
+  };
+  links: {
+    homepage: string[];
+    blockchain_site: string[];
+    official_forum_url: string[];
+    chat_url: string[];
+    announcement_url: string[];
+    twitter_screen_name: string;
+    facebook_username: string;
+    telegram_channel_identifier: string;
+    subreddit_url: string;
+  };
+  market_cap_rank: number;
+}
+
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const [lastMined, setLastMined] = useState<Date | null>(null);
@@ -64,6 +139,16 @@ const HomeScreen: React.FC = () => {
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   const [showTotalStats, setShowTotalStats] = useState<boolean>(false);
   const [showTotalTokens, setShowTotalTokens] = useState<boolean>(false);
+  const [cryptoCoins, setCryptoCoins] = useState<CryptoCoin[]>([]);
+  const [filteredCoins, setFilteredCoins] = useState<CryptoCoin[]>([]);
+  const [isLoadingCrypto, setIsLoadingCrypto] = useState<boolean>(false);
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
+  const [cryptoSearchQuery, setCryptoSearchQuery] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [showCoinDetail, setShowCoinDetail] = useState<boolean>(false);
+  const [selectedCoin, setSelectedCoin] = useState<DetailedCoinInfo | null>(null);
+  const [isLoadingCoinDetail, setIsLoadingCoinDetail] = useState<boolean>(false);
+
   const scrollX = useRef(new Animated.Value(0)).current;
   const screenWidth = Dimensions.get('window').width;
 
@@ -132,10 +217,232 @@ const HomeScreen: React.FC = () => {
     }
   };
 
+  // Format crypto price
+  const formatCryptoPrice = (price: number) => {
+    if (price < 0.01) {
+      return `$${price.toFixed(6)}`;
+    } else if (price < 1) {
+      return `$${price.toFixed(4)}`;
+    } else if (price < 100) {
+      return `$${price.toFixed(2)}`;
+    } else {
+      return `$${price.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    }
+  };
+
+  // Format market cap
+  const formatMarketCap = (marketCap: number) => {
+    if (marketCap >= 1e12) {
+      return `$${(marketCap / 1e12).toFixed(2)}T`;
+    } else if (marketCap >= 1e9) {
+      return `$${(marketCap / 1e9).toFixed(2)}B`;
+    } else if (marketCap >= 1e6) {
+      return `$${(marketCap / 1e6).toFixed(2)}M`;
+    } else if (marketCap >= 1e3) {
+      return `$${(marketCap / 1e3).toFixed(2)}K`;
+    } else {
+      return `$${marketCap.toFixed(2)}`;
+    }
+  };
+
+  // Format supply numbers
+  const formatSupply = (supply: number) => {
+    if (supply >= 1e12) {
+      return `${(supply / 1e12).toFixed(2)}T`;
+    } else if (supply >= 1e9) {
+      return `${(supply / 1e9).toFixed(2)}B`;
+    } else if (supply >= 1e6) {
+      return `${(supply / 1e6).toFixed(2)}M`;
+    } else if (supply >= 1e3) {
+      return `${(supply / 1e3).toFixed(2)}K`;
+    } else {
+      return supply.toLocaleString();
+    }
+  };
+
+  // Fetch cryptocurrency prices
+  const fetchCryptoPrices = async (page: number = 1) => {
+    setIsLoadingCrypto(true);
+    setCryptoError(null);
+    
+    try {
+      const response = await fetch(
+        `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=${page}&sparkline=false&price_change_percentage=24h`
+      );
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch crypto prices');
+      }
+      
+      const data = await response.json();
+      setCryptoCoins(data);
+      setFilteredCoins(data);
+    } catch (error) {
+      console.error('Error fetching crypto prices:', error);
+      setCryptoError('Failed to load crypto prices');
+      // Set fallback data with more complete information
+      const fallbackData = [
+        {
+          id: 'bitcoin',
+          name: 'Bitcoin',
+          symbol: 'btc',
+          current_price: 115654,
+          price_change_percentage_24h: 2.27,
+          market_cap_rank: 1,
+          image: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
+          market_cap: 2302711914102,
+          total_volume: 82836271997,
+          high_24h: 117377.40,
+          low_24h: 111678.95,
+          price_change_24h: 2564.88,
+          market_cap_change_24h: 50000000000,
+          market_cap_change_percentage_24h: 2.2,
+          circulating_supply: 19910290,
+          total_supply: 19910290,
+          max_supply: 21000000,
+          ath: 124457.12,
+          ath_change_percentage: -7.07,
+          ath_date: '2025-08-14T00:00:00.000Z',
+          atl: 0.04865,
+          atl_change_percentage: 237744174.01,
+          atl_date: '2010-07-14T00:00:00.000Z'
+        },
+        {
+          id: 'ethereum',
+          name: 'Ethereum',
+          symbol: 'eth',
+          current_price: 4735,
+          price_change_percentage_24h: 9.37,
+          market_cap_rank: 2,
+          image: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png',
+          market_cap: 569000000000,
+          total_volume: 45000000000,
+          high_24h: 4850,
+          low_24h: 4200,
+          price_change_24h: 405.23,
+          market_cap_change_24h: 25000000000,
+          market_cap_change_percentage_24h: 9.2,
+          circulating_supply: 120280000,
+          total_supply: 120280000,
+          max_supply: null,
+          ath: 4878.26,
+          ath_change_percentage: -2.9,
+          ath_date: '2021-11-10T00:00:00.000Z',
+          atl: 0.432979,
+          atl_change_percentage: 1093846.2,
+          atl_date: '2015-10-20T00:00:00.000Z'
+        },
+        {
+          id: 'cardano',
+          name: 'Cardano',
+          symbol: 'ada',
+          current_price: 0.919,
+          price_change_percentage_24h: 7.76,
+          market_cap_rank: 8,
+          image: 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
+          market_cap: 32000000000,
+          total_volume: 2800000000,
+          high_24h: 0.95,
+          low_24h: 0.84,
+          price_change_24h: 0.066,
+          market_cap_change_24h: 2000000000,
+          market_cap_change_percentage_24h: 7.5,
+          circulating_supply: 35000000000,
+          total_supply: 45000000000,
+          max_supply: 45000000000,
+          ath: 3.09,
+          ath_change_percentage: -70.3,
+          ath_date: '2021-09-02T00:00:00.000Z',
+          atl: 0.01925926,
+          atl_change_percentage: 4672.1,
+          atl_date: '2020-03-13T00:00:00.000Z'
+        }
+      ];
+      setCryptoCoins(fallbackData);
+      setFilteredCoins(fallbackData);
+    } finally {
+      setIsLoadingCrypto(false);
+    }
+  };
+
+  // Fetch detailed coin information
+  const fetchCoinDetails = async (coinId: string) => {
+    setIsLoadingCoinDetail(true);
+    try {
+      const response = await fetch(
+        `https://api.coingecko.com/api/v3/coins/${coinId}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`
+      );
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch coin details');
+      }
+      
+      const data = await response.json();
+      setSelectedCoin(data);
+      setShowCoinDetail(true);
+    } catch (error) {
+      console.error('Error fetching coin details:', error);
+      // Create mock detailed data based on the coin from the list
+      const coin = cryptoCoins.find(c => c.id === coinId);
+      if (coin) {
+        const mockDetailedCoin: DetailedCoinInfo = {
+          id: coin.id,
+          name: coin.name,
+          symbol: coin.symbol,
+          description: {
+            en: `${coin.name} is a leading cryptocurrency that has shown significant growth and adoption in the digital asset space.`
+          },
+          image: {
+            thumb: coin.image,
+            small: coin.image,
+            large: coin.image
+          },
+          market_data: {
+            current_price: { usd: coin.current_price },
+            market_cap: { usd: coin.market_cap },
+            total_volume: { usd: coin.total_volume },
+            high_24h: { usd: coin.high_24h },
+            low_24h: { usd: coin.low_24h },
+            price_change_24h: coin.price_change_24h,
+            price_change_percentage_24h: coin.price_change_percentage_24h,
+            market_cap_change_24h: coin.market_cap_change_24h,
+            market_cap_change_percentage_24h: coin.market_cap_change_percentage_24h,
+            circulating_supply: coin.circulating_supply,
+            total_supply: coin.total_supply,
+            max_supply: coin.max_supply,
+            ath: { usd: coin.ath },
+            ath_change_percentage: { usd: coin.ath_change_percentage },
+            ath_date: { usd: coin.ath_date },
+            atl: { usd: coin.atl },
+            atl_change_percentage: { usd: coin.atl_change_percentage },
+            atl_date: { usd: coin.atl_date }
+          },
+          links: {
+            homepage: [''],
+            blockchain_site: [''],
+            official_forum_url: [''],
+            chat_url: [''],
+            announcement_url: [''],
+            twitter_screen_name: '',
+            facebook_username: '',
+            telegram_channel_identifier: '',
+            subreddit_url: ''
+          },
+          market_cap_rank: coin.market_cap_rank
+        };
+        setSelectedCoin(mockDetailedCoin);
+        setShowCoinDetail(true);
+      }
+    } finally {
+      setIsLoadingCoinDetail(false);
+    }
+  };
+
   useEffect(() => {
     fetchUserStats();
     trackClick();
     checkPedometerAvailability();
+    fetchCryptoPrices();
     
     const checkScreenReader = async () => {
       const isEnabled = await AccessibilityInfo.isScreenReaderEnabled();
@@ -172,9 +479,15 @@ const HomeScreen: React.FC = () => {
     // Start animation after a short delay
     const animationTimeout = setTimeout(startAnimation, 1000);
 
+    // Set up crypto price refresh every 30 seconds
+    const cryptoRefreshInterval = setInterval(() => {
+      fetchCryptoPrices(currentPage);
+    }, 30000);
+
     return () => {
       subscription.remove();
       clearTimeout(animationTimeout);
+      clearInterval(cryptoRefreshInterval);
     };
   }, [screenWidth, topBarItems.length, scrollX]);
 
@@ -380,6 +693,33 @@ const HomeScreen: React.FC = () => {
     }
   };
 
+  // Handle crypto search
+  const handleCryptoSearch = (query: string) => {
+    setCryptoSearchQuery(query);
+    if (query.trim() === '') {
+      setFilteredCoins(cryptoCoins);
+    } else {
+      const filtered = cryptoCoins.filter(coin => 
+        coin.name.toLowerCase().includes(query.toLowerCase()) ||
+        coin.symbol.toLowerCase().includes(query.toLowerCase())
+      );
+      setFilteredCoins(filtered);
+    }
+  };
+
+  // Handle pagination
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    fetchCryptoPrices(page);
+  };
+
+  // Handle coin click
+  const handleCoinPress = (coinId: string) => {
+    fetchCoinDetails(coinId);
+  };
+
+
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
@@ -552,8 +892,334 @@ const HomeScreen: React.FC = () => {
               ))}
             </View>
           </Card>
+
+          <Card style={styles.cryptoCard}>
+            <View style={styles.cryptoHeader}>
+              <Text style={styles.cryptoTitle}>Top Crypto Coins</Text>
+              <TouchableOpacity 
+                style={styles.cryptoRefreshButton}
+                onPress={() => fetchCryptoPrices(currentPage)}
+                disabled={isLoadingCrypto}
+                activeOpacity={0.7}
+              >
+                <Ionicons 
+                  name="refresh" 
+                  size={20} 
+                  color={isLoadingCrypto ? "#9CA3AF" : "#3154A5"} 
+                />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.cryptoSearchContainer}>
+              <View style={styles.cryptoSearchInputContainer}>
+                <View style={styles.cryptoSearchIcon}>
+                  <Ionicons name="search" size={18} color="#6B7280" />
+                </View>
+                <TextInput
+                  style={styles.cryptoSearchInput}
+                  placeholder="Search cryptocurrencies..."
+                  placeholderTextColor="#9CA3AF"
+                  value={cryptoSearchQuery}
+                  onChangeText={handleCryptoSearch}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                {cryptoSearchQuery.length > 0 && (
+                  <TouchableOpacity 
+                    onPress={() => handleCryptoSearch('')}
+                    style={styles.cryptoSearchClear}
+                  >
+                    <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+            
+            {isLoadingCrypto ? (
+              <View style={styles.cryptoLoadingContainer}>
+                <Text style={styles.cryptoLoadingText}>Loading crypto prices...</Text>
+              </View>
+            ) : cryptoError ? (
+              <View style={styles.cryptoErrorContainer}>
+                <Text style={styles.cryptoErrorText}>{cryptoError}</Text>
+                <TouchableOpacity 
+                  style={styles.cryptoRetryButton}
+                  onPress={fetchCryptoPrices}
+                >
+                  <Text style={styles.cryptoRetryText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                <View style={styles.cryptoList}>
+                  {filteredCoins.map((coin, index) => (
+                    <TouchableOpacity 
+                      key={coin.id} 
+                      style={styles.cryptoRow}
+                      onPress={() => handleCoinPress(coin.id)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.cryptoLeft}>
+                        <View style={styles.cryptoRank}>
+                          <Text style={styles.cryptoRankText}>{coin.market_cap_rank}</Text>
+                        </View>
+                        <View style={styles.cryptoInfo}>
+                          <Text style={styles.cryptoSymbol}>{coin.symbol.toUpperCase()}</Text>
+                          <Text style={styles.cryptoName}>{coin.name}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.cryptoRight}>
+                        <Text style={styles.cryptoPrice}>
+                          {formatCryptoPrice(coin.current_price)}
+                        </Text>
+                        <View style={[
+                          styles.cryptoChangeContainer,
+                          { backgroundColor: coin.price_change_percentage_24h >= 0 ? '#DCFCE7' : '#FEF2F2' }
+                        ]}>
+                          <Ionicons 
+                            name={coin.price_change_percentage_24h >= 0 ? 'trending-up' : 'trending-down'} 
+                            size={12} 
+                            color={coin.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626'} 
+                          />
+                          <Text style={[
+                            styles.cryptoChangeText,
+                            { color: coin.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626' }
+                          ]}>
+                            {Math.abs(coin.price_change_percentage_24h).toFixed(2)}%
+                          </Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                
+                {!cryptoSearchQuery && (
+                  <View style={styles.cryptoPagination}>
+                    <TouchableOpacity 
+                      style={[styles.cryptoPaginationButton, currentPage === 1 && styles.cryptoPaginationButtonDisabled]}
+                      onPress={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1 || isLoadingCrypto}
+                    >
+                      <Ionicons name="chevron-back" size={16} color={currentPage === 1 ? "#9CA3AF" : "#3154A5"} />
+                      <Text style={[styles.cryptoPaginationText, currentPage === 1 && styles.cryptoPaginationTextDisabled]}>
+                        Previous
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <View style={styles.cryptoPaginationInfo}>
+                      <Text style={styles.cryptoPaginationPageText}>Page {currentPage}</Text>
+                    </View>
+                    
+                    <TouchableOpacity 
+                      style={[styles.cryptoPaginationButton, isLoadingCrypto && styles.cryptoPaginationButtonDisabled]}
+                      onPress={() => handlePageChange(currentPage + 1)}
+                      disabled={isLoadingCrypto}
+                    >
+                      <Text style={[styles.cryptoPaginationText, isLoadingCrypto && styles.cryptoPaginationTextDisabled]}>
+                        Next
+                      </Text>
+                      <Ionicons name="chevron-forward" size={16} color={isLoadingCrypto ? "#9CA3AF" : "#3154A5"} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            )}
+          </Card>
         </View>
       </ScrollView>
+
+      {/* Detailed Coin Modal */}
+      <Modal
+        visible={showCoinDetail}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowCoinDetail(false)}
+      >
+        <View style={styles.coinDetailOverlay}>
+          <View style={styles.coinDetailContent}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.coinDetailHeader}>
+                <View style={styles.coinDetailTitleContainer}>
+                  {selectedCoin && (
+                    <>
+                      <Image 
+                        source={{ uri: selectedCoin.image.large }} 
+                        style={styles.coinDetailImage}
+                      />
+                      <View style={styles.coinDetailTitleInfo}>
+                        <Text style={styles.coinDetailTitle}>{selectedCoin.name}</Text>
+                        <Text style={styles.coinDetailSymbol}>{selectedCoin.symbol.toUpperCase()}</Text>
+                      </View>
+                    </>
+                  )}
+                </View>
+                <TouchableOpacity 
+                  style={styles.coinDetailCloseButton}
+                  onPress={() => setShowCoinDetail(false)}
+                >
+                  <Ionicons name="close" size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+              
+              {isLoadingCoinDetail ? (
+                <View style={styles.coinDetailLoadingContainer}>
+                  <ActivityIndicator size="large" color="#3154A5" />
+                  <Text style={styles.coinDetailLoadingText}>Loading coin details...</Text>
+                </View>
+              ) : selectedCoin ? (
+                <>
+                  {/* Price Section */}
+                  <View style={styles.coinDetailSection}>
+                    <Text style={styles.coinDetailPrice}>
+                      {formatCryptoPrice(selectedCoin.market_data.current_price.usd)}
+                    </Text>
+                    <View style={[
+                      styles.coinDetailChangeContainer,
+                      { backgroundColor: selectedCoin.market_data.price_change_percentage_24h >= 0 ? '#DCFCE7' : '#FEF2F2' }
+                    ]}>
+                      <Ionicons 
+                        name={selectedCoin.market_data.price_change_percentage_24h >= 0 ? 'trending-up' : 'trending-down'} 
+                        size={16} 
+                        color={selectedCoin.market_data.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626'} 
+                      />
+                      <Text style={[
+                        styles.coinDetailChangeText,
+                        { color: selectedCoin.market_data.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626' }
+                      ]}>
+                        {Math.abs(selectedCoin.market_data.price_change_percentage_24h).toFixed(2)}% (24h)
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Market Data */}
+                  <View style={styles.coinDetailSection}>
+                    <Text style={styles.coinDetailSectionTitle}>Market Statistics</Text>
+                    <View style={styles.coinDetailStatsGrid}>
+                      <View style={styles.coinDetailStatItem}>
+                        <Text style={styles.coinDetailStatLabel}>Market Cap</Text>
+                        <Text style={styles.coinDetailStatValue}>
+                          {formatMarketCap(selectedCoin.market_data.market_cap.usd)}
+                        </Text>
+                      </View>
+                      <View style={styles.coinDetailStatItem}>
+                        <Text style={styles.coinDetailStatLabel}>24h Volume</Text>
+                        <Text style={styles.coinDetailStatValue}>
+                          {formatMarketCap(selectedCoin.market_data.total_volume.usd)}
+                        </Text>
+                      </View>
+                      <View style={styles.coinDetailStatItem}>
+                        <Text style={styles.coinDetailStatLabel}>Market Cap Rank</Text>
+                        <Text style={styles.coinDetailStatValue}>#{selectedCoin.market_cap_rank}</Text>
+                      </View>
+                      <View style={styles.coinDetailStatItem}>
+                        <Text style={styles.coinDetailStatLabel}>Circulating Supply</Text>
+                        <Text style={styles.coinDetailStatValue}>
+                          {formatSupply(selectedCoin.market_data.circulating_supply)}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Price Range */}
+                  <View style={styles.coinDetailSection}>
+                    <Text style={styles.coinDetailSectionTitle}>24h Price Range</Text>
+                    <View style={styles.coinDetailPriceRange}>
+                      <View style={styles.coinDetailPriceRangeItem}>
+                        <Text style={styles.coinDetailPriceRangeLabel}>Low</Text>
+                        <Text style={styles.coinDetailPriceRangeValue}>
+                          {formatCryptoPrice(selectedCoin.market_data.low_24h.usd)}
+                        </Text>
+                      </View>
+                      <View style={styles.coinDetailPriceRangeBar}>
+                        <View style={[
+                          styles.coinDetailPriceRangeProgress,
+                          { 
+                            width: `${((selectedCoin.market_data.current_price.usd - selectedCoin.market_data.low_24h.usd) / 
+                                     (selectedCoin.market_data.high_24h.usd - selectedCoin.market_data.low_24h.usd)) * 100}%`
+                          }
+                        ]} />
+                      </View>
+                      <View style={styles.coinDetailPriceRangeItem}>
+                        <Text style={styles.coinDetailPriceRangeLabel}>High</Text>
+                        <Text style={styles.coinDetailPriceRangeValue}>
+                          {formatCryptoPrice(selectedCoin.market_data.high_24h.usd)}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* All-Time Records */}
+                  <View style={styles.coinDetailSection}>
+                    <Text style={styles.coinDetailSectionTitle}>All-Time Records</Text>
+                    <View style={styles.coinDetailRecords}>
+                      <View style={styles.coinDetailRecordItem}>
+                        <Text style={styles.coinDetailRecordLabel}>All-Time High</Text>
+                        <Text style={styles.coinDetailRecordValue}>
+                          {formatCryptoPrice(selectedCoin.market_data.ath.usd)}
+                        </Text>
+                        <Text style={[
+                          styles.coinDetailRecordChange,
+                          { color: selectedCoin.market_data.ath_change_percentage.usd >= 0 ? '#16A34A' : '#DC2626' }
+                        ]}>
+                          {selectedCoin.market_data.ath_change_percentage.usd.toFixed(2)}%
+                        </Text>
+                      </View>
+                      <View style={styles.coinDetailRecordItem}>
+                        <Text style={styles.coinDetailRecordLabel}>All-Time Low</Text>
+                        <Text style={styles.coinDetailRecordValue}>
+                          {formatCryptoPrice(selectedCoin.market_data.atl.usd)}
+                        </Text>
+                        <Text style={[
+                          styles.coinDetailRecordChange,
+                          { color: selectedCoin.market_data.atl_change_percentage.usd >= 0 ? '#16A34A' : '#DC2626' }
+                        ]}>
+                          +{selectedCoin.market_data.atl_change_percentage.usd.toFixed(2)}%
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Supply Information */}
+                  {(selectedCoin.market_data.total_supply || selectedCoin.market_data.max_supply) && (
+                    <View style={styles.coinDetailSection}>
+                      <Text style={styles.coinDetailSectionTitle}>Supply Information</Text>
+                      <View style={styles.coinDetailSupplyInfo}>
+                        {selectedCoin.market_data.total_supply && (
+                          <View style={styles.coinDetailSupplyItem}>
+                            <Text style={styles.coinDetailSupplyLabel}>Total Supply</Text>
+                            <Text style={styles.coinDetailSupplyValue}>
+                              {formatSupply(selectedCoin.market_data.total_supply)}
+                            </Text>
+                          </View>
+                        )}
+                        {selectedCoin.market_data.max_supply && (
+                          <View style={styles.coinDetailSupplyItem}>
+                            <Text style={styles.coinDetailSupplyLabel}>Max Supply</Text>
+                            <Text style={styles.coinDetailSupplyValue}>
+                              {formatSupply(selectedCoin.market_data.max_supply)}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Description */}
+                  {selectedCoin.description.en && (
+                    <View style={styles.coinDetailSection}>
+                      <Text style={styles.coinDetailSectionTitle}>About {selectedCoin.name}</Text>
+                      <Text style={styles.coinDetailDescription}>
+                        {selectedCoin.description.en.replace(/<[^>]*>/g, '').substring(0, 300)}
+                        {selectedCoin.description.en.length > 300 ? '...' : ''}
+                      </Text>
+                    </View>
+                  )}
+                </>
+              ) : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -988,6 +1654,396 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: '#3154A5',
+  },
+  // Crypto coins card styles
+  cryptoCard: {
+    padding: 0,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  cryptoHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  cryptoTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  cryptoRefreshButton: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cryptoLoadingContainer: {
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cryptoLoadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  cryptoErrorContainer: {
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cryptoErrorText: {
+    fontSize: 16,
+    color: '#DC2626',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  cryptoRetryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+  },
+  cryptoRetryText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  cryptoList: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  cryptoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  cryptoLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  cryptoRank: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  cryptoRankText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  cryptoInfo: {
+    flex: 1,
+  },
+  cryptoSymbol: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  cryptoName: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  cryptoRight: {
+    alignItems: 'flex-end',
+  },
+  cryptoPrice: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  cryptoChangeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  cryptoChangeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  // New crypto functionality styles
+  cryptoSearchContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  cryptoSearchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 12,
+  },
+  cryptoSearchIcon: {
+    marginRight: 8,
+  },
+  cryptoSearchInput: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#333333',
+  },
+  cryptoSearchClear: {
+    padding: 4,
+  },
+  cryptoPagination: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  cryptoPaginationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cryptoPaginationButtonDisabled: {
+    opacity: 0.5,
+  },
+  cryptoPaginationText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginHorizontal: 4,
+  },
+  cryptoPaginationTextDisabled: {
+    color: '#9CA3AF',
+  },
+  cryptoPaginationInfo: {
+    alignItems: 'center',
+  },
+  cryptoPaginationPageText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  // Coin detail modal styles
+  coinDetailOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  coinDetailContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '90%',
+    paddingBottom: 20,
+  },
+  coinDetailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  coinDetailTitleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  coinDetailImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 12,
+  },
+  coinDetailTitleInfo: {
+    flex: 1,
+  },
+  coinDetailTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 2,
+  },
+  coinDetailSymbol: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  coinDetailCloseButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: '#F9FAFB',
+  },
+  coinDetailLoadingContainer: {
+    padding: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coinDetailLoadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  coinDetailSection: {
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  coinDetailPrice: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#333333',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  coinDetailChangeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    alignSelf: 'center',
+  },
+  coinDetailChangeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  coinDetailSectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 16,
+  },
+  coinDetailStatsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  coinDetailStatItem: {
+    width: '48%',
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  coinDetailStatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  coinDetailStatValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  coinDetailPriceRange: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  coinDetailPriceRangeItem: {
+    alignItems: 'center',
+  },
+  coinDetailPriceRangeLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  coinDetailPriceRangeValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  coinDetailPriceRangeBar: {
+    flex: 1,
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  coinDetailPriceRangeProgress: {
+    height: '100%',
+    backgroundColor: '#3154A5',
+    borderRadius: 3,
+  },
+  coinDetailRecords: {
+    gap: 16,
+  },
+  coinDetailRecordItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+  },
+  coinDetailRecordLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    flex: 1,
+  },
+  coinDetailRecordValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+    flex: 1,
+    textAlign: 'center',
+  },
+  coinDetailRecordChange: {
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
+    textAlign: 'right',
+  },
+  coinDetailSupplyInfo: {
+    gap: 12,
+  },
+  coinDetailSupplyItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+  },
+  coinDetailSupplyLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  coinDetailSupplyValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  coinDetailDescription: {
+    fontSize: 16,
+    color: '#6B7280',
+    lineHeight: 24,
   },
 });
 
