@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { MainTabParamList } from '../navigation/types';
 
 import Card from '../components/Card';
 import LanguageSelector from '../components/LanguageSelector';
@@ -49,14 +50,9 @@ interface WindowTransaction {
   isActive: boolean;
 }
 
-type RootStackParamList = {
-  Wallet: undefined;
-  Airdrop: undefined;
-};
+type NavigationProp = StackNavigationProp<any>;
 
-type NavigationProp = StackNavigationProp<RootStackParamList>;
-
-const WalletScreen: React.FC = () => {
+const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   const navigation = useNavigation<NavigationProp>();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
@@ -281,6 +277,33 @@ const WalletScreen: React.FC = () => {
     loadData();
   }, []);
 
+  // Handle navigation parameters
+  useEffect(() => {
+    if (route.params) {
+      const { activeTab, selectedToken, timeRange } = route.params;
+      
+      if (activeTab) {
+        setActiveTab(activeTab);
+      }
+      
+      if (selectedToken && activeTab === 'airdrop') {
+        // Find the token in available tokens and select it
+        const tokenToSelect = availableTokens.find(
+          token => token.symbol.toUpperCase() === selectedToken.toUpperCase()
+        );
+        if (tokenToSelect) {
+          setSelectedToken(tokenToSelect.id);
+        }
+      }
+      
+      // Note: timeRange could be used to adjust airdrop duration
+      // For now, we'll just log it for potential future use
+      if (timeRange) {
+        console.log('Time range from HomeScreen:', timeRange);
+      }
+    }
+  }, [route.params]);
+
   const connectWallet = async () => {
     // PIN entry is now the first step - no separate connect step
     // This function is now only called when PIN verification succeeds
@@ -301,10 +324,11 @@ const WalletScreen: React.FC = () => {
       if (value && index === 3) {
         const completedPin = [...newPinValues];
         if (completedPin.every(pin => pin !== '')) {
-          // Small delay to show the last digit before confirming
+          // Use longer delay for Android and pass the completed PIN directly
+          const delay = Platform.OS === 'android' ? 300 : 100;
           setTimeout(() => {
-            verifyPinAndConnect();
-          }, 100);
+            verifyPinAndConnect(completedPin);
+          }, delay);
         }
       }
     }
@@ -317,12 +341,15 @@ const WalletScreen: React.FC = () => {
     }
   };
 
-  const verifyPinAndConnect = async () => {
+  const verifyPinAndConnect = async (providedPin?: string[]) => {
     try {
       setPinLoading(true);
       
+      // Use provided PIN values or current state
+      const pinToCheck = providedPin || pinValues;
+      
       // Check if all PIN fields are filled
-      const isComplete = pinValues.every(pin => pin !== '');
+      const isComplete = pinToCheck.every(pin => pin !== '');
       if (!isComplete) {
         Alert.alert('Incomplete PIN', 'Please enter all 4 digits of your PIN.');
         return;
@@ -338,11 +365,6 @@ const WalletScreen: React.FC = () => {
       setWalletAddress(mockWalletAddress);
     setIsWalletConnected(true);
       setPinValues(['', '', '', '']); // Reset PIN
-      
-      Alert.alert(
-        'Wallet Connected',
-        'Your Cardano wallet has been successfully connected.'
-      );
     } catch (error) {
       Alert.alert(
         'Connection Failed',
@@ -901,6 +923,16 @@ const WalletScreen: React.FC = () => {
                       textAlign="center"
                       autoFocus={index === 0}
                       selectTextOnFocus
+                      // Android-specific improvements
+                      autoComplete="off"
+                      autoCorrect={false}
+                      spellCheck={false}
+                      contextMenuHidden={true}
+                      // Prevent keyboard prediction issues on Android
+                      {...(Platform.OS === 'android' && {
+                        textContentType: 'none',
+                        returnKeyType: 'next',
+                      })}
                     />
                   ))}
                 </View>

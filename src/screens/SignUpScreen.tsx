@@ -95,7 +95,6 @@ const SignUpScreen: React.FC = () => {
                 onPress={handleCreateAccount}
                 disabled={loading}
               >
-                <Ionicons name="add-circle-outline" size={24} color={loading ? "#9CA3AF" : "#FFFFFF"} />
                 <Text style={[styles.primaryButtonText, loading && styles.disabledButtonText]}>
                   {loading ? 'Creating Account...' : 'Create Account'}
                 </Text>
@@ -105,7 +104,6 @@ const SignUpScreen: React.FC = () => {
                 style={styles.secondaryButton} 
                 onPress={navigateToSignIn}
               >
-                <Ionicons name="wallet-outline" size={24} color="#3154A5" />
                 <Text style={styles.secondaryButtonText}>I have an existing wallet</Text>
               </TouchableOpacity>
             </View>
@@ -191,17 +189,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 48,
+    marginBottom: 32,
     lineHeight: 24,
     paddingHorizontal: 16,
   },
   buttonContainer: {
     width: '100%',
     gap: 16,
-    marginBottom: 48,
+    marginBottom: 32,
   },
   primaryButton: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#3154A5',
@@ -209,7 +206,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
-    gap: 12,
   },
   primaryButtonText: {
     color: '#FFFFFF',
@@ -217,7 +213,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   secondaryButton: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
@@ -227,7 +222,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
-    gap: 12,
   },
   secondaryButtonText: {
     color: '#3154A5',

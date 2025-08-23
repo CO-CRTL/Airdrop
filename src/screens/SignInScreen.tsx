@@ -131,7 +131,6 @@ const SignInScreen: React.FC = () => {
                 onPress={handleConnectWallet}
                 disabled={loading}
               >
-                <Ionicons name="wallet-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.primaryButtonText}>
                   {loading ? 'Connecting...' : 'Connect Wallet'}
                 </Text>
@@ -142,7 +141,6 @@ const SignInScreen: React.FC = () => {
                 onPress={handleCreateAccount}
                 disabled={loading}
               >
-                <Ionicons name="add-circle-outline" size={24} color={loading ? "#9CA3AF" : "#3154A5"} />
                 <Text style={[styles.secondaryButtonText, loading && styles.disabledButtonText]}>
                   {loading ? 'Creating Account...' : 'Create New Account'}
                 </Text>
@@ -150,16 +148,19 @@ const SignInScreen: React.FC = () => {
             </View>
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>
-                By using our service, you agree to our{' '}
+              <View style={styles.footerTextContainer}>
+                <Text style={styles.footerText}>
+                  By using our service, you agree to our{' '}
+                </Text>
                 <TouchableOpacity onPress={handleTermsPress} style={styles.linkButton}>
                   <Text style={styles.linkText}>Terms of Service</Text>
                 </TouchableOpacity>
-                {' '}and{' '}
+                <Text style={styles.footerText}> and </Text>
                 <TouchableOpacity onPress={handlePrivacyPress} style={styles.linkButton}>
                   <Text style={styles.linkText}>Privacy Policy</Text>
                 </TouchableOpacity>
-              </Text>
+                <Text style={styles.footerText}>.</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -288,7 +289,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   primaryButton: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#3154A5',
@@ -296,7 +296,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
-    gap: 12,
   },
   primaryButtonText: {
     color: '#FFFFFF',
@@ -304,7 +303,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   secondaryButton: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
@@ -314,7 +312,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
-    gap: 12,
   },
   secondaryButtonText: {
     color: '#3154A5',
@@ -334,6 +331,12 @@ const styles = StyleSheet.create({
   footer: {
     marginTop: 32,
     paddingHorizontal: 16,
+  },
+  footerTextContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   footerText: {
     fontSize: 14,

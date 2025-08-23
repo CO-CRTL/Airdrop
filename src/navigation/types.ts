@@ -1,10 +1,12 @@
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { StackScreenProps } from '@react-navigation/stack';
-import { CompositeScreenProps } from '@react-navigation/native';
 
 export type RootStackParamList = {
   AuthStack: undefined;
-  Main: undefined;
+  Main: {
+    screen?: keyof MainTabParamList;
+    params?: any;
+  } | undefined;
   Mining: undefined;
   Wallet: undefined;
 };
@@ -22,7 +24,11 @@ export type MainTabParamList = {
   Home: undefined;
   Chat: undefined;
   'Mining Rate': undefined;
-  Dispenser: undefined;
+  Dispenser: {
+    activeTab?: 'wallet' | 'airdrop' | 'windows';
+    selectedToken?: string;
+    timeRange?: string;
+  } | undefined;
   Profile: undefined;
 };
 
@@ -30,13 +36,7 @@ export type RootStackScreenProps<T extends keyof RootStackParamList> =
   StackScreenProps<RootStackParamList, T>;
 
 export type AuthStackScreenProps<T extends keyof AuthStackParamList> = 
-  CompositeScreenProps<
-    StackScreenProps<AuthStackParamList, T>,
-    RootStackScreenProps<keyof RootStackParamList>
-  >;
+  StackScreenProps<AuthStackParamList, T>;
 
 export type MainTabScreenProps<T extends keyof MainTabParamList> = 
-  CompositeScreenProps<
-    BottomTabScreenProps<MainTabParamList, T>,
-    RootStackScreenProps<keyof RootStackParamList>
-  >; 
+  BottomTabScreenProps<MainTabParamList, T>; 
