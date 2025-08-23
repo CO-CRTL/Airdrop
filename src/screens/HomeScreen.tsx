@@ -154,6 +154,7 @@ const HomeScreen: React.FC = () => {
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   const [showTotalStats, setShowTotalStats] = useState<boolean>(false);
+  const [dispensedTokensViewMode, setDispensedTokensViewMode] = useState<'today' | 'total'>('today');
   const [cryptoCoins, setCryptoCoins] = useState<CryptoCoin[]>([]);
   const [filteredCoins, setFilteredCoins] = useState<CryptoCoin[]>([]);
   const [isLoadingCrypto, setIsLoadingCrypto] = useState<boolean>(false);
@@ -166,6 +167,7 @@ const HomeScreen: React.FC = () => {
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [isLoadingChart, setIsLoadingChart] = useState<boolean>(false);
   const [selectedTimeRange, setSelectedTimeRange] = useState<string>('7');
+  const [sendToDispenser, setSendToDispenser] = useState<boolean>(true);
   
   // Add debouncing and caching for API calls
   const [coinDetailsCache, setCoinDetailsCache] = useState<{[key: string]: DetailedCoinInfo}>({});
@@ -733,8 +735,8 @@ const HomeScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Error in fetchCoinDetails:', error);
-      // Show error state but don't crash
-      setCryptoError('Failed to load coin details. Please try again.');
+      // Don't set cryptoError here as it affects the main crypto list
+      // The modal will show loading state and then close if no data is available
     } finally {
       setIsLoadingCoinDetail(false);
     }
@@ -1036,7 +1038,11 @@ const HomeScreen: React.FC = () => {
     
     // Set a new timeout to debounce rapid clicks
     coinClickTimeoutRef.current = setTimeout(() => {
-    fetchCoinDetails(coinId);
+      // Reset dispenser checkbox for new coin
+      setSendToDispenser(true);
+      // Clear any previous errors
+      setCryptoError(null);
+      fetchCoinDetails(coinId);
     }, 300); // 300ms debounce
   };
 
@@ -1189,6 +1195,34 @@ const HomeScreen: React.FC = () => {
           <Card style={styles.dispensedTokensCard}>
             <View style={styles.dispensedTokensHeader}>
               <Text style={styles.dispensedTokensTitle}>Top dispensed tokens</Text>
+              <View style={styles.dispensedTokensToggle}>
+                <TouchableOpacity
+                  style={[
+                    styles.toggleOption,
+                    dispensedTokensViewMode === 'today' && styles.toggleOptionActive
+                  ]}
+                  onPress={() => setDispensedTokensViewMode('today')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[
+                    styles.toggleOptionText,
+                    dispensedTokensViewMode === 'today' && styles.toggleOptionTextActive
+                  ]}>Today</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.toggleOption,
+                    dispensedTokensViewMode === 'total' && styles.toggleOptionActive
+                  ]}
+                  onPress={() => setDispensedTokensViewMode('total')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[
+                    styles.toggleOptionText,
+                    dispensedTokensViewMode === 'total' && styles.toggleOptionTextActive
+                  ]}>Total</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             
             <View style={styles.dispensedTokensList}>
@@ -1218,7 +1252,7 @@ const HomeScreen: React.FC = () => {
                     </View>
                   </View>
                   <Text style={styles.dispensedTokenAmount}>
-                    {formatDollarValue(token.dollarValue)}
+                    {formatDollarValue(dispensedTokensViewMode === 'today' ? token.dollarValue / 100 : token.dollarValue)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1373,14 +1407,20 @@ const HomeScreen: React.FC = () => {
         visible={showCoinDetail}
         transparent={false}
         animationType="slide"
-        onRequestClose={() => setShowCoinDetail(false)}
+        onRequestClose={() => {
+          setShowCoinDetail(false);
+          setCryptoError(null); // Clear any crypto errors when closing modal
+        }}
         statusBarTranslucent={true}
       >
         <SafeAreaView style={styles.coinDetailContainer}>
               <View style={styles.coinDetailHeader}>
             <TouchableOpacity 
               style={styles.coinDetailBackButton}
-              onPress={() => setShowCoinDetail(false)}
+              onPress={() => {
+                setShowCoinDetail(false);
+                setCryptoError(null); // Clear any crypto errors when closing modal
+              }}
             >
               <Ionicons name="chevron-back" size={28} color="#333333" />
             </TouchableOpacity>
@@ -1618,9 +1658,27 @@ const HomeScreen: React.FC = () => {
                     <View style={styles.coinDetailSection}>
                       <Text style={styles.coinDetailSectionTitle}>About {selectedCoin.name}</Text>
                       <Text style={styles.coinDetailDescription}>
-                        {selectedCoin.description.en.replace(/<[^>]*>/g, '').substring(0, 300)}
-                        {selectedCoin.description.en.length > 300 ? '...' : ''}
+                        {selectedCoin.description.en.replace(/<[^>]*>/g, '')}
                       </Text>
+                      
+                      {/* Send to Dispenser Checkbox */}
+                      <TouchableOpacity 
+                        style={styles.dispenserCheckboxContainer}
+                        onPress={() => setSendToDispenser(!sendToDispenser)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={[
+                          styles.dispenserCheckbox,
+                          sendToDispenser && styles.dispenserCheckboxSelected
+                        ]}>
+                          {sendToDispenser && (
+                            <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                          )}
+                        </View>
+                        <Text style={styles.dispenserCheckboxLabel}>
+                          Send this token to the Dispenser?
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </>
@@ -1931,8 +1989,39 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333333',
   },
-
-
+  dispensedTokensToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    padding: 2,
+  },
+  toggleOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    minWidth: 50,
+    alignItems: 'center',
+  },
+  toggleOptionActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  toggleOptionText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  toggleOptionTextActive: {
+    color: '#3154A5',
+    fontWeight: '600',
+  },
   dispensedTokensList: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -2322,8 +2411,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
   },
   coinDetailScrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 50,
     paddingTop: 30,
+    flexGrow: 1,
   },
   coinDetailLoadingContainer: {
     padding: 60,
@@ -2562,6 +2652,36 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  // Dispenser checkbox styles
+  dispenserCheckboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  dispenserCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  dispenserCheckboxSelected: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
+  },
+  dispenserCheckboxLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    flex: 1,
   },
 });
 

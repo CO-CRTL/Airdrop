@@ -108,20 +108,23 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   
   // Available tokens for airdrop
   const availableTokens = [
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', icon: 'logo-bitcoin', color: '#F7931A' },
-    { id: 'ADA', name: 'Cardano', symbol: 'ADA', icon: 'logo-bitcoin', color: '#3154A5' },
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', icon: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png', color: '#F7931A' },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', icon: 'https://assets.coingecko.com/coins/images/975/large/cardano.png', color: '#3154A5' },
     { id: 'SNEK', name: 'Snek', symbol: 'SNEK', icon: 'color-palette', color: '#00D4AA' },
-    { id: 'USDM', name: 'USDM', symbol: 'USDM', icon: 'logo-usd', color: '#10B981' },
+    { id: 'USDM', name: 'USDM', symbol: 'USDM', icon: 'https://assets.coingecko.com/coins/images/31719/large/usdm.png', color: '#10B981' },
   ];
 
   // Available claimable tokens
   const claimableTokens = [
     // Priority tokens at the top
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'logo-bitcoin', color: '#F7931A', selected: false },
-    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'logo-bitcoin', color: '#3154A5', selected: false },
+    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png', color: '#F7931A', selected: false },
+    { id: 'ETH', name: 'Ethereum', symbol: 'ETH', amount: 1.245, icon: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png', color: '#627EEA', selected: false },
+    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'https://assets.coingecko.com/coins/images/975/large/cardano.png', color: '#3154A5', selected: false },
+    { id: 'SOL', name: 'Solana', symbol: 'SOL', amount: 125.789, icon: 'https://assets.coingecko.com/coins/images/4128/large/solana.png', color: '#9945FF', selected: false },
+    { id: 'BNB', name: 'Binance Coin', symbol: 'BNB', amount: 8.567, icon: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png', color: '#F3BA2F', selected: false },
     { id: 'SNEK', name: 'Snek', symbol: 'SNEK', amount: 50000, icon: 'color-palette', color: '#00D4AA', selected: false },
     { id: 'IAG', name: 'Indigo', symbol: 'IAG', amount: 2500, icon: 'fish', color: '#6366F1', selected: false },
-    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'logo-usd', color: '#10B981', selected: false },
+    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'https://assets.coingecko.com/coins/images/31719/large/usdm.png', color: '#10B981', selected: false },
     // Other tokens
     { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', amount: 22760, icon: 'fish', color: '#FF69B4', selected: true },
     { id: 'CLAY', name: 'Clay', symbol: 'CLAY', amount: 395.12, icon: 'cube', color: '#8B4513', selected: false },
@@ -971,7 +974,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                     onPress={() => setActiveTab('airdrop')}
                   >
                     <Text style={[styles.tabText, activeTab === 'airdrop' && styles.activeTabText]}>
-                      Airdrop
+                      Dispense
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -1005,14 +1008,14 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                   <View style={styles.tabContent}>
                     <View style={styles.airdropContainer}>
                       <Text style={styles.airdropDescriptionBlock}>
-                        Airdropping means you're committing to dispense tokens to active CO users starting from the next mining window.
+                        Dispense means you're committing to distribute tokens to active CO users starting from the next mining window.
                       </Text>
                       
 
                       
                       {/* Token Selection */}
                       <View style={styles.tokenSelectionContainer}>
-                        <Text style={styles.tokenSelectionTitle}>Select Token for Airdrop</Text>
+                        <Text style={styles.tokenSelectionTitle}>Select Token for Dispense</Text>
                         
                         {/* Search for Tokens */}
                         <View style={styles.searchContainer}>
@@ -1047,7 +1050,11 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                             >
                               <View style={styles.tokenOptionLeft}>
                                 <View style={[styles.tokenIcon, { backgroundColor: `${token.color}20` }]}>
-                                  <Ionicons name={token.icon as any} size={20} color={token.color} />
+                                  <Image 
+                                    source={{ uri: token.icon }} 
+                                    style={styles.tokenIconImage}
+                                    defaultSource={require('../../assets/icon.png')}
+                                  />
                                 </View>
                                 <Text style={styles.tokenName}>{token.name} ({token.symbol})</Text>
                               </View>
@@ -1072,9 +1079,9 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                         </View>
                       </View>
                       
-                      {/* Airdrop Configuration */}
+                      {/* Dispense Configuration */}
                       <View style={styles.configSection}>
-                        <Text style={styles.configTitle}>1. Airdrop (ADA) quantity</Text>
+                        <Text style={styles.configTitle}>1. Dispense (ADA) quantity</Text>
                         <View style={styles.sliderContainer}>
                           <TouchableOpacity style={styles.sliderTrack} onPress={cycleQuantityValue}>
                             <View style={[styles.sliderFill, { width: `${getQuantitySliderPosition() * 100}%` }]} />
@@ -1113,7 +1120,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       </View>
                       
                       <View style={styles.configSection}>
-                        <Text style={styles.configTitle}>2. Airdrop duration (Windows)</Text>
+                        <Text style={styles.configTitle}>2. Dispense duration (Windows)</Text>
                         <View style={styles.sliderContainer}>
                           <TouchableOpacity style={styles.sliderTrack} onPress={cycleDurationValue}>
                             <View style={[styles.sliderFill, { width: `${getDurationSliderPosition() * 100}%` }]} />
@@ -1282,7 +1289,15 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                             >
                               <View style={styles.claimTokenLeft}>
                                 <View style={[styles.claimTokenIcon, { backgroundColor: `${token.color}20` }]}>
-                                  <Ionicons name={token.icon as any} size={24} color={token.color} />
+                                  {token.icon.startsWith('http') ? (
+                                    <Image 
+                                      source={{ uri: token.icon }} 
+                                      style={styles.claimTokenIconImage}
+                                      defaultSource={require('../../assets/icon.png')}
+                                    />
+                                  ) : (
+                                    <Ionicons name={token.icon as any} size={24} color={token.color} />
+                                  )}
                                 </View>
                                 <View style={styles.claimTokenInfo}>
                                   <Text style={styles.claimTokenAmount}>{formatTokenAmount(token.amount)}</Text>
@@ -2236,6 +2251,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
+  tokenIconImage: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
   configSection: {
     marginBottom: 24,
   },
@@ -2445,6 +2465,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
+  },
+  claimTokenIconImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   claimTokenInfo: {
     flex: 1,
