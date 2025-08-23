@@ -57,18 +57,5 @@
         "gradleCommand": ":app:bundleRelease"
       }
     }
-  },
-  "submit": {
-    "production": {
-      "ios": {
-        "ascApiKeyId": "$ASC_API_KEY_ID",
-        "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID",
-        "ascApiKeyPath": "$ASC_API_KEY_PATH",
-        "appleTeamId": "$APPLE_TEAM_ID"
-      },
-      "android": {
-        "serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY_PATH"
-      }
-    }
   }
 }
