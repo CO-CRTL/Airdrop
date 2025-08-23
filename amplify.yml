@@ -7,10 +7,9 @@ frontend:
         - yarn install
         - echo "Environment check..."
         - echo "AWS Region:" $APP_AWS_REGION
-        - echo "User Pool ID:" $COGNITO_USER_POOL_ID
+        - echo "User Pool ID:" $COGNITO_USER_POOLS_ID
         - echo "S3 Bucket:" $S3_BUCKET_NAME
-        - echo "Expo Public AWS Region:" $EXPO_PUBLIC_APP_AWS_REGION
-        - echo "Expo Public S3 Bucket:" $EXPO_PUBLIC_S3_BUCKET_NAME
+        - echo "Note: Sensitive environment variables are now server-side only (no EXPO_PUBLIC_ exposure)"
     build:
       commands:
         - echo "Building web application..."

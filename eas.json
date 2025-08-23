@@ -10,10 +10,10 @@
       "channel": "development",
       "env": {
         "NODE_ENV": "development",
-        "EXPO_PUBLIC_APP_AWS_REGION": "eu-north-1",
-        "EXPO_PUBLIC_COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
-        "EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
+        "APP_AWS_REGION": "eu-north-1",
+        "COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
+        "COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
+        "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
       },
       "ios": {
         "simulator": false,

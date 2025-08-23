@@ -6,7 +6,7 @@ import { generateClient } from 'aws-amplify/api';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-// Get environment variables with EXPO_PUBLIC_ support
+// Get environment variables (secure server-side only)
 const getEnvVar = (key: string) => {
   const { extra } = Constants.expoConfig || {};
   
@@ -21,9 +21,9 @@ const getEnvVar = (key: string) => {
     return extra[key];
   }
   
-  // Try process.env with EXPO_PUBLIC_ prefix for web
+  // Try process.env (no EXPO_PUBLIC_ prefix for security)
   if (Platform.OS === 'web' && typeof process !== 'undefined' && process.env) {
-    const value = process.env[key] || process.env[`EXPO_PUBLIC_${key}`];
+    const value = process.env[key];
     if (value) {
       console.log(`✅ Found ${key} in process.env:`, value.substring(0, 10) + '...');
       return value;
@@ -71,9 +71,9 @@ const validateConfig = () => {
   
   if (!hasRealConfig) {
     console.warn('⚠️ Using placeholder AWS configuration. Set these environment variables for full functionality:');
-    if (userPoolId?.includes('PLACEHOLDER')) console.warn('- EXPO_PUBLIC_COGNITO_USER_POOLS_ID');
-    if (userPoolClientId?.includes('placeholder')) console.warn('- EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID');
-    if (graphqlEndpoint?.includes('placeholder')) console.warn('- EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT');
+    if (userPoolId?.includes('PLACEHOLDER')) console.warn('- COGNITO_USER_POOLS_ID');
+    if (userPoolClientId?.includes('placeholder')) console.warn('- COGNITO_USER_POOLS_CLIENT_ID');
+    if (graphqlEndpoint?.includes('placeholder')) console.warn('- APPSYNC_GRAPHQL_ENDPOINT');
     return false;
   }
   

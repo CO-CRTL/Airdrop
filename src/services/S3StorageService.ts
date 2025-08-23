@@ -43,9 +43,9 @@ class S3StorageService {
     }
     
     // Check if we have a bucket name configured
-    const bucket = process.env.EXPO_PUBLIC_S3_BUCKET_NAME || process.env.S3_BUCKET_NAME;
+    const bucket = process.env.S3_BUCKET_NAME;
     if (!bucket) {
-      throw new Error('S3 bucket name is not configured. Please set EXPO_PUBLIC_S3_BUCKET_NAME environment variable.');
+      throw new Error('S3 bucket name is not configured. Please set S3_BUCKET_NAME environment variable.');
     }
   }
 

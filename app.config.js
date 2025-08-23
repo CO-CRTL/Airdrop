@@ -3,23 +3,11 @@
 require('dotenv').config();
 
 const {
-  EXPO_PUBLIC_ANDROID_APP_ID,
-  EXPO_PUBLIC_ANDROID_MINING_FUNCTION,
-  EXPO_PUBLIC_APP_AWS_REGION,
-  EXPO_PUBLIC_COGNITO_USER_POOLS_ID,
-  EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID,
-  EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT,
-  EXPO_PUBLIC_COGNITO_IDENTITY_POOL_ID,
-  EXPO_PUBLIC_APPSYNC_REALTIME_ENDPOINT,
+  // SECURE: Only use EXPO_PUBLIC_ for non-sensitive client-side values
   EXPO_PUBLIC_EXPO_ID,
-  EXPO_PUBLIC_EXPO_UPDATE_URL,
-  EXPO_PUBLIC_G_PROJECT_ID,
-  EXPO_PUBLIC_G_PROJECT_NUMBER,
-  EXPO_PUBLIC_IOS_APP_ID,
-  EXPO_PUBLIC_IOS_MINING_FUNCTION,
   EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
   EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS,
-  // Keep fallbacks for non-prefixed versions
+  // PRIVATE: Server-side only environment variables (no EXPO_PUBLIC_ prefix)
   ANDROID_APP_ID,
   ANDROID_MINING_FUNCTION,
   APP_AWS_REGION,
@@ -38,14 +26,14 @@ const {
   GOOGLE_MOBILE_ADS_APP_ID_IOS
 } = process.env;
 
-// Function to get env var with EXPO_PUBLIC_ fallback
-const getEnvVar = (publicKey, fallbackKey, defaultValue = undefined) => {
-  return process.env[publicKey] || process.env[fallbackKey] || defaultValue;
+// Function to get env var with fallback (no more EXPO_PUBLIC_ for sensitive data)
+const getEnvVar = (primaryKey, defaultValue = undefined) => {
+  return process.env[primaryKey] || defaultValue;
 };
 
 // Fallback to test app IDs if environment variables are not set
-const ANDROID_ADS_APP_ID = getEnvVar('EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID', 'GOOGLE_MOBILE_ADS_APP_ID_ANDROID', 'ca-app-pub-3940256099942544~3347511713');
-const IOS_ADS_APP_ID = getEnvVar('EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS', 'GOOGLE_MOBILE_ADS_APP_ID_IOS', 'ca-app-pub-3940256099942544~1458002511');
+const ANDROID_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID || GOOGLE_MOBILE_ADS_APP_ID_ANDROID || 'ca-app-pub-3940256099942544~3347511713';
+const IOS_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS || GOOGLE_MOBILE_ADS_APP_ID_IOS || 'ca-app-pub-3940256099942544~1458002511';
 
 export default {
   expo: {
@@ -63,21 +51,9 @@ export default {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
-      ANDROID_APP_ID: getEnvVar('EXPO_PUBLIC_ANDROID_APP_ID', 'ANDROID_APP_ID'),
-      ANDROID_MINING_FUNCTION: getEnvVar('EXPO_PUBLIC_ANDROID_MINING_FUNCTION', 'ANDROID_MINING_FUNCTION'),
-      APP_AWS_REGION: getEnvVar('EXPO_PUBLIC_APP_AWS_REGION', 'APP_AWS_REGION'),
-      COGNITO_USER_POOLS_ID: getEnvVar('EXPO_PUBLIC_COGNITO_USER_POOLS_ID', 'COGNITO_USER_POOLS_ID'),
-      COGNITO_USER_POOLS_CLIENT_ID: getEnvVar('EXPO_PUBLIC_COGNITO_USER_POOLS_CLIENT_ID', 'COGNITO_USER_POOLS_CLIENT_ID'),
-      // Expose required runtime values for native clients
-      APPSYNC_GRAPHQL_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT', 'APPSYNC_GRAPHQL_ENDPOINT'),
-      COGNITO_IDENTITY_POOL_ID: getEnvVar('EXPO_PUBLIC_COGNITO_IDENTITY_POOL_ID', 'COGNITO_IDENTITY_POOL_ID'), 
-      APPSYNC_REALTIME_ENDPOINT: getEnvVar('EXPO_PUBLIC_APPSYNC_REALTIME_ENDPOINT', 'APPSYNC_REALTIME_ENDPOINT'),
-      EXPO_ID: getEnvVar('EXPO_PUBLIC_EXPO_ID', 'EXPO_ID', "e2812b61-d573-426c-8909-1aebd3b13d83"),
-      EXPO_UPDATE_URL: getEnvVar('EXPO_PUBLIC_EXPO_UPDATE_URL', 'EXPO_UPDATE_URL'),
-      G_PROJECT_ID: getEnvVar('EXPO_PUBLIC_G_PROJECT_ID', 'G_PROJECT_ID'),
-      G_PROJECT_NUMBER: getEnvVar('EXPO_PUBLIC_G_PROJECT_NUMBER', 'G_PROJECT_NUMBER'),
-      IOS_APP_ID: getEnvVar('EXPO_PUBLIC_IOS_APP_ID', 'IOS_APP_ID'),
-      IOS_MINING_FUNCTION: getEnvVar('EXPO_PUBLIC_IOS_MINING_FUNCTION', 'IOS_MINING_FUNCTION')
+      // SECURE: These are now only available server-side (build time only)
+      // Client will get these through secure API calls after authentication
+      EXPO_ID: EXPO_PUBLIC_EXPO_ID || EXPO_ID || "e2812b61-d573-426c-8909-1aebd3b13d83"
     },
     developmentClient: {
       silentLaunch: false,
