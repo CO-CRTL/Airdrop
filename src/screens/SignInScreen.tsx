@@ -88,9 +88,9 @@ const SignInScreen: React.FC = () => {
     setLoading(true);
     try {
       console.log('🔐 Signing in with wallet...');
-      const success = await signInWithWallet(seedPhrase);
+      const result = await signInWithWallet(seedPhrase);
       
-      if (success) {
+      if (result.success) {
         console.log('✅ Wallet sign-in successful');
         setShowSeedPhraseModal(false);
         setSeedPhrase(''); // Clear seed phrase for security
@@ -102,11 +102,11 @@ const SignInScreen: React.FC = () => {
           })
         );
       } else {
-        Alert.alert('Error', 'Invalid seed phrase or sign-in failed. Please try again.');
+        Alert.alert('Error', result.error || 'Invalid seed phrase or sign-in failed. Please try again.');
       }
     } catch (error: any) {
       console.error('Wallet sign-in error:', error);
-      Alert.alert('Error', 'Failed to sign in with wallet. Please check your seed phrase and try again.');
+      Alert.alert('Error', 'Failed to sign in with wallet. Please try again.');
     } finally {
       setLoading(false);
     }

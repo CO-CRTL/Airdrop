@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import WalletAuthService, { WalletUser } from '../services/WalletAuthService';
-import { isConfigured } from '../aws-config';
+import WalletAuthService, { WalletUser, WalletAuthResult } from '../services/WalletAuthService';
+import { isConfigured } from '../aws-config-minimal';
 
 interface AuthContextType {
   user: WalletUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  signInWithWallet: (seedPhrase: string) => Promise<boolean>;
+  signInWithWallet: (seedPhrase: string) => Promise<WalletAuthResult>;
   createNewWallet: () => Promise<{ seedPhrase: string; user: WalletUser } | null>;
   signOut: () => Promise<void>;
   getWalletBalance: () => Promise<number>;
@@ -32,12 +32,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Starting wallet authentication initialization');
       
-      if (!isConfigured) {
-        console.warn('AWS not configured, skipping authentication initialization');
-        setIsLoading(false);
-        return;
-      }
-
       // Check if user is already authenticated with wallet
       const isAuth = await walletAuth.isAuthenticated();
       console.log('Auth: Wallet authentication status:', isAuth);
@@ -66,20 +60,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting wallet sign-in');
       
-      if (!isConfigured) {
-        console.error('AWS not configured, cannot perform wallet sign-in');
-        throw new Error('Authentication service not configured. Please check your environment variables.');
-      }
-
       const result = await walletAuth.signInWithSeedPhrase(seedPhrase);
       console.log('Auth: Wallet sign-in result:', result.success);
       
       if (result.success && result.user) {
         console.log('Auth: User after wallet sign-in:', result.user);
         setUser(result.user);
-        return true;
+        return result;
       }
-      return false;
+      return result;
     } catch (error) {
       console.error('Wallet sign-in failed:', error);
       if (error instanceof Error) {
@@ -89,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           stack: error.stack
         });
       }
-      return false;
+      return { success: false, error: error.message || 'Authentication failed' };
     }
   };
 

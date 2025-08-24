@@ -1,4 +1,3 @@
-import { Auth } from 'aws-amplify';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateMnemonic, validateMnemonic } from 'bip39';
@@ -28,7 +27,7 @@ class WalletAuthService {
   }
 
   /**
-   * Create new wallet and AWS account
+   * Create new wallet and local account
    */
   public async createNewWallet(): Promise<{ seedPhrase: string; user: WalletUser } | null> {
     try {
@@ -43,10 +42,10 @@ class WalletAuthService {
         throw new Error('Failed to derive wallet');
       }
 
-      // Create AWS account for this wallet
-      const user = await this.createAWSAccount(walletInfo.address);
+      // Create local user account for this wallet
+      const user = await this.createLocalUser(walletInfo.address);
       if (!user) {
-        throw new Error('Failed to create AWS account');
+        throw new Error('Failed to create local account');
       }
 
       console.log('✅ New wallet created successfully');
@@ -75,33 +74,25 @@ class WalletAuthService {
         return { success: false, error: 'Failed to derive wallet' };
       }
 
-      // Generate deterministic AWS credentials
-      const credentials = await this.generateAWSCredentials(walletInfo.address);
-      
-      // Try to sign in to existing AWS account
-      try {
-        const cognitoUser = await Auth.signIn(credentials.username, credentials.password);
-        
-        const user: WalletUser = {
-          id: cognitoUser.attributes.sub,
-          walletAddress: walletInfo.address,
-          username: this.generateDisplayName(walletInfo.address)
-        };
-        
+      // Check if user exists locally
+      const existingUser = await this.getStoredWallet();
+      if (existingUser && existingUser.walletAddress === walletInfo.address) {
+        // User exists, sign them in
+        this.currentUser = existingUser;
+        console.log('✅ Wallet sign-in successful (existing user)');
+        return { success: true, user: existingUser };
+      }
+
+      // Create new user account for this wallet
+      console.log('👤 Creating new account for wallet');
+      const user = await this.createLocalUser(walletInfo.address);
+      if (user) {
         this.currentUser = user;
         await this.storeWalletLocally(user);
-        
-        console.log('✅ Wallet sign-in successful');
+        console.log('✅ New wallet account created and signed in');
         return { success: true, user };
-      } catch (signInError) {
-        // Account doesn't exist, create it
-        console.log('👤 Creating AWS account for existing wallet');
-        const user = await this.createAWSAccount(walletInfo.address);
-        if (user) {
-          return { success: true, user };
-        } else {
-          return { success: false, error: 'Failed to create account' };
-        }
+      } else {
+        return { success: false, error: 'Failed to create account' };
       }
     } catch (error) {
       console.error('Wallet sign-in failed:', error);
@@ -121,8 +112,7 @@ class WalletAuthService {
    */
   public async isAuthenticated(): Promise<boolean> {
     try {
-      const cognitoUser = await Auth.currentAuthenticatedUser();
-      if (cognitoUser && this.currentUser) {
+      if (this.currentUser) {
         return true;
       }
       
@@ -144,7 +134,6 @@ class WalletAuthService {
    */
   public async signOut(): Promise<void> {
     try {
-      await Auth.signOut();
       this.currentUser = null;
       await AsyncStorage.removeItem('@wallet_user');
       console.log('✅ Signed out successfully');
@@ -205,37 +194,10 @@ class WalletAuthService {
 
   private async createAWSAccount(walletAddress: string): Promise<WalletUser | null> {
     try {
-      const credentials = await this.generateAWSCredentials(walletAddress);
-      
-      // Create Cognito user
-      const signUpResult = await Auth.signUp({
-        username: credentials.username,
-        password: credentials.password,
-        attributes: {
-          email: credentials.tempEmail,
-          'custom:walletAddress': walletAddress,
-          'custom:authMethod': 'wallet'
-        }
-      });
-      
-      // Auto-confirm the user (wallet ownership = verification)
-      // In production, you'd use AWS Admin SDK for this
-      console.log('📧 Auto-confirming wallet user (implement admin confirmation)');
-      
-      // Sign in with new account
-      const cognitoUser = await Auth.signIn(credentials.username, credentials.password);
-      
-      const user: WalletUser = {
-        id: cognitoUser.attributes.sub,
-        walletAddress,
-        username: this.generateDisplayName(walletAddress)
-      };
-      
-      this.currentUser = user;
-      await this.storeWalletLocally(user);
-      
-      console.log('✅ AWS account created for wallet');
-      return user;
+      // This method is no longer used since we're not using Cognito
+      // Keeping it for reference but it should not be called
+      console.log('⚠️ createAWSAccount called but not implemented (Cognito removed)');
+      return null;
     } catch (error) {
       console.error('Failed to create AWS account:', error);
       return null;
@@ -260,6 +222,24 @@ class WalletAuthService {
       return stored ? JSON.parse(stored) : null;
     } catch (error) {
       console.error('Failed to get stored wallet:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Create a local user account for a wallet
+   */
+  private async createLocalUser(walletAddress: string): Promise<WalletUser | null> {
+    try {
+      const user: WalletUser = {
+        id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        walletAddress,
+        username: this.generateDisplayName(walletAddress)
+      };
+      
+      return user;
+    } catch (error) {
+      console.error('Failed to create local user:', error);
       return null;
     }
   }

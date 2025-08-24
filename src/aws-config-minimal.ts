@@ -1,10 +1,7 @@
-// Required shims for Amplify on React Native
-import '@aws-amplify/react-native';
-import 'react-native-url-polyfill/auto';
-import { Amplify } from 'aws-amplify';
-import { generateClient } from 'aws-amplify/api';
+// Wallet-only AWS configuration (no Cognito)
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import AppSyncClient from './services/AppSyncClient';
 
 // Get environment variables (secure server-side only)
 const getEnvVar = (key: string) => {
@@ -34,45 +31,21 @@ const getEnvVar = (key: string) => {
   return undefined;
 };
 
-// Minimal AWS configuration for Amplify v6 - only what we actually need
-const minimalConfig = {
-  Auth: {
-    Cognito: {
-      region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
-      userPoolId: getEnvVar('COGNITO_USER_POOLS_ID') || 'us-east-1_PLACEHOLDER',
-      userPoolClientId: getEnvVar('COGNITO_USER_POOLS_CLIENT_ID') || 'placeholder-client-id',
-      signUpVerificationMethod: 'code' as const,
-      loginWith: {
-        email: true,
-        username: false,
-      }
-    }
-  },
-  API: {
-    GraphQL: {
-      endpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT') || 'https://placeholder.appsync-api.us-east-1.amazonaws.com/graphql',
-      region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
-      defaultAuthMode: 'userPool' as const
-    }
-  }
+// Wallet-only AWS configuration
+const walletConfig = {
+  region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
+  graphqlEndpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT') || 'https://placeholder.appsync-api.us-east-1.amazonaws.com/graphql',
 };
 
-// Validate required configuration for Amplify v6
+// Validate required configuration for wallet-only auth
 const validateConfig = () => {
-  const userPoolId = minimalConfig.Auth.Cognito.userPoolId;
-  const userPoolClientId = minimalConfig.Auth.Cognito.userPoolClientId;
-  const graphqlEndpoint = minimalConfig.API.GraphQL.endpoint;
+  const graphqlEndpoint = walletConfig.graphqlEndpoint;
   
   // Check if we have real values (not placeholders)
-  const hasRealConfig = 
-    userPoolId && !userPoolId.includes('PLACEHOLDER') &&
-    userPoolClientId && !userPoolClientId.includes('placeholder') &&
-    graphqlEndpoint && !graphqlEndpoint.includes('placeholder');
+  const hasRealConfig = graphqlEndpoint && !graphqlEndpoint.includes('placeholder');
   
   if (!hasRealConfig) {
     console.warn('⚠️ Using placeholder AWS configuration. Set these environment variables for full functionality:');
-    if (userPoolId?.includes('PLACEHOLDER')) console.warn('- COGNITO_USER_POOLS_ID');
-    if (userPoolClientId?.includes('placeholder')) console.warn('- COGNITO_USER_POOLS_CLIENT_ID');
     if (graphqlEndpoint?.includes('placeholder')) console.warn('- APPSYNC_GRAPHQL_ENDPOINT');
     return false;
   }
@@ -85,13 +58,18 @@ const validateConfig = () => {
 const configureAWS = () => {
   try {
     if (validateConfig()) {
-      console.log('🔧 Configuring minimal AWS setup...');
-      Amplify.configure(minimalConfig);
-      console.log('✅ AWS configured successfully');
+      console.log('🔧 Configuring wallet-only AWS setup...');
+      
+      // Configure AppSync client for wallet authentication
+      AppSyncClient.getInstance().configure({
+        endpoint: walletConfig.graphqlEndpoint
+        // No API key - will use Lambda authorizer
+      });
+      
+      console.log('✅ AWS AppSync configured successfully for wallet authentication');
       console.log('📊 Configuration:');
-      console.log(`- Region: ${minimalConfig.Auth.Cognito.region}`);
-      console.log(`- User Pool: ${minimalConfig.Auth.Cognito.userPoolId ? '✅ Set' : '❌ Missing'}`);
-      console.log(`- GraphQL: ${minimalConfig.API.GraphQL.endpoint ? '✅ Set' : '❌ Missing'}`);
+      console.log(`- Region: ${walletConfig.region}`);
+      console.log(`- GraphQL: ${walletConfig.graphqlEndpoint ? '✅ Set' : '❌ Missing'}`);
       return true;
     } else {
       console.warn('⚠️ AWS configuration incomplete - some features will be limited');
@@ -107,4 +85,4 @@ const configureAWS = () => {
 const isConfigured = validateConfig();
 
 export { isConfigured, configureAWS };
-export default minimalConfig; 
+export default walletConfig; 
