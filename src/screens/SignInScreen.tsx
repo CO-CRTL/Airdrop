@@ -26,10 +26,12 @@ type SignInScreenNavigationProp = StackNavigationProp<
 
 const SignInScreen: React.FC = () => {
   const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { bypassLogin } = useAuth();
+  const { bypassLogin, signInWithWallet, createNewWallet } = useAuth();
 
   const [showSeedPhraseModal, setShowSeedPhraseModal] = useState(false);
+  const [showNewWalletModal, setShowNewWalletModal] = useState(false);
   const [seedPhrase, setSeedPhrase] = useState('');
+  const [newWalletSeedPhrase, setNewWalletSeedPhrase] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const [showTermsOfService, setShowTermsOfService] = useState(false);
@@ -41,20 +43,19 @@ const SignInScreen: React.FC = () => {
   const handleCreateAccount = async () => {
     setLoading(true);
     try {
-      // In a real implementation, this would generate a new wallet/account
-      // For now, we'll use bypass login to simulate instant account creation
-      const success = await bypassLogin();
-      if (success) {
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Main' }],
-          })
-        );
+      console.log('🆕 Creating new wallet account...');
+      const result = await createNewWallet();
+      
+      if (result) {
+        setNewWalletSeedPhrase(result.seedPhrase);
+        setShowNewWalletModal(true);
+        // Don't navigate yet - user needs to backup seed phrase
+      } else {
+        Alert.alert('Error', 'Failed to create new wallet. Please try again.');
       }
     } catch (error: any) {
-      console.error('Account creation error:', error);
-      Alert.alert('Error', 'Failed to create account. Please try again.');
+      console.error('Wallet creation error:', error);
+      Alert.alert('Error', 'Failed to create new wallet. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -79,31 +80,48 @@ const SignInScreen: React.FC = () => {
     }
 
     const words = seedPhrase.trim().split(/\s+/);
-    if (words.length !== 12 && words.length !== 16 && words.length !== 24) {
-      Alert.alert('Error', 'Please enter a valid seed phrase (12, 16, or 24 words)');
+    if (words.length !== 12 && words.length !== 15 && words.length !== 18 && words.length !== 21 && words.length !== 24) {
+      Alert.alert('Error', 'Please enter a valid seed phrase (12, 15, 18, 21, or 24 words)');
       return;
     }
 
     setLoading(true);
     try {
-      // For now, we'll use bypass login but in a real implementation
-      // this would validate the seed phrase and restore the wallet
-      const success = await bypassLogin();
+      console.log('🔐 Signing in with wallet...');
+      const success = await signInWithWallet(seedPhrase);
+      
       if (success) {
+        console.log('✅ Wallet sign-in successful');
         setShowSeedPhraseModal(false);
+        setSeedPhrase(''); // Clear seed phrase for security
+        
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
             routes: [{ name: 'Main' }],
           })
         );
+      } else {
+        Alert.alert('Error', 'Invalid seed phrase or sign-in failed. Please try again.');
       }
     } catch (error: any) {
-      console.error('Connect wallet error:', error);
-      Alert.alert('Error', 'Failed to connect wallet. Please try again.');
+      console.error('Wallet sign-in error:', error);
+      Alert.alert('Error', 'Failed to sign in with wallet. Please check your seed phrase and try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleNewWalletConfirmed = () => {
+    setShowNewWalletModal(false);
+    setNewWalletSeedPhrase('');
+    
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'Main' }],
+      })
+    );
   };
 
   return (

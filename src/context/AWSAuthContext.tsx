@@ -1,25 +1,24 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import AWSAuthService, { UserInfo } from '../services/AWSAuthService';
+import WalletAuthService, { WalletUser } from '../services/WalletAuthService';
 import { isConfigured } from '../aws-config';
 
 interface AuthContextType {
-  user: UserInfo | null;
+  user: WalletUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  bypassLogin: () => Promise<boolean>;
-  register: (email: string, password: string, username?: string) => Promise<boolean>;
-  logout: () => Promise<void>;
-  forgotPassword: (email: string) => Promise<boolean>;
-  confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<boolean>;
-  updateProfile: (updates: Partial<UserInfo>) => Promise<boolean>;
+  signInWithWallet: (seedPhrase: string) => Promise<boolean>;
+  createNewWallet: () => Promise<{ seedPhrase: string; user: WalletUser } | null>;
+  signOut: () => Promise<void>;
+  getWalletBalance: () => Promise<number>;
+  bypassLogin: () => Promise<boolean>; // Keep for development/testing
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserInfo | null>(null);
+  const [user, setUser] = useState<WalletUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const walletAuth = WalletAuthService.getInstance();
 
   useEffect(() => {
     console.log('AuthProvider: Component mounted');
@@ -31,7 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const initializeAuth = async () => {
     try {
-      console.log('Auth: Starting initialization');
+      console.log('Auth: Starting wallet authentication initialization');
       
       if (!isConfigured) {
         console.warn('AWS not configured, skipping authentication initialization');
@@ -39,15 +38,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const isInitialized = await AWSAuthService.initialize();
-      console.log('Auth: Initialization result:', isInitialized);
-      if (isInitialized) {
-        const user = AWSAuthService.getUser();
-        console.log('Auth: User loaded:', user);
+      // Check if user is already authenticated with wallet
+      const isAuth = await walletAuth.isAuthenticated();
+      console.log('Auth: Wallet authentication status:', isAuth);
+      
+      if (isAuth) {
+        const user = walletAuth.getCurrentUser();
+        console.log('Auth: Wallet user loaded:', user);
         setUser(user);
       }
     } catch (error) {
-      console.error('Failed to initialize auth:', error);
+      console.error('Failed to initialize wallet auth:', error);
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
@@ -56,30 +57,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
     } finally {
-      console.log('Auth: Finishing initialization');
+      console.log('Auth: Finishing wallet initialization');
       setIsLoading(false);
     }
   };
 
-  const login = async (email: string, password: string) => {
+  const signInWithWallet = async (seedPhrase: string) => {
     try {
-      console.log('Auth: Attempting login for:', email);
+      console.log('Auth: Attempting wallet sign-in');
       
       if (!isConfigured) {
-        console.error('AWS not configured, cannot perform login');
+        console.error('AWS not configured, cannot perform wallet sign-in');
         throw new Error('Authentication service not configured. Please check your environment variables.');
       }
 
-      const success = await AWSAuthService.login(email, password);
-      console.log('Auth: Login result:', success);
-      if (success) {
-        const user = AWSAuthService.getUser();
-        console.log('Auth: User after login:', user);
-        setUser(user);
+      const result = await walletAuth.signInWithSeedPhrase(seedPhrase);
+      console.log('Auth: Wallet sign-in result:', result.success);
+      
+      if (result.success && result.user) {
+        console.log('Auth: User after wallet sign-in:', result.user);
+        setUser(result.user);
+        return true;
       }
-      return success;
+      return false;
     } catch (error) {
-      console.error('Login failed:', error);
+      console.error('Wallet sign-in failed:', error);
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
@@ -91,24 +93,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const createNewWallet = async () => {
+    try {
+      console.log('Auth: Creating new wallet');
+      
+      if (!isConfigured) {
+        console.error('AWS not configured, cannot create wallet');
+        throw new Error('Authentication service not configured. Please check your environment variables.');
+      }
+
+      const result = await walletAuth.createNewWallet();
+      console.log('Auth: New wallet creation result:', result ? 'success' : 'failed');
+      
+      if (result) {
+        console.log('Auth: User after wallet creation:', result.user);
+        setUser(result.user);
+        return result;
+      }
+      return null;
+    } catch (error) {
+      console.error('Wallet creation failed:', error);
+      if (error instanceof Error) {
+        console.error('Error details:', {
+          name: error.name,
+          message: error.message,
+          stack: error.stack
+        });
+      }
+      return null;
+    }
+  };
+
   const bypassLogin = async () => {
     try {
-      console.log('Auth: Attempting bypass login');
+      console.log('Auth: Attempting bypass login (development only)');
       
-      // Create a mock user for bypass login
-      const mockUser: UserInfo = {
+      // Create a mock wallet user for bypass login
+      const mockUser: WalletUser = {
         id: 'bypass-user-123',
-        email: 'demo@example.com',
-        username: 'DemoUser',
-        profileIcon: null,
-        socialAccounts: {
-          twitter: undefined,
-          telegram: undefined,
-          discord: undefined,
-        },
+        walletAddress: 'addr1q9testbypasswalletaddressformockingdevelopment123456789',
+        username: 'DevUser_bypass',
       };
       
-      console.log('Auth: Setting mock user for bypass login:', mockUser);
+      console.log('Auth: Setting mock wallet user for bypass login:', mockUser);
       setUser(mockUser);
       return true;
     } catch (error) {
@@ -117,51 +144,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (email: string, password: string, username?: string) => {
+  const signOut = async () => {
     try {
-      console.log('Auth: Attempting registration for:', email);
+      console.log('Auth: Attempting sign out');
       
       if (!isConfigured) {
-        console.error('AWS not configured, cannot perform registration');
-        throw new Error('Authentication service not configured. Please check your environment variables.');
-      }
-
-      const success = await AWSAuthService.register(email, password, username);
-      console.log('Auth: Registration result:', success);
-      if (success) {
-        const user = AWSAuthService.getUser();
-        console.log('Auth: User after registration:', user);
-        setUser(user);
-      }
-      return success;
-    } catch (error) {
-      console.error('Registration failed:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
-      return false;
-    }
-  };
-
-  const logout = async () => {
-    try {
-      console.log('Auth: Attempting logout');
-      
-      if (!isConfigured) {
-        console.warn('AWS not configured, performing local logout only');
+        console.warn('AWS not configured, performing local sign out only');
         setUser(null);
         return;
       }
 
-      await AWSAuthService.logout();
-      console.log('Auth: Logout successful');
+      await walletAuth.signOut();
+      console.log('Auth: Sign out successful');
       setUser(null);
     } catch (error) {
-      console.error('Logout failed:', error);
+      console.error('Sign out failed:', error);
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
@@ -172,83 +169,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const forgotPassword = async (email: string) => {
+  const getWalletBalance = async () => {
     try {
-      console.log('Auth: Attempting forgot password for:', email);
-      
-      if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform forgot password');
-        return false;
+      if (!user?.walletAddress) {
+        console.warn('No wallet address available');
+        return 0;
       }
 
-      const result = await AWSAuthService.forgotPassword(email);
-      console.log('Auth: Forgot password result:', result);
-      return result;
+      const balance = await walletAuth.getWalletBalance(user.walletAddress);
+      console.log('Auth: Wallet balance:', balance);
+      return balance;
     } catch (error) {
-      console.error('Forgot password failed:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
-      return false;
-    }
-  };
-
-  const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
-    try {
-      console.log('Auth: Attempting password reset confirmation for:', email);
-      
-      if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform password reset');
-        return false;
-      }
-
-      const result = await AWSAuthService.confirmForgotPassword(email, code, newPassword);
-      console.log('Auth: Password reset confirmation result:', result);
-      return result;
-    } catch (error) {
-      console.error('Password reset confirmation failed:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
-      return false;
-    }
-  };
-
-  const updateProfile = async (updates: Partial<UserInfo>) => {
-    try {
-      console.log('Auth: Attempting profile update:', updates);
-      
-      if (!isConfigured) {
-        console.warn('AWS not configured, cannot perform profile update');
-        return false;
-      }
-
-      const success = await AWSAuthService.updateProfile(updates);
-      console.log('Auth: Profile update result:', success);
-      if (success) {
-        const user = AWSAuthService.getUser();
-        console.log('Auth: User after profile update:', user);
-        setUser(user);
-      }
-      return success;
-    } catch (error) {
-      console.error('Profile update failed:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
-      return false;
+      console.error('Failed to get wallet balance:', error);
+      return 0;
     }
   };
 
@@ -256,13 +189,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     isLoading,
     isAuthenticated: !!user,
-    login,
+    signInWithWallet,
+    createNewWallet,
+    signOut,
+    getWalletBalance,
     bypassLogin,
-    register,
-    logout,
-    forgotPassword,
-    confirmForgotPassword,
-    updateProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
