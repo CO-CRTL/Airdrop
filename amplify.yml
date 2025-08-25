@@ -4,9 +4,7 @@ backend:
     build:
       commands:
         - echo "Building Amplify Gen 2 backend..."
-        - npm install -g @aws-amplify/cli@latest
-        - amplify --version
-        - amplify push --yes
+        - echo "Backend will be deployed automatically by Amplify Console"
 frontend:
   phases:
     preBuild:
