@@ -3,22 +3,24 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import AppSyncClient from './services/AppSyncClient';
 
-// Get environment variables (secure server-side only)
+// Get environment variables from EAS build
 const getEnvVar = (key: string) => {
+  // In EAS builds, environment variables are injected directly
+  // We can access them through Constants.expoConfig.extra
   const { extra } = Constants.expoConfig || {};
   
   // Debug: Log what's available
   console.log(`🔍 Looking for env var: ${key}`);
   console.log(`📱 Platform: ${Platform.OS}`);
-  console.log(`📋 Expo extra keys:`, extra ? Object.keys(extra) : 'No extra config');
+  console.log(`📋 Available config keys:`, extra ? Object.keys(extra) : 'No extra config');
   
-  // Try Expo config first
+  // Try Expo config first (this is where EAS env vars end up)
   if (extra?.[key]) {
     console.log(`✅ Found ${key} in Expo config:`, extra[key]?.substring(0, 10) + '...');
     return extra[key];
   }
   
-  // Try process.env (no EXPO_PUBLIC_ prefix for security)
+  // Fallback for web development
   if (Platform.OS === 'web' && typeof process !== 'undefined' && process.env) {
     const value = process.env[key];
     if (value) {

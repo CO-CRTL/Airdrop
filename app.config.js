@@ -10,12 +10,6 @@ const {
   // PRIVATE: Server-side only environment variables (no EXPO_PUBLIC_ prefix)
   ANDROID_APP_ID,
   ANDROID_MINING_FUNCTION,
-  APP_AWS_REGION,
-  COGNITO_USER_POOLS_ID,
-  COGNITO_USER_POOLS_CLIENT_ID,
-  APPSYNC_GRAPHQL_ENDPOINT,
-  COGNITO_IDENTITY_POOL_ID,
-  APPSYNC_REALTIME_ENDPOINT,
   EXPO_ID,
   EXPO_UPDATE_URL,
   G_PROJECT_ID,
@@ -26,7 +20,7 @@ const {
   GOOGLE_MOBILE_ADS_APP_ID_IOS
 } = process.env;
 
-// Function to get env var with fallback (no more EXPO_PUBLIC_ for sensitive data)
+// Function to get env var with fallback (for non-sensitive data only)
 const getEnvVar = (primaryKey, defaultValue = undefined) => {
   return process.env[primaryKey] || defaultValue;
 };
@@ -51,9 +45,12 @@ export default {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
-      // AWS Configuration - these will be available to the client
-      APP_AWS_REGION: APP_AWS_REGION || 'us-east-1',
-      APPSYNC_GRAPHQL_ENDPOINT: APPSYNC_GRAPHQL_ENDPOINT,
+      // AWS Configuration - handled by EAS build environment variables
+      // (set in expo.dev → Build → Environment Variables)
+      // - APP_AWS_REGION
+      // - APPSYNC_GRAPHQL_ENDPOINT
+      // - Any other AWS service endpoints
+      
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication
       EXPO_ID: EXPO_PUBLIC_EXPO_ID || EXPO_ID || "e2812b61-d573-426c-8909-1aebd3b13d83"
