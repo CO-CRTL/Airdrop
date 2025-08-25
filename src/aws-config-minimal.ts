@@ -3,30 +3,43 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import AppSyncClient from './services/AppSyncClient';
 
-// Get environment variables from EAS build
+// Get environment variables from multiple sources
 const getEnvVar = (key: string) => {
-  // In EAS builds, environment variables are injected directly
-  // We can access them through Constants.expoConfig.extra
-  const { extra } = Constants.expoConfig || {};
-  
-  // Debug: Log what's available
+  // Debug: Log what we're looking for
   console.log(`🔍 Looking for env var: ${key}`);
   console.log(`📱 Platform: ${Platform.OS}`);
-  console.log(`📋 Available config keys:`, extra ? Object.keys(extra) : 'No extra config');
   
-  // Try Expo config first (this is where EAS env vars end up)
-  if (extra?.[key]) {
-    console.log(`✅ Found ${key} in Expo config:`, extra[key]?.substring(0, 10) + '...');
-    return extra[key];
-  }
-  
-  // Fallback for web development
+  // For web deployment (AWS Amplify Console), check process.env first
   if (Platform.OS === 'web' && typeof process !== 'undefined' && process.env) {
     const value = process.env[key];
     if (value) {
       console.log(`✅ Found ${key} in process.env:`, value.substring(0, 10) + '...');
       return value;
     }
+  }
+  
+  // For mobile builds (EAS), check Expo config
+  const { extra } = Constants.expoConfig || {};
+  console.log(`📋 Available Expo config keys:`, extra ? Object.keys(extra) : 'No extra config');
+  
+  if (extra?.[key]) {
+    console.log(`✅ Found ${key} in Expo config:`, extra[key]?.substring(0, 10) + '...');
+    return extra[key];
+  }
+  
+  // Also check for EXPO_PUBLIC_ prefixed versions
+  const expoPublicKey = `EXPO_PUBLIC_${key}`;
+  if (Platform.OS === 'web' && typeof process !== 'undefined' && process.env) {
+    const value = process.env[expoPublicKey];
+    if (value) {
+      console.log(`✅ Found ${expoPublicKey} in process.env:`, value.substring(0, 10) + '...');
+      return value;
+    }
+  }
+  
+  if (extra?.[expoPublicKey]) {
+    console.log(`✅ Found ${expoPublicKey} in Expo config:`, extra[expoPublicKey]?.substring(0, 10) + '...');
+    return extra[expoPublicKey];
   }
   
   console.log(`❌ ${key} not found anywhere`);

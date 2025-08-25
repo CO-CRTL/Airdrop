@@ -10,7 +10,7 @@
     "build:web": "npx expo export --platform web",
     "test": "jest",
     "amplify:deploy": "npx ampx sandbox",
-    "amplify:generate": "npx ampx generate client-config --app-id=$AMPLIFY_APP_ID --branch=$AMPLIFY_BRANCH"
+    "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
     "@aws-amplify/adapter-nextjs": "^1.6.3",
@@ -28,7 +28,6 @@
     "@react-navigation/native-stack": "^6.9.17",
     "@react-navigation/stack": "^6.3.20",
     "@testing-library/react-native": "^13.2.0",
-    "aws-amplify": "^6.0.1-next.a1ea0f2.0",
     "bip39": "^3.1.0",
     "buffer": "^6.0.3",
     "crypto-browserify": "^3.12.0",
