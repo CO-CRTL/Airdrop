@@ -51,6 +51,9 @@ export default {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
+      // AWS Configuration - these will be available to the client
+      APP_AWS_REGION: APP_AWS_REGION || 'us-east-1',
+      APPSYNC_GRAPHQL_ENDPOINT: APPSYNC_GRAPHQL_ENDPOINT,
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication
       EXPO_ID: EXPO_PUBLIC_EXPO_ID || EXPO_ID || "e2812b61-d573-426c-8909-1aebd3b13d83"
