@@ -1,10 +1,18 @@
 version: 1
+backend:
+  phases:
+    build:
+      commands:
+        - echo "Building Amplify Gen 2 backend..."
+        - npm install -g @aws-amplify/cli@latest
+        - amplify --version
+        - amplify push --yes
 frontend:
   phases:
     preBuild:
       commands:
         - echo "Installing dependencies..."
-        - yarn install
+        - yarn install --ignore-engines
         - echo "Environment check..."
         - "echo 'AWS Region:' $APP_AWS_REGION"
         - "echo 'User Pool ID:' $COGNITO_USER_POOLS_ID"

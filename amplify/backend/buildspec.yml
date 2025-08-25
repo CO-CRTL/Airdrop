@@ -1,0 +1,13 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      nodejs: 18
+    commands:
+      - echo "Installing dependencies..."
+      - npm install -g @aws-amplify/cli@latest
+  build:
+    commands:
+      - echo "Building Amplify Gen 2 backend..."
+      - amplify --version
+      - amplify push --yes

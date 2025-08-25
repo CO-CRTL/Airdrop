@@ -1,0 +1,9 @@
+version: 1
+backend:
+  phases:
+    build:
+      commands:
+        - echo "Building Amplify Gen 2 backend..."
+        - npm install -g @aws-amplify/cli@latest
+        - amplify --version
+        - amplify push --yes
