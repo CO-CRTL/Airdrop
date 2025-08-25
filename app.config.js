@@ -7,6 +7,9 @@ const {
   EXPO_PUBLIC_EXPO_ID,
   EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID,
   EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS,
+  // AWS Configuration for web deployment (Amplify Hosting)
+  EXPO_PUBLIC_APP_AWS_REGION,
+  EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT,
   // PRIVATE: Server-side only environment variables (no EXPO_PUBLIC_ prefix)
   ANDROID_APP_ID,
   ANDROID_MINING_FUNCTION,
@@ -45,11 +48,10 @@ export default {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
       },
-      // AWS Configuration - handled by EAS build environment variables
+      // AWS Configuration - explicitly mapped from EAS environment variables
       // (set in expo.dev → Build → Environment Variables)
-      // - APP_AWS_REGION
-      // - APPSYNC_GRAPHQL_ENDPOINT
-      // - Any other AWS service endpoints
+      APP_AWS_REGION: process.env.APP_AWS_REGION,
+      APPSYNC_GRAPHQL_ENDPOINT: process.env.APPSYNC_GRAPHQL_ENDPOINT,
       
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication

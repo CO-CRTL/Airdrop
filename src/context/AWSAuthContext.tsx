@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import WalletAuthService, { WalletUser, WalletAuthResult } from '../services/WalletAuthService';
-import { isConfigured } from '../aws-config-minimal';
+import { checkIfConfigured } from '../aws-config-minimal';
 
 interface AuthContextType {
   user: WalletUser | null;
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Creating new wallet');
       
-      if (!isConfigured) {
+      if (!checkIfConfigured()) {
         console.error('AWS not configured, cannot create wallet');
         throw new Error('Authentication service not configured. Please check your environment variables.');
       }
@@ -137,7 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting sign out');
       
-      if (!isConfigured) {
+      if (!checkIfConfigured()) {
         console.warn('AWS not configured, performing local sign out only');
         setUser(null);
         return;

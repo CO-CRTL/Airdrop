@@ -35,8 +35,8 @@ const getEnvVar = (key: string) => {
 
 // Wallet-only AWS configuration
 const walletConfig = {
-  region: getEnvVar('APP_AWS_REGION') || 'us-east-1',
-  graphqlEndpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT') || 'https://placeholder.appsync-api.us-east-1.amazonaws.com/graphql',
+  region: getEnvVar('APP_AWS_REGION') || getEnvVar('EXPO_PUBLIC_APP_AWS_REGION') || 'us-east-1',
+  graphqlEndpoint: getEnvVar('APPSYNC_GRAPHQL_ENDPOINT') || getEnvVar('EXPO_PUBLIC_APPSYNC_GRAPHQL_ENDPOINT') || 'https://placeholder.appsync-api.us-east-1.amazonaws.com/graphql',
 };
 
 // Validate required configuration for wallet-only auth
@@ -55,8 +55,17 @@ const validateConfig = () => {
   return true;
 };
 
-// Export configuration without auto-initialization
-// This prevents conflicts when imported multiple times
+
+
+// Check if configuration is valid without configuring
+let isConfigured = validateConfig();
+
+// Function to check if AWS is configured (call this instead of importing isConfigured)
+const checkIfConfigured = () => {
+  return isConfigured;
+};
+
+// Update the isConfigured flag when configureAWS is called
 const configureAWS = () => {
   try {
     if (validateConfig()) {
@@ -72,19 +81,21 @@ const configureAWS = () => {
       console.log('📊 Configuration:');
       console.log(`- Region: ${walletConfig.region}`);
       console.log(`- GraphQL: ${walletConfig.graphqlEndpoint ? '✅ Set' : '❌ Missing'}`);
+      
+      // Update the isConfigured flag
+      isConfigured = true;
       return true;
     } else {
       console.warn('⚠️ AWS configuration incomplete - some features will be limited');
+      isConfigured = false;
       return false;
     }
   } catch (error) {
     console.error('❌ Failed to configure AWS:', error);
+    isConfigured = false;
     return false;
   }
 };
 
-// Check if configuration is valid without configuring
-const isConfigured = validateConfig();
-
-export { isConfigured, configureAWS };
+export { checkIfConfigured, configureAWS, isConfigured };
 export default walletConfig; 
