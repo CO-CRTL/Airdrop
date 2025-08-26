@@ -13,14 +13,10 @@
     "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
-    "@aws-amplify/adapter-nextjs": "^1.6.3",
     "@aws-amplify/amplify-api-next-alpha": "^1.0.0",
     "@aws-amplify/backend": "^1.16.1",
     "@aws-amplify/backend-cli": "^1.8.0",
-    "@aws-amplify/core": "^6.11.4",
-    "@aws-amplify/react-native": "^1.1.9",
-    "@aws-amplify/ui-react": "^6.11.2",
-    "aws-amplify": "^6.0.1",
+    "aws-cdk": "^2.0.0",
     "aws-cdk-lib": "^2.0.0",
     "@expo/metro-runtime": "~5.0.4",
     "@expo/vector-icons": "^14.0.0",
