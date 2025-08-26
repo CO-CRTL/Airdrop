@@ -4,7 +4,7 @@ backend:
     build:
       commands:
         - echo "Building Amplify Gen 2 backend..."
-        - echo "Backend will be deployed automatically by Amplify Console"
+        - echo "Backend deployment handled automatically by Amplify Console"
 frontend:
   phases:
     preBuild:
