@@ -1,6 +1,6 @@
 import { Storage } from 'aws-amplify';
 import { Auth } from 'aws-amplify';
-import { isConfigured } from '../aws-config';
+import { isConfigured } from '../../amplify/backend/aws-config';
 
 export interface DailyDataPackage {
   userId: string;
