@@ -1,43 +1,48 @@
 import { defineData } from '@aws-amplify/backend';
-import { type ClientSchema, a } from '@aws-amplify/amplify-api-next-alpha';
 
-const schema = a.schema({
-  User: a.model({
-    username: a.string(),
-    email: a.string(),
-    walletAddress: a.string(),
-    balance: a.float(),
-    miningRate: a.float(),
-    circleOfTrust: a.list(a.string()),
-    createdAt: a.datetime(),
-    updatedAt: a.datetime(),
-  }),
+const schema = {
+  User: {
+    fields: {
+      username: { type: 'string' },
+      email: { type: 'string' },
+      walletAddress: { type: 'string' },
+      balance: { type: 'float' },
+      miningRate: { type: 'float' },
+      circleOfTrust: { type: 'list', of: { type: 'string' } },
+      createdAt: { type: 'datetime' },
+      updatedAt: { type: 'datetime' },
+    },
+  },
   
-  Transaction: a.model({
-    userId: a.string(),
-    type: a.string(), // 'mining', 'airdrop', 'transfer', etc.
-    amount: a.float(),
-    description: a.string(),
-    timestamp: a.datetime(),
-  }),
+  Transaction: {
+    fields: {
+      userId: { type: 'string' },
+      type: { type: 'string' }, // 'mining', 'airdrop', 'transfer', etc.
+      amount: { type: 'float' },
+      description: { type: 'string' },
+      timestamp: { type: 'datetime' },
+    },
+  },
   
-  MiningSession: a.model({
-    userId: a.string(),
-    startTime: a.datetime(),
-    endTime: a.datetime(),
-    duration: a.integer(), // in seconds
-    reward: a.float(),
-  }),
+  MiningSession: {
+    fields: {
+      userId: { type: 'string' },
+      startTime: { type: 'datetime' },
+      endTime: { type: 'datetime' },
+      duration: { type: 'int' }, // in seconds
+      reward: { type: 'float' },
+    },
+  },
   
-  Airdrop: a.model({
-    userId: a.string(),
-    amount: a.float(),
-    status: a.string(), // 'pending', 'confirmed', 'rejected'
-    timestamp: a.datetime(),
-  }),
-});
-
-export type DataSchema = ClientSchema<typeof schema>;
+  Airdrop: {
+    fields: {
+      userId: { type: 'string' },
+      amount: { type: 'float' },
+      status: { type: 'string' }, // 'pending', 'confirmed', 'rejected'
+      timestamp: { type: 'datetime' },
+    },
+  },
+};
 
 export const data = defineData({
   schema,

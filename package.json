@@ -13,7 +13,6 @@
     "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
-    "@aws-amplify/amplify-api-next-alpha": "^1.0.0",
     "@aws-amplify/backend": "^1.16.1",
     "@aws-amplify/backend-cli": "^1.8.0",
     "aws-cdk": "^2.0.0",
