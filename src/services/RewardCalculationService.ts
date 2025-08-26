@@ -1,5 +1,5 @@
 import { Auth } from 'aws-amplify';
-import DynamoDBService from './DynamoDBService';
+import DynamoDBService from '../../amplify/data/DynamoDBService';
 
 export interface BaseRates {
   steps: number; // CO per step

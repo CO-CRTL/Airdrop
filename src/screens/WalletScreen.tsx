@@ -26,9 +26,9 @@ import LanguageSelector from '../components/LanguageSelector';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
 import TransactionItem from '../components/TransactionItem';
-import AirdropService, { UserAirdropClaim } from '../services/AirdropService';
+import AirdropService, { UserAirdropClaim } from '../../amplify/functions/AirdropService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
-import DynamoDBService from '../services/DynamoDBService';
+import DynamoDBService from '../../amplify/data/DynamoDBService';
 import S3StorageService from '../services/S3StorageService';
 import { Auth } from 'aws-amplify';
 

@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 
 // Import AWS configuration (this should happen after polyfills)
-import { checkIfConfigured, configureAWS } from './amplify/backend/aws-config';
+import { checkIfConfigured, configureAWS } from './src/aws-config-minimal';
 
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';

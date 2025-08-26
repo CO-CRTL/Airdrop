@@ -1,6 +1,6 @@
 import { Storage } from 'aws-amplify';
 import { Auth } from 'aws-amplify';
-import { isConfigured } from '../../amplify/backend/aws-config';
+import { checkIfConfigured } from '../../src/aws-config-minimal';
 
 export interface DailyDataPackage {
   userId: string;
@@ -38,7 +38,7 @@ class S3StorageService {
   }
 
   private validateStorageConfig(): void {
-    if (!isConfigured) {
+    if (!checkIfConfigured()) {
       throw new Error('AWS Amplify is not properly configured. Please check your environment variables.');
     }
     

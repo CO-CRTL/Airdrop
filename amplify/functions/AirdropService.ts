@@ -1,6 +1,6 @@
 import { Auth } from 'aws-amplify';
-import CardanoBlockchainService, { AirdropTransaction, TokenClaim } from './CardanoBlockchainService';
-import DynamoDBService from './DynamoDBService';
+import CardanoBlockchainService, { AirdropTransaction, TokenClaim } from '../../src/services/CardanoBlockchainService';
+import DynamoDBService from '../data/DynamoDBService';
 
 export interface AirdropCreate {
   tokenPolicyId: string;

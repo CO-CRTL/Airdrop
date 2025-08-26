@@ -1,11 +1,11 @@
 import { Auth } from 'aws-amplify';
-import RewardCalculationService, { RewardCalculation } from './RewardCalculationService';
-import S3StorageService, { DailyDataPackage, SettlementBatch } from './S3StorageService';
-import CardanoBlockchainService from './CardanoBlockchainService';
-import DynamoDBService from './DynamoDBService';
+import RewardCalculationService, { RewardCalculation } from '../../src/services/RewardCalculationService';
+import S3StorageService, { DailyDataPackage, SettlementBatch } from '../../src/services/S3StorageService';
+import CardanoBlockchainService from '../../src/services/CardanoBlockchainService';
+import DynamoDBService from '../data/DynamoDBService';
 import HealthService from './HealthService';
-import ClickService from './ClickService';
-import VerificationService from './VerificationService';
+import ClickService from '../../src/services/ClickService';
+import VerificationService from '../data/VerificationService';
 
 export interface SettlementStatus {
   status: 'pending' | 'processing' | 'completed' | 'failed';

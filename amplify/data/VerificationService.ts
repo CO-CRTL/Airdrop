@@ -1,8 +1,8 @@
-import AdService from './AdService';
-import HealthService from './HealthService';
-import ClickService from './ClickService';
+import AdService from '../../src/services/AdService';
+import HealthService from '../functions/HealthService';
+import ClickService from '../../src/services/ClickService';
 import DynamoDBService from './DynamoDBService';
-import SettlementOrchestratorService from './SettlementOrchestratorService';
+import SettlementOrchestratorService from '../functions/SettlementOrchestratorService';
 import { Auth } from 'aws-amplify';
 
 export interface VerificationResult {

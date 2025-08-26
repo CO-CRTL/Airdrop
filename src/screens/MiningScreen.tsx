@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import VerificationService from '../services/VerificationService';
+import VerificationService from '../../amplify/data/VerificationService';
 import RewardCalculationService from '../services/RewardCalculationService';
 import MiningButton from '../components/MiningButton';
 import Card from '../components/Card';

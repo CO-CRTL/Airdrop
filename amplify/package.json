@@ -1,8 +1,0 @@
-{
-  "name": "cohw-backend",
-  "version": "1.0.0",
-  "type": "module",
-  "dependencies": {
-    "@aws-amplify/backend": "^1.16.1"
-  }
-}

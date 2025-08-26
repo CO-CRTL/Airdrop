@@ -1,5 +1,5 @@
 import { API, graphqlOperation } from 'aws-amplify';
-import { UserInfo } from './AWSAuthService';
+import { UserInfo } from '../../src/services/AWSAuthService';
 
 // Define types for our data models
 export interface MiningRecord {
