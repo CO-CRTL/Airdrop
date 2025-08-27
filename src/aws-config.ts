@@ -11,8 +11,8 @@ const amplifyConfig = {
   // These values will be populated by the CLI
   API: {
     GraphQL: {
-      endpoint: process.env.APPSYNC_GRAPHQL_ENDPOINT || 'https://placeholder.appsync-api.us-east-1.amazonaws.com/graphql',
-      region: process.env.APP_AWS_REGION || 'us-east-1',
+      endpoint: process.env.APPSYNC_GRAPHQL_ENDPOINT,
+      region: process.env.APP_AWS_REGION,
       defaultAuthMode: 'lambda',
       customHeaders: async () => {
         // This will be handled by your wallet authorizer

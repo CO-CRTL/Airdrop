@@ -1,5 +1,9 @@
+// Updated for Gen 2 - using direct GraphQL operations
 import { API, graphqlOperation } from 'aws-amplify';
 import { UserInfo } from '../../src/services/AWSAuthService';
+
+// For Gen 2, we'll use the generated client from the backend
+// This will be available after running: npx ampx generate client-config
 
 // Define types for our data models
 export interface MiningRecord {

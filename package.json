@@ -15,8 +15,6 @@
   "dependencies": {
     "@aws-amplify/backend": "^1.16.1",
     "@aws-amplify/backend-cli": "^1.8.0",
-    "aws-cdk": "^2.0.0",
-    "aws-cdk-lib": "^2.0.0",
     "@expo/metro-runtime": "~5.0.4",
     "@expo/vector-icons": "^14.0.0",
     "@react-native-async-storage/async-storage": "2.1.2",
@@ -65,6 +63,8 @@
     "uuid": "^9.0.1"
   },
   "devDependencies": {
+    "@aws-amplify/backend": "^1.16.1",
+    "@aws-amplify/backend-cli": "^1.8.0",
     "@babel/core": "^7.20.0",
     "@babel/runtime": "^7.20.0",
     "@tsconfig/react-native": "^3.0.0",
@@ -72,6 +72,7 @@
     "@types/react": "~19.0.10",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
+    "aws-cdk-lib": "^2.0.0",
     "eslint": "^8.56.0",
     "prettier": "^3.0.0",
     "typescript": "^5.1.3"
