@@ -55,7 +55,7 @@ class AppSyncClient {
     }
 
     try {
-      const response = await this.client.request(query, variables, headers);
+      const response = await this.client.request<T>(query, variables, headers);
       return response;
     } catch (error) {
       console.error('AppSync request failed:', error);
