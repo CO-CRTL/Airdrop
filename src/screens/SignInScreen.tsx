@@ -26,12 +26,14 @@ type SignInScreenNavigationProp = StackNavigationProp<
 
 const SignInScreen: React.FC = () => {
   const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { bypassLogin, signInWithWallet, createNewWallet } = useAuth();
+  const { bypassLogin, signInWithEmail, createNewAccount } = useAuth();
 
-  const [showSeedPhraseModal, setShowSeedPhraseModal] = useState(false);
-  const [showNewWalletModal, setShowNewWalletModal] = useState(false);
-  const [seedPhrase, setSeedPhrase] = useState('');
-  const [newWalletSeedPhrase, setNewWalletSeedPhrase] = useState('');
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showNewAccountModal, setShowNewAccountModal] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const [showTermsOfService, setShowTermsOfService] = useState(false);
@@ -41,21 +43,42 @@ const SignInScreen: React.FC = () => {
   };
 
   const handleCreateAccount = async () => {
+    setShowNewAccountModal(true);
+  };
+
+  const handleCreateAccountSubmit = async () => {
+    if (!newEmail.trim() || !newPassword.trim()) {
+      Alert.alert('Error', 'Please enter both email and password');
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters long');
+      return;
+    }
+
     setLoading(true);
     try {
-      console.log('🆕 Creating new wallet account...');
-      const result = await createNewWallet();
+      console.log('🆕 Creating new account...');
+      const result = await createNewAccount(newEmail, newPassword);
       
-      if (result) {
-        setNewWalletSeedPhrase(result.seedPhrase);
-        setShowNewWalletModal(true);
-        // Don't navigate yet - user needs to backup seed phrase
+      if (result.success) {
+        setShowNewAccountModal(false);
+        setNewEmail('');
+        setNewPassword('');
+        
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: 'Main' }],
+          })
+        );
       } else {
-        Alert.alert('Error', 'Failed to create new wallet. Please try again.');
+        Alert.alert('Error', result.error || 'Failed to create account. Please try again.');
       }
     } catch (error: any) {
-      console.error('Wallet creation error:', error);
-      Alert.alert('Error', 'Failed to create new wallet. Please try again.');
+      console.error('Account creation error:', error);
+      Alert.alert('Error', 'Failed to create account. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -69,31 +92,26 @@ const SignInScreen: React.FC = () => {
     setShowPrivacyPolicy(true);
   };
 
-  const handleConnectWallet = () => {
-    setShowSeedPhraseModal(true);
+  const handleSignIn = () => {
+    setShowEmailModal(true);
   };
 
-  const handleSeedPhraseSubmit = async () => {
-    if (!seedPhrase.trim()) {
-      Alert.alert('Error', 'Please enter your seed phrase');
-      return;
-    }
-
-    const words = seedPhrase.trim().split(/\s+/);
-    if (words.length !== 12 && words.length !== 15 && words.length !== 18 && words.length !== 21 && words.length !== 24) {
-      Alert.alert('Error', 'Please enter a valid seed phrase (12, 15, 18, 21, or 24 words)');
+  const handleEmailSignIn = async () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('Error', 'Please enter both email and password');
       return;
     }
 
     setLoading(true);
     try {
-      console.log('🔐 Signing in with wallet...');
-      const result = await signInWithWallet(seedPhrase);
+      console.log('🔐 Signing in with email...');
+      const result = await signInWithEmail(email, password);
       
       if (result.success) {
-        console.log('✅ Wallet sign-in successful');
-        setShowSeedPhraseModal(false);
-        setSeedPhrase(''); // Clear seed phrase for security
+        console.log('✅ Email sign-in successful');
+        setShowEmailModal(false);
+        setEmail(''); // Clear email for security
+        setPassword(''); // Clear password for security
         
         navigation.dispatch(
           CommonActions.reset({
@@ -102,26 +120,14 @@ const SignInScreen: React.FC = () => {
           })
         );
       } else {
-        Alert.alert('Error', result.error || 'Invalid seed phrase or sign-in failed. Please try again.');
+        Alert.alert('Error', result.error || 'Invalid email or password. Please try again.');
       }
     } catch (error: any) {
-      console.error('Wallet sign-in error:', error);
-      Alert.alert('Error', 'Failed to sign in with wallet. Please try again.');
+      console.error('Email sign-in error:', error);
+      Alert.alert('Error', 'Failed to sign in. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleNewWalletConfirmed = () => {
-    setShowNewWalletModal(false);
-    setNewWalletSeedPhrase('');
-    
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'Main' }],
-      })
-    );
   };
 
   return (
@@ -146,11 +152,11 @@ const SignInScreen: React.FC = () => {
             <View style={styles.buttonContainer}>
               <TouchableOpacity 
                 style={styles.primaryButton} 
-                onPress={handleConnectWallet}
+                onPress={handleSignIn}
                 disabled={loading}
               >
                 <Text style={styles.primaryButtonText}>
-                  {loading ? 'Connecting...' : 'Connect Wallet'}
+                  {loading ? 'Signing In...' : 'Sign In'}
                 </Text>
               </TouchableOpacity>
               
@@ -183,56 +189,129 @@ const SignInScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Seed Phrase Modal */}
+        {/* Email Sign In Modal */}
         <Modal
-          visible={showSeedPhraseModal}
+          visible={showEmailModal}
           animationType="slide"
           presentationStyle="pageSheet"
-          onRequestClose={() => setShowSeedPhraseModal(false)}
+          onRequestClose={() => setShowEmailModal(false)}
         >
           <SafeAreaView style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <TouchableOpacity 
-                onPress={() => setShowSeedPhraseModal(false)}
+                onPress={() => setShowEmailModal(false)}
                 style={styles.closeButton}
               >
                 <Ionicons name="close" size={24} color="#374151" />
               </TouchableOpacity>
-              <Text style={styles.modalTitle}>Connect Wallet</Text>
+              <Text style={styles.modalTitle}>Sign In</Text>
               <View style={styles.placeholder} />
             </View>
             
             <View style={styles.modalContent}>
               <Text style={styles.modalSubtitle}>
-                Enter your seed phrase to connect your existing wallet
+                Enter your email and password to sign in
               </Text>
               
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Seed Phrase</Text>
+                <Text style={styles.inputLabel}>Email</Text>
                 <TextInput
-                  style={styles.seedPhraseInput}
-                  value={seedPhrase}
-                  onChangeText={setSeedPhrase}
-                  placeholder="Enter your 12, 16, or 24 word seed phrase..."
-                  multiline
-                  numberOfLines={4}
+                  style={styles.textInput}
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter your email..."
+                  keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
-                  secureTextEntry={false}
                 />
-                <Text style={styles.helperText}>
-                  Separate each word with a space.
-                </Text>
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Password</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Enter your password..."
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
               </View>
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
-                  style={[styles.primaryButton, !seedPhrase.trim() && styles.disabledButton]} 
-                  onPress={handleSeedPhraseSubmit}
-                  disabled={!seedPhrase.trim() || loading}
+                  style={[styles.primaryButton, (!email.trim() || !password.trim()) && styles.disabledButton]} 
+                  onPress={handleEmailSignIn}
+                  disabled={!email.trim() || !password.trim() || loading}
                 >
-                  <Text style={[styles.primaryButtonText, !seedPhrase.trim() && styles.disabledButtonText]}>
-                    {loading ? 'Connecting...' : 'Connect Wallet'}
+                  <Text style={[styles.primaryButtonText, (!email.trim() || !password.trim()) && styles.disabledButtonText]}>
+                    {loading ? 'Signing In...' : 'Sign In'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Create Account Modal */}
+        <Modal
+          visible={showNewAccountModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setShowNewAccountModal(false)}
+        >
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity 
+                onPress={() => setShowNewAccountModal(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={24} color="#374151" />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Create Account</Text>
+              <View style={styles.placeholder} />
+            </View>
+            
+            <View style={styles.modalContent}>
+              <Text style={styles.modalSubtitle}>
+                Create a new account with email and password
+                </Text>
+              
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newEmail}
+                  onChangeText={setNewEmail}
+                  placeholder="Enter your email..."
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Password</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  placeholder="Enter your password (min 8 characters)..."
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              
+              <View style={styles.modalButtonContainer}>
+                <TouchableOpacity 
+                  style={[styles.primaryButton, (!newEmail.trim() || !newPassword.trim()) && styles.disabledButton]} 
+                  onPress={handleCreateAccountSubmit}
+                  disabled={!newEmail.trim() || !newPassword.trim() || loading}
+                >
+                  <Text style={[styles.primaryButtonText, (!newEmail.trim() || !newPassword.trim()) && styles.disabledButtonText]}>
+                    {loading ? 'Creating Account...' : 'Create Account'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -409,13 +488,23 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   inputContainer: {
-    marginBottom: 32,
+    marginBottom: 24,
   },
   inputLabel: {
     fontSize: 16,
     color: '#374151',
     marginBottom: 8,
     fontWeight: '500',
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    backgroundColor: '#F9FAFB',
+    minHeight: 56,
   },
   seedPhraseInput: {
     borderWidth: 1,

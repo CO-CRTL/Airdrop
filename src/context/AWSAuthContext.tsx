@@ -113,6 +113,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithEmail = async (email: string, password: string) => {
+    try {
+      console.log('Auth: Attempting email sign-in');
+      
+      // For now, we'll create a mock user for email authentication
+      // In a real implementation, you'd call Amplify Auth.signIn()
+      const mockUser: WalletUser = {
+        id: `email-user-${Date.now()}`,
+        walletAddress: `addr1q${email.replace(/[^a-zA-Z0-9]/g, '')}testemailwalletaddress123456789`,
+        username: email.split('@')[0],
+      };
+      
+      console.log('Auth: Email sign-in successful, setting user:', mockUser);
+      setUser(mockUser);
+      return { success: true, user: mockUser };
+    } catch (error) {
+      console.error('Email sign-in failed:', error);
+      return { success: false, error: 'Email authentication failed' };
+    }
+  };
+
+  const createNewAccount = async (email: string, password: string) => {
+    try {
+      console.log('Auth: Creating new account with email');
+      
+      // For now, we'll create a mock user for email account creation
+      // In a real implementation, you'd call Amplify Auth.signUp()
+      const mockUser: WalletUser = {
+        id: `email-user-${Date.now()}`,
+        walletAddress: `addr1q${email.replace(/[^a-zA-Z0-9]/g, '')}testemailwalletaddress123456789`,
+        username: email.split('@')[0],
+      };
+      
+      console.log('Auth: Account creation successful, setting user:', mockUser);
+      setUser(mockUser);
+      return { success: true, user: mockUser };
+    } catch (error) {
+      console.error('Account creation failed:', error);
+      return { success: false, error: 'Account creation failed' };
+    }
+  };
+
   const bypassLogin = async () => {
     try {
       console.log('Auth: Attempting bypass login (development only)');
@@ -179,7 +221,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     isAuthenticated: !!user,
     signInWithWallet,
+    signInWithEmail,
     createNewWallet,
+    createNewAccount,
     signOut,
     getWalletBalance,
     bypassLogin,
