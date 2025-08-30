@@ -1,5 +1,9 @@
-import { Auth, API, graphqlOperation } from 'aws-amplify';
-import AdService from './AdService';
+import { getCurrentUser } from 'aws-amplify/auth';
+import { generateClient } from 'aws-amplify/api';
+import { DynamoDBClient, PutItemCommand, GetItemCommand, UpdateItemCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
+import { defineFunction } from '@aws-amplify/backend';
+import AdService from '../../src/services/AdService';
 
 interface UserBalance {
   userId: string;
@@ -33,7 +37,7 @@ class MiningService {
    */
   public async mine(): Promise<MiningResult> {
     try {
-      const user = await Auth.currentAuthenticatedUser();
+      const user = await getCurrentUser();
       if (!user) {
         return { success: false, coEarned: 0, newBalance: 0, error: 'Not authenticated' };
       }
@@ -76,19 +80,17 @@ class MiningService {
    */
   public async getBalance(): Promise<number> {
     try {
-      const user = await Auth.currentAuthenticatedUser();
+      const user = await getCurrentUser();
       if (!user) return 0;
 
-      const result = await API.graphql(graphqlOperation(`
-        query GetUserBalance($userId: String!) {
-          getUser(id: $userId) {
-            id
-            coBalance
-          }
-        }
-      `, { userId: user.username }));
+             const dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+       const result = await dynamoClient.send(new GetItemCommand({
+         TableName: 'Users',
+         Key: marshall({ id: user.username })
+       }));
 
-      return result.data?.getUser?.coBalance || 0;
+       const userData = unmarshall(result.Item);
+       return userData.coBalance || 0;
     } catch (error) {
       console.error('Failed to get balance:', error);
       return 0;
@@ -102,16 +104,13 @@ class MiningService {
     try {
       const today = new Date().toISOString().split('T')[0];
       
-      const result = await API.graphql(graphqlOperation(`
-        query CheckLastMined($userId: String!) {
-          getUser(id: $userId) {
-            id
-            lastMined
-          }
-        }
-      `, { userId }));
+             const dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+       const result = await dynamoClient.send(new GetItemCommand({
+         TableName: 'Users',
+         Key: marshall({ id: userId })
+       }));
 
-      const lastMined = result.data?.getUser?.lastMined;
+       const lastMined = unmarshall(result.Item)?.lastMined;
       if (!lastMined) return true;
 
       const lastMinedDate = new Date(lastMined).toISOString().split('T')[0];
@@ -129,24 +128,23 @@ class MiningService {
     try {
       const now = new Date().toISOString();
       
-      const result = await API.graphql(graphqlOperation(`
-        mutation UpdateUserBalance($input: UpdateUserInput!) {
-          updateUser(input: $input) {
-            id
-            coBalance
-            totalMined
-          }
-        }
-      `, { 
-        input: {
-          id: userId,
-          coBalance: { add: amount }, // Increment balance
-          totalMined: { add: amount }, // Increment total
-          lastMined: now
-        }
-      }));
+             const dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+       const result = await dynamoClient.send(new UpdateItemCommand({
+         TableName: 'Users',
+         Key: marshall({ id: userId }),
+         UpdateExpression: 'SET #coBalance = #coBalance + :amount, #totalMined = #totalMined + :amount, #lastMined = :now',
+         ExpressionAttributeNames: {
+           '#coBalance': 'coBalance',
+           '#totalMined': 'totalMined',
+           '#lastMined': 'lastMined'
+         },
+         ExpressionAttributeValues: marshall({
+           ':amount': amount,
+           ':now': now
+         })
+       }));
 
-      const newBalance = result.data?.updateUser?.coBalance || 0;
+       const newBalance = result.Attributes?.coBalance || 0;
       
       return { success: true, newBalance };
     } catch (error) {
@@ -160,26 +158,21 @@ class MiningService {
    */
   public async getStats(): Promise<{balance: number, totalMined: number, lastMined: string | null}> {
     try {
-      const user = await Auth.currentAuthenticatedUser();
+      const user = await getCurrentUser();
       if (!user) return { balance: 0, totalMined: 0, lastMined: null };
 
-      const result = await API.graphql(graphqlOperation(`
-        query GetUserStats($userId: String!) {
-          getUser(id: $userId) {
-            id
-            coBalance
-            totalMined
-            lastMined
-          }
-        }
-      `, { userId: user.username }));
+             const dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+       const result = await dynamoClient.send(new GetItemCommand({
+         TableName: 'Users',
+         Key: marshall({ id: user.username })
+       }));
 
-      const userData = result.data?.getUser;
-      return {
-        balance: userData?.coBalance || 0,
-        totalMined: userData?.totalMined || 0,
-        lastMined: userData?.lastMined || null
-      };
+       const userData = unmarshall(result.Item);
+       return {
+         balance: userData.coBalance || 0,
+         totalMined: userData.totalMined || 0,
+         lastMined: userData.lastMined || null
+       };
     } catch (error) {
       console.error('Failed to get stats:', error);
       return { balance: 0, totalMined: 0, lastMined: null };

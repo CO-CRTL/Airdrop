@@ -1,53 +1,58 @@
 import { defineData } from '@aws-amplify/backend';
 
+const schema = /* GraphQL */ `
+  type User @model @auth(rules: [{ allow: owner }]) {
+    id: ID!
+    username: String!
+    email: String!
+    coBalance: Int @default(value: 0)
+    totalMined: Int @default(value: 0)
+    lastMined: String
+    createdAt: AWSDateTime!
+    updatedAt: AWSDateTime!
+  }
+
+  type Airdrop @model @auth(rules: [{ allow: owner }]) {
+    id: ID!
+    userId: String!
+    amount: Int!
+    type: String!
+    description: String
+    status: String!
+    transactionId: String
+    createdAt: AWSDateTime!
+    updatedAt: AWSDateTime!
+  }
+
+  type Settlement @model @auth(rules: [{ allow: owner }]) {
+    id: ID!
+    userId: String!
+    amount: Int!
+    type: String!
+    timestamp: String!
+    status: String!
+    details: String
+    createdAt: AWSDateTime!
+    updatedAt: AWSDateTime!
+  }
+
+  type DailyData @model @auth(rules: [{ allow: owner }]) {
+    id: ID!
+    userId: String!
+    date: String!
+    steps: Int!
+    clicks: Int!
+    miningVerified: Boolean!
+    rewardAmount: Int @default(value: 0)
+    status: String!
+    createdAt: AWSDateTime!
+    updatedAt: AWSDateTime!
+  }
+`;
+
 export const data = defineData({
-  schema: {
-    User: {
-      fields: {
-        username: { type: 'string' },
-        email: { type: 'string' },
-        walletAddress: { type: 'string' },
-        balance: { type: 'float' },
-        miningRate: { type: 'float' },
-        circleOfTrust: { type: 'list', of: { type: 'string' } },
-        createdAt: { type: 'datetime' },
-        updatedAt: { type: 'datetime' },
-      },
-    },
-    
-    Transaction: {
-      fields: {
-        userId: { type: 'string' },
-        type: { type: 'string' }, // 'mining', 'airdrop', 'transfer', etc.
-        amount: { type: 'float' },
-        description: { type: 'string' },
-        timestamp: { type: 'datetime' },
-      },
-    },
-    
-    MiningSession: {
-      fields: {
-        userId: { type: 'string' },
-        startTime: { type: 'datetime' },
-        endTime: { type: 'datetime' },
-        duration: { type: 'int' }, // in seconds
-        reward: { type: 'float' },
-      },
-    },
-    
-    Airdrop: {
-      fields: {
-        userId: { type: 'string' },
-        amount: { type: 'float' },
-        status: { type: 'string' }, // 'pending', 'confirmed', 'rejected'
-        timestamp: { type: 'datetime' },
-      },
-    },
-  },
+  schema,
   authorizationModes: {
-    defaultAuthorizationMode: 'lambda',
-    lambdaAuthorizationMode: {
-      lambdaFunction: 'walletAuthorizer',
-    },
+    defaultAuthorizationMode: 'userPool',
   },
 });

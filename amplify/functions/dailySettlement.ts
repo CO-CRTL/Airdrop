@@ -1,215 +1,164 @@
+import { DynamoDBClient, ScanCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { defineFunction } from '@aws-amplify/backend';
-import AWS from 'aws-sdk';
-import { v4 as uuidv4 } from 'uuid';
 
-// Initialize AWS services
-const s3 = new AWS.S3();
-const dynamodb = new AWS.DynamoDB.DocumentClient();
-const lambda = new AWS.Lambda();
-
-// Configuration
-const BUCKET_NAME = process.env.S3_BUCKET_NAME;
-const CONTRACT_ENDPOINT = process.env.CARDANO_CONTRACT_ENDPOINT;
-const USERS_TABLE = process.env.USERS_TABLE_NAME;
-const SETTLEMENTS_TABLE = process.env.SETTLEMENTS_TABLE_NAME;
-
-// Types
-interface UserData {
+export interface DailySettlementData {
   userId: string;
-  miningVerified: boolean;
-  dailyMiningAmount: number;
-  dailySteps: number;
-  dailyClicks: number;
-  onlineTime: number;
-  circleOfTrust: string[];
-}
-
-interface RewardCalculation {
-  finalReward: number;
-  baseReward: number;
-  bonusMultiplier: number;
-  penalties: number;
-}
-
-interface SettlementBatch {
-  batchId: string;
-  timestamp: string;
   date: string;
-  totalUsers: number;
-  verifiedUsers: number;
-  totalRewards: number;
-  users: any[];
-  onlineUsersWindow: number;
-  eligibleForAirdrops: boolean;
+  steps: number;
+  clicks: number;
+  miningVerified: boolean;
+  rewardAmount: number;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
 }
 
 export const dailySettlement = defineFunction({
-  name: 'daily-settlement',
-  entry: './dailySettlement.ts',
-  runtime: 'nodejs18.x',
-  handler: 'index.handler',
-  environment: {
-    S3_BUCKET_NAME: BUCKET_NAME || '',
-    CARDANO_CONTRACT_ENDPOINT: CONTRACT_ENDPOINT || '',
-    USERS_TABLE_NAME: USERS_TABLE || '',
-    SETTLEMENTS_TABLE_NAME: SETTLEMENTS_TABLE || '',
-  },
-  permissions: [
-    // Add permissions for S3, DynamoDB, Lambda
-  ]
+  name: 'dailySettlement',
+  entry: './dailySettlement.ts'
 });
 
-export const handler = async (event: any) => {
-    console.log('Starting daily settlement process at 02:00 UTC');
+export default class DailySettlementService {
+  private static instance: DailySettlementService;
+  private dynamoClient: DynamoDBClient;
+
+  private constructor() {
+    this.dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+  }
+
+  public static getInstance(): DailySettlementService {
+    if (!DailySettlementService.instance) {
+      DailySettlementService.instance = new DailySettlementService();
+    }
+    return DailySettlementService.instance;
+  }
+
+  async processDailySettlement(date: string): Promise<DailySettlementData[]> {
+    console.log(`Starting daily settlement for ${date}`);
     
     try {
-        const today = new Date().toISOString().split('T')[0];
-        const batchId = `settlement-${today}-${uuidv4()}`;
-        
-        // 1. Get list of users who have data for today
-        const userDataList = await getUsersWithDataForDate(today);
-        console.log(`Found ${userDataList.length} users with data for ${today}`);
-        
-        if (userDataList.length === 0) {
-            return {
-                statusCode: 200,
-                body: JSON.stringify({
-                    message: 'No users to process',
-                    date: today
-                })
-            };
-        }
-        
-        // 2. Process each user's data and calculate rewards
-        const processedUsers = [];
-        let totalRewards = 0;
-        let verifiedUsers = 0;
-        
-        for (const userId of userDataList) {
-            try {
-                const userData = await getUserDailyData(userId, today);
-                
-                if (userData && userData.miningVerified) {
-                    const rewardCalculation = calculateRewards(userData);
-                    processedUsers.push({
-                        userId,
-                        ...userData,
-                        rewardAmount: rewardCalculation.finalReward,
-                        processed: true
-                    });
-                    
-                    totalRewards += rewardCalculation.finalReward;
-                    verifiedUsers++;
-                } else {
-                    console.log(`User ${userId} did not verify by mining - no rewards`);
-                    processedUsers.push({
-                        userId,
-                        ...userData,
-                        rewardAmount: 0,
-                        processed: false,
-                        reason: 'Not verified by mining'
-                    });
-                }
+      // Get all users who have data for this date
+      const result = await this.dynamoClient.send(new ScanCommand({
+        TableName: 'DailyData',
+        FilterExpression: '#date = :date',
+        ExpressionAttributeNames: {
+          '#date': 'date'
+        },
+        ExpressionAttributeValues: marshall({
+          ':date': date
+        })
+      }));
+
+      const dailyData = (result.Items || []).map(item => unmarshall(item) as DailySettlementData);
+      console.log(`Found ${dailyData.length} users with data for ${date}`);
+
+      if (dailyData.length === 0) {
+        console.log('No users to process for settlement');
+        return [];
+      }
+
+      // Process each user's data
+      const settlementResults: DailySettlementData[] = [];
+      
+      for (const data of dailyData) {
+        try {
+          const result = await this.processUserData(data);
+          settlementResults.push(result);
             } catch (error) {
-                console.error(`Error processing user ${userId}:`, error);
-                processedUsers.push({
-                    userId,
-                    rewardAmount: 0,
-                    processed: false,
-                    error: error instanceof Error ? error.message : 'Unknown error'
+          console.error(`Error processing user ${data.userId}:`, error);
+          settlementResults.push({
+            ...data,
+            status: 'failed'
                 });
             }
         }
         
-        // 3. Create settlement batch
-        const settlementBatch: SettlementBatch = {
-            batchId,
-            timestamp: new Date().toISOString(),
-            date: today,
-            totalUsers: userDataList.length,
-            verifiedUsers,
-            totalRewards,
-            users: processedUsers,
-            onlineUsersWindow: verifiedUsers,
-            eligibleForAirdrops: verifiedUsers >= 7
-        };
-        
-        // 4. Store settlement batch in S3
-        await storeSettlementBatch(settlementBatch);
-        
-        // 5. Submit to Cardano blockchain if there are verified users
-        let blockchainTxHash = null;
-        if (verifiedUsers > 0) {
-            blockchainTxHash = await submitToCardanoBlockchain(settlementBatch);
-        }
-        
-        // 6. Store settlement record in DynamoDB
-        await storeSettlementRecord({
-            batchId,
-            timestamp: new Date().toISOString(),
-            date: today,
-            totalUsers: userDataList.length,
-            verifiedUsers,
-            totalRewards,
-            blockchainTxHash,
-            status: 'completed'
-        });
-        
-        return {
-            statusCode: 200,
-            body: JSON.stringify({
-                message: 'Daily settlement completed successfully',
-                batchId,
-                date: today,
-                totalUsers: userDataList.length,
-                verifiedUsers,
-                totalRewards,
-                blockchainTxHash
-            })
-        };
-        
+      console.log(`Daily settlement completed for ${date}`);
+      return settlementResults;
     } catch (error) {
-        console.error('Error in daily settlement:', error);
-        return {
-            statusCode: 500,
-            body: JSON.stringify({
-                message: 'Daily settlement failed',
-                error: error instanceof Error ? error.message : 'Unknown error'
-            })
-        };
+      console.error('Error in daily settlement:', error);
+      throw error;
     }
-};
+  }
 
-// Helper functions (you'll need to implement these)
-async function getUsersWithDataForDate(date: string): Promise<string[]> {
-    // Implementation needed
-    return [];
-}
+  private async processUserData(data: DailySettlementData): Promise<DailySettlementData> {
+    try {
+      // Update status to processing
+      await this.dynamoClient.send(new UpdateItemCommand({
+        TableName: 'DailyData',
+        Key: marshall({ 
+          userId: data.userId,
+          date: data.date
+        }),
+        UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+          '#updatedAt': 'updatedAt'
+        },
+        ExpressionAttributeValues: marshall({
+          ':status': 'processing',
+          ':updatedAt': new Date().toISOString()
+        })
+      }));
 
-async function getUserDailyData(userId: string, date: string): Promise<UserData | null> {
-    // Implementation needed
-    return null;
-}
+      // Calculate rewards (simplified calculation)
+      let rewardAmount = 0;
+      if (data.miningVerified) {
+        const stepReward = Math.floor(data.steps / 1000); // 1 CO per 1000 steps
+        const clickReward = Math.floor(data.clicks / 10); // 1 CO per 10 clicks
+        const adBonus = 5; // 5 CO bonus for watching ad
+        rewardAmount = stepReward + clickReward + adBonus;
+      }
 
-function calculateRewards(userData: UserData): RewardCalculation {
-    // Implementation needed
-    return {
-        finalReward: 0,
-        baseReward: 0,
-        bonusMultiplier: 1,
-        penalties: 0
-    };
-}
+      // Update status to completed
+      await this.dynamoClient.send(new UpdateItemCommand({
+        TableName: 'DailyData',
+        Key: marshall({ 
+          userId: data.userId,
+          date: data.date
+        }),
+        UpdateExpression: 'SET #status = :status, #rewardAmount = :rewardAmount, #updatedAt = :updatedAt',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+          '#rewardAmount': 'rewardAmount',
+          '#updatedAt': 'updatedAt'
+        },
+        ExpressionAttributeValues: marshall({
+          ':status': 'completed',
+          ':rewardAmount': rewardAmount,
+          ':updatedAt': new Date().toISOString()
+        })
+      }));
+        
+        return {
+        ...data,
+        status: 'completed',
+        rewardAmount
+      };
+    } catch (error) {
+      console.error(`Error processing user data for ${data.userId}:`, error);
+      
+      // Update status to failed
+      await this.dynamoClient.send(new UpdateItemCommand({
+        TableName: 'DailyData',
+        Key: marshall({ 
+          userId: data.userId,
+          date: data.date
+        }),
+        UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+          '#updatedAt': 'updatedAt'
+        },
+        ExpressionAttributeValues: marshall({
+          ':status': 'failed',
+          ':updatedAt': new Date().toISOString()
+        })
+      }));
 
-async function storeSettlementBatch(batch: SettlementBatch): Promise<void> {
-    // Implementation needed
-}
-
-async function submitToCardanoBlockchain(batch: SettlementBatch): Promise<string | null> {
-    // Implementation needed
-    return null;
-}
-
-async function storeSettlementRecord(record: any): Promise<void> {
-    // Implementation needed
+        return {
+        ...data,
+        status: 'failed'
+      };
+    }
+  }
 }

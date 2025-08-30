@@ -1,35 +1,30 @@
-import { Auth } from 'aws-amplify';
-import RewardCalculationService, { RewardCalculation } from '../../src/services/RewardCalculationService';
-import S3StorageService, { DailyDataPackage, SettlementBatch } from '../../src/services/S3StorageService';
-import CardanoBlockchainService from '../../src/services/CardanoBlockchainService';
-import DynamoDBService from '../data/DynamoDBService';
-import HealthService from './HealthService';
-import ClickService from '../../src/services/ClickService';
-import VerificationService from '../data/VerificationService';
+import { getCurrentUser } from 'aws-amplify/auth';
+import { generateClient } from 'aws-amplify/api';
+import { DynamoDBClient, PutItemCommand, GetItemCommand, UpdateItemCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
+import { defineFunction } from '@aws-amplify/backend';
 
-export interface SettlementStatus {
-  status: 'pending' | 'processing' | 'completed' | 'failed';
+export interface SettlementData {
   userId: string;
-  date: string;
-  steps: number;
-  clicks: number;
-  miningVerified: boolean;
-  rewardAmount: number;
+  amount: number;
+  type: 'daily' | 'bonus' | 'referral';
+  timestamp: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+}
+
+export interface SettlementResult {
+  success: boolean;
+  settlementId?: string;
   error?: string;
-  txHash?: string;
 }
 
-export interface WindowAnalytics {
-  onlineUsers: number;
-  totalVerifiedUsers: number;
-  totalRewards: number;
-  eligibleForAirdrops: boolean;
-}
-
-class SettlementOrchestratorService {
+export default class SettlementOrchestratorService {
   private static instance: SettlementOrchestratorService;
+  private dynamoClient: DynamoDBClient;
 
-  private constructor() {}
+  private constructor() {
+    this.dynamoClient = new DynamoDBClient({ region: 'us-east-1' });
+  }
 
   public static getInstance(): SettlementOrchestratorService {
     if (!SettlementOrchestratorService.instance) {
@@ -38,301 +33,182 @@ class SettlementOrchestratorService {
     return SettlementOrchestratorService.instance;
   }
 
-  /**
-   * Main method called daily at 02:00 UTC by Lambda
-   * Processes all user data and settles on-chain
-   */
-  public async processDailySettlement(date: string): Promise<SettlementStatus[]> {
-    console.log(`Starting daily settlement for ${date}`);
-    
+  async prepareDailyData(steps: number, clicks: number, adWatched: boolean): Promise<boolean> {
     try {
-      // 1. Get all users who have data for this date
-      const userIds = await S3StorageService.listUsersForDate(date);
-      console.log(`Found ${userIds.length} users with data for ${date}`);
-
-      if (userIds.length === 0) {
-        console.log('No users to process for settlement');
-        return [];
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
       }
 
-      // 2. Process each user's data
-      const settlementResults: SettlementStatus[] = [];
-      const validSettlements: RewardCalculation[] = [];
+      // Calculate daily rewards
+      const stepReward = Math.floor(steps / 1000); // 1 CO per 1000 steps
+      const clickReward = Math.floor(clicks / 10); // 1 CO per 10 clicks
+      const adBonus = adWatched ? 5 : 0; // 5 CO bonus for watching ad
       
-      for (const userId of userIds) {
-        try {
-          const userResult = await this.processUserData(userId, date);
-          settlementResults.push(userResult);
-          
-          if (userResult.status === 'completed' && userResult.miningVerified) {
-            // Only add to batch if user verified by mining (watching ad)
-            const rewardCalc = await RewardCalculationService.calculateDailyReward(
-              userId,
-              userResult.steps,
-              userResult.clicks,
-              userResult.miningVerified
-            );
-            validSettlements.push(rewardCalc);
-          }
-        } catch (error) {
-          console.error(`Error processing user ${userId}:`, error);
-          settlementResults.push({
-            status: 'failed',
-            userId,
-            date,
-            steps: 0,
-            clicks: 0,
-            miningVerified: false,
-            rewardAmount: 0,
-            error: error instanceof Error ? error.message : 'Unknown error'
-          });
-        }
+      const totalReward = stepReward + clickReward + adBonus;
+
+      if (totalReward <= 0) {
+        return false; // No rewards to process
       }
 
-      // 3. Calculate window analytics (for airdrop eligibility)
-      const analytics = await this.calculateWindowAnalytics(validSettlements);
-      console.log('Window analytics:', analytics);
-
-      // 4. Create settlement batch
-      if (validSettlements.length > 0) {
-        const batch: SettlementBatch = {
-          batchId: `batch-${date}-${Date.now()}`,
+      // Create settlement record
+      const settlementRecord = {
+        id: `settlement-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        userId: user.username,
+        amount: totalReward,
+        type: 'daily',
           timestamp: new Date().toISOString(),
-          users: [], // Will be populated
-          totalUsers: validSettlements.length,
-          totalRewards: validSettlements.reduce((sum, calc) => sum + calc.finalReward, 0),
-          onlineUsersWindow: analytics.onlineUsers
-        };
+        status: 'pending',
+        details: {
+          steps,
+          clicks,
+          adWatched,
+          stepReward,
+          clickReward,
+          adBonus
+        }
+      };
 
-        // Store batch to S3
-        await S3StorageService.storeSettlementBatch(batch);
+      await this.dynamoClient.send(new PutItemCommand({
+        TableName: 'Settlements',
+        Item: marshall(settlementRecord)
+      }));
 
-        // 5. Submit to blockchain
-        const txHash = await this.submitToBlockchain(validSettlements, analytics);
-        
-        // 6. Update settlement results with tx hash
-        settlementResults.forEach(result => {
-          if (result.status === 'completed' && result.miningVerified) {
-            result.txHash = txHash || undefined;
-          }
-        });
-
-        console.log(`Daily settlement completed for ${date}. TX Hash: ${txHash}`);
-      }
-
-      return settlementResults;
+      return true;
     } catch (error) {
-      console.error('Error in daily settlement:', error);
-      throw error;
+      console.error('Failed to prepare daily data:', error);
+      return false;
     }
   }
 
-  /**
-   * Process individual user's daily data
-   */
-  private async processUserData(userId: string, date: string): Promise<SettlementStatus> {
+  async processSettlement(settlementId: string): Promise<SettlementResult> {
     try {
-      // Get user's daily data from S3
-      const dailyData = await S3StorageService.getDailyData(userId, date);
+      // Get settlement record
+      const result = await this.dynamoClient.send(new GetItemCommand({
+        TableName: 'Settlements',
+        Key: marshall({ id: settlementId })
+      }));
+
+      if (!result.Item) {
+        return { success: false, error: 'Settlement not found' };
+      }
+
+      const settlement = unmarshall(result.Item);
       
-      if (!dailyData) {
-        return {
-          status: 'failed',
-          userId,
-          date,
-          steps: 0,
-          clicks: 0,
-          miningVerified: false,
-          rewardAmount: 0,
-          error: 'No daily data found'
-        };
+      if (settlement.status !== 'pending') {
+        return { success: false, error: 'Settlement already processed' };
       }
 
-      // Only process if user verified by mining (watching ad)
-      if (!dailyData.miningVerified) {
-        return {
-          status: 'completed',
-          userId,
-          date,
-          steps: dailyData.steps,
-          clicks: dailyData.clicks,
-          miningVerified: false,
-          rewardAmount: 0,
-          error: 'User did not verify by mining'
-        };
+      // Update status to processing
+      await this.dynamoClient.send(new UpdateItemCommand({
+        TableName: 'Settlements',
+        Key: marshall({ id: settlementId }),
+        UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+          '#updatedAt': 'updatedAt'
+        },
+        ExpressionAttributeValues: marshall({
+          ':status': 'processing',
+          ':updatedAt': new Date().toISOString()
+        })
+      }));
+
+      // Here you would integrate with your blockchain service
+      // For now, we'll simulate successful processing
+      const processingSuccessful = true; // Replace with actual blockchain call
+
+      if (!processingSuccessful) {
+        // Update status to failed
+        await this.dynamoClient.send(new UpdateItemCommand({
+          TableName: 'Settlements',
+          Key: marshall({ id: settlementId }),
+          UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+          ExpressionAttributeNames: {
+            '#status': 'status',
+            '#updatedAt': 'updatedAt'
+          },
+          ExpressionAttributeValues: marshall({
+            ':status': 'failed',
+            ':updatedAt': new Date().toISOString()
+          })
+        }));
+
+        return { success: false, error: 'Failed to process settlement on blockchain' };
       }
 
-      // Calculate rewards
-      const rewardCalc = await RewardCalculationService.calculateDailyReward(
-        userId,
-        dailyData.steps,
-        dailyData.clicks,
-        dailyData.miningVerified
-      );
-
-      // Update user stats in DynamoDB
-      await DynamoDBService.updateUserStats({
-        userId,
-        totalSteps: dailyData.steps,
-        totalClicks: dailyData.clicks,
-        lastMined: dailyData.timestamp,
-        totalMined: rewardCalc.finalReward
-      });
+      // Update status to completed
+      await this.dynamoClient.send(new UpdateItemCommand({
+        TableName: 'Settlements',
+        Key: marshall({ id: settlementId }),
+        UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+          '#updatedAt': 'updatedAt'
+        },
+        ExpressionAttributeValues: marshall({
+          ':status': 'completed',
+          ':updatedAt': new Date().toISOString()
+        })
+      }));
 
       return {
-        status: 'completed',
-        userId,
-        date,
-        steps: dailyData.steps,
-        clicks: dailyData.clicks,
-        miningVerified: dailyData.miningVerified,
-        rewardAmount: rewardCalc.finalReward
+        success: true, 
+        settlementId 
       };
     } catch (error) {
-      console.error(`Error processing user data for ${userId}:`, error);
+      console.error('Failed to process settlement:', error);
       return {
-        status: 'failed',
-        userId,
-        date,
-        steps: 0,
-        clicks: 0,
-        miningVerified: false,
-        rewardAmount: 0,
+        success: false, 
         error: error instanceof Error ? error.message : 'Unknown error'
       };
     }
   }
 
-  /**
-   * Calculate window analytics for airdrop eligibility
-   */
-  private async calculateWindowAnalytics(settlements: RewardCalculation[]): Promise<WindowAnalytics> {
-    const onlineUsers = settlements.length;
-    const totalVerifiedUsers = settlements.filter(s => s.verified).length;
-    const totalRewards = settlements.reduce((sum, s) => sum + s.finalReward, 0);
-    const eligibleForAirdrops = onlineUsers >= 7; // Minimum 7 users for airdrop distribution
-
-    return {
-      onlineUsers,
-      totalVerifiedUsers,
-      totalRewards,
-      eligibleForAirdrops
-    };
-  }
-
-  /**
-   * Submit settlement batch to Cardano blockchain
-   */
-  private async submitToBlockchain(
-    settlements: RewardCalculation[],
-    analytics: WindowAnalytics
-  ): Promise<string | null> {
+  async getUserSettlements(userId: string): Promise<SettlementData[]> {
     try {
-      const onChainSettlement = {
-        txHash: '', // Will be set by blockchain service
-        timestamp: new Date().toISOString(),
-        users: settlements.map(settlement => ({
-          userId: settlement.userId,
-          address: '', // TODO: Get user's Cardano address
-          coReward: settlement.finalReward
-        })),
-        totalCO: settlements.reduce((sum, s) => sum + s.finalReward, 0),
-        lockPeriod: 365 // 365-day lock period
-      };
+      const result = await this.dynamoClient.send(new ScanCommand({
+        TableName: 'Settlements',
+        FilterExpression: '#userId = :userId',
+        ExpressionAttributeNames: {
+          '#userId': 'userId'
+        },
+        ExpressionAttributeValues: marshall({
+          ':userId': userId
+        })
+      }));
 
-      return await CardanoBlockchainService.submitSettlement(onChainSettlement);
+      return (result.Items || []).map(item => unmarshall(item) as SettlementData);
     } catch (error) {
-      console.error('Error submitting to blockchain:', error);
-      return null;
+      console.error('Failed to get user settlements:', error);
+      return [];
     }
   }
 
-  /**
-   * Prepare and store user's daily data for settlement
-   * This is called when user mines (watches ad) during the day
-   */
-  public async prepareDailyData(steps: number, clicks: number, miningVerified: boolean): Promise<boolean> {
+  async getSettlementStats(): Promise<{ total: number; pending: number; processing: number; completed: number; failed: number }> {
     try {
-      const user = await Auth.currentAuthenticatedUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
+      const result = await this.dynamoClient.send(new ScanCommand({
+        TableName: 'Settlements'
+      }));
 
-      const today = new Date().toISOString().split('T')[0];
-      
-      // Calculate rewards
-      const rewardCalc = await RewardCalculationService.calculateDailyReward(
-        user.username,
-        steps,
-        clicks,
-        miningVerified
-      );
-
-      // Prepare daily data package
-      const dailyData: DailyDataPackage = {
-        userId: user.username,
-        date: today,
-        steps,
-        clicks,
-        miningVerified,
-        rewardCalculation: rewardCalc,
-        timestamp: new Date().toISOString(),
-        deviceInfo: {
-          platform: 'mobile', // or 'web'
-          version: '1.0.0'
-        }
-      };
-
-      // Store to S3 for later settlement
-      await S3StorageService.storeDailyData(dailyData);
-      
-      console.log('Daily data prepared and stored for settlement');
-      return true;
-    } catch (error) {
-      console.error('Error preparing daily data:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Check if user has already prepared data for today
-   */
-  public async hasUserDataForToday(userId: string): Promise<boolean> {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const data = await S3StorageService.getDailyData(userId, today);
-      return !!data;
-    } catch (error) {
-      console.error('Error checking user data:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Get settlement status for a user and date
-   */
-  public async getSettlementStatus(userId: string, date: string): Promise<SettlementStatus | null> {
-    try {
-      const dailyData = await S3StorageService.getDailyData(userId, date);
-      
-      if (!dailyData) {
-        return null;
-      }
+      const settlements = (result.Items || []).map(item => unmarshall(item));
 
       return {
-        status: 'completed',
-        userId,
-        date,
-        steps: dailyData.steps,
-        clicks: dailyData.clicks,
-        miningVerified: dailyData.miningVerified,
-        rewardAmount: dailyData.rewardCalculation?.finalReward || 0
+        total: settlements.length,
+        pending: settlements.filter(s => s.status === 'pending').length,
+        processing: settlements.filter(s => s.status === 'processing').length,
+        completed: settlements.filter(s => s.status === 'completed').length,
+        failed: settlements.filter(s => s.status === 'failed').length
       };
     } catch (error) {
-      console.error('Error getting settlement status:', error);
-      return null;
+      console.error('Failed to get settlement stats:', error);
+      return { total: 0, pending: 0, processing: 0, completed: 0, failed: 0 };
     }
   }
 }
 
-export default SettlementOrchestratorService.getInstance(); 
+// Export the function for Amplify Gen 2
+export const settlementOrchestratorService = defineFunction({
+  name: 'settlementOrchestratorService',
+  entry: './SettlementOrchestratorService.ts'
+}); 

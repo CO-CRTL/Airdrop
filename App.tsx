@@ -10,8 +10,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 
-// Import AWS configuration (this should happen after polyfills)
-import { checkIfConfigured, configureAWS } from './src/aws-config-minimal';
+// AWS configuration is now handled by Amplify Gen 2
 
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';
@@ -125,10 +124,8 @@ export default function App() {
       try {
         console.log('App: Starting initialization');
         
-        // Configure AWS first
-        console.log('🔧 Configuring AWS...');
-        const awsConfigured = configureAWS();
-        console.log('AWS configuration status:', awsConfigured ? '✅ Configured' : '⚠️ Not configured');
+        // AWS is now configured by Amplify Gen 2
+        console.log('🔧 AWS configured by Amplify Gen 2');
 
         // Set ready state after AWS configuration
         console.log('App: Setting ready state');

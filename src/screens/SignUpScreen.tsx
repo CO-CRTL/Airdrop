@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,11 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  Alert,
 } from 'react-native';
-import { useNavigation, CommonActions } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList, RootStackParamList } from '../navigation/types';
-import { useAuth } from '../context/AWSAuthContext';
 
 type SignUpScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -21,45 +19,9 @@ type SignUpScreenNavigationProp = StackNavigationProp<
 
 const SignUpScreen: React.FC = () => {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
-  const { bypassLogin } = useAuth();
-
-  const [loading, setLoading] = useState(false);
 
   const navigateToSignIn = () => {
     navigation.navigate('SignIn');
-  };
-
-  const handleCreateAccount = async () => {
-    setLoading(true);
-    try {
-      // In a real implementation, this would generate a new wallet/account
-      // For now, we'll use bypass login to simulate account creation
-      const success = await bypassLogin();
-      if (success) {
-        Alert.alert(
-          'Account Created!',
-          'Your new account has been created successfully. Welcome to Cardano Online!',
-          [
-            {
-              text: 'Continue',
-              onPress: () => {
-                navigation.dispatch(
-                  CommonActions.reset({
-                    index: 0,
-                    routes: [{ name: 'Main' }],
-                  })
-                );
-              }
-            }
-          ]
-        );
-      }
-    } catch (error: any) {
-      console.error('Account creation error:', error);
-      Alert.alert('Error', 'Failed to create account. Please try again.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -86,17 +48,16 @@ const SignUpScreen: React.FC = () => {
             <Text style={styles.title}>Join Cardano Online</Text>
             
             <Text style={styles.subtitle}>
-              Create a new account and start mining CO tokens instantly. Your wallet will be generated automatically.
+              Create a new account and start mining CO tokens instantly. Your account will be secured with AWS Cognito.
             </Text>
 
             <View style={styles.buttonContainer}>
               <TouchableOpacity 
-                style={[styles.primaryButton, loading && styles.disabledButton]} 
-                onPress={handleCreateAccount}
-                disabled={loading}
+                style={styles.primaryButton} 
+                onPress={navigateToSignIn}
               >
-                <Text style={[styles.primaryButtonText, loading && styles.disabledButtonText]}>
-                  {loading ? 'Creating Account...' : 'Create Account'}
+                <Text style={styles.primaryButtonText}>
+                  Create Account
                 </Text>
               </TouchableOpacity>
               
@@ -104,14 +65,14 @@ const SignUpScreen: React.FC = () => {
                 style={styles.secondaryButton} 
                 onPress={navigateToSignIn}
               >
-                <Text style={styles.secondaryButtonText}>I have an existing wallet</Text>
+                <Text style={styles.secondaryButtonText}>I have an existing account</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.infoContainer}>
               <View style={styles.infoItem}>
                 <Ionicons name="shield-checkmark-outline" size={20} color="#10B981" />
-                <Text style={styles.infoText}>Secure wallet generation</Text>
+                <Text style={styles.infoText}>Secure AWS Cognito authentication</Text>
               </View>
               <View style={styles.infoItem}>
                 <Ionicons name="flash-outline" size={20} color="#10B981" />
@@ -228,12 +189,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  disabledButton: {
-    backgroundColor: '#E5E7EB',
-  },
-  disabledButtonText: {
-    color: '#9CA3AF',
-  },
+
   infoContainer: {
     width: '100%',
     gap: 16,

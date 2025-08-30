@@ -26,17 +26,26 @@ type SignInScreenNavigationProp = StackNavigationProp<
 
 const SignInScreen: React.FC = () => {
   const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { bypassLogin, signInWithEmail, createNewAccount } = useAuth();
+  const { signIn, signUp, confirmSignUp, forgotPassword, confirmForgotPassword, resendSignUp } = useAuth();
 
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showNewAccountModal, setShowNewAccountModal] = useState(false);
+  const [showConfirmSignUpModal, setShowConfirmSignUpModal] = useState(false);
+  const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
+  const [showConfirmForgotPasswordModal, setShowConfirmForgotPasswordModal] = useState(false);
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmCode, setConfirmCode] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newResetPassword, setNewResetPassword] = useState('');
+  
   const [loading, setLoading] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const [showTermsOfService, setShowTermsOfService] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState('');
 
   const navigateToSignUp = () => {
     navigation.navigate('SignUp');
@@ -60,25 +69,129 @@ const SignInScreen: React.FC = () => {
     setLoading(true);
     try {
       console.log('🆕 Creating new account...');
-      const result = await createNewAccount(newEmail, newPassword);
+      const result = await signUp(newEmail, newPassword);
       
       if (result.success) {
         setShowNewAccountModal(false);
+        setPendingEmail(newEmail);
+        setShowConfirmSignUpModal(true);
         setNewEmail('');
         setNewPassword('');
-        
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Main' }],
-          })
-        );
       } else {
         Alert.alert('Error', result.error || 'Failed to create account. Please try again.');
       }
     } catch (error: any) {
       console.error('Account creation error:', error);
       Alert.alert('Error', 'Failed to create account. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmSignUp = async () => {
+    if (!confirmCode.trim()) {
+      Alert.alert('Error', 'Please enter the confirmation code');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      console.log('🔐 Confirming sign-up...');
+      const result = await confirmSignUp(pendingEmail, confirmCode);
+      
+      if (result.success) {
+        setShowConfirmSignUpModal(false);
+        setConfirmCode('');
+        setPendingEmail('');
+        Alert.alert('Success', 'Account confirmed! You can now sign in.', [
+          { text: 'OK', onPress: () => setShowEmailModal(true) }
+        ]);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to confirm account. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Account confirmation error:', error);
+      Alert.alert('Error', 'Failed to confirm account. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setLoading(true);
+    try {
+      console.log('📧 Resending confirmation code...');
+      const result = await resendSignUp(pendingEmail);
+      
+      if (result.success) {
+        Alert.alert('Success', 'Confirmation code has been resent to your email.');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to resend code. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Resend code error:', error);
+      Alert.alert('Error', 'Failed to resend code. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert('Error', 'Please enter your email address');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      console.log('🔑 Requesting password reset...');
+      const result = await forgotPassword(email);
+      
+      if (result.success) {
+        setShowForgotPasswordModal(false);
+        setPendingEmail(email);
+        setShowConfirmForgotPasswordModal(true);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to request password reset. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Password reset request error:', error);
+      Alert.alert('Error', 'Failed to request password reset. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmForgotPassword = async () => {
+    if (!resetCode.trim() || !newResetPassword.trim()) {
+      Alert.alert('Error', 'Please enter both the reset code and new password');
+      return;
+    }
+
+    if (newResetPassword.length < 8) {
+      Alert.alert('Error', 'New password must be at least 8 characters long');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      console.log('🔑 Confirming password reset...');
+      const result = await confirmForgotPassword(pendingEmail, resetCode, newResetPassword);
+      
+      if (result.success) {
+        setShowConfirmForgotPasswordModal(false);
+        setResetCode('');
+        setNewResetPassword('');
+        setPendingEmail('');
+        Alert.alert('Success', 'Password has been reset! You can now sign in with your new password.', [
+          { text: 'OK', onPress: () => setShowEmailModal(true) }
+        ]);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to reset password. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Password reset confirmation error:', error);
+      Alert.alert('Error', 'Failed to reset password. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -105,7 +218,7 @@ const SignInScreen: React.FC = () => {
     setLoading(true);
     try {
       console.log('🔐 Signing in with email...');
-      const result = await signInWithEmail(email, password);
+      const result = await signIn(email, password);
       
       if (result.success) {
         console.log('✅ Email sign-in successful');
@@ -238,6 +351,13 @@ const SignInScreen: React.FC = () => {
                   autoCorrect={false}
                 />
               </View>
+
+              <TouchableOpacity 
+                onPress={handleForgotPassword}
+                style={styles.forgotPasswordButton}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+              </TouchableOpacity>
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
@@ -312,6 +432,185 @@ const SignInScreen: React.FC = () => {
                 >
                   <Text style={[styles.primaryButtonText, (!newEmail.trim() || !newPassword.trim()) && styles.disabledButtonText]}>
                     {loading ? 'Creating Account...' : 'Create Account'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Confirm Sign Up Modal */}
+        <Modal
+          visible={showConfirmSignUpModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setShowConfirmSignUpModal(false)}
+        >
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity 
+                onPress={() => setShowConfirmSignUpModal(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={24} color="#374151" />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Confirm Account</Text>
+              <View style={styles.placeholder} />
+            </View>
+            
+            <View style={styles.modalContent}>
+              <Text style={styles.modalSubtitle}>
+                We've sent a confirmation code to your email. Please enter it below.
+              </Text>
+              
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Confirmation Code</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={confirmCode}
+                  onChangeText={setConfirmCode}
+                  placeholder="Enter the 6-digit code..."
+                  keyboardType="number-pad"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              
+              <View style={styles.modalButtonContainer}>
+                <TouchableOpacity 
+                  style={[styles.primaryButton, !confirmCode.trim() && styles.disabledButton]} 
+                  onPress={handleConfirmSignUp}
+                  disabled={!confirmCode.trim() || loading}
+                >
+                  <Text style={[styles.primaryButtonText, !confirmCode.trim() && styles.disabledButtonText]}>
+                    {loading ? 'Confirming...' : 'Confirm Account'}
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={styles.secondaryButton}
+                  onPress={handleResendCode}
+                  disabled={loading}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    {loading ? 'Sending...' : 'Resend Code'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Forgot Password Modal */}
+        <Modal
+          visible={showForgotPasswordModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setShowForgotPasswordModal(false)}
+        >
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity 
+                onPress={() => setShowForgotPasswordModal(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={24} color="#374151" />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Reset Password</Text>
+              <View style={styles.placeholder} />
+            </View>
+            
+            <View style={styles.modalContent}>
+              <Text style={styles.modalSubtitle}>
+                Enter your email address and we'll send you a reset code.
+              </Text>
+              
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter your email..."
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              
+              <View style={styles.modalButtonContainer}>
+                <TouchableOpacity 
+                  style={[styles.primaryButton, !email.trim() && styles.disabledButton]} 
+                  onPress={handleForgotPassword}
+                  disabled={!email.trim() || loading}
+                >
+                  <Text style={[styles.primaryButtonText, !email.trim() && styles.disabledButtonText]}>
+                    {loading ? 'Sending...' : 'Send Reset Code'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        </Modal>
+
+        {/* Confirm Forgot Password Modal */}
+        <Modal
+          visible={showConfirmForgotPasswordModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setShowConfirmForgotPasswordModal(false)}
+        >
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity 
+                onPress={() => setShowConfirmForgotPasswordModal(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons name="close" size={24} color="#374151" />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Set New Password</Text>
+              <View style={styles.placeholder} />
+            </View>
+            
+            <View style={styles.modalContent}>
+              <Text style={styles.modalSubtitle}>
+                Enter the reset code from your email and your new password.
+              </Text>
+              
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Reset Code</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={resetCode}
+                  onChangeText={setResetCode}
+                  placeholder="Enter the 6-digit code..."
+                  keyboardType="number-pad"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>New Password</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newResetPassword}
+                  onChangeText={setNewResetPassword}
+                  placeholder="Enter new password (min 8 characters)..."
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              
+              <View style={styles.modalButtonContainer}>
+                <TouchableOpacity 
+                  style={[styles.primaryButton, (!resetCode.trim() || !newResetPassword.trim()) && styles.disabledButton]} 
+                  onPress={handleConfirmForgotPassword}
+                  disabled={!resetCode.trim() || !newResetPassword.trim() || loading}
+                >
+                  <Text style={[styles.primaryButtonText, (!resetCode.trim() || !newResetPassword.trim()) && styles.disabledButtonText]}>
+                    {loading ? 'Resetting...' : 'Reset Password'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -409,6 +708,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
+    marginTop: 12,
   },
   secondaryButtonText: {
     color: '#3154A5',
@@ -424,6 +724,16 @@ const styles = StyleSheet.create({
   disabledSecondaryButton: {
     borderColor: '#D1D5DB',
     backgroundColor: '#F9FAFB',
+  },
+  forgotPasswordButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
+  },
+  forgotPasswordText: {
+    color: '#3154A5',
+    fontSize: 14,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
   },
   footer: {
     marginTop: 32,
@@ -505,23 +815,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#F9FAFB',
     minHeight: 56,
-  },
-  seedPhraseInput: {
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    backgroundColor: '#F9FAFB',
-    minHeight: 120,
-    textAlignVertical: 'top',
-  },
-  helperText: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 8,
-    lineHeight: 20,
   },
   modalButtonContainer: {
     paddingBottom: 32,

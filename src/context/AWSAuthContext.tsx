@@ -1,24 +1,33 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import WalletAuthService, { WalletUser, WalletAuthResult } from '../services/WalletAuthService';
-import { checkIfConfigured } from '../aws-config-minimal';
+import { Auth } from 'aws-amplify';
+
+interface CognitoUser {
+  username: string;
+  attributes: {
+    email: string;
+    email_verified: boolean;
+    sub: string;
+  };
+}
 
 interface AuthContextType {
-  user: WalletUser | null;
+  user: CognitoUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  signInWithWallet: (seedPhrase: string) => Promise<WalletAuthResult>;
-  createNewWallet: () => Promise<{ seedPhrase: string; user: WalletUser } | null>;
+  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
-  getWalletBalance: () => Promise<number>;
-  bypassLogin: () => Promise<boolean>; // Keep for development/testing
+  confirmSignUp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
+  forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<WalletUser | null>(null);
+  const [user, setUser] = useState<CognitoUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const walletAuth = WalletAuthService.getInstance();
 
   useEffect(() => {
     console.log('AuthProvider: Component mounted');
@@ -30,148 +39,186 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const initializeAuth = async () => {
     try {
-      console.log('Auth: Starting wallet authentication initialization');
+      console.log('Auth: Starting Cognito authentication initialization');
       
-      // Check if user is already authenticated with wallet
-      const isAuth = await walletAuth.isAuthenticated();
-      console.log('Auth: Wallet authentication status:', isAuth);
+      // Check if user is already authenticated
+      const currentUser = await Auth.currentAuthenticatedUser();
+      console.log('Auth: Current authenticated user:', currentUser);
       
-      if (isAuth) {
-        const user = walletAuth.getCurrentUser();
-        console.log('Auth: Wallet user loaded:', user);
-        setUser(user);
+      if (currentUser) {
+        setUser(currentUser);
       }
     } catch (error) {
-      console.error('Failed to initialize wallet auth:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
+      console.log('Auth: No current authenticated user');
+      // This is expected when no user is signed in
     } finally {
-      console.log('Auth: Finishing wallet initialization');
+      console.log('Auth: Finishing authentication initialization');
       setIsLoading(false);
     }
   };
 
-  const signInWithWallet = async (seedPhrase: string) => {
+  const signIn = async (email: string, password: string) => {
     try {
-      console.log('Auth: Attempting wallet sign-in');
+      console.log('Auth: Attempting Cognito sign-in');
       
-      const result = await walletAuth.signInWithSeedPhrase(seedPhrase);
-      console.log('Auth: Wallet sign-in result:', result.success);
+      const user = await Auth.signIn(email, password);
+      console.log('Auth: Sign-in successful:', user);
       
-      if (result.success && result.user) {
-        console.log('Auth: User after wallet sign-in:', result.user);
-        setUser(result.user);
-        return result;
-      }
-      return result;
+      setUser(user);
+      return { success: true };
     } catch (error) {
-      console.error('Wallet sign-in failed:', error);
+      console.error('Cognito sign-in failed:', error);
+      let errorMessage = 'Sign-in failed';
+      
       if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
+        if (error.name === 'UserNotConfirmedException') {
+          errorMessage = 'Please confirm your email address before signing in';
+        } else if (error.name === 'NotAuthorizedException') {
+          errorMessage = 'Invalid email or password';
+        } else if (error.name === 'UserNotFoundException') {
+          errorMessage = 'User not found';
+        } else {
+          errorMessage = error.message;
+        }
       }
-      return { success: false, error: error.message || 'Authentication failed' };
+      
+      return { success: false, error: errorMessage };
     }
   };
 
-  const createNewWallet = async () => {
+  const signUp = async (email: string, password: string) => {
     try {
-      console.log('Auth: Creating new wallet');
+      console.log('Auth: Attempting Cognito sign-up');
       
-      if (!checkIfConfigured()) {
-        console.error('AWS not configured, cannot create wallet');
-        throw new Error('Authentication service not configured. Please check your environment variables.');
-      }
-
-      const result = await walletAuth.createNewWallet();
-      console.log('Auth: New wallet creation result:', result ? 'success' : 'failed');
+      const { user } = await Auth.signUp({
+        username: email,
+        password,
+        attributes: {
+          email,
+        },
+      });
       
-      if (result) {
-        console.log('Auth: User after wallet creation:', result.user);
-        setUser(result.user);
-        return result;
-      }
-      return null;
+      console.log('Auth: Sign-up successful:', user);
+      return { success: true };
     } catch (error) {
-      console.error('Wallet creation failed:', error);
+      console.error('Cognito sign-up failed:', error);
+      let errorMessage = 'Sign-up failed';
+      
       if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
+        if (error.name === 'UsernameExistsException') {
+          errorMessage = 'An account with this email already exists';
+        } else if (error.name === 'InvalidPasswordException') {
+          errorMessage = 'Password must be at least 8 characters and contain uppercase, lowercase, numbers, and special characters';
+        } else {
+          errorMessage = error.message;
+        }
       }
-      return null;
+      
+      return { success: false, error: errorMessage };
     }
   };
 
-  const signInWithEmail = async (email: string, password: string) => {
+  const confirmSignUp = async (email: string, code: string) => {
     try {
-      console.log('Auth: Attempting email sign-in');
+      console.log('Auth: Confirming sign-up with code');
       
-      // For now, we'll create a mock user for email authentication
-      // In a real implementation, you'd call Amplify Auth.signIn()
-      const mockUser: WalletUser = {
-        id: `email-user-${Date.now()}`,
-        walletAddress: `addr1q${email.replace(/[^a-zA-Z0-9]/g, '')}testemailwalletaddress123456789`,
-        username: email.split('@')[0],
-      };
+      await Auth.confirmSignUp(email, code);
+      console.log('Auth: Sign-up confirmation successful');
       
-      console.log('Auth: Email sign-in successful, setting user:', mockUser);
-      setUser(mockUser);
-      return { success: true, user: mockUser };
+      return { success: true };
     } catch (error) {
-      console.error('Email sign-in failed:', error);
-      return { success: false, error: 'Email authentication failed' };
+      console.error('Sign-up confirmation failed:', error);
+      let errorMessage = 'Confirmation failed';
+      
+      if (error instanceof Error) {
+        if (error.name === 'CodeMismatchException') {
+          errorMessage = 'Invalid confirmation code';
+        } else if (error.name === 'ExpiredCodeException') {
+          errorMessage = 'Confirmation code has expired';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      return { success: false, error: errorMessage };
     }
   };
 
-  const createNewAccount = async (email: string, password: string) => {
+  const forgotPassword = async (email: string) => {
     try {
-      console.log('Auth: Creating new account with email');
+      console.log('Auth: Requesting password reset');
       
-      // For now, we'll create a mock user for email account creation
-      // In a real implementation, you'd call Amplify Auth.signUp()
-      const mockUser: WalletUser = {
-        id: `email-user-${Date.now()}`,
-        walletAddress: `addr1q${email.replace(/[^a-zA-Z0-9]/g, '')}testemailwalletaddress123456789`,
-        username: email.split('@')[0],
-      };
+      await Auth.forgotPassword(email);
+      console.log('Auth: Password reset code sent');
       
-      console.log('Auth: Account creation successful, setting user:', mockUser);
-      setUser(mockUser);
-      return { success: true, user: mockUser };
+      return { success: true };
     } catch (error) {
-      console.error('Account creation failed:', error);
-      return { success: false, error: 'Account creation failed' };
+      console.error('Password reset request failed:', error);
+      let errorMessage = 'Password reset request failed';
+      
+      if (error instanceof Error) {
+        if (error.name === 'UserNotFoundException') {
+          errorMessage = 'No account found with this email address';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      return { success: false, error: errorMessage };
     }
   };
 
-  const bypassLogin = async () => {
+  const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
     try {
-      console.log('Auth: Attempting bypass login (development only)');
+      console.log('Auth: Confirming password reset');
       
-      // Create a mock wallet user for bypass login
-      const mockUser: WalletUser = {
-        id: 'bypass-user-123',
-        walletAddress: 'addr1q9testbypasswalletaddressformockingdevelopment123456789',
-        username: 'DevUser_bypass',
-      };
+      await Auth.forgotPasswordSubmit(email, code, newPassword);
+      console.log('Auth: Password reset successful');
       
-      console.log('Auth: Setting mock wallet user for bypass login:', mockUser);
-      setUser(mockUser);
-      return true;
+      return { success: true };
     } catch (error) {
-      console.error('Bypass login failed:', error);
-      return false;
+      console.error('Password reset confirmation failed:', error);
+      let errorMessage = 'Password reset failed';
+      
+      if (error instanceof Error) {
+        if (error.name === 'CodeMismatchException') {
+          errorMessage = 'Invalid reset code';
+        } else if (error.name === 'ExpiredCodeException') {
+          errorMessage = 'Reset code has expired';
+        } else if (error.name === 'InvalidPasswordException') {
+          errorMessage = 'New password does not meet requirements';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      return { success: false, error: errorMessage };
+    }
+  };
+
+  const resendSignUp = async (email: string) => {
+    try {
+      console.log('Auth: Resending sign-up confirmation code');
+      
+      await Auth.resendSignUp(email);
+      console.log('Auth: Confirmation code resent');
+      
+      return { success: true };
+    } catch (error) {
+      console.error('Resend sign-up code failed:', error);
+      let errorMessage = 'Failed to resend confirmation code';
+      
+      if (error instanceof Error) {
+        if (error.name === 'UserNotFoundException') {
+          errorMessage = 'No account found with this email address';
+        } else if (error.name === 'InvalidParameterException') {
+          errorMessage = 'User is already confirmed';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      return { success: false, error: errorMessage };
     }
   };
 
@@ -179,40 +226,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting sign out');
       
-      if (!checkIfConfigured()) {
-        console.warn('AWS not configured, performing local sign out only');
-        setUser(null);
-        return;
-      }
-
-      await walletAuth.signOut();
+      await Auth.signOut();
       console.log('Auth: Sign out successful');
       setUser(null);
     } catch (error) {
       console.error('Sign out failed:', error);
-      if (error instanceof Error) {
-        console.error('Error details:', {
-          name: error.name,
-          message: error.message,
-          stack: error.stack
-        });
-      }
-    }
-  };
-
-  const getWalletBalance = async () => {
-    try {
-      if (!user?.walletAddress) {
-        console.warn('No wallet address available');
-        return 0;
-      }
-
-      const balance = await walletAuth.getWalletBalance(user.walletAddress);
-      console.log('Auth: Wallet balance:', balance);
-      return balance;
-    } catch (error) {
-      console.error('Failed to get wallet balance:', error);
-      return 0;
+      // Even if sign out fails, clear local user state
+      setUser(null);
     }
   };
 
@@ -220,13 +240,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     isLoading,
     isAuthenticated: !!user,
-    signInWithWallet,
-    signInWithEmail,
-    createNewWallet,
-    createNewAccount,
+    signIn,
+    signUp,
+    confirmSignUp,
+    forgotPassword,
+    confirmForgotPassword,
+    resendSignUp,
     signOut,
-    getWalletBalance,
-    bypassLogin,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

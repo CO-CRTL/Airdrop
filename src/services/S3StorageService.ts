@@ -1,6 +1,7 @@
-import { Storage } from 'aws-amplify';
-import { Auth } from 'aws-amplify';
-import { checkIfConfigured } from '../../src/aws-config-minimal';
+import { uploadData, getUrl, remove, list } from 'aws-amplify/storage';
+import { getCurrentUser } from 'aws-amplify/auth';
+import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export interface DailyDataPackage {
   userId: string;
@@ -8,10 +9,10 @@ export interface DailyDataPackage {
   steps: number;
   clicks: number;
   miningVerified: boolean;
-  rewardCalculation: any; // From RewardCalculationService
+  rewardCalculation?: any;
   timestamp: string;
-  deviceInfo?: {
-    platform: string;
+  deviceInfo: {
+    platform: 'mobile' | 'web';
     version: string;
   };
 }
@@ -19,16 +20,19 @@ export interface DailyDataPackage {
 export interface SettlementBatch {
   batchId: string;
   timestamp: string;
-  users: DailyDataPackage[];
+  users: any[];
   totalUsers: number;
   totalRewards: number;
   onlineUsersWindow: number;
 }
 
-class S3StorageService {
+export default class S3StorageService {
   private static instance: S3StorageService;
+  private s3Client: S3Client;
 
-  private constructor() {}
+  private constructor() {
+    this.s3Client = new S3Client({ region: 'us-east-1' });
+  }
 
   public static getInstance(): S3StorageService {
     if (!S3StorageService.instance) {
@@ -37,184 +41,219 @@ class S3StorageService {
     return S3StorageService.instance;
   }
 
-  private validateStorageConfig(): void {
-    if (!checkIfConfigured()) {
-      throw new Error('AWS Amplify is not properly configured. Please check your environment variables.');
-    }
-    
-    // Check if we have a bucket name configured
-    const bucket = process.env.S3_BUCKET_NAME;
-    if (!bucket) {
-      throw new Error('S3 bucket name is not configured. Please set S3_BUCKET_NAME environment variable.');
-    }
-  }
-
-  /**
-   * Store daily user data to S3 for later settlement
-   */
-  public async storeDailyData(data: DailyDataPackage): Promise<string> {
+  async storeDailyData(data: DailyDataPackage): Promise<boolean> {
     try {
-      this.validateStorageConfig();
-      
-      const user = await Auth.currentAuthenticatedUser();
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
       if (!user) {
         throw new Error('User not authenticated');
       }
 
-      const key = `daily-data/${data.date}/${data.userId}.json`;
-      
-      const result = await Storage.put(key, JSON.stringify(data), {
-        level: 'protected',
+      const key = `daily-data/${data.userId}/${data.date}.json`;
+      const dataString = JSON.stringify(data);
+
+      await uploadData({
+        key,
+        data: dataString,
+        options: {
         contentType: 'application/json',
-        metadata: {
-          userId: data.userId,
-          date: data.date,
-          verified: data.miningVerified.toString(),
-          timestamp: data.timestamp
+          accessLevel: 'private'
         }
       });
 
-      console.log('Daily data stored to S3:', key);
-      return key;
-    } catch (error) {
-      console.error('Error storing daily data to S3:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Retrieve daily data for a specific user and date
-   */
-  public async getDailyData(userId: string, date: string): Promise<DailyDataPackage | null> {
-    try {
-      const key = `daily-data/${date}/${userId}.json`;
-      
-      const result = await Storage.get(key, { 
-        level: 'protected',
-        download: true 
-      });
-
-      if (result.Body) {
-        const data = JSON.parse(result.Body.toString());
-        return data as DailyDataPackage;
-      }
-
-      return null;
-    } catch (error) {
-      console.error('Error retrieving daily data from S3:', error);
-      return null;
-    }
-  }
-
-  /**
-   * List all users who have data for a specific date (used by Lambda)
-   */
-  public async listUsersForDate(date: string): Promise<string[]> {
-    try {
-      const result = await Storage.list(`daily-data/${date}/`, {
-        level: 'protected'
-      });
-
-      const userIds = result.results?.map(item => {
-        const filename = item.key?.split('/').pop();
-        return filename?.replace('.json', '') || '';
-      }).filter(Boolean) || [];
-
-      return userIds;
-    } catch (error) {
-      console.error('Error listing users for date:', error);
-      return [];
-    }
-  }
-
-  /**
-   * Store settlement batch data (used by Lambda before on-chain settlement)
-   */
-  public async storeSettlementBatch(batch: SettlementBatch): Promise<string> {
-    try {
-      const key = `settlement-batches/${batch.timestamp}/${batch.batchId}.json`;
-      
-      const result = await Storage.put(key, JSON.stringify(batch), {
-        level: 'public',
-        contentType: 'application/json',
-        metadata: {
-          batchId: batch.batchId,
-          timestamp: batch.timestamp,
-          totalUsers: batch.totalUsers.toString(),
-          totalRewards: batch.totalRewards.toString()
-        }
-      });
-
-      console.log('Settlement batch stored to S3:', key);
-      return key;
-    } catch (error) {
-      console.error('Error storing settlement batch to S3:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Get settlement batch data
-   */
-  public async getSettlementBatch(batchId: string, timestamp: string): Promise<SettlementBatch | null> {
-    try {
-      const key = `settlement-batches/${timestamp}/${batchId}.json`;
-      
-      const result = await Storage.get(key, { 
-        level: 'public',
-        download: true 
-      });
-
-      if (result.Body) {
-        const data = JSON.parse(result.Body.toString());
-        return data as SettlementBatch;
-      }
-
-      return null;
-    } catch (error) {
-      console.error('Error retrieving settlement batch from S3:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Store user data locally before daily settlement
-   */
-  public async storeLocalData(userId: string, data: any): Promise<boolean> {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const key = `local-data/${today}/${userId}.json`;
-      
-      await Storage.put(key, JSON.stringify({
-        ...data,
-        timestamp: new Date().toISOString(),
-        localStored: true
-      }), {
-        level: 'private',
-        contentType: 'application/json'
-      });
-
+      console.log(`Daily data stored for user ${data.userId} on ${data.date}`);
       return true;
     } catch (error) {
-      console.error('Error storing local data:', error);
+      console.error('Failed to store daily data:', error);
       return false;
     }
   }
 
-  /**
-   * Clean up old data (retention policy)
-   */
-  public async cleanupOldData(daysToKeep: number = 30): Promise<void> {
+  async getDailyData(userId: string, date: string): Promise<DailyDataPackage | null> {
     try {
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `daily-data/${userId}/${date}.json`;
       
-      // This would typically trigger a Lambda function for bulk cleanup
-      console.log(`Cleanup requested for data older than ${cutoffDate.toISOString()}`);
-      
-      // TODO: Implement cleanup logic or trigger Lambda
+      try {
+        const url = await getUrl({
+          key,
+          options: {
+            accessLevel: 'private',
+            validateObjectExistence: true
+          }
+        });
+
+        const response = await fetch(url.url);
+        if (!response.ok) {
+          return null;
+        }
+
+        const data = await response.json();
+        return data as DailyDataPackage;
+      } catch (error) {
+        // File doesn't exist
+        return null;
+      }
     } catch (error) {
-      console.error('Error during cleanup:', error);
+      console.error('Failed to get daily data:', error);
+      return null;
+    }
+  }
+
+  async storeSettlementBatch(batch: SettlementBatch): Promise<boolean> {
+    try {
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `settlements/${batch.batchId}.json`;
+      const dataString = JSON.stringify(batch);
+
+      await uploadData({
+        key,
+        data: dataString,
+        options: {
+          contentType: 'application/json',
+          accessLevel: 'private'
+        }
+      });
+
+      console.log(`Settlement batch stored: ${batch.batchId}`);
+      return true;
+    } catch (error) {
+      console.error('Failed to store settlement batch:', error);
+      return false;
+    }
+  }
+
+  async getSettlementBatch(batchId: string): Promise<SettlementBatch | null> {
+    try {
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `settlements/${batchId}.json`;
+      
+      try {
+        const url = await getUrl({
+          key,
+          options: {
+            accessLevel: 'private',
+            validateObjectExistence: true
+          }
+        });
+
+        const response = await fetch(url.url);
+        if (!response.ok) {
+          return null;
+        }
+
+        const data = await response.json();
+        return data as SettlementBatch;
+      } catch (error) {
+        // File doesn't exist
+        return null;
+      }
+    } catch (error) {
+      console.error('Failed to get settlement batch:', error);
+      return null;
+    }
+  }
+
+  async listUsersForDate(date: string): Promise<string[]> {
+    try {
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const prefix = `daily-data/`;
+      
+      try {
+        const result = await list({
+          prefix,
+          options: {
+            accessLevel: 'private'
+          }
+        });
+
+        const userIds = result.results?.map(item => {
+          const key = item.key;
+          if (key && key.includes(`/${date}.json`)) {
+            const parts = key.split('/');
+            return parts[1]; // userId is the second part
+          }
+          return null;
+        }).filter(Boolean) as string[];
+
+        return [...new Set(userIds)]; // Remove duplicates
+      } catch (error) {
+        console.error('Failed to list users for date:', error);
+        return [];
+      }
+    } catch (error) {
+      console.error('Failed to list users for date:', error);
+      return [];
+    }
+  }
+
+  async deleteDailyData(userId: string, date: string): Promise<boolean> {
+    try {
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `daily-data/${userId}/${date}.json`;
+
+      await remove({
+        key,
+        options: {
+          accessLevel: 'private'
+        }
+      });
+
+      console.log(`Daily data deleted for user ${userId} on ${date}`);
+      return true;
+    } catch (error) {
+      console.error('Failed to delete daily data:', error);
+      return false;
+    }
+  }
+
+  async deleteSettlementBatch(batchId: string): Promise<boolean> {
+    try {
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `settlements/${batchId}.json`;
+
+      await remove({
+        key,
+        options: {
+          accessLevel: 'private'
+        }
+      });
+
+      console.log(`Settlement batch deleted: ${batchId}`);
+      return true;
+    } catch (error) {
+      console.error('Failed to delete settlement batch:', error);
+      return false;
     }
   }
 }

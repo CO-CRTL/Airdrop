@@ -1,46 +1,18 @@
-import { Auth } from 'aws-amplify';
-import DynamoDBService from '../../amplify/data/DynamoDBService';
-
-export interface BaseRates {
-  steps: number; // CO per step
-  clicks: number; // CO per click  
-  mine: number; // CO per daily mine
-}
-
-export interface Booster {
-  circleOfTrust: number; // Multiplier based on trusted connections
-  shares: number; // Multiplier based on social sharing
-}
-
-export interface Bonuses {
-  bonds: number; // Additional bonus multiplier
-  streak: number; // Daily streak bonus
-}
+import { getCurrentUser } from 'aws-amplify/auth';
 
 export interface RewardCalculation {
   userId: string;
-  timestamp: string;
-  baseReward: {
-    steps: number;
-    clicks: number;
-    mine: number;
-    total: number;
-  };
-  boosterMultiplier: number;
+  steps: number;
+  clicks: number;
+  verified: boolean;
+  baseReward: number;
   bonusMultiplier: number;
   finalReward: number;
-  verified: boolean;
+  timestamp: string;
 }
 
-class RewardCalculationService {
+export default class RewardCalculationService {
   private static instance: RewardCalculationService;
-
-  // Base rates configuration
-  private readonly BASE_RATES: BaseRates = {
-    steps: 0.0001, // 1 CO per 10,000 steps (bundled every 1000)
-    clicks: 0.00001, // 1 CO per 100,000 clicks (bundled every 1000)
-    mine: 10 // 10 CO per daily mine
-  };
 
   private constructor() {}
 
@@ -51,100 +23,110 @@ class RewardCalculationService {
     return RewardCalculationService.instance;
   }
 
-  public async calculateDailyReward(
+  async calculateDailyReward(
     userId: string,
     steps: number,
     clicks: number,
-    mined: boolean
+    verified: boolean
   ): Promise<RewardCalculation> {
     try {
-      // Get user stats for booster calculation
-      const userStats = await DynamoDBService.getUserStats(userId);
-      
-      // Calculate base rewards
-      const baseReward = {
-        steps: Math.floor(steps / 1000) * this.BASE_RATES.steps * 1000, // Bundled every 1000 steps
-        clicks: Math.floor(clicks / 1000) * this.BASE_RATES.clicks * 1000, // Bundled every 1000 clicks
-        mine: mined ? this.BASE_RATES.mine : 0,
-        total: 0
-      };
-      baseReward.total = baseReward.steps + baseReward.clicks + baseReward.mine;
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
 
-      // Calculate booster multiplier
-      const booster = await this.calculateBooster(userId);
-      const boosterMultiplier = booster.circleOfTrust * booster.shares;
+      // Base reward calculation
+      const stepReward = Math.floor(steps / 1000); // 1 CO per 1000 steps
+      const clickReward = Math.floor(clicks / 10); // 1 CO per 10 clicks
+      const baseReward = stepReward + clickReward;
 
-      // Calculate bonus multiplier
-      const bonuses = await this.calculateBonuses(userId, userStats?.dailyStreak || 0);
-      const bonusMultiplier = bonuses.bonds * bonuses.streak;
+      // Bonus multiplier for verified users (watching ads)
+      const bonusMultiplier = verified ? 1.5 : 1.0;
 
-      // Final reward calculation
-      const finalReward = baseReward.total * boosterMultiplier * bonusMultiplier;
+      // Calculate final reward
+      const finalReward = Math.floor(baseReward * bonusMultiplier);
 
       const calculation: RewardCalculation = {
         userId,
-        timestamp: new Date().toISOString(),
+        steps,
+        clicks,
+        verified,
         baseReward,
-        boosterMultiplier,
         bonusMultiplier,
         finalReward,
-        verified: mined // Only verified if user mined (watched ad)
+        timestamp: new Date().toISOString()
       };
 
       return calculation;
     } catch (error) {
-      console.error('Error calculating daily reward:', error);
+      console.error('Failed to calculate daily reward:', error);
       throw error;
     }
   }
 
-  private async calculateBooster(userId: string): Promise<Booster> {
+  async calculateBonusReward(
+    userId: string,
+    baseAmount: number,
+    bonusType: 'referral' | 'streak' | 'achievement'
+  ): Promise<number> {
     try {
-      // TODO: Implement circle of trust calculation (capped at 7)
-      // This would query user's connections and trust relationships
-      const circleOfTrust = 1.0; // Base multiplier, max 7
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
 
-      // TODO: Implement shares calculation
-      // This would track user's social media sharing activity
-      const shares = 1.0; // Base multiplier
+      let bonusMultiplier = 1.0;
 
-      return {
-        circleOfTrust,
-        shares
-      };
+      switch (bonusType) {
+        case 'referral':
+          bonusMultiplier = 1.2; // 20% bonus for referrals
+          break;
+        case 'streak':
+          bonusMultiplier = 1.1; // 10% bonus for daily streaks
+          break;
+        case 'achievement':
+          bonusMultiplier = 1.3; // 30% bonus for achievements
+          break;
+        default:
+          bonusMultiplier = 1.0;
+      }
+
+      return Math.floor(baseAmount * bonusMultiplier);
     } catch (error) {
-      console.error('Error calculating booster:', error);
-      return {
-        circleOfTrust: 1.0,
-        shares: 1.0
-      };
+      console.error('Failed to calculate bonus reward:', error);
+      throw error;
     }
   }
 
-  private async calculateBonuses(userId: string, dailyStreak: number): Promise<Bonuses> {
+  async calculateTotalRewards(userId: string): Promise<{
+    dailyRewards: number;
+    bonusRewards: number;
+    totalRewards: number;
+  }> {
     try {
-      // TODO: Implement bonds calculation
-      // This would track user's bond purchases or commitments
-      const bonds = 1.0; // Base multiplier
+      // Get current user to verify authentication
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
 
-      // Streak bonus: +5% per day up to 100%
-      const streak = Math.min(1 + (dailyStreak * 0.05), 2.0);
+      // This would typically query your database for actual reward history
+      // For now, returning mock data
+      const dailyRewards = 50; // Mock daily rewards
+      const bonusRewards = 25; // Mock bonus rewards
+      const totalRewards = dailyRewards + bonusRewards;
 
       return {
-        bonds,
-        streak
+        dailyRewards,
+        bonusRewards,
+        totalRewards
       };
     } catch (error) {
-      console.error('Error calculating bonuses:', error);
-      return {
-        bonds: 1.0,
-        streak: 1.0
-      };
+      console.error('Failed to calculate total rewards:', error);
+      throw error;
     }
-  }
-
-  public getBaseRates(): BaseRates {
-    return { ...this.BASE_RATES };
   }
 }
 

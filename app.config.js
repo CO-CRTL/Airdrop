@@ -53,6 +53,11 @@ export default {
       APP_AWS_REGION: process.env.APP_AWS_REGION,
       APPSYNC_GRAPHQL_ENDPOINT: process.env.APPSYNC_GRAPHQL_ENDPOINT,
       
+      // Cognito Authentication Configuration
+      COGNITO_USER_POOL_ID: process.env.COGNITO_USER_POOL_ID,
+      COGNITO_USER_POOL_WEB_CLIENT_ID: process.env.COGNITO_USER_POOL_WEB_CLIENT_ID,
+      COGNITO_IDENTITY_POOL_ID: process.env.COGNITO_IDENTITY_POOL_ID,
+      
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication
       EXPO_ID: EXPO_PUBLIC_EXPO_ID || EXPO_ID || "e2812b61-d573-426c-8909-1aebd3b13d83"
