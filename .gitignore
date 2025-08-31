@@ -40,10 +40,8 @@ credentials/
 *.p8
 
 # Amplify generated files
+amplify/
 amplify/generated/
 src/aws-config.ts 
-
-# amplify
 .amplify
-amplify_outputs*
-amplifyconfiguration*
+amplify_outputs.json
