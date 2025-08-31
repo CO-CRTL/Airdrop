@@ -11,8 +11,23 @@ export interface RewardCalculation {
   timestamp: string;
 }
 
+export interface RewardFactors {
+  stepsPerCoin: number;
+  clicksPerCoin: number;
+  baseMultiplier: number;
+  verificationBonus: number;
+  streakBonus: number;
+}
+
 export default class RewardCalculationService {
   private static instance: RewardCalculationService;
+  private readonly defaultFactors: RewardFactors = {
+    stepsPerCoin: 1000, // 1 CO per 1000 steps
+    clicksPerCoin: 10,   // 1 CO per 10 clicks
+    baseMultiplier: 1.0,
+    verificationBonus: 1.5, // 50% bonus for verified activity
+    streakBonus: 0.1       // 10% bonus per day streak
+  };
 
   private constructor() {}
 
@@ -23,29 +38,37 @@ export default class RewardCalculationService {
     return RewardCalculationService.instance;
   }
 
-  async calculateDailyReward(
+  async calculateReward(
     userId: string,
     steps: number,
     clicks: number,
-    verified: boolean
+    verified: boolean = false,
+    streakDays: number = 0
   ): Promise<RewardCalculation> {
     try {
-      // Get current user to verify authentication
       const user = await getCurrentUser();
       if (!user) {
         throw new Error('User not authenticated');
       }
 
-      // Base reward calculation
-      const stepReward = Math.floor(steps / 1000); // 1 CO per 1000 steps
-      const clickReward = Math.floor(clicks / 10); // 1 CO per 10 clicks
+      // Calculate base reward
+      const stepReward = Math.floor(steps / this.defaultFactors.stepsPerCoin);
+      const clickReward = Math.floor(clicks / this.defaultFactors.clicksPerCoin);
       const baseReward = stepReward + clickReward;
 
-      // Bonus multiplier for verified users (watching ads)
-      const bonusMultiplier = verified ? 1.5 : 1.0;
+      // Apply bonuses
+      let bonusMultiplier = this.defaultFactors.baseMultiplier;
 
-      // Calculate final reward
-      const finalReward = Math.floor(baseReward * bonusMultiplier);
+      if (verified) {
+        bonusMultiplier *= this.defaultFactors.verificationBonus;
+      }
+
+      if (streakDays > 0) {
+        const streakBonus = Math.min(streakDays * this.defaultFactors.streakBonus, 1.0); // Cap at 100%
+        bonusMultiplier += streakBonus;
+      }
+
+      const finalReward = Math.floor(baseReward * bonusMultiplier * 100) / 100; // Round to 2 decimal places
 
       const calculation: RewardCalculation = {
         userId,
@@ -58,76 +81,121 @@ export default class RewardCalculationService {
         timestamp: new Date().toISOString()
       };
 
+      console.log('Reward calculation completed:', calculation);
       return calculation;
     } catch (error) {
-      console.error('Failed to calculate daily reward:', error);
+      console.error('Failed to calculate reward:', error);
       throw error;
     }
   }
 
-  async calculateBonusReward(
+  async calculateDailyReward(
     userId: string,
-    baseAmount: number,
-    bonusType: 'referral' | 'streak' | 'achievement'
+    dailyData: { steps: number; clicks: number; verified: boolean }
+  ): Promise<RewardCalculation> {
+    return this.calculateReward(
+      userId,
+      dailyData.steps,
+      dailyData.clicks,
+      dailyData.verified
+    );
+  }
+
+  async calculateMiningReward(
+    userId: string,
+    miningSession: { duration: number; intensity: number; verified: boolean }
+  ): Promise<RewardCalculation> {
+    try {
+      // Convert mining session to steps/clicks equivalent
+      const steps = Math.floor(miningSession.duration * miningSession.intensity * 10);
+      const clicks = Math.floor(miningSession.duration * 5);
+
+      return this.calculateReward(
+        userId,
+        steps,
+        clicks,
+        miningSession.verified
+      );
+    } catch (error) {
+      console.error('Failed to calculate mining reward:', error);
+      throw error;
+    }
+  }
+
+  async calculateReferralReward(
+    userId: string,
+    referredUsers: number,
+    activeReferrals: number
   ): Promise<number> {
     try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      let bonusMultiplier = 1.0;
-
-      switch (bonusType) {
-        case 'referral':
-          bonusMultiplier = 1.2; // 20% bonus for referrals
-          break;
-        case 'streak':
-          bonusMultiplier = 1.1; // 10% bonus for daily streaks
-          break;
-        case 'achievement':
-          bonusMultiplier = 1.3; // 30% bonus for achievements
-          break;
-        default:
-          bonusMultiplier = 1.0;
-      }
-
-      return Math.floor(baseAmount * bonusMultiplier);
+      const baseReferralReward = 10; // 10 CO per referral
+      const activeBonus = activeReferrals * 2; // 2 CO bonus per active referral
+      
+      const totalReward = (referredUsers * baseReferralReward) + activeBonus;
+      
+      console.log('Referral reward calculated:', { userId, referredUsers, activeReferrals, totalReward });
+      return totalReward;
     } catch (error) {
-      console.error('Failed to calculate bonus reward:', error);
-      throw error;
+      console.error('Failed to calculate referral reward:', error);
+      return 0;
     }
   }
 
-  async calculateTotalRewards(userId: string): Promise<{
-    dailyRewards: number;
-    bonusRewards: number;
-    totalRewards: number;
-  }> {
+  async calculateLoyaltyReward(
+    userId: string,
+    daysActive: number,
+    totalMined: number
+  ): Promise<number> {
     try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      // This would typically query your database for actual reward history
-      // For now, returning mock data
-      const dailyRewards = 50; // Mock daily rewards
-      const bonusRewards = 25; // Mock bonus rewards
-      const totalRewards = dailyRewards + bonusRewards;
-
-      return {
-        dailyRewards,
-        bonusRewards,
-        totalRewards
-      };
+      const baseLoyaltyReward = Math.floor(daysActive / 30) * 5; // 5 CO per month
+      const miningBonus = Math.floor(totalMined / 1000) * 1; // 1 CO per 1000 CO mined
+      
+      const totalReward = baseLoyaltyReward + miningBonus;
+      
+      console.log('Loyalty reward calculated:', { userId, daysActive, totalMined, totalReward });
+      return totalReward;
     } catch (error) {
-      console.error('Failed to calculate total rewards:', error);
-      throw error;
+      console.error('Failed to calculate loyalty reward:', error);
+      return 0;
     }
   }
-}
 
-export default RewardCalculationService.getInstance(); 
+  getRewardFactors(): RewardFactors {
+    return { ...this.defaultFactors };
+  }
+
+  updateRewardFactors(newFactors: Partial<RewardFactors>): void {
+    this.defaultFactors = { ...this.defaultFactors, ...newFactors };
+    console.log('Reward factors updated:', this.defaultFactors);
+  }
+
+  async validateRewardCalculation(calculation: RewardCalculation): Promise<boolean> {
+    try {
+      // Basic validation
+      if (calculation.steps < 0 || calculation.clicks < 0) {
+        return false;
+      }
+
+      if (calculation.baseReward < 0 || calculation.finalReward < 0) {
+        return false;
+      }
+
+      if (calculation.bonusMultiplier < 0) {
+        return false;
+      }
+
+      // Check if final reward makes sense
+      const expectedBase = Math.floor(calculation.steps / this.defaultFactors.stepsPerCoin) +
+                          Math.floor(calculation.clicks / this.defaultFactors.clicksPerCoin);
+      
+      if (Math.abs(calculation.baseReward - expectedBase) > 0.01) {
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Failed to validate reward calculation:', error);
+      return false;
+    }
+  }
+} 

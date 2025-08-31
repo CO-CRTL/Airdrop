@@ -1,38 +1,30 @@
 import { uploadData, getUrl, remove, list } from 'aws-amplify/storage';
 import { getCurrentUser } from 'aws-amplify/auth';
-import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-export interface DailyDataPackage {
-  userId: string;
-  date: string;
-  steps: number;
-  clicks: number;
-  miningVerified: boolean;
-  rewardCalculation?: any;
-  timestamp: string;
-  deviceInfo: {
-    platform: 'mobile' | 'web';
-    version: string;
-  };
+export interface StorageFile {
+  key: string;
+  size: number;
+  lastModified: Date;
+  contentType: string;
 }
 
-export interface SettlementBatch {
-  batchId: string;
-  timestamp: string;
-  users: any[];
-  totalUsers: number;
-  totalRewards: number;
-  onlineUsersWindow: number;
+export interface UploadResult {
+  success: boolean;
+  key?: string;
+  url?: string;
+  error?: string;
+}
+
+export interface DownloadResult {
+  success: boolean;
+  url?: string;
+  error?: string;
 }
 
 export default class S3StorageService {
   private static instance: S3StorageService;
-  private s3Client: S3Client;
 
-  private constructor() {
-    this.s3Client = new S3Client({ region: 'us-east-1' });
-  }
+  private constructor() {}
 
   public static getInstance(): S3StorageService {
     if (!S3StorageService.instance) {
@@ -41,221 +33,195 @@ export default class S3StorageService {
     return S3StorageService.instance;
   }
 
-  async storeDailyData(data: DailyDataPackage): Promise<boolean> {
+  async uploadFile(
+    file: File | Blob,
+    key: string,
+    contentType?: string,
+    metadata?: Record<string, string>
+  ): Promise<UploadResult> {
     try {
-      // Get current user to verify authentication
       const user = await getCurrentUser();
       if (!user) {
         throw new Error('User not authenticated');
       }
 
-      const key = `daily-data/${data.userId}/${data.date}.json`;
-      const dataString = JSON.stringify(data);
-
-      await uploadData({
-        key,
-        data: dataString,
+      const uploadOptions = {
+        data: file,
+        key: `${user.username}/${key}`,
         options: {
-        contentType: 'application/json',
+          accessLevel: 'private',
+          contentType: contentType || file.type,
+          metadata: metadata || {}
+        }
+      };
+
+      const result = await uploadData(uploadOptions);
+      console.log('File uploaded successfully:', result);
+
+      return {
+        success: true,
+        key: result.key,
+        url: await this.getFileUrl(result.key)
+      };
+    } catch (error) {
+      console.error('Failed to upload file:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Upload failed'
+      };
+    }
+  }
+
+  async downloadFile(key: string): Promise<DownloadResult> {
+    try {
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const fullKey = `${user.username}/${key}`;
+      const url = await getUrl({
+        key: fullKey,
+        options: {
+          accessLevel: 'private',
+          validateObjectExistence: true
+        }
+      });
+
+      return {
+        success: true,
+        url: url.url.toString()
+      };
+    } catch (error) {
+      console.error('Failed to download file:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Download failed'
+      };
+    }
+  }
+
+  async deleteFile(key: string): Promise<boolean> {
+    try {
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const fullKey = `${user.username}/${key}`;
+      await remove({
+        key: fullKey,
+        options: {
           accessLevel: 'private'
         }
       });
 
-      console.log(`Daily data stored for user ${data.userId} on ${data.date}`);
+      console.log('File deleted successfully:', fullKey);
       return true;
     } catch (error) {
-      console.error('Failed to store daily data:', error);
+      console.error('Failed to delete file:', error);
       return false;
     }
   }
 
-  async getDailyData(userId: string, date: string): Promise<DailyDataPackage | null> {
+  async listFiles(prefix?: string): Promise<StorageFile[]> {
     try {
-      // Get current user to verify authentication
       const user = await getCurrentUser();
       if (!user) {
         throw new Error('User not authenticated');
       }
 
-      const key = `daily-data/${userId}/${date}.json`;
-      
-      try {
-        const url = await getUrl({
-          key,
-          options: {
-            accessLevel: 'private',
-            validateObjectExistence: true
-          }
-        });
-
-        const response = await fetch(url.url);
-        if (!response.ok) {
-          return null;
-        }
-
-        const data = await response.json();
-        return data as DailyDataPackage;
-      } catch (error) {
-        // File doesn't exist
-        return null;
-      }
-    } catch (error) {
-      console.error('Failed to get daily data:', error);
-      return null;
-    }
-  }
-
-  async storeSettlementBatch(batch: SettlementBatch): Promise<boolean> {
-    try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      const key = `settlements/${batch.batchId}.json`;
-      const dataString = JSON.stringify(batch);
-
-      await uploadData({
-        key,
-        data: dataString,
+      const userPrefix = `${user.username}/${prefix || ''}`;
+      const result = await list({
+        prefix: userPrefix,
         options: {
-          contentType: 'application/json',
           accessLevel: 'private'
         }
       });
 
-      console.log(`Settlement batch stored: ${batch.batchId}`);
-      return true;
+      return result.results.map(item => ({
+        key: item.key,
+        size: item.size || 0,
+        lastModified: item.lastModified || new Date(),
+        contentType: item.contentType || 'application/octet-stream'
+      }));
     } catch (error) {
-      console.error('Failed to store settlement batch:', error);
-      return false;
-    }
-  }
-
-  async getSettlementBatch(batchId: string): Promise<SettlementBatch | null> {
-    try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      const key = `settlements/${batchId}.json`;
-      
-      try {
-        const url = await getUrl({
-          key,
-          options: {
-            accessLevel: 'private',
-            validateObjectExistence: true
-          }
-        });
-
-        const response = await fetch(url.url);
-        if (!response.ok) {
-          return null;
-        }
-
-        const data = await response.json();
-        return data as SettlementBatch;
-      } catch (error) {
-        // File doesn't exist
-        return null;
-      }
-    } catch (error) {
-      console.error('Failed to get settlement batch:', error);
-      return null;
-    }
-  }
-
-  async listUsersForDate(date: string): Promise<string[]> {
-    try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      const prefix = `daily-data/`;
-      
-      try {
-        const result = await list({
-          prefix,
-          options: {
-            accessLevel: 'private'
-          }
-        });
-
-        const userIds = result.results?.map(item => {
-          const key = item.key;
-          if (key && key.includes(`/${date}.json`)) {
-            const parts = key.split('/');
-            return parts[1]; // userId is the second part
-          }
-          return null;
-        }).filter(Boolean) as string[];
-
-        return [...new Set(userIds)]; // Remove duplicates
-      } catch (error) {
-        console.error('Failed to list users for date:', error);
-        return [];
-      }
-    } catch (error) {
-      console.error('Failed to list users for date:', error);
+      console.error('Failed to list files:', error);
       return [];
     }
   }
 
-  async deleteDailyData(userId: string, date: string): Promise<boolean> {
+  async getFileUrl(key: string): Promise<string> {
     try {
-      // Get current user to verify authentication
       const user = await getCurrentUser();
       if (!user) {
         throw new Error('User not authenticated');
       }
 
-      const key = `daily-data/${userId}/${date}.json`;
-
-      await remove({
-        key,
+      const fullKey = `${user.username}/${key}`;
+      const url = await getUrl({
+        key: fullKey,
         options: {
-          accessLevel: 'private'
+          accessLevel: 'private',
+          expiresIn: 3600 // 1 hour
         }
       });
 
-      console.log(`Daily data deleted for user ${userId} on ${date}`);
-      return true;
+      return url.url.toString();
     } catch (error) {
-      console.error('Failed to delete daily data:', error);
-      return false;
+      console.error('Failed to get file URL:', error);
+      throw error;
     }
   }
 
-  async deleteSettlementBatch(batchId: string): Promise<boolean> {
+  async uploadProfilePicture(file: File): Promise<UploadResult> {
+    return this.uploadFile(
+      file,
+      'profile-picture',
+      file.type,
+      { category: 'profile' }
+    );
+  }
+
+  async uploadMiningProof(file: File, sessionId: string): Promise<UploadResult> {
+    return this.uploadFile(
+      file,
+      `mining-proofs/${sessionId}`,
+      file.type,
+      { category: 'mining', sessionId }
+    );
+  }
+
+  async uploadSettlementDocument(file: File, settlementId: string): Promise<UploadResult> {
+    return this.uploadFile(
+      file,
+      `settlements/${settlementId}`,
+      file.type,
+      { category: 'settlement', settlementId }
+    );
+  }
+
+  async cleanupOldFiles(daysOld: number = 30): Promise<number> {
     try {
-      // Get current user to verify authentication
-      const user = await getCurrentUser();
-      if (!user) {
-        throw new Error('User not authenticated');
+      const files = await this.listFiles();
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - daysOld);
+
+      let deletedCount = 0;
+      for (const file of files) {
+        if (file.lastModified < cutoffDate) {
+          const key = file.key.split('/').slice(1).join('/'); // Remove username prefix
+          if (await this.deleteFile(key)) {
+            deletedCount++;
+          }
+        }
       }
 
-      const key = `settlements/${batchId}.json`;
-
-      await remove({
-        key,
-        options: {
-          accessLevel: 'private'
-        }
-      });
-
-      console.log(`Settlement batch deleted: ${batchId}`);
-      return true;
+      console.log(`Cleaned up ${deletedCount} old files`);
+      return deletedCount;
     } catch (error) {
-      console.error('Failed to delete settlement batch:', error);
-      return false;
+      console.error('Failed to cleanup old files:', error);
+      return 0;
     }
   }
 }
-
-export default S3StorageService.getInstance(); 
