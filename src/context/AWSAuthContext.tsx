@@ -1,12 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Auth } from 'aws-amplify';
+import { 
+  signUp as amplifySignUp, 
+  signIn as amplifySignIn, 
+  signOut as amplifySignOut, 
+  confirmSignUp as amplifyConfirmSignUp, 
+  resetPassword as amplifyResetPassword, 
+  confirmResetPassword as amplifyConfirmResetPassword, 
+  resendSignUpCode as amplifyResendSignUpCode, 
+  getCurrentUser 
+} from 'aws-amplify/auth';
 
 interface CognitoUser {
   username: string;
-  attributes: {
-    email: string;
-    email_verified: boolean;
-    sub: string;
+  userId: string;
+  signInDetails: {
+    loginId?: string;
   };
 }
 
@@ -18,9 +26,9 @@ interface AuthContextType {
   signUp: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
   confirmSignUp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
-  forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
-  confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
+  resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  confirmResetPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  resendSignUpCode: (email: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -42,11 +50,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('Auth: Starting Cognito authentication initialization');
       
       // Check if user is already authenticated
-      const currentUser = await Auth.currentAuthenticatedUser();
+      const currentUser = await getCurrentUser();
       console.log('Auth: Current authenticated user:', currentUser);
       
       if (currentUser) {
-        setUser(currentUser);
+        setUser(currentUser as CognitoUser);
       }
     } catch (error) {
       console.log('Auth: No current authenticated user');
@@ -61,10 +69,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-in');
       
-      const user = await Auth.signIn(email, password);
+      const user = await amplifySignIn({ username: email, password });
       console.log('Auth: Sign-in successful:', user);
       
-      setUser(user);
+      setUser(user as CognitoUser);
       return { success: true };
     } catch (error) {
       console.error('Cognito sign-in failed:', error);
@@ -90,11 +98,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up');
       
-      const { user } = await Auth.signUp({
+      const { user } = await amplifySignUp({
         username: email,
         password,
-        attributes: {
-          email,
+        options: {
+          userAttributes: {
+            email,
+          },
         },
       });
       
@@ -108,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (error.name === 'UsernameExistsException') {
           errorMessage = 'An account with this email already exists';
         } else if (error.name === 'InvalidPasswordException') {
-          errorMessage = 'Password must be at least 8 characters and contain uppercase, lowercase, numbers, and special characters';
+          errorMessage = 'Password does not meet requirements';
         } else {
           errorMessage = error.message;
         }
@@ -120,14 +130,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const confirmSignUp = async (email: string, code: string) => {
     try {
-      console.log('Auth: Confirming sign-up with code');
+      console.log('Auth: Attempting Cognito sign-up confirmation');
       
-      await Auth.confirmSignUp(email, code);
+      await amplifyConfirmSignUp({ username: email, confirmationCode: code });
       console.log('Auth: Sign-up confirmation successful');
       
       return { success: true };
     } catch (error) {
-      console.error('Sign-up confirmation failed:', error);
+      console.error('Cognito sign-up confirmation failed:', error);
       let errorMessage = 'Confirmation failed';
       
       if (error instanceof Error) {
@@ -144,21 +154,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const forgotPassword = async (email: string) => {
+  const resetPassword = async (email: string) => {
     try {
-      console.log('Auth: Requesting password reset');
+      console.log('Auth: Attempting Cognito password reset');
       
-      await Auth.forgotPassword(email);
-      console.log('Auth: Password reset code sent');
+      await amplifyResetPassword({ username: email });
+      console.log('Auth: Password reset initiated successfully');
       
       return { success: true };
     } catch (error) {
-      console.error('Password reset request failed:', error);
-      let errorMessage = 'Password reset request failed';
+      console.error('Cognito password reset failed:', error);
+      let errorMessage = 'Password reset failed';
       
       if (error instanceof Error) {
         if (error.name === 'UserNotFoundException') {
-          errorMessage = 'No account found with this email address';
+          errorMessage = 'User not found';
         } else {
           errorMessage = error.message;
         }
@@ -168,23 +178,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
+  const confirmResetPassword = async (email: string, code: string, newPassword: string) => {
     try {
-      console.log('Auth: Confirming password reset');
+      console.log('Auth: Attempting Cognito password reset confirmation');
       
-      await Auth.forgotPasswordSubmit(email, code, newPassword);
-      console.log('Auth: Password reset successful');
+      await amplifyConfirmResetPassword({ username: email, confirmationCode: code, newPassword });
+      console.log('Auth: Password reset confirmation successful');
       
       return { success: true };
     } catch (error) {
-      console.error('Password reset confirmation failed:', error);
-      let errorMessage = 'Password reset failed';
+      console.error('Cognito password reset confirmation failed:', error);
+      let errorMessage = 'Password reset confirmation failed';
       
       if (error instanceof Error) {
         if (error.name === 'CodeMismatchException') {
-          errorMessage = 'Invalid reset code';
+          errorMessage = 'Invalid confirmation code';
         } else if (error.name === 'ExpiredCodeException') {
-          errorMessage = 'Reset code has expired';
+          errorMessage = 'Confirmation code has expired';
         } else if (error.name === 'InvalidPasswordException') {
           errorMessage = 'New password does not meet requirements';
         } else {
@@ -196,21 +206,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const resendSignUp = async (email: string) => {
+  const resendSignUpCode = async (email: string) => {
     try {
-      console.log('Auth: Resending sign-up confirmation code');
+      console.log('Auth: Attempting Cognito sign-up code resend');
       
-      await Auth.resendSignUp(email);
-      console.log('Auth: Confirmation code resent');
+      await amplifyResendSignUpCode({ username: email });
+      console.log('Auth: Sign-up code resent successfully');
       
       return { success: true };
     } catch (error) {
-      console.error('Resend sign-up code failed:', error);
-      let errorMessage = 'Failed to resend confirmation code';
+      console.error('Cognito sign-up code resend failed:', error);
+      let errorMessage = 'Code resend failed';
       
       if (error instanceof Error) {
         if (error.name === 'UserNotFoundException') {
-          errorMessage = 'No account found with this email address';
+          errorMessage = 'User not found';
         } else if (error.name === 'InvalidParameterException') {
           errorMessage = 'User is already confirmed';
         } else {
@@ -222,37 +232,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signOut = async () => {
+  const handleSignOut = async () => {
     try {
-      console.log('Auth: Attempting sign out');
+      console.log('Auth: Attempting Cognito sign-out');
       
-      await Auth.signOut();
-      console.log('Auth: Sign out successful');
+      await amplifySignOut();
+      console.log('Auth: Sign-out successful');
+      
       setUser(null);
     } catch (error) {
-      console.error('Sign out failed:', error);
-      // Even if sign out fails, clear local user state
-      setUser(null);
+      console.error('Cognito sign-out failed:', error);
     }
   };
 
-  const value = {
+  const value: AuthContextType = {
     user,
     isLoading,
     isAuthenticated: !!user,
     signIn,
     signUp,
+    signOut: handleSignOut,
     confirmSignUp,
-    forgotPassword,
-    confirmForgotPassword,
-    resendSignUp,
-    signOut,
+    resetPassword,
+    confirmResetPassword,
+    resendSignUpCode,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
-export function useAuth() {
+export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider');
