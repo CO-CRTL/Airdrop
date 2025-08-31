@@ -1,14 +1,22 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  signUp as amplifySignUp, 
-  signIn as amplifySignIn, 
-  signOut as amplifySignOut, 
-  confirmSignUp as amplifyConfirmSignUp, 
-  resetPassword as amplifyResetPassword, 
-  confirmResetPassword as amplifyConfirmResetPassword, 
-  resendSignUpCode as amplifyResendSignUpCode, 
-  getCurrentUser 
-} from 'aws-amplify/auth';
+import { Platform } from 'react-native';
+
+// Platform-specific imports for AWS Amplify
+const authImports = Platform.select({
+  web: () => require('aws-amplify/auth'),
+  default: () => require('@aws-amplify/react-native'),
+});
+
+const {
+  signUp,
+  signIn,
+  signOut,
+  confirmSignUp,
+  resetPassword,
+  confirmResetPassword,
+  resendSignUpCode,
+  getCurrentUser
+} = authImports();
 
 interface CognitoUser {
   username: string;
@@ -69,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-in');
       
-      const user = await amplifySignIn({ username: email, password });
+      const user = await signIn({ username: email, password });
       console.log('Auth: Sign-in successful:', user);
       
       setUser(user as CognitoUser);
@@ -98,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up');
       
-      const { user } = await amplifySignUp({
+      const { user } = await signUp({
         username: email,
         password,
         options: {
@@ -132,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up confirmation');
       
-      await amplifyConfirmSignUp({ username: email, confirmationCode: code });
+      await confirmSignUp({ username: email, confirmationCode: code });
       console.log('Auth: Sign-up confirmation successful');
       
       return { success: true };
@@ -158,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito password reset');
       
-      await amplifyResetPassword({ username: email });
+      await resetPassword({ username: email });
       console.log('Auth: Password reset initiated successfully');
       
       return { success: true };
@@ -182,7 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito password reset confirmation');
       
-      await amplifyConfirmResetPassword({ username: email, confirmationCode: code, newPassword });
+      await confirmResetPassword({ username: email, confirmationCode: code, newPassword });
       console.log('Auth: Password reset confirmation successful');
       
       return { success: true };
@@ -210,7 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up code resend');
       
-      await amplifyResendSignUpCode({ username: email });
+      await resendSignUpCode({ username: email });
       console.log('Auth: Sign-up code resent successfully');
       
       return { success: true };
@@ -236,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-out');
       
-      await amplifySignOut();
+      await signOut();
       console.log('Auth: Sign-out successful');
       
       setUser(null);
