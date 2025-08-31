@@ -1,11 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 
-// Platform-specific imports for AWS Amplify
-const authImports = Platform.select({
-  web: () => require('aws-amplify/auth'),
-  default: () => require('@aws-amplify/react-native'),
-});
+// Platform-specific imports for AWS Amplify v6
+let authModule: any;
+
+if (Platform.OS === 'web') {
+  // Web platform
+  authModule = require('aws-amplify/auth');
+} else {
+  // React Native platform (iOS/Android)
+  authModule = require('aws-amplify/auth'); // Same package, different internal handling
+}
 
 const {
   signUp,
@@ -16,7 +21,7 @@ const {
   confirmResetPassword,
   resendSignUpCode,
   getCurrentUser
-} = authImports();
+} = authModule;
 
 interface CognitoUser {
   username: string;
