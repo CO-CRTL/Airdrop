@@ -42,3 +42,8 @@ credentials/
 # Amplify generated files
 amplify/generated/
 src/aws-config.ts 
+
+# amplify
+.amplify
+amplify_outputs*
+amplifyconfiguration*
