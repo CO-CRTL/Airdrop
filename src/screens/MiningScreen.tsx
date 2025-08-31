@@ -13,8 +13,6 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import VerificationService from '../../amplify/data/VerificationService';
-import RewardCalculationService from '../services/RewardCalculationService';
 import MiningButton from '../components/MiningButton';
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -67,11 +65,8 @@ const MiningScreen: React.FC = () => {
 
   const checkLastMined = async () => {
     try {
-      const isVerifying = await VerificationService.checkVerificationStatus();
-      if (isVerifying) {
-        setMiningState(MiningState.MINING);
-        return;
-      }
+      // TODO: Implement verification service when backend is ready
+      console.log('Checking last mined status...');
     } catch (error) {
       console.error('Error checking verification status:', error);
     }
@@ -82,16 +77,14 @@ const MiningScreen: React.FC = () => {
       setMiningState(MiningState.MINING);
       setCountdown(5);
       
-      const result = await VerificationService.startVerification();
-      
-      if (result.success && result.data) {
-        setReward(result.data.steps + result.data.clicks);
-        setLastMined(new Date(result.data.timestamp));
+      // TODO: Implement verification service when backend is ready
+      // For now, simulate mining completion
+      setTimeout(() => {
+        setReward(Math.floor(Math.random() * 50) + 10); // Random reward 10-60
+        setLastMined(new Date());
         setMiningState(MiningState.COMPLETED);
-      } else {
-        setError(result.error || 'Failed to complete verification');
-        setMiningState(MiningState.ERROR);
-      }
+      }, 5000);
+      
     } catch (error) {
       console.error('Error during mining:', error);
       setError('An error occurred during mining. Please try again.');
