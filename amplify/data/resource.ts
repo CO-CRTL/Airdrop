@@ -7,9 +7,52 @@ specifies that any unauthenticated user can "create", "read", "update",
 and "delete" any "Todo" records.
 =========================================================================*/
 const schema = a.schema({
-  Todo: a
+  User: a
     .model({
-      content: a.string(),
+      email: a.string().required(),
+      username: a.string(),
+      profilePicture: a.string(),
+      totalCOEarned: a.float().default(0),
+      totalClicks: a.integer().default(0),
+      totalSteps: a.integer().default(0),
+      onlineTime: a.integer().default(0),
+      createdAt: a.datetime(),
+      updatedAt: a.datetime(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  ActivityStats: a
+    .model({
+      userId: a.string().required(),
+      date: a.date().required(),
+      dailyClicks: a.integer().default(0),
+      dailySteps: a.integer().default(0),
+      dailyCOEarned: a.float().default(0),
+      onlineTime: a.integer().default(0),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  MiningSession: a
+    .model({
+      userId: a.string().required(),
+      startTime: a.datetime().required(),
+      endTime: a.datetime(),
+      clicks: a.integer().default(0),
+      steps: a.integer().default(0),
+      coEarned: a.float().default(0),
+      isActive: a.boolean().default(true),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  CryptoData: a
+    .model({
+      coinId: a.string().required(),
+      symbol: a.string().required(),
+      name: a.string().required(),
+      currentPrice: a.float().required(),
+      priceChange24h: a.float(),
+      marketCap: a.float(),
+      lastUpdated: a.datetime(),
     })
     .authorization((allow) => [allow.guest()]),
 });

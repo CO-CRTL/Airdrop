@@ -22,7 +22,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { Pedometer } from 'expo-sensors';
-import DynamoDBService from '../../amplify/data/DynamoDBService';
+
 
 import Card from '../components/Card';
 import StatsCard from '../components/StatsCard';
