@@ -39,9 +39,15 @@ Thumbs.db
 credentials/
 *.p8
 
-# Amplify generated files
-amplify/
-amplify/generated/
-src/aws-config.ts 
-.amplify
+# Amplify generated files (DO NOT COMMIT)
 amplify_outputs.json
+.amplify/
+
+ui-components/
+
+# Amplify source files (DO COMMIT)
+# amplify/backend.ts
+# amplify/data/resource.ts
+# amplify/auth/resource.ts
+# amplify/storage/resource.ts
+# amplify/functions/
