@@ -39,15 +39,11 @@ Thumbs.db
 credentials/
 *.p8
 
-# Amplify generated files (DO NOT COMMIT)
+# Amplify generated files
 amplify_outputs.json
 .amplify/
-
+amplify/API.ts
+amplify/mutations.ts
+amplify/queries.ts
+amplify/subscriptions.ts
 ui-components/
-
-# Amplify source files (DO COMMIT)
-# amplify/backend.ts
-# amplify/data/resource.ts
-# amplify/auth/resource.ts
-# amplify/storage/resource.ts
-# amplify/functions/

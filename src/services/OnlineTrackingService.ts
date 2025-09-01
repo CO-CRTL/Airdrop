@@ -94,18 +94,11 @@ export default class OnlineTrackingService {
    * Setup app state listener to track when app goes to background/foreground
    */
   private setupAppStateListener(): void {
-    // Check if we're on web or mobile
-    if (typeof window !== 'undefined') {
-      // Web platform - use page visibility API
-      document.addEventListener('visibilitychange', this.handleVisibilityChange);
-    } else {
-      // Mobile platform - use AppState
-      AppState.addEventListener('change', this.handleAppStateChange);
-    }
+    AppState.addEventListener('change', this.handleAppStateChange);
   }
 
   /**
-   * Handle app state changes (mobile)
+   * Handle app state changes
    */
   private handleAppStateChange = async (nextAppState: AppStateStatus): Promise<void> => {
     if (nextAppState === 'active' && !this.isTracking) {
@@ -113,19 +106,6 @@ export default class OnlineTrackingService {
       await this.startTracking();
     } else if (nextAppState === 'background' && this.isTracking) {
       // App went to background, stop tracking
-      await this.stopTracking();
-    }
-  };
-
-  /**
-   * Handle visibility changes (web)
-   */
-  private handleVisibilityChange = async (): Promise<void> => {
-    if (document.visibilityState === 'visible' && !this.isTracking) {
-      // Page became visible, start tracking
-      await this.startTracking();
-    } else if (document.visibilityState === 'hidden' && this.isTracking) {
-      // Page became hidden, stop tracking
       await this.stopTracking();
     }
   };
@@ -237,15 +217,7 @@ export default class OnlineTrackingService {
    * Cleanup when service is destroyed
    */
   cleanup(): void {
-    // Check if we're on web or mobile
-    if (typeof window !== 'undefined') {
-      // Web platform - remove page visibility listener
-      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-    } else {
-      // Mobile platform - remove AppState listener
-      AppState.removeEventListener('change', this.handleAppStateChange);
-    }
-    
+    AppState.removeEventListener('change', this.handleAppStateChange);
     if (this.isTracking) {
       this.stopTracking();
     }
