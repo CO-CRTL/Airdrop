@@ -1,4 +1,9 @@
 import { Platform } from 'react-native';
+import { getCurrentUser } from 'aws-amplify/auth';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../amplify/data/resource';
+
+const client = generateClient<Schema>();
 
 export interface ClickData {
   timestamp: string;
@@ -22,7 +27,7 @@ class ClickService {
     return ClickService.instance;
   }
 
-  public recordClick(type: ClickData['type'], metadata?: Record<string, any>): ClickData | null {
+  public async recordClick(type: ClickData['type'], metadata?: Record<string, any>): Promise<ClickData | null> {
     const now = Date.now();
     
     // Check cooldown
@@ -30,15 +35,35 @@ class ClickService {
       return null;
     }
 
-    this.clickCount++;
-    this.lastClickTime = now;
+    try {
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
 
-    return {
-      timestamp: new Date().toISOString(),
-      userId: '', // This will be set by the caller
-      type,
-      metadata
-    };
+      this.clickCount++;
+      this.lastClickTime = now;
+
+      const clickData: ClickData = {
+        timestamp: new Date().toISOString(),
+        userId: user.userId,
+        type,
+        metadata
+      };
+
+      // Store click data in Amplify
+      await client.models.ClickData.create({
+        userId: user.userId,
+        type,
+        timestamp: clickData.timestamp,
+        metadata: metadata ? JSON.stringify(metadata) : null
+      });
+
+      return clickData;
+    } catch (error) {
+      console.error('Error recording click:', error);
+      return null;
+    }
   }
 
   public getClickCount(): number {
@@ -51,6 +76,27 @@ class ClickService {
 
   public setClickCooldown(milliseconds: number) {
     this.clickCooldown = milliseconds;
+  }
+
+  public async getUserClicks(userId: string, type?: ClickData['type']): Promise<ClickData[]> {
+    try {
+      const filter: any = { userId: { eq: userId } };
+      if (type) {
+        filter.type = { eq: type };
+      }
+
+      const { data: clicks } = await client.models.ClickData.list({ filter });
+
+      return clicks.map(click => ({
+        timestamp: click.timestamp,
+        userId: click.userId,
+        type: click.type as ClickData['type'],
+        metadata: click.metadata ? JSON.parse(click.metadata) : undefined
+      }));
+    } catch (error) {
+      console.error('Error fetching user clicks:', error);
+      return [];
+    }
   }
 }
 

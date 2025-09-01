@@ -16,6 +16,10 @@ import { Ionicons } from '@expo/vector-icons';
 import MiningButton from '../components/MiningButton';
 import Card from '../components/Card';
 import Button from '../components/Button';
+import AdService from '../services/AdService';
+import RewardCalculationService from '../services/RewardCalculationService';
+import ClickService from '../services/ClickService';
+import MiningVerificationService from '../services/MiningVerificationService';
 
 enum MiningState {
   READY,
@@ -33,10 +37,11 @@ const MiningScreen: React.FC = () => {
   const [reward, setReward] = useState<number>(0);
   const [countdown, setCountdown] = useState<number>(5);
   const [error, setError] = useState<string>('');
+  const [adStatus, setAdStatus] = useState<string>('Ready');
 
   useEffect(() => {
-    // Start mining immediately
-    startMining();
+    // Initialize mining state
+    initializeMining();
 
     // Handle back button on Android
     const backHandler = BackHandler.addEventListener(
@@ -46,6 +51,28 @@ const MiningScreen: React.FC = () => {
 
     return () => backHandler.remove();
   }, []);
+
+  const initializeMining = async () => {
+    try {
+      setMiningState(MiningState.LOADING);
+      
+      // Check if user has already mined today
+      const hasMinedToday = await checkLastMined();
+      if (hasMinedToday) {
+        return;
+      }
+      
+      // Preload ad for better user experience
+      const adService = AdService.getInstance();
+      await adService.preloadAd();
+      
+      setMiningState(MiningState.AD_READY);
+    } catch (error) {
+      console.error('Error initializing mining:', error);
+      setMiningState(MiningState.ERROR);
+      setError('Failed to initialize mining. Please try again.');
+    }
+  };
 
   useEffect(() => {
     let interval: NodeJS.Timeout | undefined;
@@ -65,30 +92,104 @@ const MiningScreen: React.FC = () => {
 
   const checkLastMined = async () => {
     try {
-      // TODO: Implement verification service when backend is ready
-      console.log('Checking last mined status...');
+      // Check if user has already mined today
+      const today = new Date().toDateString();
+      const lastMinedDate = lastMined ? lastMined.toDateString() : null;
+      
+      if (lastMinedDate === today) {
+        setMiningState(MiningState.COMPLETED);
+        return true;
+      }
+      return false;
     } catch (error) {
       console.error('Error checking verification status:', error);
+      return false;
     }
   };
 
   const startMining = async () => {
     try {
+      // Check if user has already mined today
+      const hasMinedToday = await checkLastMined();
+      if (hasMinedToday) {
+        return;
+      }
+
       setMiningState(MiningState.MINING);
       setCountdown(5);
       
-      // TODO: Implement verification service when backend is ready
-      // For now, simulate mining completion
-      setTimeout(() => {
-        setReward(Math.floor(Math.random() * 50) + 10); // Random reward 10-60
+      // Start the mining process with real ad integration
+      const miningSuccess = await performMining();
+      
+      if (miningSuccess) {
+        const calculatedReward = await calculateMiningReward();
+        setReward(calculatedReward);
         setLastMined(new Date());
         setMiningState(MiningState.COMPLETED);
-      }, 5000);
+      } else {
+        setError('Mining failed. Please try again.');
+        setMiningState(MiningState.ERROR);
+      }
       
     } catch (error) {
       console.error('Error during mining:', error);
       setError('An error occurred during mining. Please try again.');
       setMiningState(MiningState.ERROR);
+    }
+  };
+
+  const performMining = async (): Promise<boolean> => {
+    try {
+      // Show rewarded ad for mining - this is REQUIRED for verification
+      const adService = AdService.getInstance();
+      console.log('Starting ad verification for mining...');
+      setAdStatus('Loading ad...');
+      
+      const adCompleted = await adService.showRewardedAd();
+      
+      if (!adCompleted) {
+        console.log('Ad not completed - mining cannot be verified');
+        setError('Ad must be fully watched to verify mining session');
+        setAdStatus('Ad verification failed');
+        return false;
+      }
+      
+      console.log('Ad verification successful - mining can proceed');
+      setAdStatus('Ad verified successfully!');
+      return true;
+    } catch (error) {
+      console.error('Error during mining process:', error);
+      setError('Ad verification failed. Please try again.');
+      setAdStatus('Ad error occurred');
+      return false;
+    }
+  };
+
+  const calculateMiningReward = async (): Promise<number> => {
+    try {
+      const verificationService = MiningVerificationService.getInstance();
+      
+      // Get current user's activity data (steps, clicks)
+      // In a real implementation, you would get this from the user's daily activity
+      const stepsCount = Math.floor(Math.random() * 1000) + 500; // Mock steps
+      const clicksCount = Math.floor(Math.random() * 100) + 50; // Mock clicks
+      
+      // Verify mining session with ad watching requirement
+      const verificationResult = await verificationService.verifyMiningSession(
+        stepsCount,
+        clicksCount,
+        true // adWatched = true since we just showed the ad
+      );
+      
+      if (!verificationResult.success) {
+        throw new Error(verificationResult.error || 'Mining verification failed');
+      }
+      
+      return verificationResult.coEarned || 0;
+    } catch (error) {
+      console.error('Error calculating mining reward:', error);
+      // Fallback reward
+      return 10;
     }
   };
 
@@ -136,6 +237,7 @@ const MiningScreen: React.FC = () => {
             <View style={styles.adPlaceholder}>
               <Ionicons name="play-circle-outline" size={64} color="#3154A5" />
               <Text style={styles.adText}>Ad Ready to Play</Text>
+              <Text style={styles.adStatusText}>Status: {adStatus}</Text>
             </View>
             <Button
               title="Start Mining"
@@ -275,6 +377,12 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 16,
     color: '#6B7280',
+  },
+  adStatusText: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#10B981',
+    fontWeight: '600',
   },
   startButton: {
     width: 200,

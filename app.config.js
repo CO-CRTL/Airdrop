@@ -29,8 +29,8 @@ const getEnvVar = (primaryKey, defaultValue = undefined) => {
 };
 
 // Fallback to test app IDs if environment variables are not set
-const ANDROID_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID || GOOGLE_MOBILE_ADS_APP_ID_ANDROID || 'ca-app-pub-3940256099942544~3347511713';
-const IOS_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS || GOOGLE_MOBILE_ADS_APP_ID_IOS || 'ca-app-pub-3940256099942544~1458002511';
+const ANDROID_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_ANDROID || GOOGLE_MOBILE_ADS_APP_ID_ANDROID || 'ca-app-pub-1060451078694263~2786752308';
+const IOS_ADS_APP_ID = EXPO_PUBLIC_GOOGLE_MOBILE_ADS_APP_ID_IOS || GOOGLE_MOBILE_ADS_APP_ID_IOS || 'ca-app-pub-1060451078694263~6300064863';
 
 export default {
   expo: {
@@ -57,6 +57,14 @@ export default {
       COGNITO_USER_POOL_ID: process.env.COGNITO_USER_POOL_ID,
       COGNITO_USER_POOL_WEB_CLIENT_ID: process.env.COGNITO_USER_POOL_WEB_CLIENT_ID,
       COGNITO_IDENTITY_POOL_ID: process.env.COGNITO_IDENTITY_POOL_ID,
+      
+      // Google Mobile Ads Configuration
+      GOOGLE_MOBILE_ADS_APP_ID_ANDROID: ANDROID_ADS_APP_ID,
+      GOOGLE_MOBILE_ADS_APP_ID_IOS: IOS_ADS_APP_ID,
+      
+      // AdSense Configuration for Web
+      ADSENSE_CLIENT_ID: 'ca-pub-3940256099942544', // Replace with your AdSense publisher ID
+      ADSENSE_DISPLAY_AD_UNIT_ID: '1234567890', // Replace with your display ad unit ID (can show video ads automatically)
       
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication

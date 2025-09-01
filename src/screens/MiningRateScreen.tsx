@@ -150,7 +150,7 @@ const MiningRateScreen: React.FC = () => {
     if (Platform.OS === 'web') return;
     try {
       await Share.share(
-        { message: "I'm mining CO on Cardano Online! Check out my rates." },
+        { message: "Invite friends and use the refer section to get rewards, capped at 100 people!" },
         { dialogTitle: 'Share Cardano Online' }
       );
     } catch {}

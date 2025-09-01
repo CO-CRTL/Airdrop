@@ -22,6 +22,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { Pedometer } from 'expo-sensors';
+import { getCurrentUser } from 'aws-amplify/auth';
+import DynamoDBService from '../services/DynamoDBService';
 
 
 import Card from '../components/Card';
@@ -135,14 +137,14 @@ interface DetailedCoinInfo {
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const [lastMined, setLastMined] = useState<Date | null>(null);
-  const [activeMinerCount] = useState<number>(12354); // Will be replaced with actual API data
+  const [activeMinerCount, setActiveMinerCount] = useState<number>(0);
   const [stats, setStats] = useState<ActivityStats>({
-    totalClicks: 1022007,
-    dailyClicks: 1432,
-    totalSteps: 5525132,
-    dailySteps: 10777,
+    totalClicks: 0,
+    dailyClicks: 0,
+    totalSteps: 0,
+    dailySteps: 0,
     onlineTime: 0,
-    totalCOEarned: 15254.382,
+    totalCOEarned: 0,
   });
   const [isScreenReaderEnabled, setIsScreenReaderEnabled] = useState(false);
   const [isPedometerAvailable, setIsPedometerAvailable] = useState(false);
@@ -884,10 +886,11 @@ const HomeScreen: React.FC = () => {
 
   const fetchUserStats = async () => {
     try {
-      const user = await Auth.currentAuthenticatedUser();
+      const user = await getCurrentUser();
       if (user) {
         // Get real user stats from DynamoDB
-        const userStats = await DynamoDBService.getUserStats(user.username);
+        const dynamoService = DynamoDBService.getInstance();
+        const userStats = await dynamoService.getUserStats(user.username);
         
         if (userStats) {
           setStats({
@@ -906,15 +909,8 @@ const HomeScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Error fetching user stats:', error);
-      // Fallback to placeholder data if service fails
-      setStats({
-        totalClicks: 1022007,
-        dailyClicks: 1432,
-        totalSteps: 5525132,
-        dailySteps: 10777,
-        onlineTime: 0,
-        totalCOEarned: 15254.382,
-      });
+      // Keep current stats if service fails
+      console.log('Failed to fetch user stats, keeping current values');
     }
   };
 
@@ -986,7 +982,7 @@ const HomeScreen: React.FC = () => {
       return;
     }
     try {
-      const message = 'I\'m mining CO on Cardano Online! Join me.';
+      const message = 'Invite friends and use the refer section to get rewards, capped at 100 people!';
       await Share.share(
         {
           message,

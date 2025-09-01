@@ -1,5 +1,7 @@
-import { uploadData, getUrl, remove, list } from 'aws-amplify/storage';
+import { uploadData, getUrl, remove, list, downloadData } from 'aws-amplify/storage';
 import { getCurrentUser } from 'aws-amplify/auth';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../amplify/data/resource';
 
 export interface StorageFile {
   key: string;
@@ -20,6 +22,8 @@ export interface DownloadResult {
   url?: string;
   error?: string;
 }
+
+const client = generateClient<Schema>();
 
 export default class S3StorageService {
   private static instance: S3StorageService;
@@ -222,6 +226,130 @@ export default class S3StorageService {
     } catch (error) {
       console.error('Failed to cleanup old files:', error);
       return 0;
+    }
+  }
+
+  // Mining-specific methods
+  async uploadMiningData(userId: string, miningData: {
+    date: string;
+    stepsCount: number;
+    clicksCount: number;
+    coEarned: number;
+    isVerified: boolean;
+    adWatched: boolean;
+  }): Promise<UploadResult> {
+    try {
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const key = `mining-data/${userId}/${miningData.date}/mining-${Date.now()}.json`;
+      
+      const result = await uploadData({
+        key,
+        data: JSON.stringify(miningData, null, 2),
+        options: {
+          contentType: 'application/json',
+          onProgress: ({ transferredBytes, totalBytes }) => {
+            console.log(`Mining data upload progress: ${transferredBytes}/${totalBytes}`);
+          }
+        }
+      });
+
+      // Create mining verification record
+      await client.models.MiningVerification.create({
+        userId,
+        date: new Date(miningData.date), // Convert string to Date object
+        isVerified: miningData.isVerified,
+        adWatched: miningData.adWatched,
+        verificationTime: new Date().toISOString(),
+        stepsCount: miningData.stepsCount,
+        clicksCount: miningData.clicksCount,
+        coEarned: miningData.coEarned,
+        settlementStatus: 'pending',
+        s3Key: key
+      });
+
+      return {
+        success: true,
+        key,
+        url: key // Use the key directly since result.result.key doesn't exist
+      };
+    } catch (error) {
+      console.error('Error uploading mining data:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async downloadMiningData(key: string): Promise<any> {
+    try {
+      const result = await downloadData({
+        key,
+        options: {
+          onProgress: ({ transferredBytes, totalBytes }) => {
+            console.log(`Mining data download progress: ${transferredBytes}/${totalBytes}`);
+          }
+        }
+      });
+
+      // Handle the download result properly
+      if (result.result instanceof Blob) {
+        const text = await result.result.text();
+        return JSON.parse(text);
+      } else {
+        throw new Error('Invalid download result format');
+      }
+    } catch (error) {
+      console.error('Error downloading mining data:', error);
+      throw error;
+    }
+  }
+
+  async getSettlementData(date: string): Promise<any> {
+    try {
+      const key = `settlement-data/${date}/settlement-*.json`;
+      const result = await downloadData({
+        key,
+        options: {
+          onProgress: ({ transferredBytes, totalBytes }) => {
+            console.log(`Settlement data download progress: ${transferredBytes}/${totalBytes}`);
+          }
+        }
+      });
+
+      return JSON.parse(await result.result.text());
+    } catch (error) {
+      console.error('Error downloading settlement data:', error);
+      throw error;
+    }
+  }
+
+  async listUserMiningData(userId: string, date?: string): Promise<StorageFile[]> {
+    try {
+      const prefix = date 
+        ? `mining-data/${userId}/${date}/`
+        : `mining-data/${userId}/`;
+      
+      const result = await list({
+        prefix,
+        options: {
+          listAll: true
+        }
+      });
+
+      return result.items.map(item => ({
+        key: item.key,
+        size: item.size || 0,
+        lastModified: item.lastModified || new Date(),
+        contentType: item.contentType || 'application/json'
+      }));
+    } catch (error) {
+      console.error('Error listing mining data:', error);
+      return [];
     }
   }
 }
