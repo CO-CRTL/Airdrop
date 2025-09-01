@@ -20,6 +20,8 @@ import AdService from '../services/AdService';
 import RewardCalculationService from '../services/RewardCalculationService';
 import ClickService from '../services/ClickService';
 import MiningVerificationService from '../services/MiningVerificationService';
+import ActivityDataService from '../services/ActivityDataService';
+import { getCurrentUser } from 'aws-amplify/auth';
 
 enum MiningState {
   READY,
@@ -169,15 +171,13 @@ const MiningScreen: React.FC = () => {
     try {
       const verificationService = MiningVerificationService.getInstance();
       
-      // Get current user's activity data (steps, clicks)
-      // In a real implementation, you would get this from the user's daily activity
-      const stepsCount = Math.floor(Math.random() * 1000) + 500; // Mock steps
-      const clicksCount = Math.floor(Math.random() * 100) + 50; // Mock clicks
+      // Get current user's real activity data from HomeScreen stats
+      const realUserData = await getUserActivityData();
       
       // Verify mining session with ad watching requirement
       const verificationResult = await verificationService.verifyMiningSession(
-        stepsCount,
-        clicksCount,
+        realUserData.stepsCount,
+        realUserData.clicksCount,
         true // adWatched = true since we just showed the ad
       );
       
@@ -188,8 +188,28 @@ const MiningScreen: React.FC = () => {
       return verificationResult.coEarned || 0;
     } catch (error) {
       console.error('Error calculating mining reward:', error);
-      // Fallback reward
+      // Fallback reward calculation
       return 10;
+    }
+  };
+
+  const getUserActivityData = async (): Promise<{ stepsCount: number; clicksCount: number }> => {
+    try {
+      // Use ActivityDataService to get real user data
+      const activityService = ActivityDataService.getInstance();
+      const todayData = await activityService.getTodayActivityData();
+      
+      return {
+        stepsCount: todayData.stepsCount,
+        clicksCount: todayData.clicksCount
+      };
+    } catch (error) {
+      console.error('Error getting user activity data:', error);
+      // Fallback to minimal values if data fetch fails
+      return {
+        stepsCount: 100,
+        clicksCount: 10
+      };
     }
   };
 

@@ -1,7 +1,7 @@
 import { uploadData, getUrl, remove, list, downloadData } from 'aws-amplify/storage';
 import { getCurrentUser } from 'aws-amplify/auth';
-import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
+import { client } from '../aws-config';
 
 export interface StorageFile {
   key: string;
@@ -22,8 +22,6 @@ export interface DownloadResult {
   url?: string;
   error?: string;
 }
-
-const client = generateClient<Schema>();
 
 export default class S3StorageService {
   private static instance: S3StorageService;

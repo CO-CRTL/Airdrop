@@ -1,8 +1,6 @@
 import { getCurrentUser } from 'aws-amplify/auth';
-import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
-
-const client = generateClient<Schema>();
+import { client } from '../aws-config';
 
 export interface UserStats {
   totalClicks: number;

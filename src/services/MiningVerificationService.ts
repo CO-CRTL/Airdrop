@@ -1,11 +1,9 @@
 import { getCurrentUser } from 'aws-amplify/auth';
-import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import S3StorageService from './S3StorageService';
 import RewardCalculationService from './RewardCalculationService';
 import ClickService from './ClickService';
-
-const client = generateClient<Schema>();
+import { client } from '../aws-config';
 
 export interface MiningSession {
   userId: string;

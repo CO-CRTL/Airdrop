@@ -24,6 +24,7 @@ import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { Pedometer } from 'expo-sensors';
 import { getCurrentUser } from 'aws-amplify/auth';
 import DynamoDBService from '../services/DynamoDBService';
+import OnlineTrackingService from '../services/OnlineTrackingService';
 
 
 import Card from '../components/Card';
@@ -749,6 +750,10 @@ const HomeScreen: React.FC = () => {
     checkPedometerAvailability();
     fetchCryptoPrices();
     
+    // Initialize online tracking
+    const onlineService = OnlineTrackingService.getInstance();
+    onlineService.startTracking();
+    
     const checkScreenReader = async () => {
       const isEnabled = await AccessibilityInfo.isScreenReaderEnabled();
       setIsScreenReaderEnabled(isEnabled);
@@ -797,6 +802,10 @@ const HomeScreen: React.FC = () => {
       if (coinClickTimeoutRef.current) {
         clearTimeout(coinClickTimeoutRef.current);
       }
+      
+      // Clean up online tracking
+      const onlineService = OnlineTrackingService.getInstance();
+      onlineService.cleanup();
     };
   }, [screenWidth, topBarItems.length, scrollX]);
 
@@ -844,6 +853,9 @@ const HomeScreen: React.FC = () => {
           // Calculate CO earned from steps (1 CO per 10,000 steps)
           const newCoEarned = newSteps * 0.0001;
           
+          // Update database with new step data
+          updateUserStepData(updatedTotalSteps, updatedDailySteps, prev.totalCOEarned + newCoEarned);
+          
           return {
             ...prev,
             dailySteps: updatedDailySteps,
@@ -868,6 +880,9 @@ const HomeScreen: React.FC = () => {
           // Calculate CO earned from steps (1 CO per 10,000 steps)
           const newCoEarned = steps * 0.0001;
           
+          // Update database with new step data
+          updateUserStepData(updatedTotalSteps, updatedDailySteps, prev.totalCOEarned + newCoEarned);
+          
           return {
             ...prev,
             dailySteps: updatedDailySteps,
@@ -884,27 +899,94 @@ const HomeScreen: React.FC = () => {
     };
   };
 
+  const updateUserStepData = async (totalSteps: number, dailySteps: number, totalCOEarned: number) => {
+    try {
+      const user = await getCurrentUser();
+      if (!user) return;
+
+      // Import services
+      const DynamoDBService = (await import('../services/DynamoDBService')).default;
+      const ActivityDataService = (await import('../services/ActivityDataService')).default;
+      
+      // Update user stats in database
+      const dynamoService = DynamoDBService.getInstance();
+      await dynamoService.updateUserStats(user.userId, {
+        totalSteps,
+        totalCOEarned
+      });
+
+      // Update daily activity stats
+      const activityService = ActivityDataService.getInstance();
+      const today = new Date().toISOString().split('T')[0];
+      await activityService.updateDailyActivityStats(
+        user.userId,
+        today,
+        dailySteps,
+        stats.dailyClicks, // Keep existing daily clicks
+        0 // CO earned will be calculated by mining verification
+      );
+    } catch (error) {
+      console.error('Error updating user step data:', error);
+    }
+  };
+
+  const updateUserClickData = async (totalClicks: number, dailyClicks: number, totalCOEarned: number) => {
+    try {
+      const user = await getCurrentUser();
+      if (!user) return;
+
+      // Import services
+      const DynamoDBService = (await import('../services/DynamoDBService')).default;
+      const ActivityDataService = (await import('../services/ActivityDataService')).default;
+      
+      // Update user stats in database
+      const dynamoService = DynamoDBService.getInstance();
+      await dynamoService.updateUserStats(user.userId, {
+        totalClicks,
+        totalCOEarned
+      });
+
+      // Update daily activity stats
+      const activityService = ActivityDataService.getInstance();
+      const today = new Date().toISOString().split('T')[0];
+      await activityService.updateDailyActivityStats(
+        user.userId,
+        today,
+        stats.dailySteps, // Keep existing daily steps
+        dailyClicks,
+        0 // CO earned will be calculated by mining verification
+      );
+    } catch (error) {
+      console.error('Error updating user click data:', error);
+    }
+  };
+
   const fetchUserStats = async () => {
     try {
       const user = await getCurrentUser();
       if (user) {
-        // Get real user stats from DynamoDB
-        const dynamoService = DynamoDBService.getInstance();
-        const userStats = await dynamoService.getUserStats(user.username);
+        // Import ActivityDataService to get comprehensive user data
+        const ActivityDataService = (await import('../services/ActivityDataService')).default;
+        const activityService = ActivityDataService.getInstance();
         
-        if (userStats) {
-          setStats({
-            totalClicks: userStats.totalClicks || 0,
-            dailyClicks: 1432,
-            totalSteps: userStats.totalSteps || 0,
-            dailySteps: 10777,
-            onlineTime: 0,
-            totalCOEarned: 15254.382,
-          });
-          
-          if (userStats.lastMined) {
-            setLastMined(new Date(userStats.lastMined));
-          }
+        // Get real user activity stats
+        const activityStats = await activityService.getUserActivityStats();
+        
+        // Get online stats
+        const onlineService = OnlineTrackingService.getInstance();
+        const onlineStats = await onlineService.getUserOnlineStats();
+        
+        setStats({
+          totalClicks: activityStats.totalClicks,
+          dailyClicks: activityStats.dailyClicks,
+          totalSteps: activityStats.totalSteps,
+          dailySteps: activityStats.dailySteps,
+          onlineTime: onlineStats.totalTimeOnline,
+          totalCOEarned: activityStats.totalCOEarned,
+        });
+        
+        if (activityStats.lastMined) {
+          setLastMined(new Date(activityStats.lastMined));
         }
       }
     } catch (error) {
@@ -930,11 +1012,16 @@ const HomeScreen: React.FC = () => {
         setStats(prev => {
           // Calculate CO earned from clicking (0.00001 CO per click, bundled every 1000)
           const newCoEarned = 0.00001 * 1000;
+          const updatedTotalClicks = prev.totalClicks + 1000;
+          const updatedDailyClicks = prev.dailyClicks + 1000;
+          
+          // Update database with new click data
+          updateUserClickData(updatedTotalClicks, updatedDailyClicks, prev.totalCOEarned + newCoEarned);
           
           return {
             ...prev,
-            totalClicks: prev.totalClicks + 1000,
-            dailyClicks: prev.dailyClicks + 1000,
+            totalClicks: updatedTotalClicks,
+            dailyClicks: updatedDailyClicks,
             totalCOEarned: prev.totalCOEarned + newCoEarned
           };
         });

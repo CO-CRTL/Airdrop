@@ -22,6 +22,43 @@ export const onCreateActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const onCreateAirdropClaim = /* GraphQL */ `
+  subscription OnCreateAirdropClaim(
+    $filter: ModelSubscriptionAirdropClaimFilterInput
+    $owner: String
+  ) {
+    onCreateAirdropClaim(filter: $filter, owner: $owner) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onCreateClickData = /* GraphQL */ `
+  subscription OnCreateClickData(
+    $filter: ModelSubscriptionClickDataFilterInput
+    $owner: String
+  ) {
+    onCreateClickData(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onCreateCryptoData = /* GraphQL */ `
   subscription OnCreateCryptoData(
     $filter: ModelSubscriptionCryptoDataFilterInput
@@ -36,6 +73,28 @@ export const onCreateCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateDailySettlement = /* GraphQL */ `
+  subscription OnCreateDailySettlement(
+    $filter: ModelSubscriptionDailySettlementFilterInput
+  ) {
+    onCreateDailySettlement(filter: $filter) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -58,6 +117,49 @@ export const onCreateMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onCreateMiningVerification = /* GraphQL */ `
+  subscription OnCreateMiningVerification(
+    $filter: ModelSubscriptionMiningVerificationFilterInput
+    $owner: String
+  ) {
+    onCreateMiningVerification(filter: $filter, owner: $owner) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const onCreateReferralReward = /* GraphQL */ `
+  subscription OnCreateReferralReward(
+    $filter: ModelSubscriptionReferralRewardFilterInput
+    $owner: String
+  ) {
+    onCreateReferralReward(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
@@ -103,6 +205,43 @@ export const onDeleteActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteAirdropClaim = /* GraphQL */ `
+  subscription OnDeleteAirdropClaim(
+    $filter: ModelSubscriptionAirdropClaimFilterInput
+    $owner: String
+  ) {
+    onDeleteAirdropClaim(filter: $filter, owner: $owner) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onDeleteClickData = /* GraphQL */ `
+  subscription OnDeleteClickData(
+    $filter: ModelSubscriptionClickDataFilterInput
+    $owner: String
+  ) {
+    onDeleteClickData(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onDeleteCryptoData = /* GraphQL */ `
   subscription OnDeleteCryptoData(
     $filter: ModelSubscriptionCryptoDataFilterInput
@@ -117,6 +256,28 @@ export const onDeleteCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteDailySettlement = /* GraphQL */ `
+  subscription OnDeleteDailySettlement(
+    $filter: ModelSubscriptionDailySettlementFilterInput
+  ) {
+    onDeleteDailySettlement(filter: $filter) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -139,6 +300,49 @@ export const onDeleteMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onDeleteMiningVerification = /* GraphQL */ `
+  subscription OnDeleteMiningVerification(
+    $filter: ModelSubscriptionMiningVerificationFilterInput
+    $owner: String
+  ) {
+    onDeleteMiningVerification(filter: $filter, owner: $owner) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const onDeleteReferralReward = /* GraphQL */ `
+  subscription OnDeleteReferralReward(
+    $filter: ModelSubscriptionReferralRewardFilterInput
+    $owner: String
+  ) {
+    onDeleteReferralReward(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
@@ -184,6 +388,43 @@ export const onUpdateActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateAirdropClaim = /* GraphQL */ `
+  subscription OnUpdateAirdropClaim(
+    $filter: ModelSubscriptionAirdropClaimFilterInput
+    $owner: String
+  ) {
+    onUpdateAirdropClaim(filter: $filter, owner: $owner) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onUpdateClickData = /* GraphQL */ `
+  subscription OnUpdateClickData(
+    $filter: ModelSubscriptionClickDataFilterInput
+    $owner: String
+  ) {
+    onUpdateClickData(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onUpdateCryptoData = /* GraphQL */ `
   subscription OnUpdateCryptoData(
     $filter: ModelSubscriptionCryptoDataFilterInput
@@ -198,6 +439,28 @@ export const onUpdateCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateDailySettlement = /* GraphQL */ `
+  subscription OnUpdateDailySettlement(
+    $filter: ModelSubscriptionDailySettlementFilterInput
+  ) {
+    onUpdateDailySettlement(filter: $filter) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -220,6 +483,49 @@ export const onUpdateMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onUpdateMiningVerification = /* GraphQL */ `
+  subscription OnUpdateMiningVerification(
+    $filter: ModelSubscriptionMiningVerificationFilterInput
+    $owner: String
+  ) {
+    onUpdateMiningVerification(filter: $filter, owner: $owner) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const onUpdateReferralReward = /* GraphQL */ `
+  subscription OnUpdateReferralReward(
+    $filter: ModelSubscriptionReferralRewardFilterInput
+    $owner: String
+  ) {
+    onUpdateReferralReward(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }

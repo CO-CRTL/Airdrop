@@ -64,7 +64,7 @@ export default {
       
       // AdSense Configuration for Web
       ADSENSE_CLIENT_ID: 'ca-pub-3940256099942544', // Replace with your AdSense publisher ID
-      ADSENSE_DISPLAY_AD_UNIT_ID: '1234567890', // Replace with your display ad unit ID (can show video ads automatically)
+      ADSENSE_DISPLAY_AD_UNIT_ID: '1629515434', // Replace with your display ad unit ID (can show video ads automatically)
       
       // SECURE: These are now only available server-side (build time only)
       // Client will get these through secure API calls after authentication

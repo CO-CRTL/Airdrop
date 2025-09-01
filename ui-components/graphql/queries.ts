@@ -19,6 +19,37 @@ export const getActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const getAirdropClaim = /* GraphQL */ `
+  query GetAirdropClaim($id: ID!) {
+    getAirdropClaim(id: $id) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const getClickData = /* GraphQL */ `
+  query GetClickData($id: ID!) {
+    getClickData(id: $id) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const getCryptoData = /* GraphQL */ `
   query GetCryptoData($id: ID!) {
     getCryptoData(id: $id) {
@@ -31,6 +62,26 @@ export const getCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const getDailySettlement = /* GraphQL */ `
+  query GetDailySettlement($id: ID!) {
+    getDailySettlement(id: $id) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -50,6 +101,43 @@ export const getMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const getMiningVerification = /* GraphQL */ `
+  query GetMiningVerification($id: ID!) {
+    getMiningVerification(id: $id) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const getReferralReward = /* GraphQL */ `
+  query GetReferralReward($id: ID!) {
+    getReferralReward(id: $id) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
@@ -97,6 +185,53 @@ export const listActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const listAirdropClaims = /* GraphQL */ `
+  query ListAirdropClaims(
+    $filter: ModelAirdropClaimFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listAirdropClaims(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        amount
+        claimedAt
+        createdAt
+        id
+        owner
+        status
+        transactionHash
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listClickData = /* GraphQL */ `
+  query ListClickData(
+    $filter: ModelClickDataFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listClickData(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        createdAt
+        id
+        metadata
+        owner
+        timestamp
+        type
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listCryptoData = /* GraphQL */ `
   query ListCryptoData(
     $filter: ModelCryptoDataFilterInput
@@ -114,6 +249,38 @@ export const listCryptoData = /* GraphQL */ `
         name
         priceChange24h
         symbol
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailySettlements = /* GraphQL */ `
+  query ListDailySettlements(
+    $filter: ModelDailySettlementFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listDailySettlements(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        createdAt
+        date
+        id
+        processedAt
+        s3Bucket
+        s3Key
+        settlementStatus
+        totalCOEarned
+        totalClicks
+        totalSteps
+        totalUsers
+        transactionHash
         updatedAt
         __typename
       }
@@ -141,6 +308,63 @@ export const listMiningSessions = /* GraphQL */ `
         steps
         updatedAt
         userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listMiningVerifications = /* GraphQL */ `
+  query ListMiningVerifications(
+    $filter: ModelMiningVerificationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listMiningVerifications(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        adWatched
+        clicksCount
+        coEarned
+        createdAt
+        date
+        id
+        isVerified
+        owner
+        s3Key
+        settlementStatus
+        stepsCount
+        transactionHash
+        updatedAt
+        userId
+        verificationTime
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listReferralRewards = /* GraphQL */ `
+  query ListReferralRewards(
+    $filter: ModelReferralRewardFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listReferralRewards(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        createdAt
+        id
+        owner
+        referredId
+        referrerId
+        rewardAmount
+        status
+        updatedAt
         __typename
       }
       nextToken

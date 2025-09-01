@@ -20,6 +20,7 @@ import LanguageSelector from '../components/LanguageSelector';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/types';
+import { getCurrentUser } from 'aws-amplify/auth';
 
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -88,16 +89,16 @@ const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [userProfile, setUserProfile] = useState<UserProfile>({
-    username: 'CardanoFan',
-    email: 'addr1q9nxf2m20d3jww4ctr26amxpclkgjfv2742vv829t9e4zdx3hlgsg0k3p2h07vh68wflqwgxg78naf5p7vrteumy6tjqg56dwv',
-    avatar: avatarImage, // Use the local image instead of URL
-    joined: new Date(2024, 5, 20), // June 20, 2024 (month is 0-indexed)
-    totalCo: 15254.382, // Match wallet balance
-    totalSteps: 5525132, // Set specific total value
-    totalClicks: 1022007, // Set specific total value
-    totalAirdrops: 315, // Set specific value
-    totalTimesOnline: 364, // Set specific value
-    longestStreak: 364, // Set specific value
+    username: '',
+    email: '',
+    avatar: avatarImage,
+    joined: new Date(),
+    totalCo: 0,
+    totalSteps: 0,
+    totalClicks: 0,
+    totalAirdrops: 0,
+    totalTimesOnline: 0,
+    longestStreak: 0,
     settings: {
       notifications: true,
       darkMode: false,
@@ -168,6 +169,11 @@ const ProfileScreen: React.FC = () => {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
 
+  // Fetch real user data on component mount
+  useEffect(() => {
+    fetchUserProfileData();
+  }, []);
+
   // Update temp values when modal opens or user profile changes
   useEffect(() => {
     setTempUsername(userProfile.username);
@@ -180,6 +186,61 @@ const ProfileScreen: React.FC = () => {
       case 'dark': return 'moon';
       case 'snake': return 'color-palette';
       default: return 'sunny';
+    }
+  };
+
+  const fetchUserProfileData = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Import services
+      const ActivityDataService = (await import('../services/ActivityDataService')).default;
+      const OnlineTrackingService = (await import('../services/OnlineTrackingService')).default;
+      const AirdropService = (await import('../services/AirdropService')).default;
+      
+      const user = await getCurrentUser();
+      if (!user) return;
+
+      // Get user activity stats
+      const activityService = ActivityDataService.getInstance();
+      const activityStats = await activityService.getUserActivityStats();
+      
+      // Get online stats
+      const onlineService = OnlineTrackingService.getInstance();
+      const onlineStats = await onlineService.getUserOnlineStats();
+      
+      // Get airdrop claims
+      const airdropService = AirdropService.getInstance();
+      const airdropClaims = await airdropService.getUserAirdropClaims(user.userId);
+      
+      // Calculate total airdrops claimed
+      const totalAirdrops = airdropClaims.filter(claim => claim.status === 'completed').length;
+      
+      // Calculate longest streak (for now, estimate based on total time online)
+      const longestStreak = Math.floor(onlineStats.totalTimeOnline / (24 * 3600)); // Days online
+      
+      setUserProfile({
+        username: user.username || 'User',
+        email: user.email || '',
+        avatar: avatarImage,
+        joined: new Date(), // This would come from user creation date
+        totalCo: activityStats.totalCOEarned,
+        totalSteps: activityStats.totalSteps,
+        totalClicks: activityStats.totalClicks,
+        totalAirdrops: totalAirdrops,
+        totalTimesOnline: onlineStats.totalSessions,
+        longestStreak: longestStreak,
+        settings: {
+          notifications: true,
+          darkMode: false,
+          trackSteps: true,
+        }
+      });
+      
+    } catch (error) {
+      console.error('Error fetching user profile data:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 

@@ -22,6 +22,43 @@ export const createActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const createAirdropClaim = /* GraphQL */ `
+  mutation CreateAirdropClaim(
+    $condition: ModelAirdropClaimConditionInput
+    $input: CreateAirdropClaimInput!
+  ) {
+    createAirdropClaim(condition: $condition, input: $input) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const createClickData = /* GraphQL */ `
+  mutation CreateClickData(
+    $condition: ModelClickDataConditionInput
+    $input: CreateClickDataInput!
+  ) {
+    createClickData(condition: $condition, input: $input) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createCryptoData = /* GraphQL */ `
   mutation CreateCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -37,6 +74,29 @@ export const createCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createDailySettlement = /* GraphQL */ `
+  mutation CreateDailySettlement(
+    $condition: ModelDailySettlementConditionInput
+    $input: CreateDailySettlementInput!
+  ) {
+    createDailySettlement(condition: $condition, input: $input) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -59,6 +119,49 @@ export const createMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const createMiningVerification = /* GraphQL */ `
+  mutation CreateMiningVerification(
+    $condition: ModelMiningVerificationConditionInput
+    $input: CreateMiningVerificationInput!
+  ) {
+    createMiningVerification(condition: $condition, input: $input) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const createReferralReward = /* GraphQL */ `
+  mutation CreateReferralReward(
+    $condition: ModelReferralRewardConditionInput
+    $input: CreateReferralRewardInput!
+  ) {
+    createReferralReward(condition: $condition, input: $input) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
@@ -104,6 +207,43 @@ export const deleteActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const deleteAirdropClaim = /* GraphQL */ `
+  mutation DeleteAirdropClaim(
+    $condition: ModelAirdropClaimConditionInput
+    $input: DeleteAirdropClaimInput!
+  ) {
+    deleteAirdropClaim(condition: $condition, input: $input) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const deleteClickData = /* GraphQL */ `
+  mutation DeleteClickData(
+    $condition: ModelClickDataConditionInput
+    $input: DeleteClickDataInput!
+  ) {
+    deleteClickData(condition: $condition, input: $input) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const deleteCryptoData = /* GraphQL */ `
   mutation DeleteCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -119,6 +259,29 @@ export const deleteCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteDailySettlement = /* GraphQL */ `
+  mutation DeleteDailySettlement(
+    $condition: ModelDailySettlementConditionInput
+    $input: DeleteDailySettlementInput!
+  ) {
+    deleteDailySettlement(condition: $condition, input: $input) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -141,6 +304,49 @@ export const deleteMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const deleteMiningVerification = /* GraphQL */ `
+  mutation DeleteMiningVerification(
+    $condition: ModelMiningVerificationConditionInput
+    $input: DeleteMiningVerificationInput!
+  ) {
+    deleteMiningVerification(condition: $condition, input: $input) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const deleteReferralReward = /* GraphQL */ `
+  mutation DeleteReferralReward(
+    $condition: ModelReferralRewardConditionInput
+    $input: DeleteReferralRewardInput!
+  ) {
+    deleteReferralReward(condition: $condition, input: $input) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
@@ -186,6 +392,43 @@ export const updateActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const updateAirdropClaim = /* GraphQL */ `
+  mutation UpdateAirdropClaim(
+    $condition: ModelAirdropClaimConditionInput
+    $input: UpdateAirdropClaimInput!
+  ) {
+    updateAirdropClaim(condition: $condition, input: $input) {
+      amount
+      claimedAt
+      createdAt
+      id
+      owner
+      status
+      transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const updateClickData = /* GraphQL */ `
+  mutation UpdateClickData(
+    $condition: ModelClickDataConditionInput
+    $input: UpdateClickDataInput!
+  ) {
+    updateClickData(condition: $condition, input: $input) {
+      createdAt
+      id
+      metadata
+      owner
+      timestamp
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const updateCryptoData = /* GraphQL */ `
   mutation UpdateCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -201,6 +444,29 @@ export const updateCryptoData = /* GraphQL */ `
       name
       priceChange24h
       symbol
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateDailySettlement = /* GraphQL */ `
+  mutation UpdateDailySettlement(
+    $condition: ModelDailySettlementConditionInput
+    $input: UpdateDailySettlementInput!
+  ) {
+    updateDailySettlement(condition: $condition, input: $input) {
+      createdAt
+      date
+      id
+      processedAt
+      s3Bucket
+      s3Key
+      settlementStatus
+      totalCOEarned
+      totalClicks
+      totalSteps
+      totalUsers
+      transactionHash
       updatedAt
       __typename
     }
@@ -223,6 +489,49 @@ export const updateMiningSession = /* GraphQL */ `
       steps
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const updateMiningVerification = /* GraphQL */ `
+  mutation UpdateMiningVerification(
+    $condition: ModelMiningVerificationConditionInput
+    $input: UpdateMiningVerificationInput!
+  ) {
+    updateMiningVerification(condition: $condition, input: $input) {
+      adWatched
+      clicksCount
+      coEarned
+      createdAt
+      date
+      id
+      isVerified
+      owner
+      s3Key
+      settlementStatus
+      stepsCount
+      transactionHash
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
+export const updateReferralReward = /* GraphQL */ `
+  mutation UpdateReferralReward(
+    $condition: ModelReferralRewardConditionInput
+    $input: UpdateReferralRewardInput!
+  ) {
+    updateReferralReward(condition: $condition, input: $input) {
+      createdAt
+      id
+      owner
+      referredId
+      referrerId
+      rewardAmount
+      status
+      updatedAt
       __typename
     }
   }
