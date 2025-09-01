@@ -25,6 +25,7 @@ import { Pedometer } from 'expo-sensors';
 import { getCurrentUser } from 'aws-amplify/auth';
 import DynamoDBService from '../services/DynamoDBService';
 import OnlineTrackingService from '../services/OnlineTrackingService';
+import GlobalStatsService from '../services/GlobalStatsService';
 
 
 import Card from '../components/Card';
@@ -43,7 +44,7 @@ type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList & {
       timeRange?: string;
     };
   } | undefined
-}, 'Main' | 'Mining'>;
+}, 'Main'>;
 
 interface ActivityStats {
   totalClicks: number;
@@ -139,6 +140,22 @@ const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const [lastMined, setLastMined] = useState<Date | null>(null);
   const [activeMinerCount, setActiveMinerCount] = useState<number>(0);
+  const [globalStats, setGlobalStats] = useState({
+    snekBurned: 0,
+    coDispensed: 0,
+    totalNewUsers: 0,
+    totalPlatformCO: 0,
+    dailyPlatformClicks: 0,
+  });
+  const [onlineStatus, setOnlineStatus] = useState<{
+    isOnline: boolean;
+    onlineCount: number;
+    isVerified: boolean;
+  }>({
+    isOnline: false,
+    onlineCount: 0,
+    isVerified: false,
+  });
   const [stats, setStats] = useState<ActivityStats>({
     totalClicks: 0,
     dailyClicks: 0,
@@ -186,39 +203,39 @@ const HomeScreen: React.FC = () => {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   };
 
-  // Top bar animated content
+  // Top bar animated content - Dynamic values from backend
   const topBarItems = [
     { 
       id: 'snek-burn', 
-      text: 'SNEK burn: 1,379,135,700', 
+      text: `SNEK burn: ${formatNumber(globalStats.snekBurned)}`, 
       color: '#FF8C00',
       backgroundColor: 'rgba(255, 140, 0, 0.1)',
       borderColor: '#FF8C00'
     },
     { 
       id: 'co-dispensed', 
-      text: 'CO dispensed: 1,057,810,200', 
+      text: `CO dispensed: ${formatNumber(globalStats.coDispensed)}`, 
       color: '#8B5CF6',
       backgroundColor: 'rgba(139, 92, 246, 0.1)',
       borderColor: '#8B5CF6'
     },
     { 
-      id: 'active-miners', 
-      text: `${formatNumber(activeMinerCount)} miners online`, 
+      id: 'new-users', 
+      text: `${formatNumber(globalStats.totalNewUsers)} new users`, 
       color: '#10B981',
       backgroundColor: 'rgba(16, 185, 129, 0.1)',
       borderColor: '#10B981'
     },
     { 
       id: 'total-co', 
-      text: 'Total CO earned: 15,254.382', 
+      text: `Total CO earned: ${stats.totalCOEarned.toFixed(3)}`, 
       color: '#3154A5',
       backgroundColor: 'rgba(49, 84, 165, 0.1)',
       borderColor: '#3154A5'
     },
     { 
       id: 'daily-clicks', 
-      text: 'Daily clicks: 1,432', 
+      text: `Daily clicks: ${formatNumber(stats.dailyClicks)}`, 
       color: '#F59E0B',
       backgroundColor: 'rgba(245, 158, 11, 0.1)',
       borderColor: '#F59E0B'
@@ -746,9 +763,11 @@ const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     fetchUserStats();
+    fetchGlobalStats();
     trackClick();
     checkPedometerAvailability();
     fetchCryptoPrices();
+    checkOnlineStatus();
     
     // Initialize online tracking
     const onlineService = OnlineTrackingService.getInstance();
@@ -794,10 +813,48 @@ const HomeScreen: React.FC = () => {
       fetchCryptoPrices(currentPage);
     }, 30000);
 
+    // Set up global stats refresh every 2 minutes
+    const globalStatsRefreshInterval = setInterval(() => {
+      fetchGlobalStats();
+    }, 120000);
+
+    // Set up online status refresh every 30 seconds
+    const onlineStatusRefreshInterval = setInterval(() => {
+      if (onlineStatus.isVerified) {
+        checkOnlineStatus();
+      }
+    }, 30000);
+
+    // Set up inactivity check every 5 minutes
+    const inactivityCheckInterval = setInterval(() => {
+      if (onlineStatus.isVerified && onlineStatus.isOnline) {
+        // Check if user has been inactive for more than 5 minutes
+        const now = Date.now();
+        const lastActivityTime = Math.max(lastClickTime, lastMined ? new Date(lastMined).getTime() : 0);
+        const isInactive = (now - lastActivityTime) > (5 * 60 * 1000); // 5 minutes
+        
+        if (isInactive) {
+          setOnlineStatus(prev => ({
+            ...prev,
+            isOnline: false,
+          }));
+        }
+      }
+    }, 300000); // 5 minutes
+
+    // Add focus listener to check online status when returning to screen
+    const unsubscribe = navigation.addListener('focus', () => {
+      checkOnlineStatus();
+    });
+
     return () => {
       subscription.remove();
       clearTimeout(animationTimeout);
       clearInterval(cryptoRefreshInterval);
+      clearInterval(globalStatsRefreshInterval);
+      clearInterval(onlineStatusRefreshInterval);
+      clearInterval(inactivityCheckInterval);
+      unsubscribe();
       // Clean up coin click timeout
       if (coinClickTimeoutRef.current) {
         clearTimeout(coinClickTimeoutRef.current);
@@ -987,12 +1044,90 @@ const HomeScreen: React.FC = () => {
         
         if (activityStats.lastMined) {
           setLastMined(new Date(activityStats.lastMined));
+          // Update online status if user has mined
+          setOnlineStatus(prev => ({
+            ...prev,
+            isVerified: true,
+          }));
         }
       }
     } catch (error) {
       console.error('Error fetching user stats:', error);
       // Keep current stats if service fails
       console.log('Failed to fetch user stats, keeping current values');
+    }
+  };
+
+  const checkOnlineStatus = async () => {
+    try {
+      // Check if user has completed mining verification
+      const user = await getCurrentUser();
+      if (user) {
+        const DynamoDBService = (await import('../services/DynamoDBService')).default;
+        const dynamoService = DynamoDBService.getInstance();
+        
+        // Get user's mining verification status
+        const userStats = await dynamoService.getUserStats(user.userId);
+        const isVerified = userStats?.lastMined ? true : false;
+        
+        if (isVerified) {
+          // User is verified, get actual online count
+          const globalService = GlobalStatsService.getInstance();
+          const globalStats = await globalService.getGlobalStats();
+          const onlineCount = globalStats.totalNewUsers || 0; // Use total users as online count for now
+          
+          // Check if user has been active recently (within last 5 minutes)
+          const now = Date.now();
+          const lastMinedTime = userStats.lastMined ? new Date(userStats.lastMined).getTime() : 0;
+          const isRecentlyActive = (now - lastMinedTime) < (5 * 60 * 1000); // 5 minutes
+          
+          setOnlineStatus({
+            isOnline: isRecentlyActive,
+            onlineCount,
+            isVerified: true,
+          });
+        } else {
+          // User not verified, show offline status
+          setOnlineStatus({
+            isOnline: false,
+            onlineCount: 0,
+            isVerified: false,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error checking online status:', error);
+      // Default to offline if there's an error
+      setOnlineStatus({
+        isOnline: false,
+        onlineCount: 0,
+        isVerified: false,
+      });
+    }
+  };
+
+  const fetchGlobalStats = async () => {
+    try {
+      const globalService = GlobalStatsService.getInstance();
+      const stats = await globalService.getGlobalStats();
+      
+      setGlobalStats({
+        snekBurned: stats.snekBurned,
+        coDispensed: stats.coDispensed,
+        totalNewUsers: stats.totalNewUsers,
+        totalPlatformCO: stats.totalPlatformCO,
+        dailyPlatformClicks: stats.dailyPlatformClicks,
+      });
+      
+      // Update online count if user is verified
+      if (onlineStatus.isVerified) {
+        setOnlineStatus(prev => ({
+          ...prev,
+          onlineCount: stats.totalNewUsers || 0,
+        }));
+      }
+    } catch (error) {
+      console.error('Error fetching global stats:', error);
     }
   };
 
@@ -1004,6 +1139,15 @@ const HomeScreen: React.FC = () => {
     }
 
     setLastClickTime(now);
+    
+    // Update online status to show user is active
+    if (onlineStatus.isVerified) {
+      setOnlineStatus(prev => ({
+        ...prev,
+        isOnline: true,
+      }));
+    }
+    
     setClickBuffer(prev => {
       const newBuffer = prev + 1;
       
@@ -1017,6 +1161,13 @@ const HomeScreen: React.FC = () => {
           
           // Update database with new click data
           updateUserClickData(updatedTotalClicks, updatedDailyClicks, prev.totalCOEarned + newCoEarned);
+          
+          // Update global platform stats
+          const globalService = GlobalStatsService.getInstance();
+          globalService.incrementStats({
+            dailyPlatformClicks: 1000,
+            totalPlatformCO: newCoEarned
+          });
           
           return {
             ...prev,
@@ -1051,9 +1202,67 @@ const HomeScreen: React.FC = () => {
     return diffDays >= 1;
   };
 
-  const handleMining = () => {
-    navigation.navigate('Mining');
+
+
+  const handleDirectMining = async () => {
+    try {
+      // Import AdService
+      const AdService = (await import('../services/AdService')).default;
+      const adService = AdService.getInstance();
+      
+      // Show the ad
+      const adCompleted = await adService.showRewardedAd();
+      
+      if (adCompleted) {
+        // Ad was completed successfully, update mining status
+        const now = new Date();
+        setLastMined(now);
+        
+        // Update online status to show user is now verified
+        setOnlineStatus(prev => ({
+          ...prev,
+          isVerified: true,
+          isOnline: true,
+        }));
+        
+        // Update user stats in database
+        const user = await getCurrentUser();
+        if (user) {
+          const DynamoDBService = (await import('../services/DynamoDBService')).default;
+          const dynamoService = DynamoDBService.getInstance();
+          
+          // Update lastMined timestamp
+          await dynamoService.updateUserStats(user.userId, {
+            lastMined: now.toISOString(),
+          });
+          
+          // Update activity data
+          const ActivityDataService = (await import('../services/ActivityDataService')).default;
+          const activityService = ActivityDataService.getInstance();
+          
+          const today = new Date().toISOString().split('T')[0];
+          await activityService.updateDailyActivityStats(
+            user.userId,
+            today,
+            stats.dailySteps,
+            stats.dailyClicks,
+            0.001 // Award 0.001 CO for mining
+          );
+        }
+        
+        // Refresh online count
+        checkOnlineStatus();
+        
+        console.log('Mining completed successfully!');
+      } else {
+        console.log('Ad was not completed, mining failed');
+      }
+    } catch (error) {
+      console.error('Error during mining:', error);
+    }
   };
+
+
 
   const handleLanguageChange = (language: string) => {
     setSelectedLanguage(language);
@@ -1149,9 +1358,27 @@ const HomeScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <View style={styles.onlineIndicator}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>12,435 Online</Text>
+          <View style={[
+            styles.onlineIndicator,
+            (!onlineStatus.isVerified || (onlineStatus.isVerified && !onlineStatus.isOnline)) && styles.offlineIndicator
+          ]}>
+            <View style={[
+              styles.onlineDot,
+              (!onlineStatus.isVerified || (onlineStatus.isVerified && !onlineStatus.isOnline)) && styles.offlineDot
+            ]} />
+            <Text style={[
+              styles.onlineText,
+              !onlineStatus.isVerified && styles.offlineText,
+              onlineStatus.isVerified && !onlineStatus.isOnline && styles.offlineText
+            ]}>
+              {onlineStatus.isVerified 
+                ? (onlineStatus.isOnline 
+                    ? `${onlineStatus.onlineCount.toLocaleString()} Online`
+                    : 'Offline'
+                  )
+                : 'Offline'
+              }
+            </Text>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity 
@@ -1214,7 +1441,7 @@ const HomeScreen: React.FC = () => {
             <Text style={styles.topMiningSubtitle}>Mine once a day to earn CO tokens</Text>
                 <Button
                   title={canMineToday() ? "Mine" : "Already Mined"}
-                  onPress={handleMining}
+                  onPress={handleDirectMining}
                   disabled={!canMineToday()}
                   variant={canMineToday() ? "primary" : "outline"}
               style={styles.topMiningButton}
@@ -2027,6 +2254,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
+  offlineIndicator: {
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
+  },
   onlineDot: {
     width: 8,
     height: 8,
@@ -2034,10 +2265,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
     marginRight: 6,
   },
+  offlineDot: {
+    backgroundColor: '#DC2626',
+  },
   onlineText: {
     fontSize: 14,
     color: '#6B7280',
     fontWeight: '500',
+  },
+  offlineText: {
+    color: '#DC2626',
+    fontWeight: '600',
   },
   balanceInfo: {
     flexDirection: 'column',

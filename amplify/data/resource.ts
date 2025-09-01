@@ -107,6 +107,18 @@ const schema = a.schema({
       processedAt: a.datetime(),
     })
     .authorization((allow) => [allow.guest()]),
+
+  GlobalStats: a
+    .model({
+      id: a.string().required(),
+      snekBurned: a.integer().required(),
+      coDispensed: a.integer().required(),
+      totalNewUsers: a.integer().required(),
+      totalPlatformCO: a.float().required(),
+      dailyPlatformClicks: a.integer().required(),
+      lastUpdated: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.guest()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
