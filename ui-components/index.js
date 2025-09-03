@@ -18,3 +18,15 @@ export { default as DailySettlementCreateForm } from "./DailySettlementCreateFor
 export { default as DailySettlementUpdateForm } from "./DailySettlementUpdateForm";
 export { default as GlobalStatsCreateForm } from "./GlobalStatsCreateForm";
 export { default as GlobalStatsUpdateForm } from "./GlobalStatsUpdateForm";
+export { default as CircleOfTrustMemberCreateForm } from "./CircleOfTrustMemberCreateForm";
+export { default as CircleOfTrustMemberUpdateForm } from "./CircleOfTrustMemberUpdateForm";
+export { default as BondCreateForm } from "./BondCreateForm";
+export { default as BondUpdateForm } from "./BondUpdateForm";
+export { default as WalletConnectionCreateForm } from "./WalletConnectionCreateForm";
+export { default as WalletConnectionUpdateForm } from "./WalletConnectionUpdateForm";
+export { default as DailyStreakCreateForm } from "./DailyStreakCreateForm";
+export { default as DailyStreakUpdateForm } from "./DailyStreakUpdateForm";
+export { default as MiningRateCreateForm } from "./MiningRateCreateForm";
+export { default as MiningRateUpdateForm } from "./MiningRateUpdateForm";
+export { default as MiningRewardCreateForm } from "./MiningRewardCreateForm";
+export { default as MiningRewardUpdateForm } from "./MiningRewardUpdateForm";

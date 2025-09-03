@@ -51,6 +51,47 @@ export const onCreateAirdropClaim = /* GraphQL */ `subscription OnCreateAirdropC
   APITypes.OnCreateAirdropClaimSubscriptionVariables,
   APITypes.OnCreateAirdropClaimSubscription
 >;
+export const onCreateBond = /* GraphQL */ `subscription OnCreateBond(
+  $filter: ModelSubscriptionBondFilterInput
+  $owner: String
+) {
+  onCreateBond(filter: $filter, owner: $owner) {
+    bondedUserId
+    bondedUserName
+    createdAt
+    id
+    isOnline
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateBondSubscriptionVariables,
+  APITypes.OnCreateBondSubscription
+>;
+export const onCreateCircleOfTrustMember = /* GraphQL */ `subscription OnCreateCircleOfTrustMember(
+  $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+  $owner: String
+) {
+  onCreateCircleOfTrustMember(filter: $filter, owner: $owner) {
+    addedAt
+    createdAt
+    id
+    isOnline
+    memberId
+    memberName
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateCircleOfTrustMemberSubscriptionVariables,
+  APITypes.OnCreateCircleOfTrustMemberSubscription
+>;
 export const onCreateClickData = /* GraphQL */ `subscription OnCreateClickData(
   $filter: ModelSubscriptionClickDataFilterInput
   $owner: String
@@ -116,6 +157,27 @@ export const onCreateDailySettlement = /* GraphQL */ `subscription OnCreateDaily
   APITypes.OnCreateDailySettlementSubscriptionVariables,
   APITypes.OnCreateDailySettlementSubscription
 >;
+export const onCreateDailyStreak = /* GraphQL */ `subscription OnCreateDailyStreak(
+  $filter: ModelSubscriptionDailyStreakFilterInput
+  $owner: String
+) {
+  onCreateDailyStreak(filter: $filter, owner: $owner) {
+    createdAt
+    currentStreak
+    id
+    lastActiveDate
+    longestStreak
+    owner
+    streakStartDate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateDailyStreakSubscriptionVariables,
+  APITypes.OnCreateDailyStreakSubscription
+>;
 export const onCreateGlobalStats = /* GraphQL */ `subscription OnCreateGlobalStats(
   $filter: ModelSubscriptionGlobalStatsFilterInput
 ) {
@@ -135,6 +197,57 @@ export const onCreateGlobalStats = /* GraphQL */ `subscription OnCreateGlobalSta
 ` as GeneratedSubscription<
   APITypes.OnCreateGlobalStatsSubscriptionVariables,
   APITypes.OnCreateGlobalStatsSubscription
+>;
+export const onCreateMiningRate = /* GraphQL */ `subscription OnCreateMiningRate(
+  $filter: ModelSubscriptionMiningRateFilterInput
+  $owner: String
+) {
+  onCreateMiningRate(filter: $filter, owner: $owner) {
+    baseRates
+    bonuses
+    boosters
+    createdAt
+    id
+    lastCalculated
+    owner
+    totalRate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateMiningRateSubscriptionVariables,
+  APITypes.OnCreateMiningRateSubscription
+>;
+export const onCreateMiningReward = /* GraphQL */ `subscription OnCreateMiningReward(
+  $filter: ModelSubscriptionMiningRewardFilterInput
+  $owner: String
+) {
+  onCreateMiningReward(filter: $filter, owner: $owner) {
+    baseReward
+    bondsCount
+    bonusMultiplier
+    boosterMultiplier
+    calculatedAt
+    circleOfTrustMembers
+    clicksCount
+    createdAt
+    date
+    finalReward
+    id
+    owner
+    stepsCount
+    streakDays
+    updatedAt
+    userId
+    walletConnected
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateMiningRewardSubscriptionVariables,
+  APITypes.OnCreateMiningRewardSubscription
 >;
 export const onCreateMiningSession = /* GraphQL */ `subscription OnCreateMiningSession(
   $filter: ModelSubscriptionMiningSessionFilterInput
@@ -229,6 +342,28 @@ export const onCreateUser = /* GraphQL */ `subscription OnCreateUser(
   APITypes.OnCreateUserSubscriptionVariables,
   APITypes.OnCreateUserSubscription
 >;
+export const onCreateWalletConnection = /* GraphQL */ `subscription OnCreateWalletConnection(
+  $filter: ModelSubscriptionWalletConnectionFilterInput
+  $owner: String
+) {
+  onCreateWalletConnection(filter: $filter, owner: $owner) {
+    connectedAt
+    createdAt
+    expiresAt
+    id
+    isConnected
+    lastTransactionHash
+    owner
+    updatedAt
+    userId
+    walletAddress
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateWalletConnectionSubscriptionVariables,
+  APITypes.OnCreateWalletConnectionSubscription
+>;
 export const onDeleteActivityStats = /* GraphQL */ `subscription OnDeleteActivityStats(
   $filter: ModelSubscriptionActivityStatsFilterInput
   $owner: String
@@ -271,6 +406,47 @@ export const onDeleteAirdropClaim = /* GraphQL */ `subscription OnDeleteAirdropC
 ` as GeneratedSubscription<
   APITypes.OnDeleteAirdropClaimSubscriptionVariables,
   APITypes.OnDeleteAirdropClaimSubscription
+>;
+export const onDeleteBond = /* GraphQL */ `subscription OnDeleteBond(
+  $filter: ModelSubscriptionBondFilterInput
+  $owner: String
+) {
+  onDeleteBond(filter: $filter, owner: $owner) {
+    bondedUserId
+    bondedUserName
+    createdAt
+    id
+    isOnline
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteBondSubscriptionVariables,
+  APITypes.OnDeleteBondSubscription
+>;
+export const onDeleteCircleOfTrustMember = /* GraphQL */ `subscription OnDeleteCircleOfTrustMember(
+  $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+  $owner: String
+) {
+  onDeleteCircleOfTrustMember(filter: $filter, owner: $owner) {
+    addedAt
+    createdAt
+    id
+    isOnline
+    memberId
+    memberName
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteCircleOfTrustMemberSubscriptionVariables,
+  APITypes.OnDeleteCircleOfTrustMemberSubscription
 >;
 export const onDeleteClickData = /* GraphQL */ `subscription OnDeleteClickData(
   $filter: ModelSubscriptionClickDataFilterInput
@@ -337,6 +513,27 @@ export const onDeleteDailySettlement = /* GraphQL */ `subscription OnDeleteDaily
   APITypes.OnDeleteDailySettlementSubscriptionVariables,
   APITypes.OnDeleteDailySettlementSubscription
 >;
+export const onDeleteDailyStreak = /* GraphQL */ `subscription OnDeleteDailyStreak(
+  $filter: ModelSubscriptionDailyStreakFilterInput
+  $owner: String
+) {
+  onDeleteDailyStreak(filter: $filter, owner: $owner) {
+    createdAt
+    currentStreak
+    id
+    lastActiveDate
+    longestStreak
+    owner
+    streakStartDate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteDailyStreakSubscriptionVariables,
+  APITypes.OnDeleteDailyStreakSubscription
+>;
 export const onDeleteGlobalStats = /* GraphQL */ `subscription OnDeleteGlobalStats(
   $filter: ModelSubscriptionGlobalStatsFilterInput
 ) {
@@ -356,6 +553,57 @@ export const onDeleteGlobalStats = /* GraphQL */ `subscription OnDeleteGlobalSta
 ` as GeneratedSubscription<
   APITypes.OnDeleteGlobalStatsSubscriptionVariables,
   APITypes.OnDeleteGlobalStatsSubscription
+>;
+export const onDeleteMiningRate = /* GraphQL */ `subscription OnDeleteMiningRate(
+  $filter: ModelSubscriptionMiningRateFilterInput
+  $owner: String
+) {
+  onDeleteMiningRate(filter: $filter, owner: $owner) {
+    baseRates
+    bonuses
+    boosters
+    createdAt
+    id
+    lastCalculated
+    owner
+    totalRate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteMiningRateSubscriptionVariables,
+  APITypes.OnDeleteMiningRateSubscription
+>;
+export const onDeleteMiningReward = /* GraphQL */ `subscription OnDeleteMiningReward(
+  $filter: ModelSubscriptionMiningRewardFilterInput
+  $owner: String
+) {
+  onDeleteMiningReward(filter: $filter, owner: $owner) {
+    baseReward
+    bondsCount
+    bonusMultiplier
+    boosterMultiplier
+    calculatedAt
+    circleOfTrustMembers
+    clicksCount
+    createdAt
+    date
+    finalReward
+    id
+    owner
+    stepsCount
+    streakDays
+    updatedAt
+    userId
+    walletConnected
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteMiningRewardSubscriptionVariables,
+  APITypes.OnDeleteMiningRewardSubscription
 >;
 export const onDeleteMiningSession = /* GraphQL */ `subscription OnDeleteMiningSession(
   $filter: ModelSubscriptionMiningSessionFilterInput
@@ -450,6 +698,28 @@ export const onDeleteUser = /* GraphQL */ `subscription OnDeleteUser(
   APITypes.OnDeleteUserSubscriptionVariables,
   APITypes.OnDeleteUserSubscription
 >;
+export const onDeleteWalletConnection = /* GraphQL */ `subscription OnDeleteWalletConnection(
+  $filter: ModelSubscriptionWalletConnectionFilterInput
+  $owner: String
+) {
+  onDeleteWalletConnection(filter: $filter, owner: $owner) {
+    connectedAt
+    createdAt
+    expiresAt
+    id
+    isConnected
+    lastTransactionHash
+    owner
+    updatedAt
+    userId
+    walletAddress
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteWalletConnectionSubscriptionVariables,
+  APITypes.OnDeleteWalletConnectionSubscription
+>;
 export const onUpdateActivityStats = /* GraphQL */ `subscription OnUpdateActivityStats(
   $filter: ModelSubscriptionActivityStatsFilterInput
   $owner: String
@@ -492,6 +762,47 @@ export const onUpdateAirdropClaim = /* GraphQL */ `subscription OnUpdateAirdropC
 ` as GeneratedSubscription<
   APITypes.OnUpdateAirdropClaimSubscriptionVariables,
   APITypes.OnUpdateAirdropClaimSubscription
+>;
+export const onUpdateBond = /* GraphQL */ `subscription OnUpdateBond(
+  $filter: ModelSubscriptionBondFilterInput
+  $owner: String
+) {
+  onUpdateBond(filter: $filter, owner: $owner) {
+    bondedUserId
+    bondedUserName
+    createdAt
+    id
+    isOnline
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateBondSubscriptionVariables,
+  APITypes.OnUpdateBondSubscription
+>;
+export const onUpdateCircleOfTrustMember = /* GraphQL */ `subscription OnUpdateCircleOfTrustMember(
+  $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+  $owner: String
+) {
+  onUpdateCircleOfTrustMember(filter: $filter, owner: $owner) {
+    addedAt
+    createdAt
+    id
+    isOnline
+    memberId
+    memberName
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateCircleOfTrustMemberSubscriptionVariables,
+  APITypes.OnUpdateCircleOfTrustMemberSubscription
 >;
 export const onUpdateClickData = /* GraphQL */ `subscription OnUpdateClickData(
   $filter: ModelSubscriptionClickDataFilterInput
@@ -558,6 +869,27 @@ export const onUpdateDailySettlement = /* GraphQL */ `subscription OnUpdateDaily
   APITypes.OnUpdateDailySettlementSubscriptionVariables,
   APITypes.OnUpdateDailySettlementSubscription
 >;
+export const onUpdateDailyStreak = /* GraphQL */ `subscription OnUpdateDailyStreak(
+  $filter: ModelSubscriptionDailyStreakFilterInput
+  $owner: String
+) {
+  onUpdateDailyStreak(filter: $filter, owner: $owner) {
+    createdAt
+    currentStreak
+    id
+    lastActiveDate
+    longestStreak
+    owner
+    streakStartDate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateDailyStreakSubscriptionVariables,
+  APITypes.OnUpdateDailyStreakSubscription
+>;
 export const onUpdateGlobalStats = /* GraphQL */ `subscription OnUpdateGlobalStats(
   $filter: ModelSubscriptionGlobalStatsFilterInput
 ) {
@@ -577,6 +909,57 @@ export const onUpdateGlobalStats = /* GraphQL */ `subscription OnUpdateGlobalSta
 ` as GeneratedSubscription<
   APITypes.OnUpdateGlobalStatsSubscriptionVariables,
   APITypes.OnUpdateGlobalStatsSubscription
+>;
+export const onUpdateMiningRate = /* GraphQL */ `subscription OnUpdateMiningRate(
+  $filter: ModelSubscriptionMiningRateFilterInput
+  $owner: String
+) {
+  onUpdateMiningRate(filter: $filter, owner: $owner) {
+    baseRates
+    bonuses
+    boosters
+    createdAt
+    id
+    lastCalculated
+    owner
+    totalRate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateMiningRateSubscriptionVariables,
+  APITypes.OnUpdateMiningRateSubscription
+>;
+export const onUpdateMiningReward = /* GraphQL */ `subscription OnUpdateMiningReward(
+  $filter: ModelSubscriptionMiningRewardFilterInput
+  $owner: String
+) {
+  onUpdateMiningReward(filter: $filter, owner: $owner) {
+    baseReward
+    bondsCount
+    bonusMultiplier
+    boosterMultiplier
+    calculatedAt
+    circleOfTrustMembers
+    clicksCount
+    createdAt
+    date
+    finalReward
+    id
+    owner
+    stepsCount
+    streakDays
+    updatedAt
+    userId
+    walletConnected
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateMiningRewardSubscriptionVariables,
+  APITypes.OnUpdateMiningRewardSubscription
 >;
 export const onUpdateMiningSession = /* GraphQL */ `subscription OnUpdateMiningSession(
   $filter: ModelSubscriptionMiningSessionFilterInput
@@ -670,4 +1053,26 @@ export const onUpdateUser = /* GraphQL */ `subscription OnUpdateUser(
 ` as GeneratedSubscription<
   APITypes.OnUpdateUserSubscriptionVariables,
   APITypes.OnUpdateUserSubscription
+>;
+export const onUpdateWalletConnection = /* GraphQL */ `subscription OnUpdateWalletConnection(
+  $filter: ModelSubscriptionWalletConnectionFilterInput
+  $owner: String
+) {
+  onUpdateWalletConnection(filter: $filter, owner: $owner) {
+    connectedAt
+    createdAt
+    expiresAt
+    id
+    isConnected
+    lastTransactionHash
+    owner
+    updatedAt
+    userId
+    walletAddress
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateWalletConnectionSubscriptionVariables,
+  APITypes.OnUpdateWalletConnectionSubscription
 >;

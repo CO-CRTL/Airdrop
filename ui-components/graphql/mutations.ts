@@ -41,6 +41,43 @@ export const createAirdropClaim = /* GraphQL */ `
     }
   }
 `;
+export const createBond = /* GraphQL */ `
+  mutation CreateBond(
+    $condition: ModelBondConditionInput
+    $input: CreateBondInput!
+  ) {
+    createBond(condition: $condition, input: $input) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const createCircleOfTrustMember = /* GraphQL */ `
+  mutation CreateCircleOfTrustMember(
+    $condition: ModelCircleOfTrustMemberConditionInput
+    $input: CreateCircleOfTrustMemberInput!
+  ) {
+    createCircleOfTrustMember(condition: $condition, input: $input) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createClickData = /* GraphQL */ `
   mutation CreateClickData(
     $condition: ModelClickDataConditionInput
@@ -102,6 +139,25 @@ export const createDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const createDailyStreak = /* GraphQL */ `
+  mutation CreateDailyStreak(
+    $condition: ModelDailyStreakConditionInput
+    $input: CreateDailyStreakInput!
+  ) {
+    createDailyStreak(condition: $condition, input: $input) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createGlobalStats = /* GraphQL */ `
   mutation CreateGlobalStats(
     $condition: ModelGlobalStatsConditionInput
@@ -117,6 +173,53 @@ export const createGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const createMiningRate = /* GraphQL */ `
+  mutation CreateMiningRate(
+    $condition: ModelMiningRateConditionInput
+    $input: CreateMiningRateInput!
+  ) {
+    createMiningRate(condition: $condition, input: $input) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const createMiningReward = /* GraphQL */ `
+  mutation CreateMiningReward(
+    $condition: ModelMiningRewardConditionInput
+    $input: CreateMiningRewardInput!
+  ) {
+    createMiningReward(condition: $condition, input: $input) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -206,6 +309,26 @@ export const createUser = /* GraphQL */ `
     }
   }
 `;
+export const createWalletConnection = /* GraphQL */ `
+  mutation CreateWalletConnection(
+    $condition: ModelWalletConnectionConditionInput
+    $input: CreateWalletConnectionInput!
+  ) {
+    createWalletConnection(condition: $condition, input: $input) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
+      __typename
+    }
+  }
+`;
 export const deleteActivityStats = /* GraphQL */ `
   mutation DeleteActivityStats(
     $condition: ModelActivityStatsConditionInput
@@ -239,6 +362,43 @@ export const deleteAirdropClaim = /* GraphQL */ `
       owner
       status
       transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const deleteBond = /* GraphQL */ `
+  mutation DeleteBond(
+    $condition: ModelBondConditionInput
+    $input: DeleteBondInput!
+  ) {
+    deleteBond(condition: $condition, input: $input) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const deleteCircleOfTrustMember = /* GraphQL */ `
+  mutation DeleteCircleOfTrustMember(
+    $condition: ModelCircleOfTrustMemberConditionInput
+    $input: DeleteCircleOfTrustMemberInput!
+  ) {
+    deleteCircleOfTrustMember(condition: $condition, input: $input) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
       updatedAt
       userId
       __typename
@@ -306,6 +466,25 @@ export const deleteDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const deleteDailyStreak = /* GraphQL */ `
+  mutation DeleteDailyStreak(
+    $condition: ModelDailyStreakConditionInput
+    $input: DeleteDailyStreakInput!
+  ) {
+    deleteDailyStreak(condition: $condition, input: $input) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const deleteGlobalStats = /* GraphQL */ `
   mutation DeleteGlobalStats(
     $condition: ModelGlobalStatsConditionInput
@@ -321,6 +500,53 @@ export const deleteGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteMiningRate = /* GraphQL */ `
+  mutation DeleteMiningRate(
+    $condition: ModelMiningRateConditionInput
+    $input: DeleteMiningRateInput!
+  ) {
+    deleteMiningRate(condition: $condition, input: $input) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const deleteMiningReward = /* GraphQL */ `
+  mutation DeleteMiningReward(
+    $condition: ModelMiningRewardConditionInput
+    $input: DeleteMiningRewardInput!
+  ) {
+    deleteMiningReward(condition: $condition, input: $input) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -410,6 +636,26 @@ export const deleteUser = /* GraphQL */ `
     }
   }
 `;
+export const deleteWalletConnection = /* GraphQL */ `
+  mutation DeleteWalletConnection(
+    $condition: ModelWalletConnectionConditionInput
+    $input: DeleteWalletConnectionInput!
+  ) {
+    deleteWalletConnection(condition: $condition, input: $input) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
+      __typename
+    }
+  }
+`;
 export const updateActivityStats = /* GraphQL */ `
   mutation UpdateActivityStats(
     $condition: ModelActivityStatsConditionInput
@@ -443,6 +689,43 @@ export const updateAirdropClaim = /* GraphQL */ `
       owner
       status
       transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const updateBond = /* GraphQL */ `
+  mutation UpdateBond(
+    $condition: ModelBondConditionInput
+    $input: UpdateBondInput!
+  ) {
+    updateBond(condition: $condition, input: $input) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const updateCircleOfTrustMember = /* GraphQL */ `
+  mutation UpdateCircleOfTrustMember(
+    $condition: ModelCircleOfTrustMemberConditionInput
+    $input: UpdateCircleOfTrustMemberInput!
+  ) {
+    updateCircleOfTrustMember(condition: $condition, input: $input) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
       updatedAt
       userId
       __typename
@@ -510,6 +793,25 @@ export const updateDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const updateDailyStreak = /* GraphQL */ `
+  mutation UpdateDailyStreak(
+    $condition: ModelDailyStreakConditionInput
+    $input: UpdateDailyStreakInput!
+  ) {
+    updateDailyStreak(condition: $condition, input: $input) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const updateGlobalStats = /* GraphQL */ `
   mutation UpdateGlobalStats(
     $condition: ModelGlobalStatsConditionInput
@@ -525,6 +827,53 @@ export const updateGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const updateMiningRate = /* GraphQL */ `
+  mutation UpdateMiningRate(
+    $condition: ModelMiningRateConditionInput
+    $input: UpdateMiningRateInput!
+  ) {
+    updateMiningRate(condition: $condition, input: $input) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const updateMiningReward = /* GraphQL */ `
+  mutation UpdateMiningReward(
+    $condition: ModelMiningRewardConditionInput
+    $input: UpdateMiningRewardInput!
+  ) {
+    updateMiningReward(condition: $condition, input: $input) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -610,6 +959,26 @@ export const updateUser = /* GraphQL */ `
       totalSteps
       updatedAt
       username
+      __typename
+    }
+  }
+`;
+export const updateWalletConnection = /* GraphQL */ `
+  mutation UpdateWalletConnection(
+    $condition: ModelWalletConnectionConditionInput
+    $input: UpdateWalletConnectionInput!
+  ) {
+    updateWalletConnection(condition: $condition, input: $input) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
       __typename
     }
   }

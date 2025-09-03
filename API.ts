@@ -36,6 +36,31 @@ export enum AirdropClaimStatus {
 }
 
 
+export type Bond = {
+  __typename: "Bond",
+  bondedUserId: string,
+  bondedUserName: string,
+  createdAt: string,
+  id: string,
+  isOnline?: boolean | null,
+  owner?: string | null,
+  updatedAt: string,
+  userId: string,
+};
+
+export type CircleOfTrustMember = {
+  __typename: "CircleOfTrustMember",
+  addedAt: string,
+  createdAt: string,
+  id: string,
+  isOnline?: boolean | null,
+  memberId: string,
+  memberName: string,
+  owner?: string | null,
+  updatedAt: string,
+  userId: string,
+};
+
 export type ClickData = {
   __typename: "ClickData",
   createdAt: string,
@@ -94,6 +119,19 @@ export enum DailySettlementSettlementStatus {
 }
 
 
+export type DailyStreak = {
+  __typename: "DailyStreak",
+  createdAt: string,
+  currentStreak?: number | null,
+  id: string,
+  lastActiveDate?: string | null,
+  longestStreak?: number | null,
+  owner?: string | null,
+  streakStartDate?: string | null,
+  updatedAt: string,
+  userId: string,
+};
+
 export type GlobalStats = {
   __typename: "GlobalStats",
   coDispensed: number,
@@ -105,6 +143,41 @@ export type GlobalStats = {
   totalNewUsers: number,
   totalPlatformCO: number,
   updatedAt: string,
+};
+
+export type MiningRate = {
+  __typename: "MiningRate",
+  baseRates: string,
+  bonuses: string,
+  boosters: string,
+  createdAt: string,
+  id: string,
+  lastCalculated: string,
+  owner?: string | null,
+  totalRate: number,
+  updatedAt: string,
+  userId: string,
+};
+
+export type MiningReward = {
+  __typename: "MiningReward",
+  baseReward: number,
+  bondsCount?: number | null,
+  bonusMultiplier: number,
+  boosterMultiplier: number,
+  calculatedAt: string,
+  circleOfTrustMembers?: number | null,
+  clicksCount?: number | null,
+  createdAt: string,
+  date: string,
+  finalReward: number,
+  id: string,
+  owner?: string | null,
+  stepsCount?: number | null,
+  streakDays?: number | null,
+  updatedAt: string,
+  userId: string,
+  walletConnected?: boolean | null,
 };
 
 export type MiningSession = {
@@ -181,6 +254,20 @@ export type User = {
   totalSteps?: number | null,
   updatedAt: string,
   username?: string | null,
+};
+
+export type WalletConnection = {
+  __typename: "WalletConnection",
+  connectedAt?: string | null,
+  createdAt: string,
+  expiresAt?: string | null,
+  id: string,
+  isConnected?: boolean | null,
+  lastTransactionHash?: string | null,
+  owner?: string | null,
+  updatedAt: string,
+  userId: string,
+  walletAddress: string,
 };
 
 export type ModelActivityStatsFilterInput = {
@@ -311,6 +398,54 @@ export type ModelAirdropClaimConnection = {
   nextToken?: string | null,
 };
 
+export type ModelBondFilterInput = {
+  and?: Array< ModelBondFilterInput | null > | null,
+  bondedUserId?: ModelStringInput | null,
+  bondedUserName?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  isOnline?: ModelBooleanInput | null,
+  not?: ModelBondFilterInput | null,
+  or?: Array< ModelBondFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type ModelBooleanInput = {
+  attributeExists?: boolean | null,
+  attributeType?: ModelAttributeTypes | null,
+  eq?: boolean | null,
+  ne?: boolean | null,
+};
+
+export type ModelBondConnection = {
+  __typename: "ModelBondConnection",
+  items:  Array<Bond | null >,
+  nextToken?: string | null,
+};
+
+export type ModelCircleOfTrustMemberFilterInput = {
+  addedAt?: ModelStringInput | null,
+  and?: Array< ModelCircleOfTrustMemberFilterInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  isOnline?: ModelBooleanInput | null,
+  memberId?: ModelStringInput | null,
+  memberName?: ModelStringInput | null,
+  not?: ModelCircleOfTrustMemberFilterInput | null,
+  or?: Array< ModelCircleOfTrustMemberFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type ModelCircleOfTrustMemberConnection = {
+  __typename: "ModelCircleOfTrustMemberConnection",
+  items:  Array<CircleOfTrustMember | null >,
+  nextToken?: string | null,
+};
+
 export type ModelClickDataFilterInput = {
   and?: Array< ModelClickDataFilterInput | null > | null,
   createdAt?: ModelStringInput | null,
@@ -388,6 +523,27 @@ export type ModelDailySettlementConnection = {
   nextToken?: string | null,
 };
 
+export type ModelDailyStreakFilterInput = {
+  and?: Array< ModelDailyStreakFilterInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  currentStreak?: ModelIntInput | null,
+  id?: ModelIDInput | null,
+  lastActiveDate?: ModelStringInput | null,
+  longestStreak?: ModelIntInput | null,
+  not?: ModelDailyStreakFilterInput | null,
+  or?: Array< ModelDailyStreakFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  streakStartDate?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type ModelDailyStreakConnection = {
+  __typename: "ModelDailyStreakConnection",
+  items:  Array<DailyStreak | null >,
+  nextToken?: string | null,
+};
+
 export type ModelGlobalStatsFilterInput = {
   and?: Array< ModelGlobalStatsFilterInput | null > | null,
   coDispensed?: ModelIntInput | null,
@@ -415,6 +571,57 @@ export type ModelGlobalStatsConnection = {
   nextToken?: string | null,
 };
 
+export type ModelMiningRateFilterInput = {
+  and?: Array< ModelMiningRateFilterInput | null > | null,
+  baseRates?: ModelStringInput | null,
+  bonuses?: ModelStringInput | null,
+  boosters?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  lastCalculated?: ModelStringInput | null,
+  not?: ModelMiningRateFilterInput | null,
+  or?: Array< ModelMiningRateFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  totalRate?: ModelFloatInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type ModelMiningRateConnection = {
+  __typename: "ModelMiningRateConnection",
+  items:  Array<MiningRate | null >,
+  nextToken?: string | null,
+};
+
+export type ModelMiningRewardFilterInput = {
+  and?: Array< ModelMiningRewardFilterInput | null > | null,
+  baseReward?: ModelFloatInput | null,
+  bondsCount?: ModelIntInput | null,
+  bonusMultiplier?: ModelFloatInput | null,
+  boosterMultiplier?: ModelFloatInput | null,
+  calculatedAt?: ModelStringInput | null,
+  circleOfTrustMembers?: ModelIntInput | null,
+  clicksCount?: ModelIntInput | null,
+  createdAt?: ModelStringInput | null,
+  date?: ModelStringInput | null,
+  finalReward?: ModelFloatInput | null,
+  id?: ModelIDInput | null,
+  not?: ModelMiningRewardFilterInput | null,
+  or?: Array< ModelMiningRewardFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  stepsCount?: ModelIntInput | null,
+  streakDays?: ModelIntInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  walletConnected?: ModelBooleanInput | null,
+};
+
+export type ModelMiningRewardConnection = {
+  __typename: "ModelMiningRewardConnection",
+  items:  Array<MiningReward | null >,
+  nextToken?: string | null,
+};
+
 export type ModelMiningSessionFilterInput = {
   and?: Array< ModelMiningSessionFilterInput | null > | null,
   clicks?: ModelIntInput | null,
@@ -430,13 +637,6 @@ export type ModelMiningSessionFilterInput = {
   steps?: ModelIntInput | null,
   updatedAt?: ModelStringInput | null,
   userId?: ModelStringInput | null,
-};
-
-export type ModelBooleanInput = {
-  attributeExists?: boolean | null,
-  attributeType?: ModelAttributeTypes | null,
-  eq?: boolean | null,
-  ne?: boolean | null,
 };
 
 export type ModelMiningSessionConnection = {
@@ -525,6 +725,28 @@ export type ModelUserConnection = {
   nextToken?: string | null,
 };
 
+export type ModelWalletConnectionFilterInput = {
+  and?: Array< ModelWalletConnectionFilterInput | null > | null,
+  connectedAt?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  expiresAt?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  isConnected?: ModelBooleanInput | null,
+  lastTransactionHash?: ModelStringInput | null,
+  not?: ModelWalletConnectionFilterInput | null,
+  or?: Array< ModelWalletConnectionFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  walletAddress?: ModelStringInput | null,
+};
+
+export type ModelWalletConnectionConnection = {
+  __typename: "ModelWalletConnectionConnection",
+  items:  Array<WalletConnection | null >,
+  nextToken?: string | null,
+};
+
 export type ModelActivityStatsConditionInput = {
   and?: Array< ModelActivityStatsConditionInput | null > | null,
   createdAt?: ModelStringInput | null,
@@ -570,6 +792,51 @@ export type CreateAirdropClaimInput = {
   id?: string | null,
   status?: AirdropClaimStatus | null,
   transactionHash?: string | null,
+  userId: string,
+};
+
+export type ModelBondConditionInput = {
+  and?: Array< ModelBondConditionInput | null > | null,
+  bondedUserId?: ModelStringInput | null,
+  bondedUserName?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  isOnline?: ModelBooleanInput | null,
+  not?: ModelBondConditionInput | null,
+  or?: Array< ModelBondConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type CreateBondInput = {
+  bondedUserId: string,
+  bondedUserName: string,
+  createdAt?: string | null,
+  id?: string | null,
+  isOnline?: boolean | null,
+  userId: string,
+};
+
+export type ModelCircleOfTrustMemberConditionInput = {
+  addedAt?: ModelStringInput | null,
+  and?: Array< ModelCircleOfTrustMemberConditionInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  isOnline?: ModelBooleanInput | null,
+  memberId?: ModelStringInput | null,
+  memberName?: ModelStringInput | null,
+  not?: ModelCircleOfTrustMemberConditionInput | null,
+  or?: Array< ModelCircleOfTrustMemberConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type CreateCircleOfTrustMemberInput = {
+  addedAt: string,
+  id?: string | null,
+  isOnline?: boolean | null,
+  memberId: string,
+  memberName: string,
   userId: string,
 };
 
@@ -652,6 +919,29 @@ export type CreateDailySettlementInput = {
   transactionHash?: string | null,
 };
 
+export type ModelDailyStreakConditionInput = {
+  and?: Array< ModelDailyStreakConditionInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  currentStreak?: ModelIntInput | null,
+  lastActiveDate?: ModelStringInput | null,
+  longestStreak?: ModelIntInput | null,
+  not?: ModelDailyStreakConditionInput | null,
+  or?: Array< ModelDailyStreakConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  streakStartDate?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type CreateDailyStreakInput = {
+  currentStreak?: number | null,
+  id?: string | null,
+  lastActiveDate?: string | null,
+  longestStreak?: number | null,
+  streakStartDate?: string | null,
+  userId: string,
+};
+
 export type ModelGlobalStatsConditionInput = {
   and?: Array< ModelGlobalStatsConditionInput | null > | null,
   coDispensed?: ModelIntInput | null,
@@ -674,6 +964,70 @@ export type CreateGlobalStatsInput = {
   snekBurned: number,
   totalNewUsers: number,
   totalPlatformCO: number,
+};
+
+export type ModelMiningRateConditionInput = {
+  and?: Array< ModelMiningRateConditionInput | null > | null,
+  baseRates?: ModelStringInput | null,
+  bonuses?: ModelStringInput | null,
+  boosters?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  lastCalculated?: ModelStringInput | null,
+  not?: ModelMiningRateConditionInput | null,
+  or?: Array< ModelMiningRateConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  totalRate?: ModelFloatInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+};
+
+export type CreateMiningRateInput = {
+  baseRates: string,
+  bonuses: string,
+  boosters: string,
+  id?: string | null,
+  lastCalculated: string,
+  totalRate: number,
+  userId: string,
+};
+
+export type ModelMiningRewardConditionInput = {
+  and?: Array< ModelMiningRewardConditionInput | null > | null,
+  baseReward?: ModelFloatInput | null,
+  bondsCount?: ModelIntInput | null,
+  bonusMultiplier?: ModelFloatInput | null,
+  boosterMultiplier?: ModelFloatInput | null,
+  calculatedAt?: ModelStringInput | null,
+  circleOfTrustMembers?: ModelIntInput | null,
+  clicksCount?: ModelIntInput | null,
+  createdAt?: ModelStringInput | null,
+  date?: ModelStringInput | null,
+  finalReward?: ModelFloatInput | null,
+  not?: ModelMiningRewardConditionInput | null,
+  or?: Array< ModelMiningRewardConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  stepsCount?: ModelIntInput | null,
+  streakDays?: ModelIntInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  walletConnected?: ModelBooleanInput | null,
+};
+
+export type CreateMiningRewardInput = {
+  baseReward: number,
+  bondsCount?: number | null,
+  bonusMultiplier: number,
+  boosterMultiplier: number,
+  calculatedAt: string,
+  circleOfTrustMembers?: number | null,
+  clicksCount?: number | null,
+  date: string,
+  finalReward: number,
+  id?: string | null,
+  stepsCount?: number | null,
+  streakDays?: number | null,
+  userId: string,
+  walletConnected?: boolean | null,
 };
 
 export type ModelMiningSessionConditionInput = {
@@ -787,11 +1141,44 @@ export type CreateUserInput = {
   username?: string | null,
 };
 
+export type ModelWalletConnectionConditionInput = {
+  and?: Array< ModelWalletConnectionConditionInput | null > | null,
+  connectedAt?: ModelStringInput | null,
+  createdAt?: ModelStringInput | null,
+  expiresAt?: ModelStringInput | null,
+  isConnected?: ModelBooleanInput | null,
+  lastTransactionHash?: ModelStringInput | null,
+  not?: ModelWalletConnectionConditionInput | null,
+  or?: Array< ModelWalletConnectionConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  walletAddress?: ModelStringInput | null,
+};
+
+export type CreateWalletConnectionInput = {
+  connectedAt?: string | null,
+  expiresAt?: string | null,
+  id?: string | null,
+  isConnected?: boolean | null,
+  lastTransactionHash?: string | null,
+  userId: string,
+  walletAddress: string,
+};
+
 export type DeleteActivityStatsInput = {
   id: string,
 };
 
 export type DeleteAirdropClaimInput = {
+  id: string,
+};
+
+export type DeleteBondInput = {
+  id: string,
+};
+
+export type DeleteCircleOfTrustMemberInput = {
   id: string,
 };
 
@@ -807,7 +1194,19 @@ export type DeleteDailySettlementInput = {
   id: string,
 };
 
+export type DeleteDailyStreakInput = {
+  id: string,
+};
+
 export type DeleteGlobalStatsInput = {
+  id: string,
+};
+
+export type DeleteMiningRateInput = {
+  id: string,
+};
+
+export type DeleteMiningRewardInput = {
   id: string,
 };
 
@@ -827,6 +1226,10 @@ export type DeleteUserInput = {
   id: string,
 };
 
+export type DeleteWalletConnectionInput = {
+  id: string,
+};
+
 export type UpdateActivityStatsInput = {
   dailyCOEarned?: number | null,
   dailyClicks?: number | null,
@@ -843,6 +1246,24 @@ export type UpdateAirdropClaimInput = {
   id: string,
   status?: AirdropClaimStatus | null,
   transactionHash?: string | null,
+  userId?: string | null,
+};
+
+export type UpdateBondInput = {
+  bondedUserId?: string | null,
+  bondedUserName?: string | null,
+  createdAt?: string | null,
+  id: string,
+  isOnline?: boolean | null,
+  userId?: string | null,
+};
+
+export type UpdateCircleOfTrustMemberInput = {
+  addedAt?: string | null,
+  id: string,
+  isOnline?: boolean | null,
+  memberId?: string | null,
+  memberName?: string | null,
   userId?: string | null,
 };
 
@@ -879,6 +1300,15 @@ export type UpdateDailySettlementInput = {
   transactionHash?: string | null,
 };
 
+export type UpdateDailyStreakInput = {
+  currentStreak?: number | null,
+  id: string,
+  lastActiveDate?: string | null,
+  longestStreak?: number | null,
+  streakStartDate?: string | null,
+  userId?: string | null,
+};
+
 export type UpdateGlobalStatsInput = {
   coDispensed?: number | null,
   dailyPlatformClicks?: number | null,
@@ -887,6 +1317,33 @@ export type UpdateGlobalStatsInput = {
   snekBurned?: number | null,
   totalNewUsers?: number | null,
   totalPlatformCO?: number | null,
+};
+
+export type UpdateMiningRateInput = {
+  baseRates?: string | null,
+  bonuses?: string | null,
+  boosters?: string | null,
+  id: string,
+  lastCalculated?: string | null,
+  totalRate?: number | null,
+  userId?: string | null,
+};
+
+export type UpdateMiningRewardInput = {
+  baseReward?: number | null,
+  bondsCount?: number | null,
+  bonusMultiplier?: number | null,
+  boosterMultiplier?: number | null,
+  calculatedAt?: string | null,
+  circleOfTrustMembers?: number | null,
+  clicksCount?: number | null,
+  date?: string | null,
+  finalReward?: number | null,
+  id: string,
+  stepsCount?: number | null,
+  streakDays?: number | null,
+  userId?: string | null,
+  walletConnected?: boolean | null,
 };
 
 export type UpdateMiningSessionInput = {
@@ -933,6 +1390,16 @@ export type UpdateUserInput = {
   totalClicks?: number | null,
   totalSteps?: number | null,
   username?: string | null,
+};
+
+export type UpdateWalletConnectionInput = {
+  connectedAt?: string | null,
+  expiresAt?: string | null,
+  id: string,
+  isConnected?: boolean | null,
+  lastTransactionHash?: string | null,
+  userId?: string | null,
+  walletAddress?: string | null,
 };
 
 export type ModelSubscriptionActivityStatsFilterInput = {
@@ -1018,6 +1485,38 @@ export type ModelSubscriptionAirdropClaimFilterInput = {
   userId?: ModelSubscriptionStringInput | null,
 };
 
+export type ModelSubscriptionBondFilterInput = {
+  and?: Array< ModelSubscriptionBondFilterInput | null > | null,
+  bondedUserId?: ModelSubscriptionStringInput | null,
+  bondedUserName?: ModelSubscriptionStringInput | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  isOnline?: ModelSubscriptionBooleanInput | null,
+  or?: Array< ModelSubscriptionBondFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+};
+
+export type ModelSubscriptionBooleanInput = {
+  eq?: boolean | null,
+  ne?: boolean | null,
+};
+
+export type ModelSubscriptionCircleOfTrustMemberFilterInput = {
+  addedAt?: ModelSubscriptionStringInput | null,
+  and?: Array< ModelSubscriptionCircleOfTrustMemberFilterInput | null > | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  isOnline?: ModelSubscriptionBooleanInput | null,
+  memberId?: ModelSubscriptionStringInput | null,
+  memberName?: ModelSubscriptionStringInput | null,
+  or?: Array< ModelSubscriptionCircleOfTrustMemberFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+};
+
 export type ModelSubscriptionClickDataFilterInput = {
   and?: Array< ModelSubscriptionClickDataFilterInput | null > | null,
   createdAt?: ModelSubscriptionStringInput | null,
@@ -1064,6 +1563,20 @@ export type ModelSubscriptionDailySettlementFilterInput = {
   updatedAt?: ModelSubscriptionStringInput | null,
 };
 
+export type ModelSubscriptionDailyStreakFilterInput = {
+  and?: Array< ModelSubscriptionDailyStreakFilterInput | null > | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  currentStreak?: ModelSubscriptionIntInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  lastActiveDate?: ModelSubscriptionStringInput | null,
+  longestStreak?: ModelSubscriptionIntInput | null,
+  or?: Array< ModelSubscriptionDailyStreakFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  streakStartDate?: ModelSubscriptionStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+};
+
 export type ModelSubscriptionGlobalStatsFilterInput = {
   and?: Array< ModelSubscriptionGlobalStatsFilterInput | null > | null,
   coDispensed?: ModelSubscriptionIntInput | null,
@@ -1076,6 +1589,43 @@ export type ModelSubscriptionGlobalStatsFilterInput = {
   totalNewUsers?: ModelSubscriptionIntInput | null,
   totalPlatformCO?: ModelSubscriptionFloatInput | null,
   updatedAt?: ModelSubscriptionStringInput | null,
+};
+
+export type ModelSubscriptionMiningRateFilterInput = {
+  and?: Array< ModelSubscriptionMiningRateFilterInput | null > | null,
+  baseRates?: ModelSubscriptionStringInput | null,
+  bonuses?: ModelSubscriptionStringInput | null,
+  boosters?: ModelSubscriptionStringInput | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  lastCalculated?: ModelSubscriptionStringInput | null,
+  or?: Array< ModelSubscriptionMiningRateFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  totalRate?: ModelSubscriptionFloatInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+};
+
+export type ModelSubscriptionMiningRewardFilterInput = {
+  and?: Array< ModelSubscriptionMiningRewardFilterInput | null > | null,
+  baseReward?: ModelSubscriptionFloatInput | null,
+  bondsCount?: ModelSubscriptionIntInput | null,
+  bonusMultiplier?: ModelSubscriptionFloatInput | null,
+  boosterMultiplier?: ModelSubscriptionFloatInput | null,
+  calculatedAt?: ModelSubscriptionStringInput | null,
+  circleOfTrustMembers?: ModelSubscriptionIntInput | null,
+  clicksCount?: ModelSubscriptionIntInput | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  date?: ModelSubscriptionStringInput | null,
+  finalReward?: ModelSubscriptionFloatInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  or?: Array< ModelSubscriptionMiningRewardFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  stepsCount?: ModelSubscriptionIntInput | null,
+  streakDays?: ModelSubscriptionIntInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+  walletConnected?: ModelSubscriptionBooleanInput | null,
 };
 
 export type ModelSubscriptionMiningSessionFilterInput = {
@@ -1092,11 +1642,6 @@ export type ModelSubscriptionMiningSessionFilterInput = {
   steps?: ModelSubscriptionIntInput | null,
   updatedAt?: ModelSubscriptionStringInput | null,
   userId?: ModelSubscriptionStringInput | null,
-};
-
-export type ModelSubscriptionBooleanInput = {
-  eq?: boolean | null,
-  ne?: boolean | null,
 };
 
 export type ModelSubscriptionMiningVerificationFilterInput = {
@@ -1148,6 +1693,21 @@ export type ModelSubscriptionUserFilterInput = {
   username?: ModelSubscriptionStringInput | null,
 };
 
+export type ModelSubscriptionWalletConnectionFilterInput = {
+  and?: Array< ModelSubscriptionWalletConnectionFilterInput | null > | null,
+  connectedAt?: ModelSubscriptionStringInput | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  expiresAt?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  isConnected?: ModelSubscriptionBooleanInput | null,
+  lastTransactionHash?: ModelSubscriptionStringInput | null,
+  or?: Array< ModelSubscriptionWalletConnectionFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+  walletAddress?: ModelSubscriptionStringInput | null,
+};
+
 export type GetActivityStatsQueryVariables = {
   id: string,
 };
@@ -1182,6 +1742,43 @@ export type GetAirdropClaimQuery = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type GetBondQueryVariables = {
+  id: string,
+};
+
+export type GetBondQuery = {
+  getBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type GetCircleOfTrustMemberQueryVariables = {
+  id: string,
+};
+
+export type GetCircleOfTrustMemberQuery = {
+  getCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -1248,6 +1845,25 @@ export type GetDailySettlementQuery = {
   } | null,
 };
 
+export type GetDailyStreakQueryVariables = {
+  id: string,
+};
+
+export type GetDailyStreakQuery = {
+  getDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type GetGlobalStatsQueryVariables = {
   id: string,
 };
@@ -1264,6 +1880,53 @@ export type GetGlobalStatsQuery = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type GetMiningRateQueryVariables = {
+  id: string,
+};
+
+export type GetMiningRateQuery = {
+  getMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type GetMiningRewardQueryVariables = {
+  id: string,
+};
+
+export type GetMiningRewardQuery = {
+  getMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -1352,6 +2015,26 @@ export type GetUserQuery = {
   } | null,
 };
 
+export type GetWalletConnectionQueryVariables = {
+  id: string,
+};
+
+export type GetWalletConnectionQuery = {
+  getWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type ListActivityStatsQueryVariables = {
   filter?: ModelActivityStatsFilterInput | null,
   limit?: number | null,
@@ -1396,6 +2079,55 @@ export type ListAirdropClaimsQuery = {
       owner?: string | null,
       status?: AirdropClaimStatus | null,
       transactionHash?: string | null,
+      updatedAt: string,
+      userId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListBondsQueryVariables = {
+  filter?: ModelBondFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListBondsQuery = {
+  listBonds?:  {
+    __typename: "ModelBondConnection",
+    items:  Array< {
+      __typename: "Bond",
+      bondedUserId: string,
+      bondedUserName: string,
+      createdAt: string,
+      id: string,
+      isOnline?: boolean | null,
+      owner?: string | null,
+      updatedAt: string,
+      userId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListCircleOfTrustMembersQueryVariables = {
+  filter?: ModelCircleOfTrustMemberFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListCircleOfTrustMembersQuery = {
+  listCircleOfTrustMembers?:  {
+    __typename: "ModelCircleOfTrustMemberConnection",
+    items:  Array< {
+      __typename: "CircleOfTrustMember",
+      addedAt: string,
+      createdAt: string,
+      id: string,
+      isOnline?: boolean | null,
+      memberId: string,
+      memberName: string,
+      owner?: string | null,
       updatedAt: string,
       userId: string,
     } | null >,
@@ -1482,6 +2214,31 @@ export type ListDailySettlementsQuery = {
   } | null,
 };
 
+export type ListDailyStreaksQueryVariables = {
+  filter?: ModelDailyStreakFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListDailyStreaksQuery = {
+  listDailyStreaks?:  {
+    __typename: "ModelDailyStreakConnection",
+    items:  Array< {
+      __typename: "DailyStreak",
+      createdAt: string,
+      currentStreak?: number | null,
+      id: string,
+      lastActiveDate?: string | null,
+      longestStreak?: number | null,
+      owner?: string | null,
+      streakStartDate?: string | null,
+      updatedAt: string,
+      userId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
 export type ListGlobalStatsQueryVariables = {
   filter?: ModelGlobalStatsFilterInput | null,
   id?: string | null,
@@ -1504,6 +2261,65 @@ export type ListGlobalStatsQuery = {
       totalNewUsers: number,
       totalPlatformCO: number,
       updatedAt: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListMiningRatesQueryVariables = {
+  filter?: ModelMiningRateFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListMiningRatesQuery = {
+  listMiningRates?:  {
+    __typename: "ModelMiningRateConnection",
+    items:  Array< {
+      __typename: "MiningRate",
+      baseRates: string,
+      bonuses: string,
+      boosters: string,
+      createdAt: string,
+      id: string,
+      lastCalculated: string,
+      owner?: string | null,
+      totalRate: number,
+      updatedAt: string,
+      userId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListMiningRewardsQueryVariables = {
+  filter?: ModelMiningRewardFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListMiningRewardsQuery = {
+  listMiningRewards?:  {
+    __typename: "ModelMiningRewardConnection",
+    items:  Array< {
+      __typename: "MiningReward",
+      baseReward: number,
+      bondsCount?: number | null,
+      bonusMultiplier: number,
+      boosterMultiplier: number,
+      calculatedAt: string,
+      circleOfTrustMembers?: number | null,
+      clicksCount?: number | null,
+      createdAt: string,
+      date: string,
+      finalReward: number,
+      id: string,
+      owner?: string | null,
+      stepsCount?: number | null,
+      streakDays?: number | null,
+      updatedAt: string,
+      userId: string,
+      walletConnected?: boolean | null,
     } | null >,
     nextToken?: string | null,
   } | null,
@@ -1618,6 +2434,32 @@ export type ListUsersQuery = {
   } | null,
 };
 
+export type ListWalletConnectionsQueryVariables = {
+  filter?: ModelWalletConnectionFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListWalletConnectionsQuery = {
+  listWalletConnections?:  {
+    __typename: "ModelWalletConnectionConnection",
+    items:  Array< {
+      __typename: "WalletConnection",
+      connectedAt?: string | null,
+      createdAt: string,
+      expiresAt?: string | null,
+      id: string,
+      isConnected?: boolean | null,
+      lastTransactionHash?: string | null,
+      owner?: string | null,
+      updatedAt: string,
+      userId: string,
+      walletAddress: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
 export type CreateActivityStatsMutationVariables = {
   condition?: ModelActivityStatsConditionInput | null,
   input: CreateActivityStatsInput,
@@ -1654,6 +2496,45 @@ export type CreateAirdropClaimMutation = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type CreateBondMutationVariables = {
+  condition?: ModelBondConditionInput | null,
+  input: CreateBondInput,
+};
+
+export type CreateBondMutation = {
+  createBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type CreateCircleOfTrustMemberMutationVariables = {
+  condition?: ModelCircleOfTrustMemberConditionInput | null,
+  input: CreateCircleOfTrustMemberInput,
+};
+
+export type CreateCircleOfTrustMemberMutation = {
+  createCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -1723,6 +2604,26 @@ export type CreateDailySettlementMutation = {
   } | null,
 };
 
+export type CreateDailyStreakMutationVariables = {
+  condition?: ModelDailyStreakConditionInput | null,
+  input: CreateDailyStreakInput,
+};
+
+export type CreateDailyStreakMutation = {
+  createDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type CreateGlobalStatsMutationVariables = {
   condition?: ModelGlobalStatsConditionInput | null,
   input: CreateGlobalStatsInput,
@@ -1740,6 +2641,55 @@ export type CreateGlobalStatsMutation = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type CreateMiningRateMutationVariables = {
+  condition?: ModelMiningRateConditionInput | null,
+  input: CreateMiningRateInput,
+};
+
+export type CreateMiningRateMutation = {
+  createMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type CreateMiningRewardMutationVariables = {
+  condition?: ModelMiningRewardConditionInput | null,
+  input: CreateMiningRewardInput,
+};
+
+export type CreateMiningRewardMutation = {
+  createMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -1832,6 +2782,27 @@ export type CreateUserMutation = {
   } | null,
 };
 
+export type CreateWalletConnectionMutationVariables = {
+  condition?: ModelWalletConnectionConditionInput | null,
+  input: CreateWalletConnectionInput,
+};
+
+export type CreateWalletConnectionMutation = {
+  createWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type DeleteActivityStatsMutationVariables = {
   condition?: ModelActivityStatsConditionInput | null,
   input: DeleteActivityStatsInput,
@@ -1868,6 +2839,45 @@ export type DeleteAirdropClaimMutation = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type DeleteBondMutationVariables = {
+  condition?: ModelBondConditionInput | null,
+  input: DeleteBondInput,
+};
+
+export type DeleteBondMutation = {
+  deleteBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type DeleteCircleOfTrustMemberMutationVariables = {
+  condition?: ModelCircleOfTrustMemberConditionInput | null,
+  input: DeleteCircleOfTrustMemberInput,
+};
+
+export type DeleteCircleOfTrustMemberMutation = {
+  deleteCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -1937,6 +2947,26 @@ export type DeleteDailySettlementMutation = {
   } | null,
 };
 
+export type DeleteDailyStreakMutationVariables = {
+  condition?: ModelDailyStreakConditionInput | null,
+  input: DeleteDailyStreakInput,
+};
+
+export type DeleteDailyStreakMutation = {
+  deleteDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type DeleteGlobalStatsMutationVariables = {
   condition?: ModelGlobalStatsConditionInput | null,
   input: DeleteGlobalStatsInput,
@@ -1954,6 +2984,55 @@ export type DeleteGlobalStatsMutation = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type DeleteMiningRateMutationVariables = {
+  condition?: ModelMiningRateConditionInput | null,
+  input: DeleteMiningRateInput,
+};
+
+export type DeleteMiningRateMutation = {
+  deleteMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type DeleteMiningRewardMutationVariables = {
+  condition?: ModelMiningRewardConditionInput | null,
+  input: DeleteMiningRewardInput,
+};
+
+export type DeleteMiningRewardMutation = {
+  deleteMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -2046,6 +3125,27 @@ export type DeleteUserMutation = {
   } | null,
 };
 
+export type DeleteWalletConnectionMutationVariables = {
+  condition?: ModelWalletConnectionConditionInput | null,
+  input: DeleteWalletConnectionInput,
+};
+
+export type DeleteWalletConnectionMutation = {
+  deleteWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type UpdateActivityStatsMutationVariables = {
   condition?: ModelActivityStatsConditionInput | null,
   input: UpdateActivityStatsInput,
@@ -2082,6 +3182,45 @@ export type UpdateAirdropClaimMutation = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type UpdateBondMutationVariables = {
+  condition?: ModelBondConditionInput | null,
+  input: UpdateBondInput,
+};
+
+export type UpdateBondMutation = {
+  updateBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type UpdateCircleOfTrustMemberMutationVariables = {
+  condition?: ModelCircleOfTrustMemberConditionInput | null,
+  input: UpdateCircleOfTrustMemberInput,
+};
+
+export type UpdateCircleOfTrustMemberMutation = {
+  updateCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -2151,6 +3290,26 @@ export type UpdateDailySettlementMutation = {
   } | null,
 };
 
+export type UpdateDailyStreakMutationVariables = {
+  condition?: ModelDailyStreakConditionInput | null,
+  input: UpdateDailyStreakInput,
+};
+
+export type UpdateDailyStreakMutation = {
+  updateDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type UpdateGlobalStatsMutationVariables = {
   condition?: ModelGlobalStatsConditionInput | null,
   input: UpdateGlobalStatsInput,
@@ -2168,6 +3327,55 @@ export type UpdateGlobalStatsMutation = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type UpdateMiningRateMutationVariables = {
+  condition?: ModelMiningRateConditionInput | null,
+  input: UpdateMiningRateInput,
+};
+
+export type UpdateMiningRateMutation = {
+  updateMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type UpdateMiningRewardMutationVariables = {
+  condition?: ModelMiningRewardConditionInput | null,
+  input: UpdateMiningRewardInput,
+};
+
+export type UpdateMiningRewardMutation = {
+  updateMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -2260,6 +3468,27 @@ export type UpdateUserMutation = {
   } | null,
 };
 
+export type UpdateWalletConnectionMutationVariables = {
+  condition?: ModelWalletConnectionConditionInput | null,
+  input: UpdateWalletConnectionInput,
+};
+
+export type UpdateWalletConnectionMutation = {
+  updateWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type OnCreateActivityStatsSubscriptionVariables = {
   filter?: ModelSubscriptionActivityStatsFilterInput | null,
   owner?: string | null,
@@ -2296,6 +3525,45 @@ export type OnCreateAirdropClaimSubscription = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnCreateBondSubscriptionVariables = {
+  filter?: ModelSubscriptionBondFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateBondSubscription = {
+  onCreateBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnCreateCircleOfTrustMemberSubscriptionVariables = {
+  filter?: ModelSubscriptionCircleOfTrustMemberFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateCircleOfTrustMemberSubscription = {
+  onCreateCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -2363,6 +3631,26 @@ export type OnCreateDailySettlementSubscription = {
   } | null,
 };
 
+export type OnCreateDailyStreakSubscriptionVariables = {
+  filter?: ModelSubscriptionDailyStreakFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateDailyStreakSubscription = {
+  onCreateDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type OnCreateGlobalStatsSubscriptionVariables = {
   filter?: ModelSubscriptionGlobalStatsFilterInput | null,
 };
@@ -2379,6 +3667,55 @@ export type OnCreateGlobalStatsSubscription = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type OnCreateMiningRateSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRateFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateMiningRateSubscription = {
+  onCreateMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnCreateMiningRewardSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRewardFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateMiningRewardSubscription = {
+  onCreateMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -2471,6 +3808,27 @@ export type OnCreateUserSubscription = {
   } | null,
 };
 
+export type OnCreateWalletConnectionSubscriptionVariables = {
+  filter?: ModelSubscriptionWalletConnectionFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateWalletConnectionSubscription = {
+  onCreateWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type OnDeleteActivityStatsSubscriptionVariables = {
   filter?: ModelSubscriptionActivityStatsFilterInput | null,
   owner?: string | null,
@@ -2507,6 +3865,45 @@ export type OnDeleteAirdropClaimSubscription = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnDeleteBondSubscriptionVariables = {
+  filter?: ModelSubscriptionBondFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteBondSubscription = {
+  onDeleteBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnDeleteCircleOfTrustMemberSubscriptionVariables = {
+  filter?: ModelSubscriptionCircleOfTrustMemberFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteCircleOfTrustMemberSubscription = {
+  onDeleteCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -2574,6 +3971,26 @@ export type OnDeleteDailySettlementSubscription = {
   } | null,
 };
 
+export type OnDeleteDailyStreakSubscriptionVariables = {
+  filter?: ModelSubscriptionDailyStreakFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteDailyStreakSubscription = {
+  onDeleteDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type OnDeleteGlobalStatsSubscriptionVariables = {
   filter?: ModelSubscriptionGlobalStatsFilterInput | null,
 };
@@ -2590,6 +4007,55 @@ export type OnDeleteGlobalStatsSubscription = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type OnDeleteMiningRateSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRateFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteMiningRateSubscription = {
+  onDeleteMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnDeleteMiningRewardSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRewardFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteMiningRewardSubscription = {
+  onDeleteMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -2682,6 +4148,27 @@ export type OnDeleteUserSubscription = {
   } | null,
 };
 
+export type OnDeleteWalletConnectionSubscriptionVariables = {
+  filter?: ModelSubscriptionWalletConnectionFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteWalletConnectionSubscription = {
+  onDeleteWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
+  } | null,
+};
+
 export type OnUpdateActivityStatsSubscriptionVariables = {
   filter?: ModelSubscriptionActivityStatsFilterInput | null,
   owner?: string | null,
@@ -2718,6 +4205,45 @@ export type OnUpdateAirdropClaimSubscription = {
     owner?: string | null,
     status?: AirdropClaimStatus | null,
     transactionHash?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnUpdateBondSubscriptionVariables = {
+  filter?: ModelSubscriptionBondFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateBondSubscription = {
+  onUpdateBond?:  {
+    __typename: "Bond",
+    bondedUserId: string,
+    bondedUserName: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnUpdateCircleOfTrustMemberSubscriptionVariables = {
+  filter?: ModelSubscriptionCircleOfTrustMemberFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateCircleOfTrustMemberSubscription = {
+  onUpdateCircleOfTrustMember?:  {
+    __typename: "CircleOfTrustMember",
+    addedAt: string,
+    createdAt: string,
+    id: string,
+    isOnline?: boolean | null,
+    memberId: string,
+    memberName: string,
+    owner?: string | null,
     updatedAt: string,
     userId: string,
   } | null,
@@ -2785,6 +4311,26 @@ export type OnUpdateDailySettlementSubscription = {
   } | null,
 };
 
+export type OnUpdateDailyStreakSubscriptionVariables = {
+  filter?: ModelSubscriptionDailyStreakFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateDailyStreakSubscription = {
+  onUpdateDailyStreak?:  {
+    __typename: "DailyStreak",
+    createdAt: string,
+    currentStreak?: number | null,
+    id: string,
+    lastActiveDate?: string | null,
+    longestStreak?: number | null,
+    owner?: string | null,
+    streakStartDate?: string | null,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
 export type OnUpdateGlobalStatsSubscriptionVariables = {
   filter?: ModelSubscriptionGlobalStatsFilterInput | null,
 };
@@ -2801,6 +4347,55 @@ export type OnUpdateGlobalStatsSubscription = {
     totalNewUsers: number,
     totalPlatformCO: number,
     updatedAt: string,
+  } | null,
+};
+
+export type OnUpdateMiningRateSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRateFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateMiningRateSubscription = {
+  onUpdateMiningRate?:  {
+    __typename: "MiningRate",
+    baseRates: string,
+    bonuses: string,
+    boosters: string,
+    createdAt: string,
+    id: string,
+    lastCalculated: string,
+    owner?: string | null,
+    totalRate: number,
+    updatedAt: string,
+    userId: string,
+  } | null,
+};
+
+export type OnUpdateMiningRewardSubscriptionVariables = {
+  filter?: ModelSubscriptionMiningRewardFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateMiningRewardSubscription = {
+  onUpdateMiningReward?:  {
+    __typename: "MiningReward",
+    baseReward: number,
+    bondsCount?: number | null,
+    bonusMultiplier: number,
+    boosterMultiplier: number,
+    calculatedAt: string,
+    circleOfTrustMembers?: number | null,
+    clicksCount?: number | null,
+    createdAt: string,
+    date: string,
+    finalReward: number,
+    id: string,
+    owner?: string | null,
+    stepsCount?: number | null,
+    streakDays?: number | null,
+    updatedAt: string,
+    userId: string,
+    walletConnected?: boolean | null,
   } | null,
 };
 
@@ -2890,5 +4485,26 @@ export type OnUpdateUserSubscription = {
     totalSteps?: number | null,
     updatedAt: string,
     username?: string | null,
+  } | null,
+};
+
+export type OnUpdateWalletConnectionSubscriptionVariables = {
+  filter?: ModelSubscriptionWalletConnectionFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateWalletConnectionSubscription = {
+  onUpdateWalletConnection?:  {
+    __typename: "WalletConnection",
+    connectedAt?: string | null,
+    createdAt: string,
+    expiresAt?: string | null,
+    id: string,
+    isConnected?: boolean | null,
+    lastTransactionHash?: string | null,
+    owner?: string | null,
+    updatedAt: string,
+    userId: string,
+    walletAddress: string,
   } | null,
 };

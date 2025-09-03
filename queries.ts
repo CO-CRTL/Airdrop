@@ -45,6 +45,38 @@ export const getAirdropClaim = /* GraphQL */ `query GetAirdropClaim($id: ID!) {
   APITypes.GetAirdropClaimQueryVariables,
   APITypes.GetAirdropClaimQuery
 >;
+export const getBond = /* GraphQL */ `query GetBond($id: ID!) {
+  getBond(id: $id) {
+    bondedUserId
+    bondedUserName
+    createdAt
+    id
+    isOnline
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedQuery<APITypes.GetBondQueryVariables, APITypes.GetBondQuery>;
+export const getCircleOfTrustMember = /* GraphQL */ `query GetCircleOfTrustMember($id: ID!) {
+  getCircleOfTrustMember(id: $id) {
+    addedAt
+    createdAt
+    id
+    isOnline
+    memberId
+    memberName
+    owner
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetCircleOfTrustMemberQueryVariables,
+  APITypes.GetCircleOfTrustMemberQuery
+>;
 export const getClickData = /* GraphQL */ `query GetClickData($id: ID!) {
   getClickData(id: $id) {
     createdAt
@@ -103,6 +135,24 @@ export const getDailySettlement = /* GraphQL */ `query GetDailySettlement($id: I
   APITypes.GetDailySettlementQueryVariables,
   APITypes.GetDailySettlementQuery
 >;
+export const getDailyStreak = /* GraphQL */ `query GetDailyStreak($id: ID!) {
+  getDailyStreak(id: $id) {
+    createdAt
+    currentStreak
+    id
+    lastActiveDate
+    longestStreak
+    owner
+    streakStartDate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetDailyStreakQueryVariables,
+  APITypes.GetDailyStreakQuery
+>;
 export const getGlobalStats = /* GraphQL */ `query GetGlobalStats($id: String!) {
   getGlobalStats(id: $id) {
     coDispensed
@@ -120,6 +170,51 @@ export const getGlobalStats = /* GraphQL */ `query GetGlobalStats($id: String!) 
 ` as GeneratedQuery<
   APITypes.GetGlobalStatsQueryVariables,
   APITypes.GetGlobalStatsQuery
+>;
+export const getMiningRate = /* GraphQL */ `query GetMiningRate($id: ID!) {
+  getMiningRate(id: $id) {
+    baseRates
+    bonuses
+    boosters
+    createdAt
+    id
+    lastCalculated
+    owner
+    totalRate
+    updatedAt
+    userId
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetMiningRateQueryVariables,
+  APITypes.GetMiningRateQuery
+>;
+export const getMiningReward = /* GraphQL */ `query GetMiningReward($id: ID!) {
+  getMiningReward(id: $id) {
+    baseReward
+    bondsCount
+    bonusMultiplier
+    boosterMultiplier
+    calculatedAt
+    circleOfTrustMembers
+    clicksCount
+    createdAt
+    date
+    finalReward
+    id
+    owner
+    stepsCount
+    streakDays
+    updatedAt
+    userId
+    walletConnected
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetMiningRewardQueryVariables,
+  APITypes.GetMiningRewardQuery
 >;
 export const getMiningSession = /* GraphQL */ `query GetMiningSession($id: ID!) {
   getMiningSession(id: $id) {
@@ -199,6 +294,25 @@ export const getUser = /* GraphQL */ `query GetUser($id: ID!) {
   }
 }
 ` as GeneratedQuery<APITypes.GetUserQueryVariables, APITypes.GetUserQuery>;
+export const getWalletConnection = /* GraphQL */ `query GetWalletConnection($id: ID!) {
+  getWalletConnection(id: $id) {
+    connectedAt
+    createdAt
+    expiresAt
+    id
+    isConnected
+    lastTransactionHash
+    owner
+    updatedAt
+    userId
+    walletAddress
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetWalletConnectionQueryVariables,
+  APITypes.GetWalletConnectionQuery
+>;
 export const listActivityStats = /* GraphQL */ `query ListActivityStats(
   $filter: ModelActivityStatsFilterInput
   $limit: Int
@@ -251,6 +365,58 @@ export const listAirdropClaims = /* GraphQL */ `query ListAirdropClaims(
 ` as GeneratedQuery<
   APITypes.ListAirdropClaimsQueryVariables,
   APITypes.ListAirdropClaimsQuery
+>;
+export const listBonds = /* GraphQL */ `query ListBonds(
+  $filter: ModelBondFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listBonds(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<APITypes.ListBondsQueryVariables, APITypes.ListBondsQuery>;
+export const listCircleOfTrustMembers = /* GraphQL */ `query ListCircleOfTrustMembers(
+  $filter: ModelCircleOfTrustMemberFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listCircleOfTrustMembers(
+    filter: $filter
+    limit: $limit
+    nextToken: $nextToken
+  ) {
+    items {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListCircleOfTrustMembersQueryVariables,
+  APITypes.ListCircleOfTrustMembersQuery
 >;
 export const listClickData = /* GraphQL */ `query ListClickData(
   $filter: ModelClickDataFilterInput
@@ -334,6 +500,32 @@ export const listDailySettlements = /* GraphQL */ `query ListDailySettlements(
   APITypes.ListDailySettlementsQueryVariables,
   APITypes.ListDailySettlementsQuery
 >;
+export const listDailyStreaks = /* GraphQL */ `query ListDailyStreaks(
+  $filter: ModelDailyStreakFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listDailyStreaks(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListDailyStreaksQueryVariables,
+  APITypes.ListDailyStreaksQuery
+>;
 export const listGlobalStats = /* GraphQL */ `query ListGlobalStats(
   $filter: ModelGlobalStatsFilterInput
   $id: String
@@ -367,6 +559,67 @@ export const listGlobalStats = /* GraphQL */ `query ListGlobalStats(
 ` as GeneratedQuery<
   APITypes.ListGlobalStatsQueryVariables,
   APITypes.ListGlobalStatsQuery
+>;
+export const listMiningRates = /* GraphQL */ `query ListMiningRates(
+  $filter: ModelMiningRateFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listMiningRates(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListMiningRatesQueryVariables,
+  APITypes.ListMiningRatesQuery
+>;
+export const listMiningRewards = /* GraphQL */ `query ListMiningRewards(
+  $filter: ModelMiningRewardFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listMiningRewards(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListMiningRewardsQueryVariables,
+  APITypes.ListMiningRewardsQuery
 >;
 export const listMiningSessions = /* GraphQL */ `query ListMiningSessions(
   $filter: ModelMiningSessionFilterInput
@@ -482,3 +735,30 @@ export const listUsers = /* GraphQL */ `query ListUsers(
   }
 }
 ` as GeneratedQuery<APITypes.ListUsersQueryVariables, APITypes.ListUsersQuery>;
+export const listWalletConnections = /* GraphQL */ `query ListWalletConnections(
+  $filter: ModelWalletConnectionFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listWalletConnections(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListWalletConnectionsQueryVariables,
+  APITypes.ListWalletConnectionsQuery
+>;

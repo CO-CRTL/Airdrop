@@ -41,6 +41,43 @@ export const onCreateAirdropClaim = /* GraphQL */ `
     }
   }
 `;
+export const onCreateBond = /* GraphQL */ `
+  subscription OnCreateBond(
+    $filter: ModelSubscriptionBondFilterInput
+    $owner: String
+  ) {
+    onCreateBond(filter: $filter, owner: $owner) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onCreateCircleOfTrustMember = /* GraphQL */ `
+  subscription OnCreateCircleOfTrustMember(
+    $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+    $owner: String
+  ) {
+    onCreateCircleOfTrustMember(filter: $filter, owner: $owner) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onCreateClickData = /* GraphQL */ `
   subscription OnCreateClickData(
     $filter: ModelSubscriptionClickDataFilterInput
@@ -100,6 +137,25 @@ export const onCreateDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const onCreateDailyStreak = /* GraphQL */ `
+  subscription OnCreateDailyStreak(
+    $filter: ModelSubscriptionDailyStreakFilterInput
+    $owner: String
+  ) {
+    onCreateDailyStreak(filter: $filter, owner: $owner) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onCreateGlobalStats = /* GraphQL */ `
   subscription OnCreateGlobalStats(
     $filter: ModelSubscriptionGlobalStatsFilterInput
@@ -114,6 +170,53 @@ export const onCreateGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateMiningRate = /* GraphQL */ `
+  subscription OnCreateMiningRate(
+    $filter: ModelSubscriptionMiningRateFilterInput
+    $owner: String
+  ) {
+    onCreateMiningRate(filter: $filter, owner: $owner) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onCreateMiningReward = /* GraphQL */ `
+  subscription OnCreateMiningReward(
+    $filter: ModelSubscriptionMiningRewardFilterInput
+    $owner: String
+  ) {
+    onCreateMiningReward(filter: $filter, owner: $owner) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -203,6 +306,26 @@ export const onCreateUser = /* GraphQL */ `
     }
   }
 `;
+export const onCreateWalletConnection = /* GraphQL */ `
+  subscription OnCreateWalletConnection(
+    $filter: ModelSubscriptionWalletConnectionFilterInput
+    $owner: String
+  ) {
+    onCreateWalletConnection(filter: $filter, owner: $owner) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
+      __typename
+    }
+  }
+`;
 export const onDeleteActivityStats = /* GraphQL */ `
   subscription OnDeleteActivityStats(
     $filter: ModelSubscriptionActivityStatsFilterInput
@@ -236,6 +359,43 @@ export const onDeleteAirdropClaim = /* GraphQL */ `
       owner
       status
       transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onDeleteBond = /* GraphQL */ `
+  subscription OnDeleteBond(
+    $filter: ModelSubscriptionBondFilterInput
+    $owner: String
+  ) {
+    onDeleteBond(filter: $filter, owner: $owner) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onDeleteCircleOfTrustMember = /* GraphQL */ `
+  subscription OnDeleteCircleOfTrustMember(
+    $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+    $owner: String
+  ) {
+    onDeleteCircleOfTrustMember(filter: $filter, owner: $owner) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
       updatedAt
       userId
       __typename
@@ -301,6 +461,25 @@ export const onDeleteDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteDailyStreak = /* GraphQL */ `
+  subscription OnDeleteDailyStreak(
+    $filter: ModelSubscriptionDailyStreakFilterInput
+    $owner: String
+  ) {
+    onDeleteDailyStreak(filter: $filter, owner: $owner) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onDeleteGlobalStats = /* GraphQL */ `
   subscription OnDeleteGlobalStats(
     $filter: ModelSubscriptionGlobalStatsFilterInput
@@ -315,6 +494,53 @@ export const onDeleteGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteMiningRate = /* GraphQL */ `
+  subscription OnDeleteMiningRate(
+    $filter: ModelSubscriptionMiningRateFilterInput
+    $owner: String
+  ) {
+    onDeleteMiningRate(filter: $filter, owner: $owner) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onDeleteMiningReward = /* GraphQL */ `
+  subscription OnDeleteMiningReward(
+    $filter: ModelSubscriptionMiningRewardFilterInput
+    $owner: String
+  ) {
+    onDeleteMiningReward(filter: $filter, owner: $owner) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -404,6 +630,26 @@ export const onDeleteUser = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteWalletConnection = /* GraphQL */ `
+  subscription OnDeleteWalletConnection(
+    $filter: ModelSubscriptionWalletConnectionFilterInput
+    $owner: String
+  ) {
+    onDeleteWalletConnection(filter: $filter, owner: $owner) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
+      __typename
+    }
+  }
+`;
 export const onUpdateActivityStats = /* GraphQL */ `
   subscription OnUpdateActivityStats(
     $filter: ModelSubscriptionActivityStatsFilterInput
@@ -437,6 +683,43 @@ export const onUpdateAirdropClaim = /* GraphQL */ `
       owner
       status
       transactionHash
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onUpdateBond = /* GraphQL */ `
+  subscription OnUpdateBond(
+    $filter: ModelSubscriptionBondFilterInput
+    $owner: String
+  ) {
+    onUpdateBond(filter: $filter, owner: $owner) {
+      bondedUserId
+      bondedUserName
+      createdAt
+      id
+      isOnline
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onUpdateCircleOfTrustMember = /* GraphQL */ `
+  subscription OnUpdateCircleOfTrustMember(
+    $filter: ModelSubscriptionCircleOfTrustMemberFilterInput
+    $owner: String
+  ) {
+    onUpdateCircleOfTrustMember(filter: $filter, owner: $owner) {
+      addedAt
+      createdAt
+      id
+      isOnline
+      memberId
+      memberName
+      owner
       updatedAt
       userId
       __typename
@@ -502,6 +785,25 @@ export const onUpdateDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateDailyStreak = /* GraphQL */ `
+  subscription OnUpdateDailyStreak(
+    $filter: ModelSubscriptionDailyStreakFilterInput
+    $owner: String
+  ) {
+    onUpdateDailyStreak(filter: $filter, owner: $owner) {
+      createdAt
+      currentStreak
+      id
+      lastActiveDate
+      longestStreak
+      owner
+      streakStartDate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onUpdateGlobalStats = /* GraphQL */ `
   subscription OnUpdateGlobalStats(
     $filter: ModelSubscriptionGlobalStatsFilterInput
@@ -516,6 +818,53 @@ export const onUpdateGlobalStats = /* GraphQL */ `
       totalNewUsers
       totalPlatformCO
       updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateMiningRate = /* GraphQL */ `
+  subscription OnUpdateMiningRate(
+    $filter: ModelSubscriptionMiningRateFilterInput
+    $owner: String
+  ) {
+    onUpdateMiningRate(filter: $filter, owner: $owner) {
+      baseRates
+      bonuses
+      boosters
+      createdAt
+      id
+      lastCalculated
+      owner
+      totalRate
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onUpdateMiningReward = /* GraphQL */ `
+  subscription OnUpdateMiningReward(
+    $filter: ModelSubscriptionMiningRewardFilterInput
+    $owner: String
+  ) {
+    onUpdateMiningReward(filter: $filter, owner: $owner) {
+      baseReward
+      bondsCount
+      bonusMultiplier
+      boosterMultiplier
+      calculatedAt
+      circleOfTrustMembers
+      clicksCount
+      createdAt
+      date
+      finalReward
+      id
+      owner
+      stepsCount
+      streakDays
+      updatedAt
+      userId
+      walletConnected
       __typename
     }
   }
@@ -601,6 +950,26 @@ export const onUpdateUser = /* GraphQL */ `
       totalSteps
       updatedAt
       username
+      __typename
+    }
+  }
+`;
+export const onUpdateWalletConnection = /* GraphQL */ `
+  subscription OnUpdateWalletConnection(
+    $filter: ModelSubscriptionWalletConnectionFilterInput
+    $owner: String
+  ) {
+    onUpdateWalletConnection(filter: $filter, owner: $owner) {
+      connectedAt
+      createdAt
+      expiresAt
+      id
+      isConnected
+      lastTransactionHash
+      owner
+      updatedAt
+      userId
+      walletAddress
       __typename
     }
   }
