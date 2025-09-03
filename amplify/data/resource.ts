@@ -13,6 +13,29 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.owner()]),
 
+  ActivityStats: a
+    .model({
+      userId: a.string().required(),
+      date: a.date().required(),
+      dailyClicks: a.integer(),
+      dailySteps: a.integer(),
+      dailyCOEarned: a.float(),
+      onlineTime: a.integer(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  MiningSession: a
+    .model({
+      userId: a.string().required(),
+      startTime: a.datetime().required(),
+      endTime: a.datetime(),
+      clicks: a.integer(),
+      steps: a.integer(),
+      coEarned: a.float(),
+      isActive: a.boolean(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
   CryptoData: a
     .model({
       coinId: a.string().required(),
@@ -24,6 +47,35 @@ const schema = a.schema({
       lastUpdated: a.datetime(),
     })
     .authorization((allow) => [allow.publicApiKey()]),
+
+  AirdropClaim: a
+    .model({
+      userId: a.string().required(),
+      amount: a.float().required(),
+      claimedAt: a.datetime(),
+      status: a.enum(['pending', 'completed', 'failed']),
+      transactionHash: a.string(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  ReferralReward: a
+    .model({
+      referrerId: a.string().required(),
+      referredId: a.string().required(),
+      rewardAmount: a.float().required(),
+      status: a.enum(['pending', 'completed', 'failed']),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  ClickData: a
+    .model({
+      userId: a.string().required(),
+      type: a.enum(['ad', 'mining', 'claim']),
+      timestamp: a.datetime().required(),
+      metadata: a.json(),
+    })
+    .authorization((allow) => [allow.owner()]),
 
   MiningVerification: a
     .model({

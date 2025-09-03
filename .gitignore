@@ -47,3 +47,9 @@ amplify/mutations.ts
 amplify/queries.ts
 amplify/subscriptions.ts
 ui-components/
+
+# amplify
+node_modules
+.amplify
+amplify_outputs*
+amplifyconfiguration*

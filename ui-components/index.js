@@ -16,3 +16,5 @@ export { default as MiningVerificationCreateForm } from "./MiningVerificationCre
 export { default as MiningVerificationUpdateForm } from "./MiningVerificationUpdateForm";
 export { default as DailySettlementCreateForm } from "./DailySettlementCreateForm";
 export { default as DailySettlementUpdateForm } from "./DailySettlementUpdateForm";
+export { default as GlobalStatsCreateForm } from "./GlobalStatsCreateForm";
+export { default as GlobalStatsUpdateForm } from "./GlobalStatsUpdateForm";

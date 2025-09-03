@@ -100,6 +100,24 @@ export const onCreateDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const onCreateGlobalStats = /* GraphQL */ `
+  subscription OnCreateGlobalStats(
+    $filter: ModelSubscriptionGlobalStatsFilterInput
+  ) {
+    onCreateGlobalStats(filter: $filter) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateMiningSession = /* GraphQL */ `
   subscription OnCreateMiningSession(
     $filter: ModelSubscriptionMiningSessionFilterInput
@@ -283,6 +301,24 @@ export const onDeleteDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteGlobalStats = /* GraphQL */ `
+  subscription OnDeleteGlobalStats(
+    $filter: ModelSubscriptionGlobalStatsFilterInput
+  ) {
+    onDeleteGlobalStats(filter: $filter) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onDeleteMiningSession = /* GraphQL */ `
   subscription OnDeleteMiningSession(
     $filter: ModelSubscriptionMiningSessionFilterInput
@@ -461,6 +497,24 @@ export const onUpdateDailySettlement = /* GraphQL */ `
       totalSteps
       totalUsers
       transactionHash
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateGlobalStats = /* GraphQL */ `
+  subscription OnUpdateGlobalStats(
+    $filter: ModelSubscriptionGlobalStatsFilterInput
+  ) {
+    onUpdateGlobalStats(filter: $filter) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
       updatedAt
       __typename
     }

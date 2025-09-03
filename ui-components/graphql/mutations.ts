@@ -102,6 +102,25 @@ export const createDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const createGlobalStats = /* GraphQL */ `
+  mutation CreateGlobalStats(
+    $condition: ModelGlobalStatsConditionInput
+    $input: CreateGlobalStatsInput!
+  ) {
+    createGlobalStats(condition: $condition, input: $input) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createMiningSession = /* GraphQL */ `
   mutation CreateMiningSession(
     $condition: ModelMiningSessionConditionInput
@@ -287,6 +306,25 @@ export const deleteDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const deleteGlobalStats = /* GraphQL */ `
+  mutation DeleteGlobalStats(
+    $condition: ModelGlobalStatsConditionInput
+    $input: DeleteGlobalStatsInput!
+  ) {
+    deleteGlobalStats(condition: $condition, input: $input) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const deleteMiningSession = /* GraphQL */ `
   mutation DeleteMiningSession(
     $condition: ModelMiningSessionConditionInput
@@ -467,6 +505,25 @@ export const updateDailySettlement = /* GraphQL */ `
       totalSteps
       totalUsers
       transactionHash
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateGlobalStats = /* GraphQL */ `
+  mutation UpdateGlobalStats(
+    $condition: ModelGlobalStatsConditionInput
+    $input: UpdateGlobalStatsInput!
+  ) {
+    updateGlobalStats(condition: $condition, input: $input) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
       updatedAt
       __typename
     }

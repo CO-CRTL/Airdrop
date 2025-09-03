@@ -87,6 +87,22 @@ export const getDailySettlement = /* GraphQL */ `
     }
   }
 `;
+export const getGlobalStats = /* GraphQL */ `
+  query GetGlobalStats($id: String!) {
+    getGlobalStats(id: $id) {
+      coDispensed
+      createdAt
+      dailyPlatformClicks
+      id
+      lastUpdated
+      snekBurned
+      totalNewUsers
+      totalPlatformCO
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const getMiningSession = /* GraphQL */ `
   query GetMiningSession($id: ID!) {
     getMiningSession(id: $id) {
@@ -281,6 +297,38 @@ export const listDailySettlements = /* GraphQL */ `
         totalSteps
         totalUsers
         transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listGlobalStats = /* GraphQL */ `
+  query ListGlobalStats(
+    $filter: ModelGlobalStatsFilterInput
+    $id: String
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listGlobalStats(
+      filter: $filter
+      id: $id
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        coDispensed
+        createdAt
+        dailyPlatformClicks
+        id
+        lastUpdated
+        snekBurned
+        totalNewUsers
+        totalPlatformCO
         updatedAt
         __typename
       }
