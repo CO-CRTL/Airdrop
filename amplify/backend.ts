@@ -5,6 +5,9 @@ import { storage } from './storage/resource';
 import { miningSettlement } from './functions/mining-settlement/resource';
 import { dailyScheduler } from './functions/daily-scheduler/resource';
 import { rewardCalculation } from './functions/reward-calculation/resource';
+import { miningRateCalculator } from './functions/mining-rate-calculator/resource';
+import { miningComponentsManager } from './functions/mining-components-manager/resource';
+import { onlineStatusManager } from './functions/online-status-manager/resource';
 
 /**
  * @see https://docs.amplify.aws/react/build-a-backend/ to add storage, functions, and more
@@ -16,6 +19,9 @@ export const backend = defineBackend({
   miningSettlement,
   dailyScheduler,
   rewardCalculation,
+  miningRateCalculator,
+  miningComponentsManager,
+  onlineStatusManager,
 });
 
 // Grant functions access to data and storage

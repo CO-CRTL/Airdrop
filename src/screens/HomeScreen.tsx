@@ -14,7 +14,8 @@ import {
   Dimensions,
   TextInput,
   Modal,
-  ActivityIndicator
+  ActivityIndicator,
+  AppState
 } from 'react-native';
 import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -26,6 +27,7 @@ import { getCurrentUser } from 'aws-amplify/auth';
 import DynamoDBService from '../services/DynamoDBService';
 import OnlineTrackingService from '../services/OnlineTrackingService';
 import GlobalStatsService from '../services/GlobalStatsService';
+import ClickService from '../services/ClickService';
 
 
 import Card from '../components/Card';
@@ -772,6 +774,99 @@ const HomeScreen: React.FC = () => {
     // Initialize online tracking
     const onlineService = OnlineTrackingService.getInstance();
     onlineService.startTracking();
+
+    // Recover any unbundled clicks from previous sessions
+    ClickService.recoverUnbundledClicks();
+
+    // Set up periodic bundling of clicks (every 5 minutes)
+    const bundlingInterval = setInterval(() => {
+      if (clickBuffer > 0) {
+        ClickService.recordBundledClicks('mining', clickBuffer, {
+          coEarned: 0.00001 * clickBuffer,
+          totalClicks: stats.totalClicks + clickBuffer,
+          dailyClicks: stats.dailyClicks + clickBuffer,
+          bundledAt: new Date().toISOString(),
+          reason: 'periodic_bundling'
+        });
+        
+        // Update stats with bundled clicks
+        setStats(prev => {
+          const newCoEarned = 0.00001 * clickBuffer;
+          const updatedTotalClicks = prev.totalClicks + clickBuffer;
+          const updatedDailyClicks = prev.dailyClicks + clickBuffer;
+          
+          updateUserClickData(updatedTotalClicks, updatedDailyClicks, prev.totalCOEarned + newCoEarned);
+          
+          return {
+            ...prev,
+            totalClicks: updatedTotalClicks,
+            dailyClicks: updatedDailyClicks,
+            totalCOEarned: prev.totalCOEarned + newCoEarned
+          };
+        });
+        
+        setClickBuffer(0); // Reset buffer
+      }
+    }, 5 * 60 * 1000); // 5 minutes
+
+    // Set up periodic cleanup of old ClickData records (daily)
+    const cleanupInterval = setInterval(() => {
+      ClickService.cleanupOldClickData(30); // Remove records older than 30 days
+    }, 24 * 60 * 60 * 1000); // 24 hours
+
+    // Handle app state changes to bundle clicks when app goes to background
+    const handleAppStateChange = async (nextAppState: string) => {
+      // Use ClickService's built-in app state handling
+      await ClickService.handleAppStateChange(nextAppState);
+      
+      // Also handle local click buffer
+      if (nextAppState === 'background' || nextAppState === 'inactive') {
+        if (clickBuffer > 0) {
+          ClickService.recordBundledClicks('mining', clickBuffer, {
+            coEarned: 0.00001 * clickBuffer,
+            totalClicks: stats.totalClicks + clickBuffer,
+            dailyClicks: stats.dailyClicks + clickBuffer,
+            bundledAt: new Date().toISOString(),
+            reason: 'app_background'
+          });
+          
+          // Update stats with bundled clicks
+          setStats(prev => {
+            const newCoEarned = 0.00001 * clickBuffer;
+            const updatedTotalClicks = prev.totalClicks + clickBuffer;
+            const updatedDailyClicks = prev.dailyClicks + clickBuffer;
+            
+            updateUserClickData(updatedTotalClicks, updatedDailyClicks, prev.totalCOEarned + newCoEarned);
+            
+            return {
+              ...prev,
+              totalClicks: updatedTotalClicks,
+              dailyClicks: updatedDailyClicks,
+              totalCOEarned: prev.totalCOEarned + newCoEarned
+            };
+          });
+          
+          setClickBuffer(0); // Reset buffer
+        }
+      }
+    };
+
+    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+
+    // Cleanup function
+    return () => {
+      clearInterval(bundlingInterval);
+      clearInterval(cleanupInterval);
+      appStateSubscription?.remove();
+      // Bundle any remaining clicks when component unmounts
+      if (clickBuffer > 0) {
+        ClickService.bundleRemainingClicks('mining', clickBuffer, {
+          coEarned: 0.00001 * clickBuffer,
+          totalClicks: stats.totalClicks + clickBuffer,
+          dailyClicks: stats.dailyClicks + clickBuffer
+        });
+      }
+    };
     
     const checkScreenReader = async () => {
       const isEnabled = await AccessibilityInfo.isScreenReaderEnabled();
@@ -1151,7 +1246,7 @@ const HomeScreen: React.FC = () => {
     setClickBuffer(prev => {
       const newBuffer = prev + 1;
       
-      // If we've reached 1000 clicks, award the reward
+      // If we've reached 1000 clicks, award the reward and bundle the data
       if (newBuffer >= 1000) {
         setStats(prev => {
           // Calculate CO earned from clicking (0.00001 CO per click, bundled every 1000)
@@ -1161,6 +1256,13 @@ const HomeScreen: React.FC = () => {
           
           // Update database with new click data
           updateUserClickData(updatedTotalClicks, updatedDailyClicks, prev.totalCOEarned + newCoEarned);
+          
+          // Record bundled clicks to reduce database storage
+          ClickService.recordBundledClicks('mining', 1000, {
+            coEarned: newCoEarned,
+            totalClicks: updatedTotalClicks,
+            dailyClicks: updatedDailyClicks
+          });
           
           // Update global platform stats
           const globalService = GlobalStatsService.getInstance();

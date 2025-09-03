@@ -119,6 +119,77 @@ const schema = a.schema({
       lastUpdated: a.datetime().required(),
     })
     .authorization((allow) => [allow.publicApiKey()]),
+
+  // Mining System Components
+  CircleOfTrustMember: a
+    .model({
+      userId: a.string().required(),
+      memberId: a.string().required(),
+      memberName: a.string().required(),
+      isOnline: a.boolean().default(false),
+      addedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  Bond: a
+    .model({
+      userId: a.string().required(),
+      bondedUserId: a.string().required(),
+      bondedUserName: a.string().required(),
+      isOnline: a.boolean().default(false),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  WalletConnection: a
+    .model({
+      userId: a.string().required(),
+      walletAddress: a.string().required(),
+      isConnected: a.boolean().default(false),
+      connectedAt: a.datetime(),
+      lastTransactionHash: a.string(),
+      expiresAt: a.datetime(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  DailyStreak: a
+    .model({
+      userId: a.string().required(),
+      currentStreak: a.integer().default(0),
+      longestStreak: a.integer().default(0),
+      lastActiveDate: a.date(),
+      streakStartDate: a.date(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  MiningRate: a
+    .model({
+      userId: a.string().required(),
+      baseRates: a.json().required(), // { online: number, walking: object, clicking: object }
+      boosters: a.json().required(), // { online: number, circleOfTrust: object, connect: object }
+      bonuses: a.json().required(), // { online: number, bonds: object, streak: object }
+      totalRate: a.float().required(),
+      lastCalculated: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  MiningReward: a
+    .model({
+      userId: a.string().required(),
+      date: a.date().required(),
+      baseReward: a.float().required(),
+      boosterMultiplier: a.float().required(),
+      bonusMultiplier: a.float().required(),
+      finalReward: a.float().required(),
+      stepsCount: a.integer(),
+      clicksCount: a.integer(),
+      circleOfTrustMembers: a.integer(),
+      bondsCount: a.integer(),
+      streakDays: a.integer(),
+      walletConnected: a.boolean(),
+      calculatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
