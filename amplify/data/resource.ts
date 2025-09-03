@@ -25,6 +25,37 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.publicApiKey()]),
 
+  MiningVerification: a
+    .model({
+      userId: a.string().required(),
+      date: a.date().required(),
+      isVerified: a.boolean().required(),
+      adWatched: a.boolean().required(),
+      verificationTime: a.datetime(),
+      stepsCount: a.integer(),
+      clicksCount: a.integer(),
+      coEarned: a.float(),
+      settlementStatus: a.enum(['pending', 'uploaded', 'settled', 'failed']),
+      s3Key: a.string(),
+      transactionHash: a.string(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  DailySettlement: a
+    .model({
+      date: a.date().required(),
+      totalUsers: a.integer(),
+      totalCOEarned: a.float(),
+      totalSteps: a.integer(),
+      totalClicks: a.integer(),
+      settlementStatus: a.enum(['pending', 'processing', 'completed', 'failed']),
+      s3Bucket: a.string(),
+      s3Key: a.string(),
+      transactionHash: a.string(),
+      processedAt: a.datetime(),
+    })
+    .authorization((allow) => [allow.publicApiKey()]),
+
   GlobalStats: a
     .model({
       id: a.string().required(),
