@@ -13,29 +13,6 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.owner()]),
 
-  ActivityStats: a
-    .model({
-      userId: a.string().required(),
-      date: a.date().required(),
-      dailyClicks: a.integer(),
-      dailySteps: a.integer(),
-      dailyCOEarned: a.float(),
-      onlineTime: a.integer(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  MiningSession: a
-    .model({
-      userId: a.string().required(),
-      startTime: a.datetime().required(),
-      endTime: a.datetime(),
-      clicks: a.integer(),
-      steps: a.integer(),
-      coEarned: a.float(),
-      isActive: a.boolean(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
   CryptoData: a
     .model({
       coinId: a.string().required(),
@@ -45,66 +22,6 @@ const schema = a.schema({
       priceChange24h: a.float(),
       marketCap: a.float(),
       lastUpdated: a.datetime(),
-    })
-    .authorization((allow) => [allow.publicApiKey()]),
-
-  AirdropClaim: a
-    .model({
-      userId: a.string().required(),
-      amount: a.float().required(),
-      claimedAt: a.datetime(),
-      status: a.enum(['pending', 'completed', 'failed']),
-      transactionHash: a.string(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  ReferralReward: a
-    .model({
-      referrerId: a.string().required(),
-      referredId: a.string().required(),
-      rewardAmount: a.float().required(),
-      status: a.enum(['pending', 'completed', 'failed']),
-      createdAt: a.datetime().required(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  ClickData: a
-    .model({
-      userId: a.string().required(),
-      type: a.enum(['ad', 'mining', 'claim']),
-      timestamp: a.datetime().required(),
-      metadata: a.json(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  MiningVerification: a
-    .model({
-      userId: a.string().required(),
-      date: a.date().required(),
-      isVerified: a.boolean().required(),
-      adWatched: a.boolean().required(),
-      verificationTime: a.datetime(),
-      stepsCount: a.integer(),
-      clicksCount: a.integer(),
-      coEarned: a.float(),
-      settlementStatus: a.enum(['pending', 'uploaded', 'settled', 'failed']),
-      s3Key: a.string(),
-      transactionHash: a.string(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  DailySettlement: a
-    .model({
-      date: a.date().required(),
-      totalUsers: a.integer(),
-      totalCOEarned: a.float(),
-      totalSteps: a.integer(),
-      totalClicks: a.integer(),
-      settlementStatus: a.enum(['pending', 'processing', 'completed', 'failed']),
-      s3Bucket: a.string(),
-      s3Key: a.string(),
-      transactionHash: a.string(),
-      processedAt: a.datetime(),
     })
     .authorization((allow) => [allow.publicApiKey()]),
 
