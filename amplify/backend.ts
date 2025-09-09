@@ -1,13 +1,13 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { auth } from './auth/resource';
-import { data } from './data/resource';
-import { storage } from './storage/resource';
-import { miningSettlement } from './functions/mining-settlement/resource';
-import { dailyScheduler } from './functions/daily-scheduler/resource';
-import { rewardCalculation } from './functions/reward-calculation/resource';
-import { miningRateCalculator } from './functions/mining-rate-calculator/resource';
-import { miningComponentsManager } from './functions/mining-components-manager/resource';
-import { onlineStatusManager } from './functions/online-status-manager/resource';
+import { auth } from './auth/resource.js';
+import { data } from './data/resource.js';
+import { storage } from './storage/resource.js';
+import { miningSettlement } from './functions/mining-settlement/resource.js';
+import { dailyScheduler } from './functions/daily-scheduler/resource.js';
+import { rewardCalculation } from './functions/reward-calculation/resource.js';
+import { miningRateCalculator } from './functions/mining-rate-calculator/resource.js';
+import { miningComponentsManager } from './functions/mining-components-manager/resource.js';
+import { onlineStatusManager } from './functions/online-status-manager/resource.js';
 
 /**
  * @see https://docs.amplify.aws/react/build-a-backend/ to add storage, functions, and more

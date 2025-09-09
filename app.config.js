@@ -1,6 +1,6 @@
 export default {
   expo: {
-    name: "co",
+      name: "co",
     slug: "co",
     version: "1.0.0",
     orientation: "portrait",
@@ -34,7 +34,6 @@ export default {
       supportsTablet: true,
       usesPushNotifications: true,
       bundleIdentifier: "co.mining.app",
-      jsEngine: "hermes",
       infoPlist: {
         "UIBackgroundModes": [
           "fetch"
@@ -52,7 +51,6 @@ export default {
       },
       edgeToEdgeEnabled: true,
       package: "co.mining.app",
-      jsEngine: "hermes",
       permissions: [
         "INTERNET",
         "ACCESS_NETWORK_STATE",

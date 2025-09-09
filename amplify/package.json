@@ -1,3 +1,5 @@
 {
-  "type": "module"
+  "type": "module",
+  "name": "amplify-backend",
+  "version": "1.0.0"
 }
