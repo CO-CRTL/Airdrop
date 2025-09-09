@@ -1,0 +1,318 @@
+/* eslint-disable */
+"use client";
+import * as React from "react";
+import { Button, Flex, Grid, TextField } from "@aws-amplify/ui-react";
+import { fetchByPath, getOverrideProps, validateField } from "./utils";
+import { generateClient } from "aws-amplify/api";
+import { createDailyStreak } from "./graphql/mutations";
+const client = generateClient();
+export default function DailyStreakCreateForm(props) {
+  const {
+    clearOnSuccess = true,
+    onSuccess,
+    onError,
+    onSubmit,
+    onValidate,
+    onChange,
+    overrides,
+    ...rest
+  } = props;
+  const initialValues = {
+    userId: "",
+    currentStreak: "",
+    longestStreak: "",
+    lastActiveDate: "",
+    streakStartDate: "",
+  };
+  const [userId, setUserId] = React.useState(initialValues.userId);
+  const [currentStreak, setCurrentStreak] = React.useState(
+    initialValues.currentStreak
+  );
+  const [longestStreak, setLongestStreak] = React.useState(
+    initialValues.longestStreak
+  );
+  const [lastActiveDate, setLastActiveDate] = React.useState(
+    initialValues.lastActiveDate
+  );
+  const [streakStartDate, setStreakStartDate] = React.useState(
+    initialValues.streakStartDate
+  );
+  const [errors, setErrors] = React.useState({});
+  const resetStateValues = () => {
+    setUserId(initialValues.userId);
+    setCurrentStreak(initialValues.currentStreak);
+    setLongestStreak(initialValues.longestStreak);
+    setLastActiveDate(initialValues.lastActiveDate);
+    setStreakStartDate(initialValues.streakStartDate);
+    setErrors({});
+  };
+  const validations = {
+    userId: [{ type: "Required" }],
+    currentStreak: [],
+    longestStreak: [],
+    lastActiveDate: [],
+    streakStartDate: [],
+  };
+  const runValidationTasks = async (
+    fieldName,
+    currentValue,
+    getDisplayValue
+  ) => {
+    const value =
+      currentValue && getDisplayValue
+        ? getDisplayValue(currentValue)
+        : currentValue;
+    let validationResponse = validateField(value, validations[fieldName]);
+    const customValidator = fetchByPath(onValidate, fieldName);
+    if (customValidator) {
+      validationResponse = await customValidator(value, validationResponse);
+    }
+    setErrors((errors) => ({ ...errors, [fieldName]: validationResponse }));
+    return validationResponse;
+  };
+  return (
+    <Grid
+      as="form"
+      rowGap="15px"
+      columnGap="15px"
+      padding="20px"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        let modelFields = {
+          userId,
+          currentStreak,
+          longestStreak,
+          lastActiveDate,
+          streakStartDate,
+        };
+        const validationResponses = await Promise.all(
+          Object.keys(validations).reduce((promises, fieldName) => {
+            if (Array.isArray(modelFields[fieldName])) {
+              promises.push(
+                ...modelFields[fieldName].map((item) =>
+                  runValidationTasks(fieldName, item)
+                )
+              );
+              return promises;
+            }
+            promises.push(
+              runValidationTasks(fieldName, modelFields[fieldName])
+            );
+            return promises;
+          }, [])
+        );
+        if (validationResponses.some((r) => r.hasError)) {
+          return;
+        }
+        if (onSubmit) {
+          modelFields = onSubmit(modelFields);
+        }
+        try {
+          Object.entries(modelFields).forEach(([key, value]) => {
+            if (typeof value === "string" && value === "") {
+              modelFields[key] = null;
+            }
+          });
+          await client.graphql({
+            query: createDailyStreak.replaceAll("__typename", ""),
+            variables: {
+              input: {
+                ...modelFields,
+              },
+            },
+          });
+          if (onSuccess) {
+            onSuccess(modelFields);
+          }
+          if (clearOnSuccess) {
+            resetStateValues();
+          }
+        } catch (err) {
+          if (onError) {
+            const messages = err.errors.map((e) => e.message).join("\n");
+            onError(modelFields, messages);
+          }
+        }
+      }}
+      {...getOverrideProps(overrides, "DailyStreakCreateForm")}
+      {...rest}
+    >
+      <TextField
+        label="User id"
+        isRequired={true}
+        isReadOnly={false}
+        value={userId}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              userId: value,
+              currentStreak,
+              longestStreak,
+              lastActiveDate,
+              streakStartDate,
+            };
+            const result = onChange(modelFields);
+            value = result?.userId ?? value;
+          }
+          if (errors.userId?.hasError) {
+            runValidationTasks("userId", value);
+          }
+          setUserId(value);
+        }}
+        onBlur={() => runValidationTasks("userId", userId)}
+        errorMessage={errors.userId?.errorMessage}
+        hasError={errors.userId?.hasError}
+        {...getOverrideProps(overrides, "userId")}
+      ></TextField>
+      <TextField
+        label="Current streak"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={currentStreak}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              userId,
+              currentStreak: value,
+              longestStreak,
+              lastActiveDate,
+              streakStartDate,
+            };
+            const result = onChange(modelFields);
+            value = result?.currentStreak ?? value;
+          }
+          if (errors.currentStreak?.hasError) {
+            runValidationTasks("currentStreak", value);
+          }
+          setCurrentStreak(value);
+        }}
+        onBlur={() => runValidationTasks("currentStreak", currentStreak)}
+        errorMessage={errors.currentStreak?.errorMessage}
+        hasError={errors.currentStreak?.hasError}
+        {...getOverrideProps(overrides, "currentStreak")}
+      ></TextField>
+      <TextField
+        label="Longest streak"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={longestStreak}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              userId,
+              currentStreak,
+              longestStreak: value,
+              lastActiveDate,
+              streakStartDate,
+            };
+            const result = onChange(modelFields);
+            value = result?.longestStreak ?? value;
+          }
+          if (errors.longestStreak?.hasError) {
+            runValidationTasks("longestStreak", value);
+          }
+          setLongestStreak(value);
+        }}
+        onBlur={() => runValidationTasks("longestStreak", longestStreak)}
+        errorMessage={errors.longestStreak?.errorMessage}
+        hasError={errors.longestStreak?.hasError}
+        {...getOverrideProps(overrides, "longestStreak")}
+      ></TextField>
+      <TextField
+        label="Last active date"
+        isRequired={false}
+        isReadOnly={false}
+        type="date"
+        value={lastActiveDate}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              userId,
+              currentStreak,
+              longestStreak,
+              lastActiveDate: value,
+              streakStartDate,
+            };
+            const result = onChange(modelFields);
+            value = result?.lastActiveDate ?? value;
+          }
+          if (errors.lastActiveDate?.hasError) {
+            runValidationTasks("lastActiveDate", value);
+          }
+          setLastActiveDate(value);
+        }}
+        onBlur={() => runValidationTasks("lastActiveDate", lastActiveDate)}
+        errorMessage={errors.lastActiveDate?.errorMessage}
+        hasError={errors.lastActiveDate?.hasError}
+        {...getOverrideProps(overrides, "lastActiveDate")}
+      ></TextField>
+      <TextField
+        label="Streak start date"
+        isRequired={false}
+        isReadOnly={false}
+        type="date"
+        value={streakStartDate}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              userId,
+              currentStreak,
+              longestStreak,
+              lastActiveDate,
+              streakStartDate: value,
+            };
+            const result = onChange(modelFields);
+            value = result?.streakStartDate ?? value;
+          }
+          if (errors.streakStartDate?.hasError) {
+            runValidationTasks("streakStartDate", value);
+          }
+          setStreakStartDate(value);
+        }}
+        onBlur={() => runValidationTasks("streakStartDate", streakStartDate)}
+        errorMessage={errors.streakStartDate?.errorMessage}
+        hasError={errors.streakStartDate?.hasError}
+        {...getOverrideProps(overrides, "streakStartDate")}
+      ></TextField>
+      <Flex
+        justifyContent="space-between"
+        {...getOverrideProps(overrides, "CTAFlex")}
+      >
+        <Button
+          children="Clear"
+          type="reset"
+          onClick={(event) => {
+            event.preventDefault();
+            resetStateValues();
+          }}
+          {...getOverrideProps(overrides, "ClearButton")}
+        ></Button>
+        <Flex
+          gap="15px"
+          {...getOverrideProps(overrides, "RightAlignCTASubFlex")}
+        >
+          <Button
+            children="Submit"
+            type="submit"
+            variation="primary"
+            isDisabled={Object.values(errors).some((e) => e?.hasError)}
+            {...getOverrideProps(overrides, "SubmitButton")}
+          ></Button>
+        </Flex>
+      </Flex>
+    </Grid>
+  );
+}

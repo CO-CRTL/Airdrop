@@ -23,8 +23,22 @@ out/
 *.swp
 *.swo
 
+# Temp files 
+*.tmp
+*.temp
+
+# EAS build
+.easignore
+
+# Metro
+.metro-health-check*
+
+# Logs
+*.log
+
 # EXPO
 .expo/
+.easignore
 
 # OS generated files
 .DS_Store
@@ -38,18 +52,5 @@ Thumbs.db
 # Credentials
 credentials/
 *.p8
-
-# Amplify generated files
-amplify_outputs.json
 .amplify/
-amplify/API.ts
-amplify/mutations.ts
-amplify/queries.ts
-amplify/subscriptions.ts
-ui-components/
-
-# amplify
-node_modules
-.amplify
-amplify_outputs*
-amplifyconfiguration*
+amplify_outputs.json
