@@ -52,5 +52,7 @@ Thumbs.db
 # Credentials
 credentials/
 *.p8
+google-service-account.json
+credentials.json
 .amplify/
 amplify_outputs.json

@@ -27,6 +27,12 @@ export default {
     runtimeVersion: {
       policy: "sdkVersion"
     },
+    updates: {
+      url: "https://u.expo.dev/e2812b61-d573-426c-8909-1aebd3b13d83",
+      enabled: true,
+      fallbackToCacheTimeout: 0,
+      checkAutomatically: "ON_LOAD"
+    },
     assetBundlePatterns: [
       "**/*"
     ],
@@ -60,7 +66,19 @@ export default {
       ],
     },
     web: {
-      bundler: "metro"
+      bundler: "metro",
+      favicon: "./assets/favicon.png",
+      name: "CO",
+      shortName: "CO",
+      lang: "en",
+      scope: "/",
+      startUrl: "/",
+      display: "standalone",
+      backgroundColor: "#ffffff",
+      themeColor: "#ffffff",
+      customUrls: {
+        "route66.domain": "https://route66.domain"
+      }
     },
     plugins: [
       "expo-font",
@@ -72,6 +90,8 @@ export default {
         {
           androidAppId: "ca-app-pub-1060451078694263~2786752308",
           iosAppId: "ca-app-pub-1060451078694263~6300064863",
+          android_app_id: "ca-app-pub-1060451078694263~2786752308",
+          ios_app_id: "ca-app-pub-1060451078694263~6300064863",
         }
       ]
     ]
