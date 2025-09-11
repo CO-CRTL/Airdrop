@@ -3,7 +3,8 @@ module.exports = function (api) {
   return {
     presets: ['babel-preset-expo'],
     plugins: [
-      'react-native-reanimated/plugin',
+      // Make sure we're only using the worklets plugin, not the reanimated one
+      'react-native-worklets/plugin',
     ],
   };
 };
