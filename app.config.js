@@ -70,8 +70,8 @@ export default {
       [
         "react-native-google-mobile-ads",
         {
-          androidAppId: "ca-app-pub-1060451078694263~2786752308",
-          iosAppId: "ca-app-pub-1060451078694263~6300064863",
+          android_app_id: "ca-app-pub-1060451078694263~2786752308",
+          ios_app_id: "ca-app-pub-1060451078694263~6300064863",
         }
       ]
     ]
