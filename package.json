@@ -80,6 +80,11 @@
         "tsx": "^4.20.5",
         "typescript": "~5.8.3"
     },
+    "overrides": {
+        "@aws-amplify/plugin-types": {
+            "@aws-sdk/types": "^3.734.0"
+        }
+    },
     "expo": {
         "doctor": {
             "reactNativeDirectoryCheck": {
