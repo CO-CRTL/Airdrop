@@ -314,7 +314,8 @@ class MiningSystemService {
         clicks: miningRates.baseRates.clicking.clicks,
         steps: miningRates.baseRates.walking.stepsRequired,
         coEarned: 0,
-        isActive: true
+        isActive: true,
+        owner: user.userId
       });
 
       this.currentSession = session;
@@ -356,7 +357,7 @@ class MiningSystemService {
         id: this.currentSession.userId, // This should be the session ID, not userId
         endTime: endTime,
         coEarned: coEarned,
-        isActive: false
+        isActive: false,
       });
 
       this.currentSession = null;
@@ -561,7 +562,10 @@ class MiningSystemService {
 
       // Load activity stats for streak calculation
       const { data: activityStats } = await client.models.ActivityStats.list({
-        filter: { userId: { eq: user.userId } }
+        filter: { 
+          userId: { eq: user.userId },
+          owner: { eq: user.userId } // Ensure we only get records owned by this user
+        }
       });
 
       if (activityStats.length > 0) {

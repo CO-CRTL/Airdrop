@@ -47,7 +47,8 @@ class OnlineStatusService {
         filter: {
           userId: { eq: user.userId },
           date: { eq: today },
-          isVerified: { eq: true }
+          isVerified: { eq: true },
+          owner: { eq: user.userId } 
         }
       });
 

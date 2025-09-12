@@ -92,7 +92,8 @@ export default class MiningVerificationService {
         clicksCount,
         coEarned,
         isVerified: true,
-        adWatched: true
+        adWatched: true,
+        owner: user.userId
       };
 
       // Upload to S3
@@ -142,7 +143,8 @@ export default class MiningVerificationService {
       const { data: verificationRecords } = await client.models.MiningVerification.list({
         filter: {
           userId: { eq: userId },
-          date: { eq: targetDate }
+          date: { eq: targetDate },
+          owner: { eq: userId } 
         }
       });
 
@@ -172,7 +174,8 @@ export default class MiningVerificationService {
     try {
       const { data: verificationRecords } = await client.models.MiningVerification.list({
         filter: {
-          userId: { eq: userId }
+          userId: { eq: userId },
+          owner: { eq: userId } 
         }
       });
 
