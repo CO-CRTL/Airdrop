@@ -1087,6 +1087,13 @@ const ProfileScreen: React.FC = () => {
             loading={isLoading}
             style={styles.logoutButton}
           />
+          
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('AccountDeletion' as never)}
+            style={styles.deleteAccountLink}
+          >
+            <Text style={styles.deleteAccountText}>Click here to delete your account</Text>
+          </TouchableOpacity>
         </View>
         
         <View style={styles.versionContainer}>
@@ -1839,6 +1846,16 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     marginVertical: 8,
+  },
+  deleteAccountLink: {
+    alignItems: 'center',
+    marginTop: 10,
+    paddingVertical: 8,
+  },
+  deleteAccountText: {
+    fontSize: 14,
+    color: '#FF3B30',
+    textDecorationLine: 'underline',
   },
   versionContainer: {
     alignItems: 'center',
