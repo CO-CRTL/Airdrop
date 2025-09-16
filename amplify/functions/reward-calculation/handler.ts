@@ -6,6 +6,9 @@ interface RewardCalculationRequest {
   clicks: number;
   verified: boolean;
   streakDays: number;
+  circleOfTrustMembers?: number;
+  bondsCount?: number;
+  walletConnected?: boolean;
 }
 
 interface RewardCalculationResponse {
@@ -14,6 +17,7 @@ interface RewardCalculationResponse {
   clicks: number;
   verified: boolean;
   baseReward: number;
+  boosterMultiplier: number;
   bonusMultiplier: number;
   finalReward: number;
   timestamp: string;
@@ -21,36 +25,61 @@ interface RewardCalculationResponse {
 
 export const handler: Handler<RewardCalculationRequest, RewardCalculationResponse> = async (event) => {
   try {
-    const { userId, steps, clicks, verified, streakDays } = event;
+    const { userId, steps, clicks, verified, streakDays, circleOfTrustMembers, bondsCount, walletConnected } = event;
     
     // Get reward factors from environment
     const rewardFactors = JSON.parse(process.env.REWARD_FACTORS || '{}');
     
-    // Calculate base reward
-    const stepReward = Math.floor(steps / rewardFactors.stepsPerCoin);
-    const clickReward = Math.floor(clicks / rewardFactors.clicksPerCoin);
-    const baseReward = stepReward + clickReward;
+    // Apply CPS (Clicks Per Second) limit to prevent abuse
+    const maxClicksAllowed = Math.min(clicks, rewardFactors.maxClicksPerSecond * 86400); // 24 hours
+    const effectiveClicks = maxClicksAllowed;
     
-    // Apply bonuses
-    let bonusMultiplier = rewardFactors.baseMultiplier;
+    // BASE RATES CALCULATION
+    // Online: 10 CO (only if verified)
+    const onlineReward = verified ? rewardFactors.onlineBaseRate : 0;
     
-    if (verified) {
-      bonusMultiplier *= rewardFactors.verificationBonus;
+    // Walking: 0.1 CO per 1000 steps
+    const walkingReward = Math.floor(steps / 1000) * rewardFactors.walkingRatePer1000Steps;
+    
+    // Clicking: 0.01 CO per 1000 clicks (with CPS limit applied)
+    const clickingReward = Math.floor(effectiveClicks / 1000) * rewardFactors.clickingRatePer1000Clicks;
+    
+    const baseReward = onlineReward + walkingReward + clickingReward;
+
+    // BOOSTERS CALCULATION
+    let boosterMultiplier = 1.0;
+    
+    // Circle of Trust: 1x if 7 members online
+    if (circleOfTrustMembers && circleOfTrustMembers >= rewardFactors.circleOfTrustRequiredMembers) {
+      boosterMultiplier += 1.0; // 1x booster
     }
     
-    if (streakDays > 0) {
-      const streakBonus = Math.min(streakDays * rewardFactors.streakBonus, 1.0);
-      bonusMultiplier += streakBonus;
+    // Connect: 1x if wallet connected
+    if (walletConnected) {
+      boosterMultiplier += rewardFactors.connectBooster; // 1x booster
     }
+
+    // BONUSES CALCULATION
+    let bonusMultiplier = 1.0;
     
-    const finalReward = Math.floor(baseReward * bonusMultiplier * 100) / 100;
+    // Bonds: 1% per bond online, max 100% for 100 bonds
+    const bondsBonus = Math.min((bondsCount || 0) * rewardFactors.bondsPerPercent, rewardFactors.maxBondsBonus);
+    bonusMultiplier += bondsBonus / 100; // Convert percentage to multiplier
+    
+    // Streak: 1% per day, max 100% for 100 days
+    const streakBonus = Math.min(streakDays * rewardFactors.streakPerPercent, rewardFactors.maxStreakBonus);
+    bonusMultiplier += streakBonus / 100; // Convert percentage to multiplier
+
+    // FINAL CALCULATION: Base Rate × Boosters × Bonuses
+    const finalReward = Math.floor(baseReward * boosterMultiplier * bonusMultiplier * 100) / 100;
     
     const response: RewardCalculationResponse = {
       userId,
       steps,
-      clicks,
+      clicks: effectiveClicks,
       verified,
       baseReward,
+      boosterMultiplier,
       bonusMultiplier,
       finalReward,
       timestamp: new Date().toISOString()

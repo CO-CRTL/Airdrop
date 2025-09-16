@@ -74,54 +74,58 @@ export const handler: Handler = async (event) => {
       walletConnected
     } = request;
 
-    // Calculate base rates
+    // Apply CPS (Clicks Per Second) limit to prevent abuse
+    const maxClicksAllowed = Math.min(clicksCount, 1 * 86400); // 1 CPS * 24 hours
+    const effectiveClicks = maxClicksAllowed;
+
+    // Calculate base rates according to new specification
     const baseRates = {
-      online: 10, // Fixed rate at 10 CO
+      online: 10, // Fixed rate at 10 CO for being online and verified
       walking: {
         stepsRequired: Math.floor(stepsCount / 1000),
         ratePerStep: 0.1,
-        total: Math.floor(stepsCount / 1000) * 0.1
+        total: Math.floor(stepsCount / 1000) * 0.1 // 0.1 CO per 1000 steps
       },
       clicking: {
         ratePerClick: 0.01,
-        clicks: Math.floor(clicksCount / 1000),
-        total: Math.floor(clicksCount / 1000) * 0.01,
+        clicks: Math.floor(effectiveClicks / 1000),
+        total: Math.floor(effectiveClicks / 1000) * 0.01, // 0.01 CO per 1000 clicks
         clicksRequired: 1000
       }
     };
 
-    // Calculate boosters
+    // Calculate boosters according to new specification
     const boosters = {
-      online: 1, // 100%
+      online: 1, // 100% base
       circleOfTrust: {
         members: circleOfTrustMembers,
-        ratePerMember: 0.142857142857, // 14.2857142857%
-        total: Math.min(circleOfTrustMembers * 0.142857142857, 1) // Cap at 100%
+        ratePerMember: circleOfTrustMembers >= 7 ? 1.0 : 0, // 1x if 7 members online
+        total: circleOfTrustMembers >= 7 ? 1.0 : 0
       },
       connect: {
         connected: walletConnected,
-        ratePerConnection: 1.0, // 100% boost
+        ratePerConnection: 1.0, // 1x booster for wallet connection
         total: walletConnected ? 1.0 : 0
       }
     };
 
-    // Calculate bonuses
+    // Calculate bonuses according to new specification
     const bonuses = {
-      online: 1, // 100%
+      online: 1, // 100% base
       bonds: {
         count: bondsCount,
-        ratePerBond: 0.01, // 1% per bond
-        total: Math.min(bondsCount * 0.01, 1) // Cap at 100%
+        ratePerBond: 0.01, // 1% per bond online
+        total: Math.min(bondsCount * 0.01, 1.0) // Cap at 100% for 100 bonds
       },
       streak: {
         days: streakDays,
-        ratePerDay: 0.05, // 5% per day
-        total: Math.min(streakDays * 0.05, 1), // Cap at 100%
+        ratePerDay: 0.01, // 1% per day streak
+        total: Math.min(streakDays * 0.01, 1.0), // Cap at 100% for 100 days
         maxBonus: 1.0
       }
     };
 
-    // Calculate total mining rate: Base × Boosters × Bonuses
+    // Calculate total mining rate: Base Rate × Boosters × Bonuses
     const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
     const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.connect.total;
     const bonusMultiplier = bonuses.online + bonuses.bonds.total + bonuses.streak.total;

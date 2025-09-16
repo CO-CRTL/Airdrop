@@ -8,29 +8,62 @@ export interface RewardCalculation {
   clicks: number;
   verified: boolean;
   baseReward: number;
+  boosterMultiplier: number;
   bonusMultiplier: number;
   finalReward: number;
   timestamp: string;
+  // Detailed breakdown
+  onlineReward: number;
+  walkingReward: number;
+  clickingReward: number;
+  circleOfTrustMembers: number;
+  bondsCount: number;
+  streakDays: number;
+  walletConnected: boolean;
 }
 
 export interface RewardFactors {
-  stepsPerCoin: number;
-  clicksPerCoin: number;
-  baseMultiplier: number;
-  verificationBonus: number;
-  streakBonus: number;
+  // Base Rates
+  onlineBaseRate: number;           // 10 CO for being online and verified
+  walkingRatePer1000Steps: number;  // 0.1 CO per 1000 steps
+  clickingRatePer1000Clicks: number; // 0.01 CO per 1000 clicks
+  
+  // Boosters
+  circleOfTrustRequiredMembers: number; // 7 members required for 1x booster
+  connectBooster: number;               // 1x for wallet connection
+  
+  // Bonuses
+  maxBondsBonus: number;            // 100% bonus for 100 bonds online
+  maxStreakBonus: number;           // 100% bonus for 100 day streak
+  bondsPerPercent: number;          // 1% per bond online
+  streakPerPercent: number;         // 1% per day streak
+  
+  // Click Rate Limiting
+  maxClicksPerSecond: number;       // 1 CPS limit
 }
 
 const client = generateClient<Schema>();
 
 export default class RewardCalculationService {
   private static instance: RewardCalculationService;
-  private readonly defaultFactors: RewardFactors = {
-    stepsPerCoin: 1000, // 1 CO per 1000 steps
-    clicksPerCoin: 10000,   // 1 CO per 10 clicks
-    baseMultiplier: 1.0,
-    verificationBonus: 1.5, // 50% bonus for verified activity
-    streakBonus: 0.05       // 10% bonus per day streak
+  private defaultFactors: RewardFactors = {
+    // Base Rates (as specified)
+    onlineBaseRate: 10,                    // 10 CO for being online and verified
+    walkingRatePer1000Steps: 0.1,          // 0.1 CO per 1000 steps
+    clickingRatePer1000Clicks: 0.01,       // 0.01 CO per 1000 clicks
+    
+    // Boosters
+    circleOfTrustRequiredMembers: 7,       // 7 members required for 1x booster
+    connectBooster: 1,                     // 1x for wallet connection
+    
+    // Bonuses
+    maxBondsBonus: 100,                    // 100% bonus for 100 bonds online
+    maxStreakBonus: 100,                   // 100% bonus for 100 day streak
+    bondsPerPercent: 1,                    // 1% per bond online
+    streakPerPercent: 1,                   // 1% per day streak
+    
+    // Click Rate Limiting
+    maxClicksPerSecond: 1                  // 1 CPS limit
   };
 
   private constructor() {}
@@ -55,52 +88,168 @@ export default class RewardCalculationService {
         throw new Error('User not authenticated');
       }
 
-      // For now, use local calculation since Lambda invocation is complex
-      // In production, you can implement Lambda invocation using AWS SDK
-      return this.calculateRewardLocally(userId, steps, clicks, verified, streakDays);
+      // Get additional data needed for calculation
+      const [circleOfTrustMembers, bondsCount, walletConnected] = await Promise.all([
+        this.getCircleOfTrustMembers(userId),
+        this.getBondsCount(userId),
+        this.getWalletConnectionStatus(userId)
+      ]);
+
+      return this.calculateRewardWithFactors(
+        userId, 
+        steps, 
+        clicks, 
+        verified, 
+        streakDays,
+        circleOfTrustMembers,
+        bondsCount,
+        walletConnected
+      );
     } catch (error) {
       console.error('Failed to calculate reward:', error);
-      // Fallback to local calculation if anything fails
-      return this.calculateRewardLocally(userId, steps, clicks, verified, streakDays);
+      // Fallback to basic calculation if data fetch fails
+      return this.calculateRewardWithFactors(
+        userId, 
+        steps, 
+        clicks, 
+        verified, 
+        streakDays,
+        0, // circleOfTrustMembers
+        0, // bondsCount
+        false // walletConnected
+      );
     }
   }
 
-  private calculateRewardLocally(
+  private calculateRewardWithFactors(
     userId: string,
     steps: number,
     clicks: number,
     verified: boolean = false,
-    streakDays: number = 0
+    streakDays: number = 0,
+    circleOfTrustMembers: number = 0,
+    bondsCount: number = 0,
+    walletConnected: boolean = false
   ): RewardCalculation {
-    // Calculate base reward
-    const stepReward = Math.floor(steps / this.defaultFactors.stepsPerCoin);
-    const clickReward = Math.floor(clicks / this.defaultFactors.clicksPerCoin);
-    const baseReward = stepReward + clickReward;
+    // Apply CPS (Clicks Per Second) limit to prevent abuse
+    const maxClicksAllowed = this.calculateMaxClicksAllowed(clicks);
+    const effectiveClicks = Math.min(clicks, maxClicksAllowed);
 
-    // Apply bonuses
-    let bonusMultiplier = this.defaultFactors.baseMultiplier;
+    // BASE RATES CALCULATION
+    // Online: 10 CO (only if verified)
+    const onlineReward = verified ? this.defaultFactors.onlineBaseRate : 0;
+    
+    // Walking: 0.1 CO per 1000 steps
+    const walkingReward = Math.floor(steps / 1000) * this.defaultFactors.walkingRatePer1000Steps;
+    
+    // Clicking: 0.01 CO per 1000 clicks (with CPS limit applied)
+    const clickingReward = Math.floor(effectiveClicks / 1000) * this.defaultFactors.clickingRatePer1000Clicks;
+    
+    const baseReward = onlineReward + walkingReward + clickingReward;
 
-    if (verified) {
-      bonusMultiplier *= this.defaultFactors.verificationBonus;
+    // BOOSTERS CALCULATION
+    let boosterMultiplier = 1.0;
+    
+    // Circle of Trust: 1x if 7 members online
+    if (circleOfTrustMembers >= this.defaultFactors.circleOfTrustRequiredMembers) {
+      boosterMultiplier += 1.0; // 1x booster
+    }
+    
+    // Connect: 1x if wallet connected
+    if (walletConnected) {
+      boosterMultiplier += this.defaultFactors.connectBooster; // 1x booster
     }
 
-    if (streakDays > 0) {
-      const streakBonus = Math.min(streakDays * this.defaultFactors.streakBonus, 1.0);
-      bonusMultiplier += streakBonus;
-    }
+    // BONUSES CALCULATION
+    let bonusMultiplier = 1.0;
+    
+    // Bonds: 1% per bond online, max 100% for 100 bonds
+    const bondsBonus = Math.min(bondsCount * this.defaultFactors.bondsPerPercent, this.defaultFactors.maxBondsBonus);
+    bonusMultiplier += bondsBonus / 100; // Convert percentage to multiplier
+    
+    // Streak: 1% per day, max 100% for 100 days
+    const streakBonus = Math.min(streakDays * this.defaultFactors.streakPerPercent, this.defaultFactors.maxStreakBonus);
+    bonusMultiplier += streakBonus / 100; // Convert percentage to multiplier
 
-    const finalReward = Math.floor(baseReward * bonusMultiplier * 100) / 100;
+    // FINAL CALCULATION: Base Rate × Boosters × Bonuses
+    const finalReward = Math.floor(baseReward * boosterMultiplier * bonusMultiplier * 100) / 100;
 
     return {
       userId,
       steps,
-      clicks,
+      clicks: effectiveClicks, // Return effective clicks after CPS limit
       verified,
       baseReward,
+      boosterMultiplier,
       bonusMultiplier,
       finalReward,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      // Detailed breakdown
+      onlineReward,
+      walkingReward,
+      clickingReward,
+      circleOfTrustMembers,
+      bondsCount,
+      streakDays,
+      walletConnected
     };
+  }
+
+  private calculateMaxClicksAllowed(totalClicks: number): number {
+    // Calculate maximum clicks allowed based on 1 CPS limit
+    // Assuming a 24-hour window (86400 seconds)
+    const maxClicksPerDay = this.defaultFactors.maxClicksPerSecond * 86400;
+    return Math.min(totalClicks, maxClicksPerDay);
+  }
+
+  private async getCircleOfTrustMembers(userId: string): Promise<number> {
+    try {
+      const { data: members } = await client.models.CircleOfTrustMember.list({
+        filter: { userId: { eq: userId } }
+      });
+      
+      // Count online members
+      const onlineMembers = members.filter(member => member.isOnline).length;
+      console.log(`Circle of Trust: ${onlineMembers}/${members.length} members online`);
+      return onlineMembers;
+    } catch (error) {
+      console.error('Error fetching Circle of Trust members:', error);
+      return 0;
+    }
+  }
+
+  private async getBondsCount(userId: string): Promise<number> {
+    try {
+      const { data: bonds } = await client.models.Bond.list({
+        filter: { userId: { eq: userId } }
+      });
+      
+      // Count online bonds
+      const onlineBonds = bonds.filter(bond => bond.isOnline).length;
+      console.log(`Bonds: ${onlineBonds}/${bonds.length} bonds online`);
+      return onlineBonds;
+    } catch (error) {
+      console.error('Error fetching bonds:', error);
+      return 0;
+    }
+  }
+
+  private async getWalletConnectionStatus(userId: string): Promise<boolean> {
+    try {
+      const { data: connections } = await client.models.WalletConnection.list({
+        filter: { 
+          userId: { eq: userId },
+          isConnected: { eq: true } as any
+        }
+      });
+      
+      const isConnected = connections.length > 0;
+      console.log(`Wallet connection status: ${isConnected}`);
+      return isConnected;
+    } catch (error) {
+      console.error('Error fetching wallet connection status:', error);
+      return false;
+    }
   }
 
   async calculateDailyReward(
@@ -120,19 +269,21 @@ export default class RewardCalculationService {
     miningSession: { duration: number; intensity: number; verified: boolean }
   ): Promise<RewardCalculation> {
     try {
-      // Convert mining session to steps/clicks equivalent
-      const steps = Math.floor(miningSession.duration * miningSession.intensity * 10);
-      const clicks = Math.floor(miningSession.duration * 5);
-
+      // For mining, we use the actual user activity data instead of converting duration
+      // This ensures we use real steps and clicks from the user's daily activity
+      const activityService = await import('./ActivityDataService');
+      const activityData = await activityService.default.getInstance().getTodayActivityData();
+      
       return this.calculateReward(
         userId,
-        steps,
-        clicks,
+        activityData.stepsCount,
+        activityData.clicksCount,
         miningSession.verified
       );
     } catch (error) {
       console.error('Failed to calculate mining reward:', error);
-      throw error;
+      // Fallback to basic calculation
+      return this.calculateReward(userId, 0, 0, miningSession.verified);
     }
   }
 
@@ -179,7 +330,7 @@ export default class RewardCalculationService {
   }
 
   updateRewardFactors(newFactors: Partial<RewardFactors>): void {
-    this.defaultFactors = { ...this.defaultFactors, ...newFactors };
+    Object.assign(this.defaultFactors, newFactors);
     console.log('Reward factors updated:', this.defaultFactors);
   }
 
@@ -194,15 +345,37 @@ export default class RewardCalculationService {
         return false;
       }
 
-      if (calculation.bonusMultiplier < 0) {
+      if (calculation.boosterMultiplier < 1.0 || calculation.bonusMultiplier < 1.0) {
         return false;
       }
 
-      // Check if final reward makes sense
-      const expectedBase = Math.floor(calculation.steps / this.defaultFactors.stepsPerCoin) +
-                          Math.floor(calculation.clicks / this.defaultFactors.clicksPerCoin);
+      // Check if base reward calculation is correct
+      const expectedOnlineReward = calculation.verified ? this.defaultFactors.onlineBaseRate : 0;
+      const expectedWalkingReward = Math.floor(calculation.steps / 1000) * this.defaultFactors.walkingRatePer1000Steps;
+      const expectedClickingReward = Math.floor(calculation.clicks / 1000) * this.defaultFactors.clickingRatePer1000Clicks;
+      const expectedBaseReward = expectedOnlineReward + expectedWalkingReward + expectedClickingReward;
       
-      if (Math.abs(calculation.baseReward - expectedBase) > 0.01) {
+      if (Math.abs(calculation.baseReward - expectedBaseReward) > 0.01) {
+        console.warn('Base reward calculation mismatch:', {
+          expected: expectedBaseReward,
+          actual: calculation.baseReward,
+          online: expectedOnlineReward,
+          walking: expectedWalkingReward,
+          clicking: expectedClickingReward
+        });
+        return false;
+      }
+
+      // Check if final reward calculation is correct
+      const expectedFinalReward = Math.floor(calculation.baseReward * calculation.boosterMultiplier * calculation.bonusMultiplier * 100) / 100;
+      if (Math.abs(calculation.finalReward - expectedFinalReward) > 0.01) {
+        console.warn('Final reward calculation mismatch:', {
+          expected: expectedFinalReward,
+          actual: calculation.finalReward,
+          base: calculation.baseReward,
+          booster: calculation.boosterMultiplier,
+          bonus: calculation.bonusMultiplier
+        });
         return false;
       }
 
