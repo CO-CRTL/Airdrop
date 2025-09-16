@@ -55,7 +55,6 @@ google-service-account.json
 credentials.json
 *.p8
 .amplify/
-amplify_outputs.json
 
 # Deployment guides (contain sensitive information)
 deployment-guide.md

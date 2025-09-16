@@ -46,7 +46,10 @@ const schema = a.schema({
       marketCap: a.float(),
       lastUpdated: a.datetime(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [
+      // Allow authenticated users to read only
+      allow.authenticated().to(['read'])
+    ]),
 
   AirdropClaim: a
     .model({
@@ -106,7 +109,10 @@ const schema = a.schema({
       transactionHash: a.string(),
       processedAt: a.datetime(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [
+      // Allow authenticated users to read only
+      allow.authenticated().to(['read'])
+    ]),
 
   GlobalStats: a
     .model({
@@ -118,7 +124,10 @@ const schema = a.schema({
       dailyPlatformClicks: a.integer().required(),
       lastUpdated: a.datetime().required(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [
+      // Allow authenticated users to read only
+      allow.authenticated().to(['read'])
+    ]),
 
   // Mining System Components
   CircleOfTrustMember: a
@@ -198,8 +207,5 @@ export const data = defineData({
   schema,
   authorizationModes: {
     defaultAuthorizationMode: 'userPool',
-    apiKeyAuthorizationMode: {
-      expiresInDays: 30,
-    },
   },
 });

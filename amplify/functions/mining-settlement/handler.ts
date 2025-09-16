@@ -1,7 +1,7 @@
 import type { Handler } from 'aws-lambda';
 import { generateClient } from 'aws-amplify/data';
 import { downloadData } from 'aws-amplify/storage';
-import type { Schema } from '../../data/resource.js';
+import type { Schema } from '../../data/resource';
 
 const client = generateClient<Schema>();
 

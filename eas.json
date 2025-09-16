@@ -15,10 +15,13 @@
         "COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
         "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
       },
-      "ios": {
-        "simulator": false,
-        "buildConfiguration": "Debug"
-      },
+    "ios": {
+      "simulator": false,
+      "buildConfiguration": "Debug",
+      "cache": {
+        "key": "ios-dev-cache-v1"
+      }
+    },
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleDebug"
@@ -34,7 +37,10 @@
       "ios": {
         "simulator": false,
         "resourceClass": "m-medium",
-        "buildConfiguration": "Release"
+        "buildConfiguration": "Release",
+        "cache": {
+          "key": "ios-preview-cache-v1"
+        }
       },
       "android": {
         "buildType": "apk",
@@ -50,7 +56,10 @@
       "ios": {
         "resourceClass": "m-medium",
         "credentialsSource": "remote",
-        "buildConfiguration": "Release"
+        "buildConfiguration": "Release",
+        "cache": {
+          "key": "ios-production-cache-v1"
+        }
       },
       "android": {
         "buildType": "app-bundle",

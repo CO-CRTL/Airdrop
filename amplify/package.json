@@ -1,5 +1,15 @@
 {
   "type": "module",
   "name": "amplify-backend",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "dependencies": {
+    "@harmoniclabs/plu-ts-offchain": "0.2.0",
+    "core-js": "2.6.12",
+    "@aws-sdk/client-dynamodb": "^3.734.0",
+    "@aws-sdk/lib-dynamodb": "^3.734.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "~5.9.2"
+  }
 }
