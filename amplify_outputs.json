@@ -28,8 +28,10 @@
   "data": {
     "url": "https://v5dgibnn6jbixlyjycfuvlxnia.appsync-api.eu-north-1.amazonaws.com/graphql",
     "aws_region": "eu-north-1",
+    "api_key": "da2-ttgobs4t55gwlnauxanpgfif3m",
     "default_authorization_type": "AMAZON_COGNITO_USER_POOLS",
     "authorization_types": [
+      "API_KEY",
       "AWS_IAM"
     ],
     "model_introspection": {
@@ -443,8 +445,12 @@
               "properties": {
                 "rules": [
                   {
-                    "allow": "private",
+                    "allow": "public",
+                    "provider": "apiKey",
                     "operations": [
+                      "create",
+                      "update",
+                      "delete",
                       "read"
                     ]
                   }
@@ -984,8 +990,12 @@
               "properties": {
                 "rules": [
                   {
-                    "allow": "private",
+                    "allow": "public",
+                    "provider": "apiKey",
                     "operations": [
+                      "create",
+                      "update",
+                      "delete",
                       "read"
                     ]
                   }
@@ -1088,8 +1098,12 @@
               "properties": {
                 "rules": [
                   {
-                    "allow": "private",
+                    "allow": "public",
+                    "provider": "apiKey",
                     "operations": [
+                      "create",
+                      "update",
+                      "delete",
                       "read"
                     ]
                   }
