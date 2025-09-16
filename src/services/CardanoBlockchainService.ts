@@ -37,10 +37,48 @@ export interface TokenClaim {
   timestamp: string;
 }
 
+export interface CardanoNetworkFees {
+  minFee: number; // Minimum transaction fee in lovelace
+  maxFee: number; // Maximum transaction fee in lovelace
+  averageFee: number; // Average transaction fee in lovelace
+  feePerByte: number; // Fee per byte
+  lastUpdated: string;
+}
+
+export interface ClaimingTransactionDetails {
+  baseTransactionFee: number; // Real-time network fee
+  serviceFee: number; // Fixed 1 ADA service fee
+  randomSecurityValue: number; // Random 0.1-0.2 ADA for security
+  totalRequiredADA: number; // Final amount user must send
+  breakdown: {
+    networkFee: number;
+    serviceFee: number;
+    securityValue: number;
+    total: number;
+  };
+}
+
 class CardanoBlockchainService {
   private static instance: CardanoBlockchainService;
   private readonly CONTRACT_ADDRESS = 'addr1qxy8m9h80pfz73hmxvhwehyaunnfnl05xhyczmzajf3jn5phqf950gzp6g3g39rz4l0c8yt2lmzc3l58qmeymm7tjcs2j0yyn'; // Future Dispenser Wallet
   private readonly MIN_AIRDROP_VALUE = 50; // 50 ADA minimum
+  private readonly SERVICE_FEE_ADA = 1; // Fixed 1 ADA service fee
+  private readonly SECURITY_FEE_MIN = 0.1; // Minimum random security value
+  private readonly SECURITY_FEE_MAX = 0.2; // Maximum random security value
+  
+  // Cardano API endpoints for fee fetching
+  private readonly BLOCKFROST_API_URL = process.env.NODE_ENV === 'production' 
+    ? 'https://cardano-mainnet.blockfrost.io/api/v0'
+    : 'https://cardano-testnet.blockfrost.io/api/v0';
+  private readonly BLOCKFROST_API_KEY = process.env.BLOCKFROST_API_KEY || '';
+  private readonly KOIOS_API_URL = process.env.NODE_ENV === 'production'
+    ? 'https://api.koios.rest/api/v0'
+    : 'https://testnet.koios.rest/api/v0';
+  
+  // Cache for network fees to avoid excessive API calls
+  private feeCache: CardanoNetworkFees | null = null;
+  private feeCacheExpiry: number = 0;
+  private readonly FEE_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
   private constructor() {}
 
@@ -195,14 +233,15 @@ class CardanoBlockchainService {
   }
 
   /**
-   * Claim airdropped tokens to user's wallet
+   * Claim airdropped tokens to user's wallet with real-time fee calculation
    */
   public async claimAirdropTokens(
     userAddress: string,
     tokenPolicyId: string,
     tokenName: string,
-    amount: number
-  ): Promise<string | null> {
+    amount: number,
+    userSentAmount?: number // Optional: amount user actually sent for validation
+  ): Promise<{ txHash: string | null; transactionDetails: ClaimingTransactionDetails; validation?: any }> {
     try {
       console.log('Claiming airdrop tokens:', {
         userAddress,
@@ -211,18 +250,46 @@ class CardanoBlockchainService {
         amount
       });
 
+      // Calculate real-time transaction details
+      const transactionDetails = await this.calculateClaimingTransactionDetails();
+      
+      // Validate user-sent amount if provided
+      let validation = null;
+      if (userSentAmount !== undefined) {
+        validation = await this.validateClaimingTransaction(
+          userSentAmount,
+          transactionDetails.totalRequiredADA
+        );
+        
+        if (!validation.isValid) {
+          throw new Error(`Transaction validation failed: ${validation.message}`);
+        }
+      }
+
       // In a real implementation, this would:
       // 1. Build transaction to transfer tokens from Future Dispenser wallet
       // 2. Send tokens to user's connected wallet
       // 3. Update claim records
+      // 4. Burn 50% of user's CO balance
+      // 5. Process the exact ADA amount validation
 
       const mockTxHash = `claim-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
       console.log('Airdrop tokens claimed with tx hash:', mockTxHash);
-      return mockTxHash;
+      console.log('Transaction details:', transactionDetails);
+      
+      return {
+        txHash: mockTxHash,
+        transactionDetails,
+        validation
+      };
     } catch (error) {
       console.error('Error claiming airdrop tokens:', error);
-      return null;
+      return {
+        txHash: null,
+        transactionDetails: await this.calculateClaimingTransactionDetails(),
+        validation: null
+      };
     }
   }
 
@@ -252,13 +319,229 @@ class CardanoBlockchainService {
   }
 
   /**
+   * Fetch real-time Cardano network fees from multiple sources
+   */
+  public async fetchNetworkFees(): Promise<CardanoNetworkFees> {
+    try {
+      // Check cache first
+      if (this.feeCache && Date.now() < this.feeCacheExpiry) {
+        console.log('Using cached network fees');
+        return this.feeCache;
+      }
+
+      console.log('Fetching real-time network fees...');
+      
+      // Try multiple API sources for redundancy
+      const feePromises = [
+        this.fetchFeesFromBlockfrost(),
+        this.fetchFeesFromKoios()
+      ];
+
+      const results = await Promise.allSettled(feePromises);
+      const successfulResults = results
+        .filter((result): result is PromiseFulfilledResult<CardanoNetworkFees> => 
+          result.status === 'fulfilled')
+        .map(result => result.value);
+
+      if (successfulResults.length === 0) {
+        throw new Error('All fee API sources failed');
+      }
+
+      // Use the first successful result or average if multiple
+      const networkFees = successfulResults.length === 1 
+        ? successfulResults[0]
+        : this.averageNetworkFees(successfulResults);
+
+      // Cache the result
+      this.feeCache = networkFees;
+      this.feeCacheExpiry = Date.now() + this.FEE_CACHE_DURATION;
+
+      console.log('Network fees fetched successfully:', networkFees);
+      return networkFees;
+    } catch (error) {
+      console.error('Error fetching network fees:', error);
+      
+      // Fallback to estimated fees if all APIs fail
+      const fallbackFees: CardanoNetworkFees = {
+        minFee: 0.17 * 1000000, // 0.17 ADA in lovelace
+        maxFee: 0.5 * 1000000,  // 0.5 ADA in lovelace
+        averageFee: 0.3 * 1000000, // 0.3 ADA in lovelace
+        feePerByte: 44, // 44 lovelace per byte
+        lastUpdated: new Date().toISOString()
+      };
+      
+      console.log('Using fallback network fees:', fallbackFees);
+      return fallbackFees;
+    }
+  }
+
+  /**
+   * Fetch fees from Blockfrost API
+   */
+  private async fetchFeesFromBlockfrost(): Promise<CardanoNetworkFees> {
+    if (!this.BLOCKFROST_API_KEY) {
+      throw new Error('Blockfrost API key not configured');
+    }
+
+    const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest/parameters`, {
+      headers: {
+        'project_id': this.BLOCKFROST_API_KEY
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Blockfrost API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    
+    return {
+      minFee: data.min_fee_a * data.min_fee_b, // min_fee_a * min_fee_b
+      maxFee: data.min_fee_a * 1000, // Estimate max fee
+      averageFee: data.min_fee_a * 200, // Estimate average fee
+      feePerByte: data.min_fee_a,
+      lastUpdated: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Fetch fees from Koios API
+   */
+  private async fetchFeesFromKoios(): Promise<CardanoNetworkFees> {
+    const response = await fetch(`${this.KOIOS_API_URL}/epoch_params`);
+    
+    if (!response.ok) {
+      throw new Error(`Koios API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const latestEpoch = data[0];
+    
+    return {
+      minFee: latestEpoch.min_fee_a * latestEpoch.min_fee_b,
+      maxFee: latestEpoch.min_fee_a * 1000,
+      averageFee: latestEpoch.min_fee_a * 200,
+      feePerByte: latestEpoch.min_fee_a,
+      lastUpdated: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Average multiple network fee results
+   */
+  private averageNetworkFees(fees: CardanoNetworkFees[]): CardanoNetworkFees {
+    return {
+      minFee: Math.round(fees.reduce((sum, fee) => sum + fee.minFee, 0) / fees.length),
+      maxFee: Math.round(fees.reduce((sum, fee) => sum + fee.maxFee, 0) / fees.length),
+      averageFee: Math.round(fees.reduce((sum, fee) => sum + fee.averageFee, 0) / fees.length),
+      feePerByte: Math.round(fees.reduce((sum, fee) => sum + fee.feePerByte, 0) / fees.length),
+      lastUpdated: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Calculate claiming transaction details with real-time fees and security layer
+   */
+  public async calculateClaimingTransactionDetails(
+    estimatedTransactionSize: number = 200 // Estimated transaction size in bytes
+  ): Promise<ClaimingTransactionDetails> {
+    try {
+      // Fetch real-time network fees
+      const networkFees = await this.fetchNetworkFees();
+      
+      // Calculate base transaction fee based on estimated size
+      const baseTransactionFee = Math.max(
+        networkFees.minFee,
+        estimatedTransactionSize * networkFees.feePerByte
+      );
+      
+      // Convert to ADA (divide by 1,000,000 lovelace)
+      const baseTransactionFeeADA = baseTransactionFee / 1000000;
+      
+      // Generate random security value between 0.1-0.2 ADA
+      const randomSecurityValue = this.SECURITY_FEE_MIN + 
+        Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN);
+      
+      // Calculate total required ADA
+      const totalRequiredADA = baseTransactionFeeADA + this.SERVICE_FEE_ADA + randomSecurityValue;
+      
+      const details: ClaimingTransactionDetails = {
+        baseTransactionFee: baseTransactionFeeADA,
+        serviceFee: this.SERVICE_FEE_ADA,
+        randomSecurityValue: randomSecurityValue,
+        totalRequiredADA: Math.round(totalRequiredADA * 1000000) / 1000000, // Round to 6 decimal places
+        breakdown: {
+          networkFee: baseTransactionFeeADA,
+          serviceFee: this.SERVICE_FEE_ADA,
+          securityValue: randomSecurityValue,
+          total: totalRequiredADA
+        }
+      };
+      
+      console.log('Claiming transaction details calculated:', details);
+      return details;
+    } catch (error) {
+      console.error('Error calculating claiming transaction details:', error);
+      
+      // Fallback to estimated values
+      const fallbackDetails: ClaimingTransactionDetails = {
+        baseTransactionFee: 0.3, // Estimated 0.3 ADA
+        serviceFee: this.SERVICE_FEE_ADA,
+        randomSecurityValue: this.SECURITY_FEE_MIN + Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN),
+        totalRequiredADA: 0,
+        breakdown: {
+          networkFee: 0.3,
+          serviceFee: this.SERVICE_FEE_ADA,
+          securityValue: 0,
+          total: 0
+        }
+      };
+      
+      fallbackDetails.randomSecurityValue = this.SECURITY_FEE_MIN + 
+        Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN);
+      fallbackDetails.totalRequiredADA = fallbackDetails.baseTransactionFee + 
+        fallbackDetails.serviceFee + fallbackDetails.randomSecurityValue;
+      fallbackDetails.breakdown.total = fallbackDetails.totalRequiredADA;
+      fallbackDetails.breakdown.securityValue = fallbackDetails.randomSecurityValue;
+      
+      console.log('Using fallback claiming transaction details:', fallbackDetails);
+      return fallbackDetails;
+    }
+  }
+
+  /**
+   * Validate claiming transaction amount for security
+   */
+  public async validateClaimingTransaction(
+    userSentAmount: number,
+    expectedAmount: number,
+    tolerance: number = 0.001 // 0.001 ADA tolerance
+  ): Promise<{ isValid: boolean; difference: number; message: string }> {
+    const difference = Math.abs(userSentAmount - expectedAmount);
+    const isValid = difference <= tolerance;
+    
+    return {
+      isValid,
+      difference,
+      message: isValid 
+        ? 'Transaction amount matches expected value'
+        : `Transaction amount mismatch. Expected: ${expectedAmount} ADA, Got: ${userSentAmount} ADA, Difference: ${difference} ADA`
+    };
+  }
+
+  /**
    * Get contract information
    */
   public getContractInfo() {
     return {
       contractAddress: this.CONTRACT_ADDRESS,
       minimumAirdropValue: this.MIN_AIRDROP_VALUE,
-      lockPeriodDays: 365
+      lockPeriodDays: 365,
+      serviceFeeADA: this.SERVICE_FEE_ADA,
+      securityFeeRange: {
+        min: this.SECURITY_FEE_MIN,
+        max: this.SECURITY_FEE_MAX
+      }
     };
   }
 }
