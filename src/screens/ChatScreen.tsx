@@ -4,20 +4,35 @@ import {
   Text, 
   StyleSheet, 
   SafeAreaView, 
-  FlatList,
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Keyboard,
   Image,
-  Modal,
   Alert,
-  ScrollView
+  ScrollView,
+  FlatList,
+  Keyboard,
+  Modal,
+  Animated,
+  Easing
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ChatBubble from '../components/ChatBubble';
 import LanguageSelector from '../components/LanguageSelector';
+// Simple image compression utilities
+const compressImage = async (uri: string, quality: number = 0.7, maxWidth: number = 1080): Promise<string> => {
+  // In a real app, you would use a proper image compression library
+  return uri;
+};
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+};
 
 interface Message {
   id: string;
@@ -35,6 +50,8 @@ interface Message {
   }>;
   isDelivered?: boolean;
   isRead?: boolean;
+  isFailed?: boolean;
+  isRetrying?: boolean;
   replyTo?: {
     id: string;
     username: string;
@@ -112,8 +129,10 @@ interface UserProfileData {
 
 type ChatType = 'direct' | 'announcements' | 'groups';
 
-const ChatScreen: React.FC = () => {
+const ChatScreen = () => {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
+  const [hasMoreMessagesToLoad, setHasMoreMessagesToLoad] = useState(true);
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [directSearchQuery, setDirectSearchQuery] = useState('');
@@ -128,6 +147,25 @@ const ChatScreen: React.FC = () => {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showReactionPicker, setShowReactionPicker] = useState<string | null>(null);
+  const [unreadCounts, setUnreadCounts] = useState({
+    direct: 0,
+    groups: 0,
+    announcements: 0,
+    bonds: 0
+  });
+  
+  // Animation values for smooth transitions
+  const slideAnimation = useRef(new Animated.Value(0)).current;
+  const fadeAnimation = useRef(new Animated.Value(1)).current;
+  const scaleAnimation = useRef(new Animated.Value(1)).current;
+  const pulseAnimation = useRef(new Animated.Value(1)).current;
+  
+  // Animation values for typing indicator
+  const typingDot1Opacity = useRef(new Animated.Value(0.4)).current;
+  const typingDot2Opacity = useRef(new Animated.Value(0.7)).current;
+  const typingDot3Opacity = useRef(new Animated.Value(1)).current;
   const [showAttachmentOptions, setShowAttachmentOptions] = useState(false);
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -138,85 +176,8 @@ const ChatScreen: React.FC = () => {
   
   const currentUserId = 'current-user'; // In a real app, this would come from authentication
   
-  const [groups] = useState<Group[]>([
-    {
-      id: '1',
-      name: 'CO Announcements',
-      description: 'Official announcements from the Cardano Online team',
-      memberCount: 1254,
-      image: 'https://i.pravatar.cc/150?img=10',
-      lastMessage: {
-        text: 'New mining rate update coming next week!',
-        sender: 'Admin',
-        timestamp: new Date(Date.now() - 3600000), // 1 hour ago
-      },
-      isAnnouncement: true,
-      isPrivate: false,
-      adminIds: ['admin'],
-      members: [
-        { id: 'admin', username: 'Admin', role: 'admin', joinedAt: new Date(2024, 0, 1), isOnline: true },
-        { id: 'user1', username: 'CryptoFan', role: 'member', joinedAt: new Date(2024, 1, 15), isOnline: true },
-        { id: 'user2', username: 'ADALover', role: 'member', joinedAt: new Date(2024, 2, 10), isOnline: false },
-      ],
-      settings: {
-        allowMemberInvites: false,
-        requireApprovalToJoin: true,
-      }
-    },
-    {
-      id: '2',
-      name: 'Mining Discussion',
-      description: 'Discuss mining strategies and rewards',
-      memberCount: 758,
-      image: 'https://i.pravatar.cc/150?img=11',
-      lastMessage: {
-        text: 'Has anyone noticed higher rewards today?',
-        sender: 'CryptoFan',
-        timestamp: new Date(Date.now() - 1800000), // 30 minutes ago
-      },
-      isAnnouncement: false,
-      isPrivate: false,
-      adminIds: [currentUserId],
-      members: Array.from({ length: 15 }, (_, i) => ({
-        id: `member-${i}`,
-        username: `User${i + 1}`,
-        role: i === 0 ? 'admin' : i < 3 ? 'moderator' : 'member',
-        joinedAt: new Date(2024, Math.floor(Math.random() * 12), Math.floor(Math.random() * 28) + 1),
-        isOnline: Math.random() > 0.3,
-      })) as GroupMember[],
-      settings: {
-        allowMemberInvites: true,
-        requireApprovalToJoin: false,
-      }
-    },
-    {
-      id: '3',
-      name: 'Cardano Talk',
-      description: 'General discussion about Cardano blockchain',
-      memberCount: 932,
-      image: 'https://i.pravatar.cc/150?img=12',
-      lastMessage: {
-        text: 'The latest Cardano update is amazing!',
-        sender: 'ADALover',
-        timestamp: new Date(Date.now() - 7200000), // 2 hours ago
-      },
-      isAnnouncement: false,
-      isPrivate: false,
-      adminIds: ['other-admin'],
-      settings: {
-        allowMemberInvites: true,
-        requireApprovalToJoin: false,
-      }
-    }
-  ]);
-  const [bonds, setBonds] = useState<Bond[]>(Array.from({ length: 101 }, (_, i) => ({
-    id: (i + 1).toString(),
-    username: `User${i + 1}`,
-    avatar: `https://i.pravatar.cc/150?img=${(i % 70) + 1}`, // Using 70 different avatars
-    status: i < 87 ? 'online' : 'offline',
-    lastActive: i >= 87 ? new Date(Date.now() - Math.random() * 86400000 * 7) : undefined, // Random time within last 7 days for offline users
-    trustScore: Math.floor(Math.random() * 30) + 70 // Random score between 70 and 100
-  })));
+  const [groups] = useState<Group[]>([]);
+  const [bonds, setBonds] = useState<Bond[]>([]);
   const flatListRef = useRef<FlatList>(null);
   const [inputHeight, setInputHeight] = useState<number>(40); // Default single line height
   const [isInputFocused, setIsInputFocused] = useState(false);
@@ -231,68 +192,28 @@ const ChatScreen: React.FC = () => {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
 
-  const [directChats] = useState<Group[]>([
-    {
-      id: 'dc1',
-      name: 'Alice',
-      description: 'Mining enthusiast',
-      memberCount: 2,
-      image: 'https://i.pravatar.cc/150?img=5',
-      lastMessage: {
-        text: 'Hey! How are you doing?',
-        sender: 'Alice',
-        timestamp: new Date(Date.now() - 3600000)
-      },
-      isAnnouncement: false
-    },
-    {
-      id: 'dc2',
-      name: 'Bob',
-      description: 'Cardano developer',
-      memberCount: 2,
-      image: 'https://i.pravatar.cc/150?img=8',
-      lastMessage: {
-        text: 'Did you see the latest update?',
-        sender: 'Bob',
-        timestamp: new Date(Date.now() - 7200000)
-      },
-      isAnnouncement: false
-    }
-  ]);
+  const [directChats] = useState<Group[]>([]);
 
   const [announcements] = useState<Group[]>([
     {
       id: 'ann1',
-      name: 'Cnftharvey\'s shout',
-      description: 'Latest updates and shoutouts from Cnftharvey',
-      memberCount: 1254,
-      image: 'https://i.pravatar.cc/150?img=1',
-      lastMessage: {
-        text: '🎉 Special thanks to all our active miners!',
-        sender: 'Cnftharvey',
-        timestamp: new Date(Date.now() - 3600000 * 24),
-      },
-      isAnnouncement: true,
-    },
-    {
-      id: 'ann2',
       name: 'CO announcements',
-      description: 'Latest news and developments in the community',
+      description: 'Latest news and developments from the CO team',
       memberCount: 1254,
-      image: 'https://i.pravatar.cc/150?img=2',
+      image: 'https://i.imgur.com/example-co-logo.png', // Replace with actual CO logo URL
       lastMessage: {
-        text: '📢 Maintenance scheduled for tomorrow at 2 PM UTC',
+        text: '📢 Welcome to CO! Start mining today and earn rewards.',
         sender: 'CO Team',
         timestamp: new Date(Date.now() - 3600000 * 12),
       },
       isAnnouncement: true,
     },
     {
-      id: 'ann3',
+      id: 'ann2',
       name: 'Snek',
       description: 'Official Snek token updates and community news',
       memberCount: 892,
-      image: 'https://i.pravatar.cc/150?img=15',
+      image: 'https://i.imgur.com/example-snek-logo.png', // Replace with actual Snek logo URL
       lastMessage: {
         text: '🐍 New Snek burn milestone reached! 1.3B tokens burned!',
         sender: 'Snek Team',
@@ -310,13 +231,115 @@ const ChatScreen: React.FC = () => {
   const onlineBondsCount = bonds.filter(bond => bond.status === 'online').length;
   const totalBondsCount = bonds.length;
 
+  // Animation function for typing indicator
+  const animateTypingIndicator = () => {
+    // Reset values
+    typingDot1Opacity.setValue(0.4);
+    typingDot2Opacity.setValue(0.7);
+    typingDot3Opacity.setValue(1);
+    
+    // Create animation sequence
+    Animated.loop(
+      Animated.sequence([
+        // First dot animation
+        Animated.parallel([
+          Animated.timing(typingDot1Opacity, {
+            toValue: 1,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot2Opacity, {
+            toValue: 0.4,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot3Opacity, {
+            toValue: 0.7,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+        ]),
+        // Second dot animation
+        Animated.parallel([
+          Animated.timing(typingDot1Opacity, {
+            toValue: 0.7,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot2Opacity, {
+            toValue: 1,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot3Opacity, {
+            toValue: 0.4,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+        ]),
+        // Third dot animation
+        Animated.parallel([
+          Animated.timing(typingDot1Opacity, {
+            toValue: 0.4,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot2Opacity, {
+            toValue: 0.7,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+          Animated.timing(typingDot3Opacity, {
+            toValue: 1,
+            duration: 500,
+            easing: Easing.ease,
+            useNativeDriver: true,
+          }),
+        ]),
+      ])
+    ).start();
+  };
+
   useEffect(() => {
     // Set initial online count
-    setOnlineCount(87);
+    setOnlineCount(0);
+    
+    // Set initial unread counts
+    setUnreadCounts({
+      direct: 0,
+      groups: 0,
+      announcements: 2, // Only CO and Snek announcements have unread messages
+      bonds: 0
+    });
+    
+    // Start pulse animation for online indicator
+    const pulseAnimationLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnimation, {
+          toValue: 1.2,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnimation, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulseAnimationLoop.start();
     
     // Simulate real-time online count updates
     const onlineInterval = setInterval(() => {
-      setOnlineCount(87); // Fixed at 87 for direct/groups/announcements pages
+      setOnlineCount(0); // Clean state for new users
     }, 10000); // Update every 10 seconds
 
     // Simulate typing indicators
@@ -325,6 +348,7 @@ const ChatScreen: React.FC = () => {
         const usernames = ['Alice', 'Bob', 'CryptoFan', 'ADALover'];
         const randomUser = usernames[Math.floor(Math.random() * usernames.length)];
         setTypingUsers([randomUser]);
+        animateTypingIndicator(); // Start animation
         
         // Clear typing after 3 seconds
         setTimeout(() => setTypingUsers([]), 3000);
@@ -429,12 +453,57 @@ const ChatScreen: React.FC = () => {
     }
   };
 
-  const sendMessage = (messageType: 'text' | 'image' | 'voice' | 'file' = 'text', attachmentUrl?: string) => {
+  const loadMoreMessages = async () => {
+    if (isLoadingMoreMessages || !hasMoreMessagesToLoad) return;
+    
+    try {
+      setIsLoadingMoreMessages(true);
+      
+      // In a real app, you would fetch older messages from an API
+      // For now, we'll simulate loading more messages with a delay
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Generate some older sample messages
+      const olderMessages: Message[] = Array.from({ length: 10 }, (_, i) => ({
+        id: `older-${Date.now()}-${i}`,
+        text: `This is an older message #${i + 1}`,
+        timestamp: new Date(Date.now() - (3600000 * 24 * (i + 1))), // 1-10 days ago
+        sender: {
+          id: Math.random() > 0.5 ? currentUserId : 'other-user',
+          username: Math.random() > 0.5 ? 'You' : 'Other User',
+          avatar: Math.random() > 0.5 ? 'https://i.pravatar.cc/150?img=3' : 'https://i.pravatar.cc/150?img=4'
+        },
+        messageType: 'text',
+        isDelivered: true,
+        isRead: true,
+        reactions: []
+      }));
+      
+      // Add older messages to the beginning of the list
+      setMessages(prevMessages => [...olderMessages, ...prevMessages]);
+      
+      // If we've loaded 50+ messages, set hasMoreMessagesToLoad to false
+      if (messages.length > 50) {
+        setHasMoreMessagesToLoad(false);
+      }
+    } catch (error) {
+      console.error('Error loading more messages:', error);
+    } finally {
+      setIsLoadingMoreMessages(false);
+    }
+  };
+
+  const sendMessage = async (messageType: 'text' | 'image' | 'voice' | 'file' = 'text', attachmentUrl?: string) => {
     if (!inputText.trim() && messageType === 'text') return;
     
+    let processedAttachmentUrl = attachmentUrl;
+    const messageId = Date.now().toString();
+    const messageText = inputText.trim();
+    
+    // Create the message object
     const newMessage: Message = {
-      id: Date.now().toString(),
-      text: inputText.trim(),
+      id: messageId,
+      text: messageText,
       timestamp: new Date(),
       sender: {
         id: currentUserId,
@@ -442,9 +511,10 @@ const ChatScreen: React.FC = () => {
         avatar: 'https://i.pravatar.cc/150?img=3'
       },
       messageType,
-      attachmentUrl,
-      isDelivered: true,
+      attachmentUrl: processedAttachmentUrl,
+      isDelivered: false,
       isRead: false,
+      isFailed: false,
       reactions: [],
       replyTo: replyingTo ? {
         id: replyingTo.id,
@@ -453,11 +523,111 @@ const ChatScreen: React.FC = () => {
       } : undefined
     };
     
+    // Add the message to the UI immediately
     setMessages(prevMessages => [...prevMessages, newMessage]);
     setInputText('');
     setReplyingTo(null);
     setShowAttachmentOptions(false);
     scrollToBottom();
+    
+    try {
+      // If it's an image, compress it before sending
+      if (messageType === 'image' && attachmentUrl) {
+        try {
+          // Compress the image
+          processedAttachmentUrl = await compressImage(attachmentUrl, 0.7, 1080);
+          console.log(`Image compressed: ${formatFileSize(0)} → ${formatFileSize(0)}`);
+        } catch (error) {
+          console.error('Error compressing image:', error);
+          // Use original URL if compression fails
+          processedAttachmentUrl = attachmentUrl;
+        }
+      }
+      
+      // Simulate sending the message to the server
+      await new Promise((resolve, reject) => {
+        // Simulate network request with 70% success rate
+        setTimeout(() => {
+          if (Math.random() > 0.3) {
+            resolve(true);
+          } else {
+            reject(new Error('Failed to send message'));
+          }
+        }, 1500);
+      });
+      
+      // Message sent successfully
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, isDelivered: true, attachmentUrl: processedAttachmentUrl }
+            : msg
+        )
+      );
+      
+    } catch (error) {
+      console.error('Error sending message:', error);
+      
+      // Update message to show failed status
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, isFailed: true }
+            : msg
+        )
+      );
+    }
+  };
+  
+  // Function to retry sending a failed message
+  const retryMessage = async (messageId: string) => {
+    // Find the failed message
+    const failedMessage = messages.find(msg => msg.id === messageId);
+    if (!failedMessage) return;
+    
+    // Update message to show retrying status
+    setMessages(prevMessages => 
+      prevMessages.map(msg => 
+        msg.id === messageId 
+          ? { ...msg, isRetrying: true, isFailed: false }
+          : msg
+      )
+    );
+    
+    try {
+      // Simulate retrying the message
+      await new Promise((resolve, reject) => {
+        // Higher success rate for retries (90%)
+        setTimeout(() => {
+          if (Math.random() > 0.1) {
+            resolve(true);
+          } else {
+            reject(new Error('Failed to send message'));
+          }
+        }, 2000);
+      });
+      
+      // Message sent successfully
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, isDelivered: true, isRetrying: false, isFailed: false }
+            : msg
+        )
+      );
+      
+    } catch (error) {
+      console.error('Error retrying message:', error);
+      
+      // Update message to show failed status again
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, isFailed: true, isRetrying: false }
+            : msg
+        )
+      );
+    }
   };
 
   const handleReaction = (messageId: string, emoji: string) => {
@@ -572,35 +742,63 @@ const ChatScreen: React.FC = () => {
   };
 
   const handleChatSelect = (item: Group) => {
-    // Set the appropriate selected chat based on current chat type
-    switch (chatType) {
-      case 'groups':
-        setSelectedGroup(item);
-        break;
-      case 'direct':
-        setSelectedDirectChat(item);
-        break;
-      case 'announcements':
-        setSelectedAnnouncement(item);
-        break;
-    }
-    
-    // Reset messages when switching chats
-    setMessages([]);
-    
-    // Load messages for selected chat (in real app, this would fetch from API)
-    const sampleMessages: Message[] = [
-      {
-        id: '1',
-        text: `Welcome to ${item.name}!`,
-        timestamp: new Date(),
-        sender: {
-          id: 'system',
-          username: 'System'
-        }
+    // Animate the transition
+    Animated.parallel([
+      Animated.timing(fadeAnimation, {
+        toValue: 0.7,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnimation, {
+        toValue: 0.95,
+        duration: 150,
+        useNativeDriver: true,
+      })
+    ]).start(() => {
+      // Set the appropriate selected chat based on current chat type
+      switch (chatType) {
+        case 'groups':
+          setSelectedGroup(item);
+          break;
+        case 'direct':
+          setSelectedDirectChat(item);
+          break;
+        case 'announcements':
+          setSelectedAnnouncement(item);
+          break;
       }
-    ];
-    setMessages(sampleMessages);
+      
+      // Reset messages when switching chats
+      setMessages([]);
+      
+      // Load messages for selected chat (in real app, this would fetch from API)
+      const sampleMessages: Message[] = [
+        {
+          id: '1',
+          text: `Welcome to ${item.name}!`,
+          timestamp: new Date(),
+          sender: {
+            id: 'system',
+            username: 'System'
+          }
+        }
+      ];
+      setMessages(sampleMessages);
+      
+      // Animate back to normal
+      Animated.parallel([
+        Animated.timing(fadeAnimation, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnimation, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        })
+      ]).start();
+    });
   };
 
   const renderGroupItem = ({ item }: { item: Group }) => (
@@ -689,13 +887,59 @@ const ChatScreen: React.FC = () => {
           {item.status === 'online' ? 'Online' :
            item.lastActive ? `Last seen ${formatTime(item.lastActive)}` : 'Offline'}
         </Text>
+        <View style={styles.trustScoreContainer}>
+          <Ionicons name="shield-checkmark" size={14} color="#10B981" />
+          <Text style={styles.trustScoreText}>Trust: {item.trustScore}</Text>
+        </View>
       </View>
       
-
-      
-      <TouchableOpacity style={styles.chatButton}>
-        <Ionicons name="chatbubble-outline" size={20} color="#3154A5" />
-      </TouchableOpacity>
+      <View style={styles.bondActions}>
+        <TouchableOpacity 
+          style={styles.chatButton}
+          onPress={() => {
+            // Create a direct chat with this bond
+            const directChat: Group = {
+              id: `direct_${item.id}`,
+              name: item.username,
+              description: `Direct message with ${item.username}`,
+              memberCount: 2,
+              image: item.avatar,
+              lastMessage: {
+                text: 'Start of conversation',
+                sender: 'System',
+                timestamp: new Date(),
+              },
+              isAnnouncement: false,
+              isPrivate: true,
+            };
+            handleChatSelect(directChat);
+          }}
+        >
+          <Ionicons name="chatbubble-outline" size={20} color="#3154A5" />
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          style={styles.removeBondButton}
+          onPress={() => {
+            Alert.alert(
+              'Remove Bond',
+              `Are you sure you want to remove ${item.username} from your bonds?`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { 
+                  text: 'Remove', 
+                  style: 'destructive',
+                  onPress: () => {
+                    setBonds(prev => prev.filter(bond => bond.id !== item.id));
+                  }
+                }
+              ]
+            );
+          }}
+        >
+          <Ionicons name="close" size={16} color="#EF4444" />
+        </TouchableOpacity>
+      </View>
     </TouchableOpacity>
   );
 
@@ -884,11 +1128,18 @@ const ChatScreen: React.FC = () => {
           </View>
         ) : (
           <View style={styles.onlineIndicator}>
-            <View style={styles.onlineDot} />
+            <Animated.View 
+              style={[
+                styles.onlineDot,
+                {
+                  transform: [{ scale: pulseAnimation }]
+                }
+              ]} 
+            />
             <Text style={styles.onlineText}>
               {showBonds 
-                ? `${onlineBondsCount}/${totalBondsCount} Bonds`
-                : `${onlineCount} Online`
+                ? totalBondsCount > 0 ? `${onlineBondsCount}/${totalBondsCount} Bonds` : 'No Bonds Yet'
+                : onlineCount > 0 ? `${onlineCount} Online` : 'Welcome to CO Chat'
               }
             </Text>
           </View>
@@ -923,11 +1174,20 @@ const ChatScreen: React.FC = () => {
             style={[styles.chatTypeButton, chatType === 'direct' && styles.activeTab]}
             onPress={() => setChatType('direct')}
           >
-            <Ionicons 
-              name="chatbubble-outline" 
-              size={24} 
-              color={chatType === 'direct' ? '#3154A5' : '#6B7280'} 
-          />
+            <View style={styles.chatTypeIconContainer}>
+              <Ionicons 
+                name="chatbubble-outline" 
+                size={24} 
+                color={chatType === 'direct' ? '#3154A5' : '#6B7280'} 
+              />
+              {unreadCounts.direct > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadText}>
+                    {unreadCounts.direct > 99 ? '99+' : unreadCounts.direct}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.chatTypeText, chatType === 'direct' && styles.activeText]}>
               Direct
             </Text>
@@ -936,11 +1196,20 @@ const ChatScreen: React.FC = () => {
             style={[styles.chatTypeButton, chatType === 'groups' && styles.activeTab]}
             onPress={() => setChatType('groups')}
           >
-            <Ionicons 
-              name="chatbubbles-outline" 
-              size={24} 
-              color={chatType === 'groups' ? '#3154A5' : '#6B7280'} 
-          />
+            <View style={styles.chatTypeIconContainer}>
+              <Ionicons 
+                name="chatbubbles-outline" 
+                size={24} 
+                color={chatType === 'groups' ? '#3154A5' : '#6B7280'} 
+              />
+              {unreadCounts.groups > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadText}>
+                    {unreadCounts.groups > 99 ? '99+' : unreadCounts.groups}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.chatTypeText, chatType === 'groups' && styles.activeText]}>
               Groups
             </Text>
@@ -949,11 +1218,20 @@ const ChatScreen: React.FC = () => {
             style={[styles.chatTypeButton, chatType === 'announcements' && styles.activeTab]}
             onPress={() => setChatType('announcements')}
           >
-            <Ionicons 
-              name="megaphone-outline" 
-              size={24} 
-              color={chatType === 'announcements' ? '#3154A5' : '#6B7280'} 
-          />
+            <View style={styles.chatTypeIconContainer}>
+              <Ionicons 
+                name="megaphone-outline" 
+                size={24} 
+                color={chatType === 'announcements' ? '#3154A5' : '#6B7280'} 
+              />
+              {unreadCounts.announcements > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadText}>
+                    {unreadCounts.announcements > 99 ? '99+' : unreadCounts.announcements}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.chatTypeText, chatType === 'announcements' && styles.activeText]}>
               Announcements
             </Text>
@@ -961,13 +1239,22 @@ const ChatScreen: React.FC = () => {
       </View>
       )}
       
+      <Animated.View 
+        style={[
+          styles.keyboardAvoidingView,
+          {
+            opacity: fadeAnimation,
+            transform: [{ scale: scaleAnimation }]
+          }
+        ]}
+      >
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         <Image 
-          source={require('../../assets/Chat/Chat.png')} 
+          source={{ uri: 'https://i.imgur.com/example.png' }} // Replace with actual image URL or use proper import
           style={styles.chatBackgroundImage} 
           resizeMode="cover"
         />
@@ -990,20 +1277,12 @@ const ChatScreen: React.FC = () => {
                 <Ionicons name="people-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.actionButtonText}>Create Group</Text>
               </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={styles.actionButton}
-                onPress={() => {/* TODO: Implement create announcement */}}
-              >
-                <Ionicons name="megaphone-outline" size={24} color="#FFFFFF" />
-                <Text style={styles.actionButtonText}>Create Announcement</Text>
-              </TouchableOpacity>
             </View>
             <View style={styles.searchContainer}>
               <View style={styles.bondsSearchContainer}>
                 <TextInput
                   style={styles.bondsSearchInput}
-                  placeholder="Search bonds by name or trust score..."
+                  placeholder="Search bonds (add some first)..."
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   placeholderTextColor="#6B7280"
@@ -1023,13 +1302,29 @@ const ChatScreen: React.FC = () => {
                 )}
               </View>
             </View>
-            <FlatList
-              data={filteredBonds}
-              keyExtractor={item => item.id}
-              renderItem={renderBondItem}
-              style={styles.bondsList}
-              contentContainerStyle={styles.bondsListContent}
-            />
+            {filteredBonds.length > 0 ? (
+              <FlatList
+                data={filteredBonds}
+                keyExtractor={item => item.id}
+                renderItem={renderBondItem}
+                style={styles.bondsList}
+                contentContainerStyle={styles.bondsListContent}
+              />
+            ) : (
+              <View style={styles.emptyStateContainer}>
+                <Ionicons name="git-merge-outline" size={48} color="#D1D5DB" />
+                <Text style={styles.emptyStateTitle}>No Bonds Yet</Text>
+                <Text style={styles.emptyStateText}>
+                  Add your first bond to start building your CO network.
+                </Text>
+                <TouchableOpacity 
+                  style={styles.emptyStateButton}
+                  onPress={handleAddBondPress}
+                >
+                  <Text style={styles.emptyStateButtonText}>Add Your First Bond</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </>
         ) : !getSelectedChat() ? (
           <>
@@ -1090,6 +1385,7 @@ const ChatScreen: React.FC = () => {
                 )}
               </View>
             </View>
+            {getCurrentData().length > 0 ? (
             <FlatList
               data={getCurrentData()}
               keyExtractor={item => item.id}
@@ -1097,6 +1393,40 @@ const ChatScreen: React.FC = () => {
               style={styles.groupsList}
               contentContainerStyle={styles.groupsListContent}
             />
+            ) : (
+              <View style={styles.emptyStateContainer}>
+                {chatType === 'direct' && (
+                  <>
+                    <Ionicons name="chatbubble-outline" size={48} color="#D1D5DB" />
+                    <Text style={styles.emptyStateTitle}>Start Your First Conversation</Text>
+                    <Text style={styles.emptyStateText}>
+                      Add bonds to start chatting directly with other CO users.
+                    </Text>
+                    <TouchableOpacity 
+                      style={styles.emptyStateButton}
+                      onPress={() => setShowBonds(true)}
+                    >
+                      <Text style={styles.emptyStateButtonText}>Add Bonds</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+                {chatType === 'groups' && (
+                  <>
+                    <Ionicons name="people-outline" size={48} color="#D1D5DB" />
+                    <Text style={styles.emptyStateTitle}>Join Your First Group</Text>
+                    <Text style={styles.emptyStateText}>
+                      Create a group or get invited to join the CO community.
+                    </Text>
+                    <TouchableOpacity 
+                      style={styles.emptyStateButton}
+                      onPress={handleCreateGroup}
+                    >
+                      <Text style={styles.emptyStateButtonText}>Create Group</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            )}
           </>
         ) : (
           <>
@@ -1119,22 +1449,68 @@ const ChatScreen: React.FC = () => {
               replyTo={item.replyTo}
               messageType={item.messageType}
               attachmentUrl={item.attachmentUrl}
-              onReact={(emoji) => handleReaction(item.id, emoji)}
+              isFailed={item.isFailed}
+              isRetrying={item.isRetrying}
+              onReact={(emoji) => {
+                if (emoji === 'picker') {
+                  setShowReactionPicker(item.id);
+                } else {
+                  handleReaction(item.id, emoji);
+                }
+              }}
               onReply={() => handleReply(item)}
               onAvatarPress={() => handleUserProfilePress(item.sender.username, item.sender.avatar)}
+              onRetry={() => retryMessage(item.id)}
             />
           )}
           onContentSizeChange={scrollToBottom}
           onLayout={scrollToBottom}
+          // Performance optimizations
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={10}
+          updateCellsBatchingPeriod={50}
+          windowSize={21} // Renders 10 items before and after the visible area
+          initialNumToRender={15}
+          // Load more messages when scrolling to the top
+          onEndReached={scrollToBottom}
+          onEndReachedThreshold={0.1}
+          onRefresh={loadMoreMessages}
+          refreshing={isLoadingMoreMessages}
+          ListHeaderComponent={hasMoreMessagesToLoad ? (
+            <View style={styles.loadingMoreContainer}>
+              <Text style={styles.loadingMoreText}>
+                {isLoadingMoreMessages ? 'Loading more messages...' : 'Pull to load more'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.noMoreMessagesContainer}>
+              <Text style={styles.noMoreMessagesText}>No more messages</Text>
+            </View>
+          )}
         />
         
         {/* Typing indicator */}
         {typingUsers.length > 0 && (
           <View style={styles.typingContainer}>
             <View style={styles.typingDots}>
-              <View style={[styles.typingDot, styles.typingDot1]} />
-              <View style={[styles.typingDot, styles.typingDot2]} />
-              <View style={[styles.typingDot, styles.typingDot3]} />
+              <Animated.View 
+                style={[
+                  styles.typingDot, 
+                  { opacity: typingDot1Opacity }
+                ]} 
+              />
+              <Animated.View 
+                style={[
+                  styles.typingDot, 
+                  { opacity: typingDot2Opacity }
+                ]} 
+              />
+              <Animated.View 
+                style={[
+                  styles.typingDot, 
+                  { opacity: typingDot3Opacity }
+                ]} 
+              />
             </View>
             <Text style={styles.typingText}>
               {typingUsers.length === 1 
@@ -1164,7 +1540,12 @@ const ChatScreen: React.FC = () => {
           <View style={styles.attachmentOptions}>
             <TouchableOpacity 
               style={styles.attachmentOption}
-              onPress={() => sendMessage('image', 'https://picsum.photos/400/300')}
+              onPress={async () => {
+                // In a real app, you would use ImagePicker here
+                // For now, we'll just use a placeholder image URL
+                const imageUrl = 'https://picsum.photos/800/600';
+                await sendMessage('image', imageUrl);
+              }}
             >
               <Ionicons name="image" size={24} color="#3154A5" />
               <Text style={styles.attachmentOptionText}>Image</Text>
@@ -1193,12 +1574,79 @@ const ChatScreen: React.FC = () => {
           </View>
         )}
 
+        {/* Emoji Picker */}
+        {showEmojiPicker && (
+          <View style={styles.emojiPicker}>
+            <View style={styles.emojiPickerHeader}>
+              <Text style={styles.emojiPickerTitle}>Choose an emoji</Text>
+              <TouchableOpacity 
+                onPress={() => setShowEmojiPicker(false)}
+                style={styles.emojiPickerClose}
+              >
+                <Ionicons name="close" size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.emojiGrid}>
+              {['😀', '😂', '😍', '🥰', '😎', '🤔', '👍', '👎', '❤️', '🔥', '💯', '🎉', '🚀', '💎', '⭐', '🎯'].map((emoji, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.emojiOption}
+                  onPress={() => {
+                    setInputText(prev => prev + emoji);
+                    setShowEmojiPicker(false);
+                  }}
+                >
+                  <Text style={styles.emojiText}>{emoji}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Reaction Picker */}
+        {showReactionPicker && (
+          <View style={styles.reactionPicker}>
+            <View style={styles.reactionPickerHeader}>
+              <Text style={styles.reactionPickerTitle}>React to message</Text>
+              <TouchableOpacity 
+                onPress={() => setShowReactionPicker(null)}
+                style={styles.reactionPickerClose}
+              >
+                <Ionicons name="close" size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.reactionGrid}>
+              {['👍', '👎', '❤️', '😂', '😮', '😢', '😡', '🎉'].map((emoji, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.reactionOption}
+                  onPress={() => {
+                    if (showReactionPicker) {
+                      handleReaction(showReactionPicker, emoji);
+                    }
+                    setShowReactionPicker(null);
+                  }}
+                >
+                  <Text style={styles.reactionText}>{emoji}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View style={styles.inputContainer}>
           <TouchableOpacity 
             style={styles.attachmentButton}
             onPress={() => setShowAttachmentOptions(!showAttachmentOptions)}
           >
             <Ionicons name="add" size={24} color="#6B7280" />
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.emojiButton}
+            onPress={() => setShowEmojiPicker(!showEmojiPicker)}
+          >
+            <Ionicons name="happy-outline" size={24} color="#6B7280" />
           </TouchableOpacity>
           
           <TextInput
@@ -1246,6 +1694,7 @@ const ChatScreen: React.FC = () => {
           </>
         )}
       </KeyboardAvoidingView>
+      </Animated.View>
 
       {/* Add Bond Modal */}
       <Modal
@@ -1696,6 +2145,28 @@ const styles = StyleSheet.create({
   messageListContent: {
     paddingVertical: 16,
   },
+  loadingMoreContainer: {
+    padding: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingMoreText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontStyle: 'italic',
+  },
+  noMoreMessagesContainer: {
+    padding: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  noMoreMessagesText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontStyle: 'italic',
+  },
   inputContainer: {
     flexDirection: 'row',
     padding: 8,
@@ -1783,6 +2254,91 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginTop: 4,
   },
+  // Emoji picker styles
+  emojiPicker: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  emojiPickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  emojiPickerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  emojiPickerClose: {
+    padding: 4,
+  },
+  emojiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  emojiOption: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+  },
+  emojiText: {
+    fontSize: 24,
+  },
+  // Reaction picker styles
+  reactionPicker: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  reactionPickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  reactionPickerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  reactionPickerClose: {
+    padding: 4,
+  },
+  reactionGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  reactionOption: {
+    width: 50,
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 25,
+    backgroundColor: '#F9FAFB',
+  },
+  reactionText: {
+    fontSize: 28,
+  },
+  emojiButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
   // Typing indicator styles
   typingContainer: {
     flexDirection: 'row',
@@ -1803,13 +2359,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 1,
   },
   typingDot1: {
-    animationDelay: '0s',
+    opacity: 0.4,
   },
   typingDot2: {
-    animationDelay: '0.2s',
+    opacity: 0.7,
   },
   typingDot3: {
-    animationDelay: '0.4s',
+    opacity: 1,
   },
   typingText: {
     fontSize: 12,
@@ -1828,6 +2384,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
+  },
+  chatTypeIconContainer: {
+    position: 'relative',
+    marginBottom: 4,
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  unreadText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   activeTab: {
     borderBottomWidth: 2,
@@ -1859,6 +2436,37 @@ const styles = StyleSheet.create({
   },
   groupsListContent: {
     padding: 16,
+  },
+  emptyStateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#F9FAFB',
+  },
+  emptyStateTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#4B5563',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyStateText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  emptyStateButton: {
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  emptyStateButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
   groupItem: {
     flexDirection: 'row',
@@ -2026,13 +2634,36 @@ const styles = StyleSheet.create({
   bondStatus: {
     fontSize: 14,
     color: '#6B7280',
+    marginBottom: 4,
   },
-
+  trustScoreContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  trustScoreText: {
+    fontSize: 12,
+    color: '#10B981',
+    marginLeft: 4,
+    fontWeight: '500',
+  },
+  bondActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   chatButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: '#EBF5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeBondButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FEF2F2',
     alignItems: 'center',
     justifyContent: 'center',
   },

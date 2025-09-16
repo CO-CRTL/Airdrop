@@ -13,14 +13,14 @@ if (Platform.OS === 'web') {
 }
 
 const {
-  signUp,
-  signIn,
-  signOut,
-  confirmSignUp,
-  resetPassword,
-  confirmResetPassword,
-  resendSignUpCode,
-  getCurrentUser
+  signUp: cognitoSignUp,
+  signIn: cognitoSignIn,
+  signOut: cognitoSignOut,
+  confirmSignUp: cognitoConfirmSignUp,
+  resetPassword: cognitoResetPassword,
+  confirmResetPassword: cognitoConfirmResetPassword,
+  resendSignUpCode: cognitoResendSignUpCode,
+  getCurrentUser: cognitoGetCurrentUser
 } = authModule;
 
 interface CognitoUser {
@@ -39,9 +39,9 @@ interface AuthContextType {
   signUp: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
   confirmSignUp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
-  resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
-  confirmResetPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  resendSignUpCode: (email: string) => Promise<{ success: boolean; error?: string }>;
+  forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('Auth: Starting Cognito authentication initialization');
       
       // Check if user is already authenticated
-      const currentUser = await getCurrentUser();
+      const currentUser = await cognitoGetCurrentUser();
       console.log('Auth: Current authenticated user:', currentUser);
       
       if (currentUser) {
@@ -82,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-in');
       
-      const user = await signIn({ username: email, password });
+      const user = await cognitoSignIn({ username: email, password });
       console.log('Auth: Sign-in successful:', user);
       
       setUser(user as CognitoUser);
@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up');
       
-      const { user } = await signUp({
+      const { user } = await cognitoSignUp({
         username: email,
         password,
         options: {
@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up confirmation');
       
-      await confirmSignUp({ username: email, confirmationCode: code });
+      await cognitoConfirmSignUp({ username: email, confirmationCode: code });
       console.log('Auth: Sign-up confirmation successful');
       
       return { success: true };
@@ -167,11 +167,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const resetPassword = async (email: string) => {
+  const forgotPassword = async (email: string) => {
     try {
       console.log('Auth: Attempting Cognito password reset');
       
-      await resetPassword({ username: email });
+      await cognitoResetPassword({ username: email });
       console.log('Auth: Password reset initiated successfully');
       
       return { success: true };
@@ -191,11 +191,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const confirmResetPassword = async (email: string, code: string, newPassword: string) => {
+  const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
     try {
       console.log('Auth: Attempting Cognito password reset confirmation');
       
-      await confirmResetPassword({ username: email, confirmationCode: code, newPassword });
+      await cognitoConfirmResetPassword({ username: email, confirmationCode: code, newPassword });
       console.log('Auth: Password reset confirmation successful');
       
       return { success: true };
@@ -219,11 +219,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const resendSignUpCode = async (email: string) => {
+  const resendSignUp = async (email: string) => {
     try {
       console.log('Auth: Attempting Cognito sign-up code resend');
       
-      await resendSignUpCode({ username: email });
+      await cognitoResendSignUpCode({ username: email });
       console.log('Auth: Sign-up code resent successfully');
       
       return { success: true };
@@ -249,7 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-out');
       
-      await signOut();
+      await cognitoSignOut();
       console.log('Auth: Sign-out successful');
       
       setUser(null);
@@ -266,9 +266,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signUp,
     signOut: handleSignOut,
     confirmSignUp,
-    resetPassword,
-    confirmResetPassword,
-    resendSignUpCode,
+    forgotPassword,
+    confirmForgotPassword,
+    resendSignUp,
   };
 
   return (
