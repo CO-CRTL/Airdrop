@@ -87,9 +87,9 @@ export const handler: Handler = async (event) => {
         total: Math.floor(stepsCount / 1000) * 0.1 // 0.1 CO per 1000 steps
       },
       clicking: {
-        ratePerClick: 0.01,
+        ratePerClick: 0.1,
         clicks: Math.floor(effectiveClicks / 1000),
-        total: Math.floor(effectiveClicks / 1000) * 0.01, // 0.01 CO per 1000 clicks
+        total: Math.floor(effectiveClicks / 1000) * 0.1, // 0.1 CO per 1000 clicks
         clicksRequired: 1000
       }
     };

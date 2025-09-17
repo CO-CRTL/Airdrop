@@ -41,7 +41,7 @@ export const handler: Handler<RewardCalculationRequest, RewardCalculationRespons
     // Walking: 0.1 CO per 1000 steps
     const walkingReward = Math.floor(steps / 1000) * rewardFactors.walkingRatePer1000Steps;
     
-    // Clicking: 0.01 CO per 1000 clicks (with CPS limit applied)
+    // Clicking: 0.1 CO per 1000 clicks (with CPS limit applied)
     const clickingReward = Math.floor(effectiveClicks / 1000) * rewardFactors.clickingRatePer1000Clicks;
     
     const baseReward = onlineReward + walkingReward + clickingReward;

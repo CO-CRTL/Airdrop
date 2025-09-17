@@ -95,7 +95,7 @@ class MiningSystemService {
           total: 0
         },
         clicking: {
-          ratePerClick: 0.01,
+          ratePerClick: 0.1,
           clicks: 0,
           total: 0,
           clicksRequired: 1000
@@ -426,12 +426,12 @@ class MiningSystemService {
 
   // Update clicking progress
   public async updateClickingProgress(clicks: number): Promise<void> {
-    const clicksForCO = Math.floor(clicks / 1000); // Each 1000 clicks = 0.01 CO
+    const clicksForCO = Math.floor(clicks / 1000); // Each 1000 clicks = 0.1 CO
     this.updateBaseRates({
       clicking: {
         clicks: clicksForCO,
-        ratePerClick: 0.01,
-        total: clicksForCO * 0.01,
+        ratePerClick: 0.1,
+        total: clicksForCO * 0.1,
         clicksRequired: 1000
       }
     });
@@ -544,8 +544,8 @@ class MiningSystemService {
         this.updateBaseRates({
           clicking: {
             clicks: user.totalClicks || 0,
-            ratePerClick: 0.01,
-            total: (user.totalClicks || 0) * 0.01,
+            ratePerClick: 0.1,
+            total: (user.totalClicks || 0) * 0.1,
             clicksRequired: 1000
           }
         });

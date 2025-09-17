@@ -26,7 +26,7 @@ export interface RewardFactors {
   // Base Rates
   onlineBaseRate: number;           // 10 CO for being online and verified
   walkingRatePer1000Steps: number;  // 0.1 CO per 1000 steps
-  clickingRatePer1000Clicks: number; // 0.01 CO per 1000 clicks
+  clickingRatePer1000Clicks: number; // 0.1 CO per 1000 clicks
   
   // Boosters
   circleOfTrustRequiredMembers: number; // 7 members required for 1x booster
@@ -50,7 +50,7 @@ export default class RewardCalculationService {
     // Base Rates (as specified)
     onlineBaseRate: 10,                    // 10 CO for being online and verified
     walkingRatePer1000Steps: 0.1,          // 0.1 CO per 1000 steps
-    clickingRatePer1000Clicks: 0.01,       // 0.01 CO per 1000 clicks
+    clickingRatePer1000Clicks: 0.1,        // 0.1 CO per 1000 clicks
     
     // Boosters
     circleOfTrustRequiredMembers: 7,       // 7 members required for 1x booster
@@ -142,7 +142,7 @@ export default class RewardCalculationService {
     // Walking: 0.1 CO per 1000 steps
     const walkingReward = Math.floor(steps / 1000) * this.defaultFactors.walkingRatePer1000Steps;
     
-    // Clicking: 0.01 CO per 1000 clicks (with CPS limit applied)
+    // Clicking: 0.1 CO per 1000 clicks (with CPS limit applied)
     const clickingReward = Math.floor(effectiveClicks / 1000) * this.defaultFactors.clickingRatePer1000Clicks;
     
     const baseReward = onlineReward + walkingReward + clickingReward;

@@ -10,7 +10,7 @@ export const rewardCalculation = defineFunction({
       // Base Rates (as specified)
       onlineBaseRate: 10,                    // 10 CO for being online and verified
       walkingRatePer1000Steps: 0.1,          // 0.1 CO per 1000 steps
-      clickingRatePer1000Clicks: 0.01,       // 0.01 CO per 1000 clicks
+      clickingRatePer1000Clicks: 0.1,        // 0.1 CO per 1000 clicks
       
       // Boosters
       circleOfTrustRequiredMembers: 7,       // 7 members required for 1x booster

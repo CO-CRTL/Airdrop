@@ -378,7 +378,7 @@ const MiningRateScreen: React.FC = () => {
             onPress={() => {
               Alert.alert(
                 'Clicking Stats',
-                `Total Clicks: ${totalClicks.toLocaleString()}\nClicks for CO: ${Math.floor(totalClicks / 1000)}\nCO Earned: ${(Math.floor(totalClicks / 1000) * 0.01).toFixed(2)}\n\nEach 1000 clicks = 0.01 CO`,
+                `Total Clicks: ${totalClicks.toLocaleString()}\nClicks for CO: ${Math.floor(totalClicks / 1000)}\nCO Earned: ${(Math.floor(totalClicks / 1000) * 0.1).toFixed(2)}\n\nEach 1000 clicks = 0.1 CO`,
                 [{ text: 'OK' }]
               );
             }}
@@ -390,11 +390,11 @@ const MiningRateScreen: React.FC = () => {
                 <Ionicons name="chevron-down" size={16} color="#666666" />
               </View>
               <Text style={styles.rateValue}>
-                {Math.floor(totalClicks / 1000)} x {miningRates?.baseRates.clicking.ratePerClick || 0.01} = {miningRates?.baseRates.clicking.total || 0.01}
+                {Math.floor(totalClicks / 1000)} x {miningRates?.baseRates.clicking.ratePerClick || 0.1} = {miningRates?.baseRates.clicking.total || 0.1}
               </Text>
             </View>
             <Text style={styles.rateDescription}>
-              Manually click, registered per full progress bar loaded (1000 clicks) to earn 0.01 CO. Clicks are capped at 1 Clicks Per Second (CPS) to ensure timegated distribution, casual gameplay and deter malicious actors.
+              Manually click, registered per full progress bar loaded (1000 clicks) to earn 0.1 CO. Clicks are capped at 1 Clicks Per Second (CPS) to ensure timegated distribution, casual gameplay and deter malicious actors.
               {totalClicks > 0 && `\nCurrent: ${totalClicks.toLocaleString()} clicks`}
             </Text>
           </TouchableOpacity>

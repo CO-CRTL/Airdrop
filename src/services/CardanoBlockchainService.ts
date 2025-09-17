@@ -60,20 +60,20 @@ export interface ClaimingTransactionDetails {
 
 class CardanoBlockchainService {
   private static instance: CardanoBlockchainService;
-  private readonly CONTRACT_ADDRESS = 'addr1qxy8m9h80pfz73hmxvhwehyaunnfnl05xhyczmzajf3jn5phqf950gzp6g3g39rz4l0c8yt2lmzc3l58qmeymm7tjcs2j0yyn'; // Future Dispenser Wallet
+  private readonly CONTRACT_ADDRESS = process.env.SCRIPT_ADDRESS
   private readonly MIN_AIRDROP_VALUE = 50; // 50 ADA minimum
   private readonly SERVICE_FEE_ADA = 1; // Fixed 1 ADA service fee
   private readonly SECURITY_FEE_MIN = 0.1; // Minimum random security value
   private readonly SECURITY_FEE_MAX = 0.2; // Maximum random security value
   
   // Cardano API endpoints for fee fetching
-  private readonly BLOCKFROST_API_URL = process.env.NODE_ENV === 'production' 
+  private readonly BLOCKFROST_API_URL = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production' 
     ? 'https://cardano-mainnet.blockfrost.io/api/v0'
-    : 'https://cardano-testnet.blockfrost.io/api/v0';
+    : 'https://cardano-preprod.blockfrost.io/api/v0');
   private readonly BLOCKFROST_API_KEY = process.env.BLOCKFROST_API_KEY || '';
-  private readonly KOIOS_API_URL = process.env.NODE_ENV === 'production'
+  private readonly KOIOS_API_URL = process.env.KOIOS_URL || (process.env.NODE_ENV === 'production'
     ? 'https://api.koios.rest/api/v0'
-    : 'https://testnet.koios.rest/api/v0';
+    : 'https://preprod.koios.rest/api/v0');
   
   // Cache for network fees to avoid excessive API calls
   private feeCache: CardanoNetworkFees | null = null;
