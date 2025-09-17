@@ -3,13 +3,13 @@
   "version": "1.0.0",
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
-    "bun:start": "bunx expo start",
-    "bun:web": "bunx expo start --web",
-    "bun:android": "bunx expo run:android",
-    "bun:ios": "bunx expo run:ios",
-    "bun:build:web": "bunx expo export --platform web",
-    "bun:amplify:deploy": "bunx ampx sandbox",
-    "bun:amplify:generate": "bunx ampx generate client-config"
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "build:web": "npx expo export --platform web",
+    "amplify:deploy": "npx ampx sandbox",
+    "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
     "@aws-amplify/backend": "^1.16.1",
