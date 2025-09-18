@@ -9,6 +9,7 @@ export type RootStackParamList = {
   } | undefined;
   Mining: undefined;
   Wallet: undefined;
+  AccountDeletion: undefined;
 };
 
 export type AuthStackParamList = {

@@ -37,7 +37,14 @@ const SignInScreen: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [passwordValidation, setPasswordValidation] = useState({
+    hasLower: false,
+    hasUpper: false,
+    hasNumber: false,
+    hasMinLength: false
+  });
   const [confirmCode, setConfirmCode] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [newResetPassword, setNewResetPassword] = useState('');
@@ -53,29 +60,75 @@ const SignInScreen: React.FC = () => {
 
   const handleCreateAccount = async () => {
     setShowNewAccountModal(true);
+    setPasswordValidation({
+      hasLower: false,
+      hasUpper: false,
+      hasNumber: false,
+      hasMinLength: false
+    });
+  };
+
+  const handlePasswordChange = (password: string) => {
+    setNewPassword(password);
+    const validation = validatePassword(password);
+    setPasswordValidation({
+      hasLower: validation.hasLower,
+      hasUpper: validation.hasUpper,
+      hasNumber: validation.hasNumber,
+      hasMinLength: validation.hasMinLength
+    });
+  };
+
+  const validatePassword = (password: string) => {
+    const hasLower = /[a-z]/.test(password);
+    const hasUpper = /[A-Z]/.test(password);
+    const hasNumber = /\d/.test(password);
+    const hasMinLength = password.length >= 8;
+    
+    return {
+      isValid: hasLower && hasUpper && hasNumber && hasMinLength,
+      hasLower,
+      hasUpper,
+      hasNumber,
+      hasMinLength
+    };
   };
 
   const handleCreateAccountSubmit = async () => {
-    if (!newEmail.trim() || !newPassword.trim()) {
-      Alert.alert('Error', 'Please enter both email and password');
+    if (!newEmail.trim() || !newUsername.trim() || !newPassword.trim()) {
+      Alert.alert('Error', 'Please enter email, username, and password');
       return;
     }
 
-    if (newPassword.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters long');
+    if (newUsername.length < 3) {
+      Alert.alert('Error', 'Username must be at least 3 characters long');
+      return;
+    }
+
+    const passwordValidation = validatePassword(newPassword);
+    if (!passwordValidation.isValid) {
+      const missingRequirements = [];
+      if (!passwordValidation.hasLower) missingRequirements.push('lowercase letter');
+      if (!passwordValidation.hasUpper) missingRequirements.push('uppercase letter');
+      if (!passwordValidation.hasNumber) missingRequirements.push('number');
+      if (!passwordValidation.hasMinLength) missingRequirements.push('8+ characters');
+      
+      Alert.alert('Password Requirements', 
+        `Password must include: ${missingRequirements.join(', ')}`);
       return;
     }
 
     setLoading(true);
     try {
       console.log('🆕 Creating new account...');
-      const result = await signUp(newEmail, newPassword);
+      const result = await signUp(newEmail, newUsername, newPassword);
       
       if (result.success) {
         setShowNewAccountModal(false);
         setPendingEmail(newEmail);
         setShowConfirmSignUpModal(true);
         setNewEmail('');
+        setNewUsername('');
         setNewPassword('');
       } else {
         Alert.alert('Error', result.error || 'Failed to create account. Please try again.');
@@ -168,8 +221,16 @@ const SignInScreen: React.FC = () => {
       return;
     }
 
-    if (newResetPassword.length < 8) {
-      Alert.alert('Error', 'New password must be at least 8 characters long');
+    const passwordValidation = validatePassword(newResetPassword);
+    if (!passwordValidation.isValid) {
+      const missingRequirements = [];
+      if (!passwordValidation.hasLower) missingRequirements.push('lowercase letter');
+      if (!passwordValidation.hasUpper) missingRequirements.push('uppercase letter');
+      if (!passwordValidation.hasNumber) missingRequirements.push('number');
+      if (!passwordValidation.hasMinLength) missingRequirements.push('8+ characters');
+      
+      Alert.alert('Password Requirements', 
+        `Password must include: ${missingRequirements.join(', ')}`);
       return;
     }
 
@@ -395,7 +456,7 @@ const SignInScreen: React.FC = () => {
             
             <View style={styles.modalContent}>
               <Text style={styles.modalSubtitle}>
-                Create a new account with email and password
+                Create a new account with email, username, and password
                 </Text>
               
               <View style={styles.inputContainer}>
@@ -406,6 +467,18 @@ const SignInScreen: React.FC = () => {
                   onChangeText={setNewEmail}
                   placeholder="Enter your email..."
                   keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Username</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newUsername}
+                  onChangeText={setNewUsername}
+                  placeholder="Choose a username..."
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
@@ -426,11 +499,11 @@ const SignInScreen: React.FC = () => {
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
-                  style={[styles.primaryButton, (!newEmail.trim() || !newPassword.trim()) && styles.disabledButton]} 
+                  style={[styles.primaryButton, (!newEmail.trim() || !newUsername.trim() || !newPassword.trim()) && styles.disabledButton]} 
                   onPress={handleCreateAccountSubmit}
-                  disabled={!newEmail.trim() || !newPassword.trim() || loading}
+                  disabled={!newEmail.trim() || !newUsername.trim() || !newPassword.trim() || loading}
                 >
-                  <Text style={[styles.primaryButtonText, (!newEmail.trim() || !newPassword.trim()) && styles.disabledButtonText]}>
+                  <Text style={[styles.primaryButtonText, (!newEmail.trim() || !newUsername.trim() || !newPassword.trim()) && styles.disabledButtonText]}>
                     {loading ? 'Creating Account...' : 'Create Account'}
                   </Text>
                 </TouchableOpacity>
@@ -818,6 +891,34 @@ const styles = StyleSheet.create({
   },
   modalButtonContainer: {
     paddingBottom: 32,
+  },
+  passwordRequirements: {
+    marginTop: 12,
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  passwordRequirementsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  requirementItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  requirementText: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginLeft: 8,
+  },
+  requirementTextValid: {
+    color: '#10B981',
+    fontWeight: '500',
   },
 });
 

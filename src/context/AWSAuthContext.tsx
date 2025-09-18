@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Platform-specific imports for AWS Amplify v6
 let authModule: any;
@@ -36,7 +37,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  signUp: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
   confirmSignUp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
@@ -82,10 +83,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-in');
       
+      // Check logout cooldown first
+      const cooldownCheck = await checkLogoutCooldown();
+      if (!cooldownCheck.canLogin) {
+        return { 
+          success: false, 
+          error: `Account is temporarily locked. Please try again in ${cooldownCheck.remainingTime}.` 
+        };
+      }
+      
       const user = await cognitoSignIn({ username: email, password });
       console.log('Auth: Sign-in successful:', user);
       
-      setUser(user as CognitoUser);
+      // Create user object with username from custom attributes
+      const userWithUsername: CognitoUser = {
+        ...user as CognitoUser,
+        username: user.signInDetails?.loginId || email, // Fallback to email if no custom username
+      };
+      
+      setUser(userWithUsername);
       return { success: true };
     } catch (error) {
       console.error('Cognito sign-in failed:', error);
@@ -107,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signUp = async (email: string, password: string) => {
+  const signUp = async (email: string, username: string, password: string) => {
     try {
       console.log('Auth: Attempting Cognito sign-up');
       
@@ -117,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: {
           userAttributes: {
             email,
+            'custom:username': username,
           },
         },
       });
@@ -245,6 +262,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const checkLogoutCooldown = async (): Promise<{ canLogin: boolean; remainingTime?: string }> => {
+    try {
+      const lastLogoutTime = await AsyncStorage.getItem('lastLogoutTime');
+      if (!lastLogoutTime) {
+        return { canLogin: true };
+      }
+
+      const logoutDate = new Date(lastLogoutTime);
+      const now = new Date();
+      const timeDiff = now.getTime() - logoutDate.getTime();
+      const hoursDiff = timeDiff / (1000 * 60 * 60);
+
+      if (hoursDiff >= 48) {
+        // Cooldown period has passed, clear the timestamp
+        await AsyncStorage.removeItem('lastLogoutTime');
+        return { canLogin: true };
+      }
+
+      const remainingHours = Math.ceil(48 - hoursDiff);
+      const remainingTime = `${remainingHours} hours`;
+      return { canLogin: false, remainingTime };
+    } catch (error) {
+      console.error('Error checking logout cooldown:', error);
+      return { canLogin: true }; // Allow login if there's an error
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       console.log('Auth: Attempting Cognito sign-out');
@@ -252,9 +296,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await cognitoSignOut();
       console.log('Auth: Sign-out successful');
       
+      // Store logout timestamp for 48-hour cooldown
+      const logoutTime = new Date().toISOString();
+      await AsyncStorage.setItem('lastLogoutTime', logoutTime);
+      
       setUser(null);
     } catch (error) {
       console.error('Cognito sign-out failed:', error);
+      throw error; // Re-throw to handle in calling function
     }
   };
 

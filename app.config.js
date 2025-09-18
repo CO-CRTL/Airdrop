@@ -63,10 +63,6 @@ export default {
       bundler: "metro"
     },
     plugins: [
-      "expo-font",
-      "expo-av",
-      "expo-sensors",
-      "expo-screen-orientation",
       [
         "react-native-google-mobile-ads",
         {
@@ -76,13 +72,7 @@ export default {
           iosAppId: "ca-app-pub-1060451078694263~6300064863"
         }
       ]
-    ],
-    "react-native-google-mobile-ads": {
-      "android_app_id": "ca-app-pub-1060451078694263~2786752308",
-      "ios_app_id": "ca-app-pub-1060451078694263~6300064863",
-      "androidAppId": "ca-app-pub-1060451078694263~2786752308",
-      "iosAppId": "ca-app-pub-1060451078694263~6300064863"
-    }
+    ]
   },
   owner: "cnftharvey",
   platforms: ["ios", "android", "web"]

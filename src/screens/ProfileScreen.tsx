@@ -21,6 +21,7 @@ import { useNavigation, CommonActions } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
+import { useAuth } from '../context/AWSAuthContext';
 
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -87,6 +88,7 @@ interface CircleMember {
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
+  const { signOut } = useAuth();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [userProfile, setUserProfile] = useState<UserProfile>({
     username: '',
@@ -382,10 +384,10 @@ const ProfileScreen: React.FC = () => {
     return circleMembers.every(member => member !== null);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     Alert.alert(
       'Logout',
-      'Are you sure you want to logout?',
+      'Are you sure you want to logout? You will not be able to log in again for 48 hours.',
       [
         {
           text: 'Cancel',
@@ -393,11 +395,13 @@ const ProfileScreen: React.FC = () => {
         },
         {
           text: 'Logout',
-          onPress: () => {
+          onPress: async () => {
             setIsLoading(true);
             
-            // Simulate logout process
-            setTimeout(() => {
+            try {
+              // Sign out using the auth context
+              await signOut();
+              
               // Navigate to login screen using CommonActions
               navigation.dispatch(
                 CommonActions.reset({
@@ -405,8 +409,12 @@ const ProfileScreen: React.FC = () => {
                   routes: [{ name: 'Auth' }]
                 })
               );
+            } catch (error) {
+              console.error('Logout error:', error);
+              Alert.alert('Error', 'Failed to logout. Please try again.');
+            } finally {
               setIsLoading(false);
-            }, 1000);
+            }
           },
           style: 'destructive'
         }
