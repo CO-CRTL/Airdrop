@@ -7,9 +7,6 @@ export default {
     icon: "./assets/BalanceDashboard/trueCOlogo.png",
     userInterfaceStyle: "light",
     scheme: "co.mining.app",
-    experiments: {
-      tsconfigPaths: true
-    },
     extra: {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
@@ -72,8 +69,8 @@ export default {
           iosAppId: "ca-app-pub-1060451078694263~6300064863"
         }
       ]
-    ]
-  },
-  owner: "cnftharvey",
-  platforms: ["ios", "android", "web"]
+    ],
+    owner: "cnftharvey",
+    platforms: ["ios", "android", "web"]
+  }
 }

@@ -9,7 +9,8 @@
     "web": "expo start --web",
     "build:web": "npx expo export --platform web",
     "amplify:deploy": "npx ampx sandbox",
-    "amplify:generate": "npx ampx generate client-config"
+    "amplify:generate": "npx ampx generate client-config",
+    "eas-build-pre-install": "cd ios && pod repo update"
   },
   "dependencies": {
     "@aws-amplify/backend": "^1.16.1",

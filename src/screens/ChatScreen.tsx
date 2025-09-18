@@ -135,14 +135,9 @@ const ChatScreen = () => {
   const [hasMoreMessagesToLoad, setHasMoreMessagesToLoad] = useState(true);
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [directSearchQuery, setDirectSearchQuery] = useState('');
-  const [groupSearchQuery, setGroupSearchQuery] = useState('');
-  const [announcementSearchQuery, setAnnouncementSearchQuery] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [chatType, setChatType] = useState<ChatType>('groups');
-  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
-  const [selectedDirectChat, setSelectedDirectChat] = useState<Group | null>(null);
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<Group | null>(null);
+  const [selectedChat, setSelectedChat] = useState<Group | null>(null);
   const [showBonds, setShowBonds] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isTyping, setIsTyping] = useState(false);
@@ -157,7 +152,6 @@ const ChatScreen = () => {
   });
   
   // Animation values for smooth transitions
-  const slideAnimation = useRef(new Animated.Value(0)).current;
   const fadeAnimation = useRef(new Animated.Value(1)).current;
   const scaleAnimation = useRef(new Animated.Value(1)).current;
   const pulseAnimation = useRef(new Animated.Value(1)).current;
@@ -184,12 +178,9 @@ const ChatScreen = () => {
   const [isBondsPressed, setIsBondsPressed] = useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   
-  // Add bond modal state
-  const [showAddBondModal, setShowAddBondModal] = useState(false);
+  // Modal states
+  const [activeModal, setActiveModal] = useState<'addBond' | 'createGroup' | 'groupInfo' | 'profile' | null>(null);
   const [newBondUsername, setNewBondUsername] = useState('');
-
-  // Profile modal state
-  const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null);
 
   const [directChats] = useState<Group[]>([]);
@@ -688,7 +679,7 @@ const ChatScreen = () => {
   };
 
   const handleCreateGroup = () => {
-    setShowCreateGroup(true);
+    setActiveModal('createGroup');
   };
 
   const submitCreateGroup = () => {
@@ -707,14 +698,14 @@ const ChatScreen = () => {
     setNewGroupName('');
     setNewGroupDescription('');
     setNewGroupPrivate(false);
-    setShowCreateGroup(false);
+    setActiveModal(null);
   };
 
   const cancelCreateGroup = () => {
     setNewGroupName('');
     setNewGroupDescription('');
     setNewGroupPrivate(false);
-    setShowCreateGroup(false);
+    setActiveModal(null);
   };
 
   const isCurrentUserAdmin = (group: Group | null) => {
@@ -755,18 +746,8 @@ const ChatScreen = () => {
         useNativeDriver: true,
       })
     ]).start(() => {
-      // Set the appropriate selected chat based on current chat type
-      switch (chatType) {
-        case 'groups':
-          setSelectedGroup(item);
-          break;
-        case 'direct':
-          setSelectedDirectChat(item);
-          break;
-        case 'announcements':
-          setSelectedAnnouncement(item);
-          break;
-      }
+      // Set the selected chat
+      setSelectedChat(item);
       
       // Reset messages when switching chats
       setMessages([]);
@@ -961,62 +942,40 @@ const ChatScreen = () => {
   };
 
   const handleBackToList = () => {
-    switch (chatType) {
-      case 'groups':
-        setSelectedGroup(null);
-        break;
-      case 'direct':
-        setSelectedDirectChat(null);
-        break;
-      case 'announcements':
-        setSelectedAnnouncement(null);
-        break;
-    }
+    setSelectedChat(null);
   };
 
   const getSelectedChat = () => {
-    switch (chatType) {
-      case 'groups':
-        return selectedGroup;
-      case 'direct':
-        return selectedDirectChat;
-      case 'announcements':
-        return selectedAnnouncement;
-    }
-    return null;
+    return selectedChat;
   };
 
   const getCurrentData = () => {
     let data: Group[] = [];
-    let searchTerm = '';
     
     switch (chatType) {
       case 'groups':
         data = [...groups].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
-        searchTerm = groupSearchQuery;
         break;
       case 'direct':
         data = [...directChats].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
-        searchTerm = directSearchQuery;
         break;
       case 'announcements':
         data = [...announcements].sort((a, b) => 
           (b.lastMessage?.timestamp.getTime() || 0) - (a.lastMessage?.timestamp.getTime() || 0)
         );
-        searchTerm = announcementSearchQuery;
         break;
     }
     
     // Filter based on search term
-    if (searchTerm.trim()) {
+    if (searchQuery.trim()) {
       data = data.filter(item => 
-        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.lastMessage?.text.toLowerCase().includes(searchTerm.toLowerCase()) || false)
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.lastMessage?.text.toLowerCase().includes(searchQuery.toLowerCase()) || false)
       );
     }
     
@@ -1030,7 +989,7 @@ const ChatScreen = () => {
 
   // Handle add bond
   const handleAddBondPress = () => {
-    setShowAddBondModal(true);
+    setActiveModal('addBond');
   };
 
   const handleAddBondSubmit = () => {
@@ -1050,7 +1009,7 @@ const ChatScreen = () => {
 
     setBonds(prev => [...prev, newBond]);
     setNewBondUsername('');
-    setShowAddBondModal(false);
+    setActiveModal(null);
     
     Alert.alert(
       'Bond Request Sent!', 
@@ -1061,7 +1020,7 @@ const ChatScreen = () => {
 
   const handleAddBondCancel = () => {
     setNewBondUsername('');
-    setShowAddBondModal(false);
+    setActiveModal(null);
   };
 
   // Mock user profile data generator
@@ -1099,7 +1058,7 @@ const ChatScreen = () => {
   const handleUserProfilePress = (username: string, avatar?: string) => {
     const userProfile = generateUserProfile(username, avatar);
     setSelectedUserProfile(userProfile);
-    setShowProfileModal(true);
+    setActiveModal('profile');
   };
 
   const formatDate = (date: Date) => {
@@ -1121,7 +1080,7 @@ const ChatScreen = () => {
             <Text style={styles.headerTitle}>{getSelectedChat()?.name}</Text>
             <TouchableOpacity 
               style={styles.groupInfoButton}
-              onPress={() => setShowGroupInfo(true)}
+              onPress={() => setActiveModal('groupInfo')}
             >
               <Ionicons name="information-circle-outline" size={24} color="#333333" />
             </TouchableOpacity>
@@ -1334,24 +1293,8 @@ const ChatScreen = () => {
                 <TextInput
                   style={styles.bondsSearchInput}
                   placeholder={`Search ${chatType}...`}
-                  value={
-                    chatType === 'direct' ? directSearchQuery :
-                    chatType === 'groups' ? groupSearchQuery :
-                    announcementSearchQuery
-                  }
-                  onChangeText={(text) => {
-                    switch (chatType) {
-                      case 'direct':
-                        setDirectSearchQuery(text);
-                        break;
-                      case 'groups':
-                        setGroupSearchQuery(text);
-                        break;
-                      case 'announcements':
-                        setAnnouncementSearchQuery(text);
-                        break;
-                    }
-                  }}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
                   placeholderTextColor="#6B7280"
                   underlineColorAndroid="transparent"
                   selectionColor="#3154A5"
@@ -1359,25 +1302,9 @@ const ChatScreen = () => {
                   autoCorrect={false}
                   autoCapitalize="none"
                 />
-                {(
-                  chatType === 'direct' ? directSearchQuery :
-                  chatType === 'groups' ? groupSearchQuery :
-                  announcementSearchQuery
-                ).length > 0 && (
+                {searchQuery.length > 0 && (
                   <TouchableOpacity
-                    onPress={() => {
-                      switch (chatType) {
-                        case 'direct':
-                          setDirectSearchQuery('');
-                          break;
-                        case 'groups':
-                          setGroupSearchQuery('');
-                          break;
-                        case 'announcements':
-                          setAnnouncementSearchQuery('');
-                          break;
-                      }
-                    }}
+                    onPress={() => setSearchQuery('')}
                     style={styles.clearButton}
                   >
                     <Ionicons name="close-circle" size={20} color="#6B7280" />
@@ -1698,7 +1625,7 @@ const ChatScreen = () => {
 
       {/* Add Bond Modal */}
       <Modal
-        visible={showAddBondModal}
+        visible={activeModal === 'addBond'}
         transparent={true}
         animationType="fade"
         onRequestClose={handleAddBondCancel}
@@ -1753,7 +1680,7 @@ const ChatScreen = () => {
 
       {/* Create Group Modal */}
       <Modal
-        visible={showCreateGroup}
+        visible={activeModal === 'createGroup'}
         transparent={true}
         animationType="fade"
         onRequestClose={cancelCreateGroup}
@@ -1827,10 +1754,10 @@ const ChatScreen = () => {
 
       {/* Group Info Modal */}
       <Modal
-        visible={showGroupInfo}
+        visible={activeModal === 'groupInfo'}
         transparent={true}
         animationType="fade"
-        onRequestClose={() => setShowGroupInfo(false)}
+        onRequestClose={() => setActiveModal(null)}
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { maxHeight: '80%' }]}>
@@ -1838,7 +1765,7 @@ const ChatScreen = () => {
               <Text style={styles.modalTitle}>Group Info</Text>
               <TouchableOpacity 
                 style={styles.modalCloseButton}
-                onPress={() => setShowGroupInfo(false)}
+                onPress={() => setActiveModal(null)}
               >
                 <Ionicons name="close" size={24} color="#6B7280" />
               </TouchableOpacity>
@@ -1908,10 +1835,10 @@ const ChatScreen = () => {
 
       {/* Profile Modal */}
       <Modal
-        visible={showProfileModal}
+        visible={activeModal === 'profile'}
         transparent={true}
         animationType="fade"
-        onRequestClose={() => setShowProfileModal(false)}
+        onRequestClose={() => setActiveModal(null)}
       >
         <View style={styles.profileModalOverlay}>
           <View style={styles.profileModalContent}>
@@ -1920,7 +1847,7 @@ const ChatScreen = () => {
                 <Text style={styles.profileModalTitle}>Profile</Text>
                 <TouchableOpacity 
                   style={styles.profileModalCloseButton}
-                  onPress={() => setShowProfileModal(false)}
+                  onPress={() => setActiveModal(null)}
                 >
                   <Ionicons name="close" size={24} color="#6B7280" />
                 </TouchableOpacity>
