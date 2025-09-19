@@ -29,6 +29,8 @@ import DynamoDBService from '../services/DynamoDBService';
 import OnlineTrackingService from '../services/OnlineTrackingService';
 import GlobalStatsService from '../services/GlobalStatsService';
 import ClickService from '../services/ClickService';
+import CoinGeckoService, { CoinGeckoCoin } from '../services/CoinGeckoService';
+import BlockfrostService, { CardanoNativeAsset } from '../services/BlockfrostService';
 
 
 import Card from '../components/Card';
@@ -190,6 +192,28 @@ const HomeScreen: React.FC = () => {
   const [isLoadingChart, setIsLoadingChart] = useState<boolean>(false);
   const [selectedTimeRange, setSelectedTimeRange] = useState<string>('7');
   const [sendToDispenser, setSendToDispenser] = useState<boolean>(true);
+  
+  // Enhanced crypto features
+  const [cryptoViewMode, setCryptoViewMode] = useState<'list' | 'grid'>('list');
+  const [cryptoSortBy, setCryptoSortBy] = useState<'market_cap' | 'price' | 'volume' | 'change'>('market_cap');
+  const [cryptoSortOrder, setCryptoSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [trendingCoins, setTrendingCoins] = useState<CryptoCoin[]>([]);
+  const [isLoadingTrending, setIsLoadingTrending] = useState<boolean>(false);
+  const [marketOverview, setMarketOverview] = useState<{
+    totalMarketCap: number;
+    totalVolume: number;
+    marketCapChange24h: number;
+    activeCryptocurrencies: number;
+  } | null>(null);
+  
+  // Cardano coins toggle
+  const [cryptoCoinType, setCryptoCoinType] = useState<'all' | 'cardano'>('all');
+  const [cardanoCoins, setCardanoCoins] = useState<CardanoNativeAsset[]>([]);
+  const [isLoadingCardano, setIsLoadingCardano] = useState<boolean>(false);
+  
+  // Blockfrost API states
+  const [topDispensedTokens, setTopDispensedTokens] = useState<CardanoNativeAsset[]>([]);
+  const [blockfrostLoading, setBlockfrostLoading] = useState<boolean>(false);
   
   // Add debouncing and caching for API calls
   const [coinDetailsCache, setCoinDetailsCache] = useState<{[key: string]: DetailedCoinInfo}>({});
@@ -471,108 +495,78 @@ const HomeScreen: React.FC = () => {
     }
   };
 
-  // Fetch cryptocurrency prices
+  // Load top dispensed tokens from Blockfrost
+  const loadTopDispensedTokens = async () => {
+    try {
+      setBlockfrostLoading(true);
+      const blockfrostService = BlockfrostService.getInstance();
+      const tokens = await blockfrostService.getTopDispensedTokens(10);
+      setTopDispensedTokens(tokens);
+    } catch (error) {
+      console.error('Failed to load top dispensed tokens:', error);
+    } finally {
+      setBlockfrostLoading(false);
+    }
+  };
+
+  // Fetch cryptocurrency prices using CoinGecko service
   const fetchCryptoPrices = async (page: number = 1) => {
     setIsLoadingCrypto(true);
     setCryptoError(null);
     
     try {
-      const response = await fetch(
-        `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=${page}&sparkline=false&price_change_percentage=24h`
-      );
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch crypto prices');
-      }
-      
-      const data = await response.json();
+      const coinGeckoService = CoinGeckoService.getInstance();
+      const data = await coinGeckoService.getTopCryptocurrencies(20);
       setCryptoCoins(data);
       setFilteredCoins(data);
+      
+      // Calculate market overview
+      const totalMarketCap = data.reduce((sum, coin) => sum + coin.market_cap, 0);
+      const totalVolume = data.reduce((sum, coin) => sum + coin.total_volume, 0);
+      const marketCapChange24h = data.reduce((sum, coin) => sum + (coin.market_cap_change_24h || 0), 0);
+      
+      setMarketOverview({
+        totalMarketCap,
+        totalVolume,
+        marketCapChange24h,
+        activeCryptocurrencies: data.length
+      });
     } catch (error) {
       console.error('Error fetching crypto prices:', error);
-      setCryptoError('Failed to load crypto prices');
-      // Set fallback data with more complete information
-      const fallbackData = [
-        {
-          id: 'bitcoin',
-          name: 'Bitcoin',
-          symbol: 'btc',
-          current_price: 115654,
-          price_change_percentage_24h: 2.27,
-          market_cap_rank: 1,
-          image: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
-          market_cap: 2302711914102,
-          total_volume: 82836271997,
-          high_24h: 117377.40,
-          low_24h: 111678.95,
-          price_change_24h: 2564.88,
-          market_cap_change_24h: 50000000000,
-          market_cap_change_percentage_24h: 2.2,
-          circulating_supply: 19910290,
-          total_supply: 19910290,
-          max_supply: 21000000,
-          ath: 124457.12,
-          ath_change_percentage: -7.07,
-          ath_date: '2025-08-14T00:00:00.000Z',
-          atl: 0.04865,
-          atl_change_percentage: 237744174.01,
-          atl_date: '2010-07-14T00:00:00.000Z'
-        },
-        {
-          id: 'ethereum',
-          name: 'Ethereum',
-          symbol: 'eth',
-          current_price: 4735,
-          price_change_percentage_24h: 9.37,
-          market_cap_rank: 2,
-          image: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png',
-          market_cap: 569000000000,
-          total_volume: 45000000000,
-          high_24h: 4850,
-          low_24h: 4200,
-          price_change_24h: 405.23,
-          market_cap_change_24h: 25000000000,
-          market_cap_change_percentage_24h: 9.2,
-          circulating_supply: 120280000,
-          total_supply: 120280000,
-          max_supply: null,
-          ath: 4878.26,
-          ath_change_percentage: -2.9,
-          ath_date: '2021-11-10T00:00:00.000Z',
-          atl: 0.432979,
-          atl_change_percentage: 1093846.2,
-          atl_date: '2015-10-20T00:00:00.000Z'
-        },
-        {
-          id: 'cardano',
-          name: 'Cardano',
-          symbol: 'ada',
-          current_price: 0.919,
-          price_change_percentage_24h: 7.76,
-          market_cap_rank: 8,
-          image: 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
-          market_cap: 32000000000,
-          total_volume: 2800000000,
-          high_24h: 0.95,
-          low_24h: 0.84,
-          price_change_24h: 0.066,
-          market_cap_change_24h: 2000000000,
-          market_cap_change_percentage_24h: 7.5,
-          circulating_supply: 35000000000,
-          total_supply: 45000000000,
-          max_supply: 45000000000,
-          ath: 3.09,
-          ath_change_percentage: -70.3,
-          ath_date: '2021-09-02T00:00:00.000Z',
-          atl: 0.01925926,
-          atl_change_percentage: 4672.1,
-          atl_date: '2020-03-13T00:00:00.000Z'
-        }
-      ];
-      setCryptoCoins(fallbackData);
-      setFilteredCoins(fallbackData);
+      setCryptoError('Failed to load crypto prices. Please check your internet connection and try again.');
+      // Set empty array on error - let the UI handle the empty state
+      setCryptoCoins([]);
+      setFilteredCoins([]);
     } finally {
       setIsLoadingCrypto(false);
+    }
+  };
+
+  // Fetch trending coins
+  const fetchTrendingCoins = async () => {
+    setIsLoadingTrending(true);
+    try {
+      const coinGeckoService = CoinGeckoService.getInstance();
+      const data = await coinGeckoService.getTrendingCoins();
+      setTrendingCoins(data);
+    } catch (error) {
+      console.error('Error fetching trending coins:', error);
+    } finally {
+      setIsLoadingTrending(false);
+    }
+  };
+
+  // Fetch Cardano coins from Blockfrost
+  const fetchCardanoCoins = async () => {
+    setIsLoadingCardano(true);
+    try {
+      const blockfrostService = BlockfrostService.getInstance();
+      const data = await blockfrostService.getPopularCardanoAssets(20);
+      setCardanoCoins(data);
+    } catch (error) {
+      console.error('Error fetching Cardano coins:', error);
+    } finally {
+      setIsLoadingCardano(false);
     }
   };
 
@@ -770,7 +764,12 @@ const HomeScreen: React.FC = () => {
     trackClick();
     checkPedometerAvailability();
     fetchCryptoPrices();
+    fetchTrendingCoins();
+    loadTopDispensedTokens();
     checkOnlineStatus();
+    
+    // Fetch Cardano coins on initial load
+    fetchCardanoCoins();
     
     // Initialize online tracking
     const onlineService = OnlineTrackingService.getInstance();
@@ -1401,14 +1400,123 @@ const HomeScreen: React.FC = () => {
   // Handle crypto search
   const handleCryptoSearch = (query: string) => {
     setCryptoSearchQuery(query);
+    
     if (query.trim() === '') {
+      if (cryptoCoinType === 'all') {
       setFilteredCoins(cryptoCoins);
     } else {
+        const convertedCoins = cardanoCoins.map(convertCardanoAssetToCryptoCoin);
+        setFilteredCoins(convertedCoins);
+      }
+    } else {
+      if (cryptoCoinType === 'all') {
       const filtered = cryptoCoins.filter(coin => 
         coin.name.toLowerCase().includes(query.toLowerCase()) ||
         coin.symbol.toLowerCase().includes(query.toLowerCase())
       );
       setFilteredCoins(filtered);
+      } else {
+        const convertedCoins = cardanoCoins.map(convertCardanoAssetToCryptoCoin);
+        const filtered = convertedCoins.filter(coin => 
+        coin.name.toLowerCase().includes(query.toLowerCase()) ||
+        coin.symbol.toLowerCase().includes(query.toLowerCase())
+      );
+      setFilteredCoins(filtered);
+      }
+    }
+  };
+
+  // Sort crypto coins
+  const sortCryptoCoins = (coins: CryptoCoin[], sortBy: string, order: 'asc' | 'desc') => {
+    return [...coins].sort((a, b) => {
+      let aValue: number, bValue: number;
+      
+      switch (sortBy) {
+        case 'market_cap':
+          aValue = a.market_cap;
+          bValue = b.market_cap;
+          break;
+        case 'price':
+          aValue = a.current_price;
+          bValue = b.current_price;
+          break;
+        case 'volume':
+          aValue = a.total_volume;
+          bValue = b.total_volume;
+          break;
+        case 'change':
+          aValue = a.price_change_percentage_24h || 0;
+          bValue = b.price_change_percentage_24h || 0;
+          break;
+        default:
+          return 0;
+      }
+      
+      return order === 'asc' ? aValue - bValue : bValue - aValue;
+    });
+  };
+
+  // Handle sort change
+  const handleSortChange = (sortBy: 'market_cap' | 'price' | 'volume' | 'change') => {
+    if (cryptoSortBy === sortBy) {
+      setCryptoSortOrder(cryptoSortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setCryptoSortBy(sortBy);
+      setCryptoSortOrder('desc');
+    }
+    
+    const sorted = sortCryptoCoins(filteredCoins, sortBy, cryptoSortOrder);
+    setFilteredCoins(sorted);
+  };
+
+  // Convert CardanoNativeAsset to CryptoCoin format for display
+  const convertCardanoAssetToCryptoCoin = (asset: CardanoNativeAsset): CryptoCoin => {
+    const quantity = parseFloat(asset.quantity);
+    const decimals = asset.metadata?.decimals || 0;
+    const divisor = Math.pow(10, decimals);
+    const price = quantity / divisor;
+    
+    return {
+      id: asset.unit,
+      symbol: asset.metadata?.ticker || asset.name || 'UNK',
+      name: asset.metadata?.name || asset.name || 'Unknown Token',
+      current_price: price,
+      price_change_percentage_24h: 0, // Blockfrost doesn't provide 24h change
+      market_cap_rank: 0, // Not available from Blockfrost
+      image: asset.metadata?.image || 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
+      market_cap: 0, // Not available from Blockfrost
+      total_volume: 0, // Not available from Blockfrost
+      high_24h: 0,
+      low_24h: 0,
+      price_change_24h: 0,
+      market_cap_change_24h: 0,
+      market_cap_change_percentage_24h: 0,
+      circulating_supply: quantity,
+      total_supply: quantity,
+      max_supply: quantity,
+      ath: 0,
+      ath_change_percentage: 0,
+      ath_date: '',
+      atl: 0,
+      atl_change_percentage: 0,
+      atl_date: ''
+    };
+  };
+
+  // Handle crypto coin type toggle
+  const handleCryptoCoinTypeToggle = async (type: 'all' | 'cardano') => {
+    setCryptoCoinType(type);
+    setCryptoSearchQuery(''); // Clear search when switching
+    
+    if (type === 'cardano') {
+      if (cardanoCoins.length === 0) {
+        await fetchCardanoCoins();
+      }
+      // Convert CardanoNativeAsset to CryptoCoin format
+      const convertedCoins = cardanoCoins.map(convertCardanoAssetToCryptoCoin);
+      setFilteredCoins(convertedCoins);
+    } else {
+      setFilteredCoins(cryptoCoins);
     }
   };
 
@@ -1570,7 +1678,7 @@ const HomeScreen: React.FC = () => {
               >
                 <View style={styles.coStatInline}>
                   <Text style={styles.coStatInlineValue}>
-                    {showTotalStats ? '15,254' : '54.89'}
+                    {showTotalStats ? stats.totalCOEarned.toFixed(3) : (stats.totalCOEarned * 0.0036).toFixed(3)}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -1587,7 +1695,7 @@ const HomeScreen: React.FC = () => {
                   </View>
                 <Text style={styles.activityStatLabel}>Clicks</Text>
                 <Text style={styles.activityStatValue}>
-                  {showTotalStats ? '1,022,007' : '1,432'}
+                  {showTotalStats ? formatNumber(stats.totalClicks) : formatNumber(stats.dailyClicks)}
                 </Text>
               </TouchableOpacity>
               
@@ -1601,7 +1709,7 @@ const HomeScreen: React.FC = () => {
                 </View>
                 <Text style={styles.activityStatLabel}>Steps</Text>
                 <Text style={styles.activityStatValue}>
-                  {showTotalStats ? '5,525,132' : '10,777'}
+                  {showTotalStats ? formatNumber(stats.totalSteps) : formatNumber(stats.dailySteps)}
                 </Text>
               </TouchableOpacity>
               </View>
@@ -1671,24 +1779,165 @@ const HomeScreen: React.FC = () => {
                   </Text>
                 </TouchableOpacity>
               ))}
+              
+              {/* Airdrop Section */}
+              <View style={styles.airdropSection}>
+                <View style={styles.airdropIconContainer}>
+                  <Ionicons name="airplane" size={24} color="#3154A5" />
+                </View>
+                <View style={styles.airdropContent}>
+                  <Text style={styles.airdropTitle}>Airdrop a token in the Dispenser!</Text>
+                  <Text style={styles.airdropSubtitle}>Share your favorite crypto with the community</Text>
+                </View>
+                <TouchableOpacity 
+                  style={styles.airdropButton}
+                  onPress={() => navigation.navigate('Main', {
+                    screen: 'Dispenser',
+                    params: { activeTab: 'airdrop' }
+                  })}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
             </View>
           </Card>
 
           <Card style={styles.cryptoCard}>
             <View style={styles.cryptoHeader}>
-              <Text style={styles.cryptoTitle}>Top Crypto Coins</Text>
+              <View style={styles.cryptoTitleContainer}>
+                <Text style={styles.cryptoTitle}>
+                  {cryptoCoinType === 'all' ? 'Top Crypto Coins' : 'Top Cardano Coins'}
+                </Text>
+                <Text style={styles.cryptoSubtitle}>
+                  {cryptoCoinType === 'all' ? 'Live market data from CoinGecko' : 'Cardano ecosystem tokens'}
+                </Text>
+              </View>
+              <View style={styles.cryptoHeaderActions}>
+                {/* Coin Type Toggle */}
+                <View style={styles.cryptoTypeToggle}>
+                  <TouchableOpacity
+                    style={[
+                      styles.cryptoTypeToggleButton,
+                      cryptoCoinType === 'all' && styles.cryptoTypeToggleButtonActive
+                    ]}
+                    onPress={() => handleCryptoCoinTypeToggle('all')}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="globe-outline" size={16} color={cryptoCoinType === 'all' ? '#FFFFFF' : '#6B7280'} />
+                    <Text style={[
+                      styles.cryptoTypeToggleText,
+                      cryptoCoinType === 'all' && styles.cryptoTypeToggleTextActive
+                    ]}>
+                      All
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.cryptoTypeToggleButton,
+                      cryptoCoinType === 'cardano' && styles.cryptoTypeToggleButtonActive
+                    ]}
+                    onPress={() => handleCryptoCoinTypeToggle('cardano')}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="diamond-outline" size={16} color={cryptoCoinType === 'cardano' ? '#FFFFFF' : '#6B7280'} />
+                    <Text style={[
+                      styles.cryptoTypeToggleText,
+                      cryptoCoinType === 'cardano' && styles.cryptoTypeToggleTextActive
+                    ]}>
+                      ADA
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                
+                <TouchableOpacity 
+                  style={styles.cryptoViewModeButton}
+                  onPress={() => setCryptoViewMode(cryptoViewMode === 'list' ? 'grid' : 'list')}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons 
+                    name={cryptoViewMode === 'list' ? 'grid-outline' : 'list-outline'} 
+                    size={20} 
+                    color="#6B7280" 
+                  />
+                </TouchableOpacity>
               <TouchableOpacity 
                 style={styles.cryptoRefreshButton}
-                onPress={() => fetchCryptoPrices(currentPage)}
-                disabled={isLoadingCrypto}
+                  onPress={() => cryptoCoinType === 'all' ? fetchCryptoPrices(currentPage) : fetchCardanoCoins()}
+                  disabled={isLoadingCrypto || isLoadingCardano}
                 activeOpacity={0.7}
               >
                 <Ionicons 
                   name="refresh" 
                   size={20} 
-                  color={isLoadingCrypto ? "#9CA3AF" : "#3154A5"} 
+                    color={(isLoadingCrypto || isLoadingCardano) ? "#9CA3AF" : "#3154A5"} 
                 />
               </TouchableOpacity>
+              </View>
+            </View>
+            
+            {/* Market Overview */}
+            {marketOverview && (
+              <View style={styles.marketOverviewContainer}>
+                <View style={styles.marketOverviewItem}>
+                  <Text style={styles.marketOverviewLabel}>Total Market Cap</Text>
+                  <Text style={styles.marketOverviewValue}>
+                    {formatMarketCap(marketOverview.totalMarketCap)}
+                  </Text>
+                </View>
+                <View style={styles.marketOverviewItem}>
+                  <Text style={styles.marketOverviewLabel}>24h Volume</Text>
+                  <Text style={styles.marketOverviewValue}>
+                    {formatMarketCap(marketOverview.totalVolume)}
+                  </Text>
+                </View>
+                <View style={styles.marketOverviewItem}>
+                  <Text style={styles.marketOverviewLabel}>Market Change</Text>
+                  <Text style={[
+                    styles.marketOverviewValue,
+                    { color: marketOverview.marketCapChange24h >= 0 ? '#16A34A' : '#DC2626' }
+                  ]}>
+                    {marketOverview.marketCapChange24h >= 0 ? '+' : ''}{marketOverview.marketCapChange24h.toFixed(2)}%
+                  </Text>
+                </View>
+              </View>
+            )}
+            
+            {/* Sort Options */}
+            <View style={styles.cryptoSortContainer}>
+              <Text style={styles.cryptoSortLabel}>Sort by:</Text>
+              <View style={styles.cryptoSortOptions}>
+                {[
+                  { key: 'market_cap', label: 'Market Cap' },
+                  { key: 'price', label: 'Price' },
+                  { key: 'volume', label: 'Volume' },
+                  { key: 'change', label: 'Change' }
+                ].map((option) => (
+                  <TouchableOpacity
+                    key={option.key}
+                    style={[
+                      styles.cryptoSortOption,
+                      cryptoSortBy === option.key && styles.cryptoSortOptionActive
+                    ]}
+                    onPress={() => handleSortChange(option.key as any)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[
+                      styles.cryptoSortOptionText,
+                      cryptoSortBy === option.key && styles.cryptoSortOptionTextActive
+                    ]}>
+                      {option.label}
+                    </Text>
+                    {cryptoSortBy === option.key && (
+                      <Ionicons 
+                        name={cryptoSortOrder === 'desc' ? 'chevron-down' : 'chevron-up'} 
+                        size={16} 
+                        color="#3154A5" 
+                      />
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
             
             <View style={styles.cryptoSearchContainer}>
@@ -1716,9 +1965,49 @@ const HomeScreen: React.FC = () => {
               </View>
             </View>
             
-            {isLoadingCrypto ? (
+            {/* Trending Coins Section */}
+            {trendingCoins.length > 0 && !cryptoSearchQuery && (
+              <View style={styles.trendingSection}>
+                <View style={styles.trendingHeader}>
+                  <Ionicons name="trending-up" size={20} color="#F59E0B" />
+                  <Text style={styles.trendingTitle}>Trending Now</Text>
+                </View>
+                <ScrollView 
+                  horizontal 
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.trendingScrollView}
+                  contentContainerStyle={styles.trendingScrollContent}
+                >
+                  {trendingCoins.slice(0, 5).map((coin, index) => (
+                    <TouchableOpacity
+                      key={coin.id}
+                      style={styles.trendingCoinCard}
+                      onPress={() => handleCoinPress(coin.id)}
+                      activeOpacity={0.7}
+                    >
+                      <Image 
+                        source={{ uri: coin.image }} 
+                        style={styles.trendingCoinImage}
+                        defaultSource={require('../../assets/icon.png')}
+                      />
+                      <Text style={styles.trendingCoinSymbol}>{coin.symbol.toUpperCase()}</Text>
+                      <Text style={[
+                        styles.trendingCoinChange,
+                        { color: coin.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626' }
+                      ]}>
+                        {coin.price_change_percentage_24h >= 0 ? '+' : ''}{coin.price_change_percentage_24h?.toFixed(1)}%
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+            
+            {(isLoadingCrypto || isLoadingCardano) ? (
               <View style={styles.cryptoLoadingContainer}>
-                <Text style={styles.cryptoLoadingText}>Loading crypto prices...</Text>
+                <Text style={styles.cryptoLoadingText}>
+                  {cryptoCoinType === 'all' ? 'Loading crypto prices...' : 'Loading Cardano coins...'}
+                </Text>
               </View>
             ) : cryptoError ? (
               <View style={styles.cryptoErrorContainer}>
@@ -1751,7 +2040,9 @@ const HomeScreen: React.FC = () => {
                     >
                       <View style={styles.cryptoLeft}>
                         <View style={styles.cryptoRank}>
-                          <Text style={styles.cryptoRankText}>{coin.market_cap_rank}</Text>
+                          <Text style={styles.cryptoRankText}>
+                            {cryptoCoinType === 'cardano' ? '#' : coin.market_cap_rank || '#'}
+                          </Text>
                         </View>
                         <Image 
                           source={{ uri: coin.image }} 
@@ -1765,8 +2056,12 @@ const HomeScreen: React.FC = () => {
                       </View>
                       <View style={styles.cryptoRight}>
                         <Text style={styles.cryptoPrice}>
-                          {formatCryptoPrice(coin.current_price)}
+                          {cryptoCoinType === 'cardano' 
+                            ? `${formatTokenAmount(coin.current_price)} ${coin.symbol.toUpperCase()}`
+                            : formatCryptoPrice(coin.current_price)
+                          }
                         </Text>
+                        {cryptoCoinType === 'all' && coin.price_change_percentage_24h !== 0 ? (
                         <View style={[
                           styles.cryptoChangeContainer,
                           { backgroundColor: coin.price_change_percentage_24h >= 0 ? '#DCFCE7' : '#FEF2F2' }
@@ -1783,6 +2078,18 @@ const HomeScreen: React.FC = () => {
                             {Math.abs(coin.price_change_percentage_24h).toFixed(2)}%
                           </Text>
                         </View>
+                        ) : cryptoCoinType === 'cardano' ? (
+                          <View style={styles.cryptoChangeContainer}>
+                            <Ionicons 
+                              name="diamond-outline" 
+                              size={12} 
+                              color="#3154A5" 
+                            />
+                            <Text style={[styles.cryptoChangeText, { color: '#3154A5' }]}>
+                              Native
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
                     </TouchableOpacity>
                   ))}
@@ -1968,6 +2275,7 @@ const HomeScreen: React.FC = () => {
                         <Text style={styles.coinDetailChartLoadingText}>Loading chart...</Text>
                       </View>
                     ) : (
+                      <View style={styles.chartContainer}>
                       <CryptoChart
                         data={chartData}
                         height={280}
@@ -1975,6 +2283,32 @@ const HomeScreen: React.FC = () => {
                         showDots={false}
                         interactive={true}
                       />
+                        
+                        {/* Chart Statistics */}
+                        <View style={styles.chartStatsContainer}>
+                          <View style={styles.chartStatItem}>
+                            <Text style={styles.chartStatLabel}>Current Price</Text>
+                            <Text style={styles.chartStatValue}>
+                              {formatCryptoPrice(selectedCoin.market_data.current_price.usd)}
+                            </Text>
+                          </View>
+                          <View style={styles.chartStatItem}>
+                            <Text style={styles.chartStatLabel}>24h Change</Text>
+                            <Text style={[
+                              styles.chartStatValue,
+                              { color: selectedCoin.market_data.price_change_percentage_24h >= 0 ? '#16A34A' : '#DC2626' }
+                            ]}>
+                              {selectedCoin.market_data.price_change_percentage_24h >= 0 ? '+' : ''}{selectedCoin.market_data.price_change_percentage_24h.toFixed(2)}%
+                            </Text>
+                          </View>
+                          <View style={styles.chartStatItem}>
+                            <Text style={styles.chartStatLabel}>Volume</Text>
+                            <Text style={styles.chartStatValue}>
+                              {formatMarketCap(selectedCoin.market_data.total_volume.usd)}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
                     )}
                     
                     {/* 24h Price Range Below Chart */}
@@ -3108,6 +3442,264 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333333',
     flex: 1,
+  },
+  // Airdrop section styles
+  airdropSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  airdropIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E0E7FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  airdropContent: {
+    flex: 1,
+  },
+  airdropTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  airdropSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  airdropButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#3154A5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  // Enhanced crypto styles
+  cryptoTitleContainer: {
+    flex: 1,
+  },
+  cryptoSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  cryptoHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cryptoViewModeButton: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  // Crypto type toggle styles
+  cryptoTypeToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    padding: 2,
+    marginRight: 8,
+  },
+  cryptoTypeToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    gap: 4,
+  },
+  cryptoTypeToggleButtonActive: {
+    backgroundColor: '#3154A5',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  cryptoTypeToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  cryptoTypeToggleTextActive: {
+    color: '#FFFFFF',
+  },
+  // Market overview styles
+  marketOverviewContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#F9FAFB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  marketOverviewItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  marketOverviewLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  marketOverviewValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  // Sort container styles
+  cryptoSortContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+  },
+  cryptoSortLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginRight: 12,
+    fontWeight: '500',
+  },
+  cryptoSortOptions: {
+    flexDirection: 'row',
+    flex: 1,
+    gap: 8,
+  },
+  cryptoSortOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 4,
+  },
+  cryptoSortOptionActive: {
+    backgroundColor: '#E0E7FF',
+    borderColor: '#3154A5',
+  },
+  cryptoSortOptionText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  cryptoSortOptionTextActive: {
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  // Enhanced chart styles
+  chartContainer: {
+    marginBottom: 16,
+  },
+  chartStatsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  chartStatItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  chartStatLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  chartStatValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  // Trending coins styles
+  trendingSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+  },
+  trendingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  trendingTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  trendingScrollView: {
+    marginHorizontal: -4,
+  },
+  trendingScrollContent: {
+    paddingHorizontal: 4,
+    gap: 12,
+  },
+  trendingCoinCard: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minWidth: 80,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  trendingCoinImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginBottom: 8,
+  },
+  trendingCoinSymbol: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  trendingCoinChange: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
 

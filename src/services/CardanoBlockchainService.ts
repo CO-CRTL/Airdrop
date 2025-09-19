@@ -151,16 +151,16 @@ class CardanoBlockchainService {
       const api = await wallet.enable();
       
       // Get wallet info
-      const addresses = await api.getUsedAddresses();
-      const balance = await api.getBalance();
+            const addresses = await api.getUsedAddresses();
+            const balance = await api.getBalance();
       const networkId = await api.getNetworkId();
       
       if (!addresses || addresses.length === 0) {
         throw new Error('No addresses found in wallet');
       }
-
-      return {
-        address: addresses[0],
+            
+            return {
+              address: addresses[0],
         balance: parseInt(balance) / 1000000, // Convert from lovelace to ADA
         networkId: networkId,
         walletId: targetWalletId

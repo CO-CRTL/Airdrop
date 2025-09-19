@@ -24,6 +24,7 @@ import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
 import DynamoDBService from '../services/DynamoDBService';
 import AirdropService, { AirdropClaim } from '../services/AirdropService';
+import BlockfrostService, { CardanoNativeAsset } from '../services/BlockfrostService';
 
 import Card from '../components/Card';
 import LanguageSelector from '../components/LanguageSelector';
@@ -95,7 +96,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   const [pinLoading, setPinLoading] = useState<boolean>(false);
   
   // Tab state for wallet section
-  const [activeTab, setActiveTab] = useState<'portfolio' | 'airdrop' | 'transact'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'airdrop' | 'transfer'>('portfolio');
   
   // Wallet action state
   const [walletAction, setWalletAction] = useState<'claim' | 'deposit' | 'settings'>('claim');
@@ -130,6 +131,20 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     'BBSNEK': true // BBSNEK is selected by default as shown in the image
   });
   
+  // Claiming system states
+  const [claimingMode, setClaimingMode] = useState<'native' | 'co' | null>(null);
+  const [claimingStep, setClaimingStep] = useState<'select' | 'confirm' | 'payment' | 'complete'>('select');
+  const [randomAdaAmount, setRandomAdaAmount] = useState<number>(0);
+  const [serviceFee, setServiceFee] = useState<number>(1.0); // Fixed 1 ADA service fee
+  const [totalAdaRequired, setTotalAdaRequired] = useState<number>(0);
+  const [claimingAddress, setClaimingAddress] = useState<string>('');
+  const [claimingLoading, setClaimingLoading] = useState<boolean>(false);
+  
+  // Blockfrost API states
+  const [userNativeAssets, setUserNativeAssets] = useState<CardanoNativeAsset[]>([]);
+  const [topDispensedTokens, setTopDispensedTokens] = useState<CardanoNativeAsset[]>([]);
+  const [blockfrostLoading, setBlockfrostLoading] = useState<boolean>(false);
+  
   // Available tokens for airdrop
   const availableTokens = [
     { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', icon: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png', color: '#F7931A' },
@@ -139,57 +154,64 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   ];
 
   // Get available wallet providers from CardanoBlockchainService
-  const [availableWallets, setAvailableWallets] = useState<Array<{id: string, name: string, icon: string, isAvailable: boolean}>>([]);
+  const [availableWallets, setAvailableWallets] = useState<Array<{id: string, name: string, icon: string, isAvailable: boolean, platform: 'mobile' | 'web' | 'both'}>>([]);
   
   // Load available wallets on component mount
   useEffect(() => {
-    if (isWebPlatform()) {
-      const CardanoBlockchainService = require('../services/CardanoBlockchainService').default;
-      const wallets = CardanoBlockchainService.getAvailableWallets();
-      setAvailableWallets(wallets);
-    }
+    const CardanoBlockchainService = require('../services/CardanoBlockchainService').default;
+    const wallets = CardanoBlockchainService.getAvailableWallets();
+    setAvailableWallets(wallets);
   }, []);
 
   // Get wallet color based on wallet ID
   const getWalletColor = (walletId: string): string => {
     const colors: {[key: string]: string} = {
-      'nami': '#3154A5',
-      'eternl': '#10B981',
+      'lace': '#EC4899',
+      'vespr': '#06B6D4',
       'flint': '#F59E0B',
+      'adalite': '#3B82F6',
+      'yoroi': '#3B82F6',
+      'exodus': '#7C3AED',
+      'eternl': '#10B981',
+      'atomic': '#EF4444',
+      'nami': '#3154A5',
       'gero': '#8B5CF6',
       'typhon': '#EF4444',
-      'yoroi': '#3B82F6',
-      'vespr': '#06B6D4',
-      'lace': '#EC4899',
       'nufi': '#84CC16',
       'begin': '#F97316',
     };
     return colors[walletId] || '#6B7280';
   };
 
-  // Available claimable tokens
-  const claimableTokens = [
-    // Priority tokens at the top
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', amount: 0.025, icon: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png', color: '#F7931A', selected: false },
-    { id: 'ETH', name: 'Ethereum', symbol: 'ETH', amount: 1.245, icon: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png', color: '#627EEA', selected: false },
-    { id: 'ADA', name: 'Cardano', symbol: 'ADA', amount: 3000.36784, icon: 'https://assets.coingecko.com/coins/images/975/large/cardano.png', color: '#3154A5', selected: false },
-    { id: 'SOL', name: 'Solana', symbol: 'SOL', amount: 125.789, icon: 'https://assets.coingecko.com/coins/images/4128/large/solana.png', color: '#9945FF', selected: false },
-    { id: 'BNB', name: 'Binance Coin', symbol: 'BNB', amount: 8.567, icon: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png', color: '#F3BA2F', selected: false },
-    { id: 'SNEK', name: 'Snek', symbol: 'SNEK', amount: 50000, icon: 'color-palette', color: '#00D4AA', selected: false },
-    { id: 'IAG', name: 'Indigo', symbol: 'IAG', amount: 2500, icon: 'fish', color: '#6366F1', selected: false },
-    { id: 'USDM', name: 'USDM', symbol: 'USDM', amount: 1500.50, icon: 'https://assets.coingecko.com/coins/images/31719/large/usdm.png', color: '#10B981', selected: false },
-    // Other tokens
-    { id: 'BBSNEK', name: 'Baby Snek', symbol: 'BBSNEK', amount: 22760, icon: 'fish', color: '#FF69B4', selected: true },
-    { id: 'CLAY', name: 'Clay', symbol: 'CLAY', amount: 395.12, icon: 'cube', color: '#8B4513', selected: false },
-    { id: 'COPIUM', name: 'Copium', symbol: 'COPIUM', amount: 253405730, icon: 'happy', color: '#FFD700', selected: false },
-    { id: 'FREN', name: 'Fren', symbol: 'FREN', amount: 288568, icon: 'people', color: '#32CD32', selected: false },
-    { id: 'HOSKY', name: 'Hosky', symbol: 'HOSKY', amount: 10309246, icon: 'paw', color: '#000000', selected: false },
-    { id: 'SHARDS', name: 'Shards', symbol: 'SHARDS', amount: 1.766627, icon: 'diamond', color: '#4169E1', selected: false },
-    { id: 'SUGR', name: 'Sugar', symbol: 'SUGR', amount: 1112, icon: 'cafe', color: '#FF6347', selected: false },
-    { id: 'TALOS', name: 'Talos', symbol: 'TALOS', amount: 78, icon: 'shield', color: '#708090', selected: false },
-    { id: 'VIPER', name: 'Viper', symbol: 'VIPER', amount: 61816, icon: 'flash', color: '#FF4500', selected: false },
-    { id: 'RUNEV2', name: 'Rune V2', symbol: 'RUNEV2', amount: 15000, icon: 'thunderstorm', color: '#9333EA', selected: false },
-  ];
+  // Organize wallets by platform
+  const mobileWallets = availableWallets.filter(wallet => wallet.platform === 'both');
+  const desktopWallets = availableWallets.filter(wallet => wallet.platform === 'web');
+
+  // Generate claimable tokens from Blockfrost data
+  const getClaimableTokens = () => {
+    const blockfrostService = BlockfrostService.getInstance();
+    
+    // Combine user's native assets and top dispensed tokens
+    const allAssets = [...userNativeAssets, ...topDispensedTokens];
+    
+    // Convert to claimable token format
+    return allAssets.map(asset => {
+      const decimals = asset.metadata?.decimals || 0;
+      const amount = parseFloat(blockfrostService.formatAssetAmount(asset.quantity, decimals));
+      
+      return {
+        id: asset.unit,
+        name: blockfrostService.getAssetDisplayName(asset),
+        symbol: blockfrostService.getAssetTicker(asset),
+        amount: amount,
+        icon: blockfrostService.getAssetImage(asset) || 'diamond',
+        color: '#3154A5', // Default Cardano color
+        selected: false
+      };
+    });
+  };
+
+  const claimableTokens = getClaimableTokens();
   
   // Window constants
   const TOTAL_WINDOWS = 364;
@@ -313,6 +335,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     const loadData = async () => {
       try {
         await loadClaimableAirdrops();
+        await loadTopDispensedTokens();
         
         // Generate 364 windows of transaction data
         const generatedWindows = generateWindowTransactions();
@@ -333,6 +356,13 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     
     loadData();
   }, []);
+
+  // Load user native assets when wallet is connected
+  useEffect(() => {
+    if (isWalletConnected && walletAddress) {
+      loadUserNativeAssets();
+    }
+  }, [isWalletConnected, walletAddress]);
 
   // Handle navigation parameters
   useEffect(() => {
@@ -422,6 +452,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
       const walletAddress = await generateWalletAddress();
       setWalletAddress(walletAddress);
     setIsWalletConnected(true);
+      setWalletConnected(true);
       setPinValues(['', '', '', '']); // Reset PIN
     } catch (error) {
       Alert.alert(
@@ -911,7 +942,15 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
         setShowWalletConnectionModal(true);
       }
     } else {
-      setShowWalletConnectionModal(true);
+      // For mobile, show web-only message
+      Alert.alert(
+        'Web Only Feature',
+        'Airdrop configuration is only available on the web version. Please visit our website to configure airdrops.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Visit Website', onPress: () => openURL('https://cardano-online.com') }
+        ]
+      );
     }
   };
 
@@ -958,6 +997,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
         
         if (wallet) {
           setWalletConnected(true);
+          setIsWalletConnected(true);
           setWalletAddress(wallet.address);
           setShowWalletConnectionModal(false);
           setSelectedWalletProvider('');
@@ -994,6 +1034,96 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  // Claiming system functions
+  const calculateAdaRequired = () => {
+    const selectedTokens = claimableTokens.filter(token => selectedClaimTokens[token.id]);
+    const tokenCount = selectedTokens.length;
+    
+    // Base calculation: 0.1 ADA per token + service fee + transaction fee
+    const baseAdaPerToken = 0.1;
+    const transactionFee = 0.2; // Estimated transaction fee
+    const totalAda = (tokenCount * baseAdaPerToken) + serviceFee + transactionFee;
+    
+    setTotalAdaRequired(totalAda);
+    return totalAda;
+  };
+
+  const handleClaimingModeSelect = (mode: 'native' | 'co') => {
+    setClaimingMode(mode);
+    setClaimingStep('confirm');
+    calculateAdaRequired();
+  };
+
+  const handleClaimingConfirm = () => {
+    if (claimingMode === 'native') {
+      // For native tokens, show CNA claiming options
+      setClaimingStep('confirm');
+    } else {
+      // For CO claiming, proceed to payment
+      setClaimingStep('payment');
+    }
+  };
+
+  const handleClaimingPayment = () => {
+    setClaimingStep('payment');
+  };
+
+  const resetClaimingProcess = () => {
+    setClaimingMode(null);
+    setClaimingStep('select');
+    setClaimingAddress('');
+    setClaimingLoading(false);
+  };
+
+  // Blockfrost API functions
+  const loadUserNativeAssets = async () => {
+    if (!walletAddress) return;
+    
+    try {
+      setBlockfrostLoading(true);
+      const blockfrostService = BlockfrostService.getInstance();
+      const assets = await blockfrostService.getUserNativeAssets(walletAddress);
+      setUserNativeAssets(assets);
+    } catch (error) {
+      console.error('Failed to load user native assets:', error);
+    } finally {
+      setBlockfrostLoading(false);
+    }
+  };
+
+  const loadTopDispensedTokens = async () => {
+    try {
+      setBlockfrostLoading(true);
+      const blockfrostService = BlockfrostService.getInstance();
+      const tokens = await blockfrostService.getTopDispensedTokens(10);
+      setTopDispensedTokens(tokens);
+    } catch (error) {
+      console.error('Failed to load top dispensed tokens:', error);
+    } finally {
+      setBlockfrostLoading(false);
+    }
+  };
+
+  const convertNativeAssetToClaimableToken = (asset: CardanoNativeAsset) => {
+    const blockfrostService = BlockfrostService.getInstance();
+    const decimals = asset.metadata?.decimals || 0;
+    const amount = parseFloat(blockfrostService.formatAssetAmount(asset.quantity, decimals));
+    
+    return {
+      id: asset.unit,
+      name: blockfrostService.getAssetDisplayName(asset),
+      symbol: blockfrostService.getAssetTicker(asset),
+      amount: amount,
+      icon: blockfrostService.getAssetImage(asset) || 'diamond',
+      color: '#3154A5', // Default Cardano color
+      selected: false
+    };
+  };
+
+  const getClaimableNativeAssets = () => {
+    return userNativeAssets.map(convertNativeAssetToClaimableToken);
   };
 
   // Web only component for mobile users
@@ -1101,122 +1231,235 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                 </View>
               ) : (
               <>
-                {/* Wallet Connection Interface */}
-                {!walletConnected ? (
+                {/* Tab Navigation - always show */}
+                <View style={styles.tabContainer}>
+          <TouchableOpacity 
+                        style={[styles.tab, activeTab === 'portfolio' && styles.activeTab]}
+                        onPress={() => setActiveTab('portfolio')}
+          >
+                        <Text style={[styles.tabText, activeTab === 'portfolio' && styles.activeTabText]}>
+                          Portfolio
+                    </Text>
+          </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.tab, activeTab === 'airdrop' && styles.activeTab]}
+                    onPress={() => setActiveTab('airdrop')}
+                  >
+                    <Text style={[styles.tabText, activeTab === 'airdrop' && styles.activeTabText]}>
+                      Airdrop
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                        style={[styles.tab, activeTab === 'transfer' && styles.activeTab]}
+                        onPress={() => setActiveTab('transfer')}
+                  >
+                        <Text style={[styles.tabText, activeTab === 'transfer' && styles.activeTabText]}>
+                          Transfer
+                    </Text>
+          </TouchableOpacity>
+        </View>
+        
+                {/* Tab Content - show based on wallet connection status */}
+                {activeTab === 'portfolio' ? (
+                  isWalletConnected ? (
+                    <View style={styles.tabContent}>
+                      {/* CO Balance Card */}
+                      <View style={styles.balanceCard}>
+                        <View style={styles.balanceTextContainer}>
+                          <Text style={styles.balanceLabel}>Your CO Balance</Text>
+                          <View style={styles.balanceAmountContainer}>
+                            <Image 
+                              source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                              style={styles.balanceLogo}
+                            />
+                            <Text style={styles.balanceAmount}>{balance.toFixed(3)}</Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Portfolio Dashboard */}
+                      <View style={styles.portfolioDashboard}>
+                        <Text style={styles.portfolioTitle}>Portfolio Dashboard</Text>
+                        <Text style={styles.portfolioSubtitle}>Cardano Native Tokens from Circle of Trust</Text>
+                        
+                        <View style={styles.tokenPortfolioGrid}>
+                          {claimableTokens.slice(0, 6).map((token) => (
+                            <View key={token.id} style={styles.tokenPortfolioCard}>
+                              <View style={[styles.tokenPortfolioIcon, { backgroundColor: `${token.color}20` }]}>
+                                {token.icon.startsWith('http') ? (
+                                  <Image 
+                                    source={{ uri: token.icon }} 
+                                    style={styles.tokenPortfolioIconImage}
+                                    defaultSource={require('../../assets/icon.png')}
+                                  />
+                                ) : (
+                                  <Ionicons name={token.icon as any} size={24} color={token.color} />
+                                )}
+                              </View>
+                              <Text style={styles.tokenPortfolioSymbol}>{token.symbol}</Text>
+                              <Text style={styles.tokenPortfolioAmount}>{formatTokenAmount(token.amount)}</Text>
+                              <Text style={styles.tokenPortfolioValue}>
+                                ₳{(token.amount * 0.5).toFixed(2)}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                        
+                        <View style={styles.portfolioTotal}>
+                          <Text style={styles.portfolioTotalLabel}>Total Portfolio Value</Text>
+                          <Text style={styles.portfolioTotalValue}>
+                            ₳{claimableTokens.slice(0, 6).reduce((total, token) => total + (token.amount * 0.5), 0).toFixed(2)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* Windows History Section */}
+                      <View style={styles.historySection}>
+            <View style={styles.transactionHeader}>
+              <Text style={styles.transactionTitle}>Mining Windows History</Text>
+              <Text style={styles.transactionSubtitle}>Your online activity and rewards earned</Text>
+            </View>
+            <View style={styles.transactionsContainer}>
+              {windowTransactions.length > 0 ? (
+                renderWindowTransactions()
+              ) : (
+                <Text style={styles.emptyText}>No transactions found</Text>
+                          )}
+                        </View>
+                        {renderPaginationControls()}
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.tabContent}>
                   <View style={styles.walletConnectionContainer}>
                     <Text style={styles.walletConnectionTitle}>Connect Your Wallet</Text>
                     <Text style={styles.walletConnectionSubtitle}>
-                      Choose a Cardano wallet to connect and access your portfolio, airdrops, and transactions.
+                          Connect your Cardano wallet to view your transaction history and portfolio.
                     </Text>
                     
-                    <View style={styles.walletProvidersGrid}>
-                      {availableWallets.map((provider) => (
-                        <TouchableOpacity
-                          key={provider.id}
-                          style={[
-                            styles.walletProviderCard,
-                            !provider.isAvailable && styles.walletProviderCardDisabled,
-                            hoveredWallet === provider.id && styles.walletProviderCardHovered
-                          ]}
-                          onPress={() => provider.isAvailable ? handleWalletConnection(provider.id) : null}
-                          disabled={!provider.isAvailable || walletConnectionLoading}
-                          onMouseEnter={() => {
-                            if (isWebPlatform() && provider.isAvailable && !walletConnectionLoading) {
-                              setHoveredWallet(provider.id);
-                            }
-                          }}
-                          onMouseLeave={() => {
-                            if (isWebPlatform()) {
-                              setHoveredWallet('');
-                            }
-                          }}
-                        >
-                          <View style={styles.walletProviderCardContent}>
-                            <View style={[styles.walletProviderCardIcon, { backgroundColor: `${getWalletColor(provider.id)}15` }]}>
-                              <Ionicons name={provider.icon as any} size={32} color={getWalletColor(provider.id)} />
-                            </View>
-                            <Text style={styles.walletProviderCardName}>{provider.name}</Text>
-                            {walletConnectionLoading && selectedWalletProvider === provider.id ? (
-                              <View style={styles.walletProviderLoading}>
-                                <ActivityIndicator size="small" color={getWalletColor(provider.id)} />
-                                <Text style={styles.walletProviderLoadingText}>Connecting...</Text>
+                    {/* Mobile & Desktop Wallets */}
+                    {mobileWallets.length > 0 && (
+                      <>
+                        <Text style={styles.walletSectionTitle}>Mobile & Desktop</Text>
+                        <View style={styles.walletProvidersGrid}>
+                          {mobileWallets.map((provider) => (
+                            <TouchableOpacity
+                              key={provider.id}
+                              style={[
+                                styles.walletProviderCard,
+                                !provider.isAvailable && styles.walletProviderCardDisabled,
+                                hoveredWallet === provider.id && styles.walletProviderCardHovered
+                              ]}
+                              onPress={() => provider.isAvailable ? handleWalletConnection(provider.id) : null}
+                              disabled={!provider.isAvailable || walletConnectionLoading}
+                              onMouseEnter={() => {
+                                if (isWebPlatform() && provider.isAvailable && !walletConnectionLoading) {
+                                  setHoveredWallet(provider.id);
+                                }
+                              }}
+                              onMouseLeave={() => {
+                                if (isWebPlatform()) {
+                                  setHoveredWallet('');
+                                }
+                              }}
+                            >
+                              <View style={styles.walletProviderCardContent}>
+                                <View style={[styles.walletProviderCardIcon, { backgroundColor: `${getWalletColor(provider.id)}15` }]}>
+                                  <Ionicons name={provider.icon as any} size={32} color={getWalletColor(provider.id)} />
+                                </View>
+                                <Text style={styles.walletProviderCardName}>{provider.name}</Text>
+                                {walletConnectionLoading && selectedWalletProvider === provider.id ? (
+                                  <View style={styles.walletProviderLoading}>
+                                    <ActivityIndicator size="small" color={getWalletColor(provider.id)} />
+                                    <Text style={styles.walletProviderLoadingText}>Connecting...</Text>
+                                  </View>
+                                ) : (
+                                  <View style={[
+                                    styles.walletProviderConnectOverlay,
+                                    hoveredWallet === provider.id && styles.walletProviderConnectOverlayVisible
+                                  ]}>
+                                    <Text style={styles.walletProviderConnectText}>Connect</Text>
+                                    <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                                  </View>
+                                )}
                               </View>
-                            ) : (
-                              <View style={[
-                                styles.walletProviderConnectOverlay,
-                                hoveredWallet === provider.id && styles.walletProviderConnectOverlayVisible
-                              ]}>
-                                <Text style={styles.walletProviderConnectText}>Connect</Text>
-                                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                              {!provider.isAvailable && (
+                                <View style={styles.walletProviderUnavailableOverlay}>
+                                  <Ionicons name="close-circle" size={20} color="#EF4444" />
+                                  <Text style={styles.walletProviderUnavailableText}>Not Available</Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </>
+                    )}
+                    
+                    {/* Desktop Only Wallets */}
+                    {isWebPlatform() && desktopWallets.length > 0 && (
+                      <>
+                        <Text style={styles.walletSectionTitle}>Desktop Only</Text>
+                        <View style={styles.walletProvidersGrid}>
+                          {desktopWallets.map((provider) => (
+                            <TouchableOpacity
+                              key={provider.id}
+                              style={[
+                                styles.walletProviderCard,
+                                !provider.isAvailable && styles.walletProviderCardDisabled,
+                                hoveredWallet === provider.id && styles.walletProviderCardHovered
+                              ]}
+                              onPress={() => provider.isAvailable ? handleWalletConnection(provider.id) : null}
+                              disabled={!provider.isAvailable || walletConnectionLoading}
+                              onMouseEnter={() => {
+                                if (isWebPlatform() && provider.isAvailable && !walletConnectionLoading) {
+                                  setHoveredWallet(provider.id);
+                                }
+                              }}
+                              onMouseLeave={() => {
+                                if (isWebPlatform()) {
+                                  setHoveredWallet('');
+                                }
+                              }}
+                            >
+                              <View style={styles.walletProviderCardContent}>
+                                <View style={[styles.walletProviderCardIcon, { backgroundColor: `${getWalletColor(provider.id)}15` }]}>
+                                  <Ionicons name={provider.icon as any} size={32} color={getWalletColor(provider.id)} />
+                                </View>
+                                <Text style={styles.walletProviderCardName}>{provider.name}</Text>
+                                {walletConnectionLoading && selectedWalletProvider === provider.id ? (
+                                  <View style={styles.walletProviderLoading}>
+                                    <ActivityIndicator size="small" color={getWalletColor(provider.id)} />
+                                    <Text style={styles.walletProviderLoadingText}>Connecting...</Text>
+                                  </View>
+                                ) : (
+                                  <View style={[
+                                    styles.walletProviderConnectOverlay,
+                                    hoveredWallet === provider.id && styles.walletProviderConnectOverlayVisible
+                                  ]}>
+                                    <Text style={styles.walletProviderConnectText}>Connect</Text>
+                                    <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                                  </View>
+                                )}
                               </View>
-                            )}
-                          </View>
-                          {!provider.isAvailable && (
-                            <View style={styles.walletProviderUnavailableOverlay}>
-                              <Ionicons name="close-circle" size={20} color="#EF4444" />
-                              <Text style={styles.walletProviderUnavailableText}>Not Available</Text>
-                            </View>
-                          )}
-                        </TouchableOpacity>
-                      ))}
-                    </View>
+                              {!provider.isAvailable && (
+                                <View style={styles.walletProviderUnavailableOverlay}>
+                                  <Ionicons name="close-circle" size={20} color="#EF4444" />
+                                  <Text style={styles.walletProviderUnavailableText}>Not Available</Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </>
+                    )}
                     
                     <Text style={styles.walletConnectionNote}>
-                      Don't have a Cardano wallet? Download Nami or Vespr from your browser's extension store.
+                      Don't have a Cardano wallet? Download one from your app store or browser extension store.
                     </Text>
                   </View>
-                ) : (
-                  <>
-                    {/* Tab Navigation - only show when wallet is connected */}
-                    <View style={styles.tabContainer}>
-                      <TouchableOpacity 
-                        style={[styles.tab, activeTab === 'portfolio' && styles.activeTab]}
-                        onPress={() => setActiveTab('portfolio')}
-                      >
-                        <Text style={[styles.tabText, activeTab === 'portfolio' && styles.activeTabText]}>
-                          Portfolio
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity 
-                        style={[styles.tab, activeTab === 'airdrop' && styles.activeTab]}
-                        onPress={() => setActiveTab('airdrop')}
-                      >
-                        <Text style={[styles.tabText, activeTab === 'airdrop' && styles.activeTabText]}>
-                          Airdrop
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.tab, activeTab === 'transact' && styles.activeTab]}
-                        onPress={() => setActiveTab('transact')}
-                      >
-                        <Text style={[styles.tabText, activeTab === 'transact' && styles.activeTabText]}>
-                          Transact
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </>
-                )}
-        
-                {/* Tab Content - only show when wallet is connected */}
-                {walletConnected && (
-                  <>
-                    {activeTab === 'portfolio' ? (
-                      <View style={styles.tabContent}>
-                        <View style={styles.historySection}>
-                          <View style={styles.transactionHeader}>
-                            <Text style={styles.transactionTitle}>Transaction History</Text>
-                          </View>
-                          <View style={styles.transactionsContainer}>
-                            {windowTransactions.length > 0 ? (
-                              renderWindowTransactions()
-                            ) : (
-                              <Text style={styles.emptyText}>No transactions found</Text>
-                            )}
-                          </View>
-                          {renderPaginationControls()}
-                        </View>
-                      </View>
-                    ) : activeTab === 'airdrop' ? (
+        </View>
+                  )
+                ) : activeTab === 'airdrop' ? (
                   <View style={styles.tabContent}>
                     {isWebPlatform() ? (
                       <View style={styles.airdropContainer}>
@@ -1398,12 +1641,13 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       <WebOnlyMessage />
                     )}
                   </View>
-                    ) : activeTab === 'transact' ? (
-                      <View style={styles.tabContent}>
-                        {isWebPlatform() ? (
-                          <>
+                    ) : activeTab === 'transfer' ? (
+                  <View style={styles.tabContent}>
+                    {isWalletConnected ? (
+                      isWebPlatform() ? (
+                      <>
                             {/* CO Balance (transact tab only) */}
-                            <View style={styles.balanceCard}>
+                    <View style={styles.balanceCard}>
                       <View style={styles.balanceTextContainer}>
                         <Text style={styles.balanceLabel}>Your CO Balance</Text>
                         <View style={styles.balanceAmountContainer}>
@@ -1416,60 +1660,66 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       </View>
                     </View>
 
-                    {/* Wallet Action Tabs */}
-                    <View style={styles.walletActionsContainer}>
+                    {/* Claiming System */}
+                    {claimingStep === 'select' ? (
+                      <View style={styles.claimingSelectionContainer}>
+                        <Text style={styles.claimingTitle}>Choose Claiming Method</Text>
+                        <Text style={styles.claimingSubtitle}>
+                          Select how you want to claim your rewards. Both methods burn 50% of your CO balance.
+                        </Text>
+                        
+                        <View style={styles.claimingOptionsContainer}>
                       <TouchableOpacity 
-                        style={[styles.walletActionButton, walletAction === 'claim' && styles.activeWalletTab]}
-                        onPress={() => setWalletAction('claim')}
-                      >
-                        <Ionicons 
-                          name="gift-outline" 
-                          size={24} 
-                          color={walletAction === 'claim' ? '#3154A5' : '#6B7280'} 
-                        />
-                        <Text style={[styles.walletActionText, walletAction === 'claim' && styles.activeWalletText]}>
-                          Claim
+                            style={styles.claimingOptionCard}
+                            onPress={() => handleClaimingModeSelect('native')}
+                          >
+                            <View style={styles.claimingOptionIcon}>
+                              <Ionicons name="diamond-outline" size={32} color="#3154A5" />
+                            </View>
+                            <Text style={styles.claimingOptionTitle}>Native Tokens (CNAs)</Text>
+                            <Text style={styles.claimingOptionDescription}>
+                              Claim Cardano Native Assets earned from Circle of Trust
+                            </Text>
+                            <Text style={styles.claimingOptionBalance}>
+                              Keeps 50% of your CO balance
                         </Text>
                       </TouchableOpacity>
+                          
                       <TouchableOpacity 
-                        style={[styles.walletActionButton, walletAction === 'deposit' && styles.activeWalletTab]}
-                        onPress={() => setWalletAction('deposit')}
-                      >
-                        <Ionicons 
-                          name="add-circle-outline" 
-                          size={24} 
-                          color={walletAction === 'deposit' ? '#3154A5' : '#6B7280'} 
-                        />
-                        <Text style={[styles.walletActionText, walletAction === 'deposit' && styles.activeWalletText]}>
-                          Deposit
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity 
-                        style={[styles.walletActionButton, walletAction === 'settings' && styles.activeWalletTab]}
-                        onPress={() => setWalletAction('settings')}
-                      >
-                        <Ionicons 
-                          name="settings-outline" 
-                          size={24} 
-                          color={walletAction === 'settings' ? '#3154A5' : '#6B7280'} 
-                        />
-                        <Text style={[styles.walletActionText, walletAction === 'settings' && styles.activeWalletText]}>
-                          Settings
+                            style={styles.claimingOptionCard}
+                            onPress={() => handleClaimingModeSelect('co')}
+                          >
+                            <View style={styles.claimingOptionIcon}>
+                              <Ionicons name="flame-outline" size={32} color="#EF4444" />
+                            </View>
+                            <Text style={styles.claimingOptionTitle}>CO Tokens</Text>
+                            <Text style={styles.claimingOptionDescription}>
+                              Claim your CO tokens directly
+                            </Text>
+                            <Text style={styles.claimingOptionBalance}>
+                              Burns 50% of claimed CO tokens
                         </Text>
                       </TouchableOpacity>
                     </View>
-                    
-                    {/* Wallet Action Content */}
-                    {walletAction === 'claim' && (
-                      <View style={styles.claimContainer}>
-                        <Text style={styles.burnWarning}>⚠️ WARNING: Transaction Burn Policy</Text>
-                        <Text style={styles.featureDescription}>
-                          Any transactions made from this wallet will automatically burn 50% of your CO balance. This is a permanent action and cannot be reversed.
+                      </View>
+                    ) : claimingStep === 'confirm' ? (
+                      <View style={styles.claimingConfirmContainer}>
+                        <Text style={styles.claimingTitle}>
+                          {claimingMode === 'native' ? 'Claim Native Tokens (CNAs)' : 'Claim CO Tokens'}
                         </Text>
 
-                        {/* Token List */}
+                        {claimingMode === 'native' && (
+                          <View style={styles.cnaSelectionContainer}>
+                            <Text style={styles.cnaSelectionTitle}>Select CNAs to Claim</Text>
+                            {blockfrostLoading ? (
+                              <View style={styles.loadingContainer}>
+                                <ActivityIndicator size="large" color="#3154A5" />
+                                <Text style={styles.loadingText}>Loading your Cardano native assets...</Text>
+                              </View>
+                            ) : (
                         <ScrollView style={styles.tokenListContainer} showsVerticalScrollIndicator={false}>
-                          {claimableTokens.map((token) => (
+                                {getClaimableNativeAssets().length > 0 ? (
+                                  getClaimableNativeAssets().map((token) => (
                             <TouchableOpacity
                               key={token.id}
                               style={styles.claimTokenRow}
@@ -1501,120 +1751,266 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                                 )}
                               </View>
                             </TouchableOpacity>
-                          ))}
+                                  ))
+                                ) : (
+                                  <View style={styles.emptyAssetsContainer}>
+                                    <Ionicons name="diamond-outline" size={48} color="#6B7280" />
+                                    <Text style={styles.emptyAssetsTitle}>No Native Assets Found</Text>
+                                    <Text style={styles.emptyAssetsDescription}>
+                                      You don't have any Cardano native assets to claim. Connect a wallet with native assets or earn them through Circle of Trust.
+                                    </Text>
+                                  </View>
+                                )}
                         </ScrollView>
-
-                        {/* Action Buttons */}
-                        <View style={styles.claimButtonContainer}>
+                            )}
+                          </View>
+                        )}
+                        
+                        <View style={styles.claimingSummary}>
+                          <Text style={styles.claimingSummaryTitle}>Claiming Summary</Text>
+                          <View style={styles.claimingSummaryRow}>
+                            <Text style={styles.claimingSummaryLabel}>Method:</Text>
+                            <Text style={styles.claimingSummaryValue}>
+                              {claimingMode === 'native' ? 'Native Tokens (CNAs)' : 'CO Tokens'}
+                            </Text>
+                          </View>
+                          <View style={styles.claimingSummaryRow}>
+                            <Text style={styles.claimingSummaryLabel}>CO Balance Burn:</Text>
+                            <Text style={styles.claimingSummaryValue}>50%</Text>
+                          </View>
+                          <View style={styles.claimingSummaryRow}>
+                            <Text style={styles.claimingSummaryLabel}>Service Fee:</Text>
+                            <Text style={styles.claimingSummaryValue}>1 ADA</Text>
+                          </View>
+                          <View style={styles.claimingSummaryRow}>
+                            <Text style={styles.claimingSummaryLabel}>Total ADA Required:</Text>
+                            <Text style={styles.claimingSummaryValue}>~{totalAdaRequired.toFixed(2)} ADA</Text>
+                          </View>
+                        </View>
+                        
+                        <View style={styles.claimingButtonContainer}>
                           <TouchableOpacity 
-                            style={styles.selectAllButton}
-                            onPress={toggleAllClaimTokens}
+                            style={styles.claimingBackButton}
+                            onPress={resetClaimingProcess}
                           >
-                            <Text style={styles.selectAllButtonText}>
-                              {areAllTokensSelected() ? 'Deselect all' : 'Select all'}
-                            </Text>
+                            <Text style={styles.claimingBackButtonText}>Back</Text>
                           </TouchableOpacity>
-                          <TouchableOpacity style={styles.claimMainButton}>
-                            <Text style={styles.claimMainButtonText}>
-                              Claim ~{getSelectedClaimTokensCount() > 0 ? '7,001.235' : '0'}
-                            </Text>
-                            <View style={styles.cardanoIcon}>
-                              <Text style={styles.adaSymbol}>₳</Text>
-                            </View>
+                          <TouchableOpacity 
+                            style={styles.claimingConfirmButton}
+                            onPress={handleClaimingPayment}
+                          >
+                            <Text style={styles.claimingConfirmButtonText}>Proceed to Payment</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
-                    )}
-
-                    {walletAction === 'deposit' && (
-                      <View style={styles.addressContainer}>
-                        <Text style={styles.addressLabel}>Connected Wallet</Text>
-                        <View style={styles.addressRow}>
-                          <Text style={styles.addressValue}>
-                            {walletAddress ? `${walletAddress.slice(0, 20)}...${walletAddress.slice(-10)}` : 'Not connected'}
+                    ) : claimingStep === 'payment' ? (
+                      <View style={styles.claimingPaymentContainer}>
+                        <Text style={styles.claimingTitle}>Payment Required</Text>
+                        <Text style={styles.claimingPaymentDescription}>
+                          Send exactly <Text style={styles.claimingPaymentAmount}>{totalAdaRequired.toFixed(2)} ADA</Text> to the address below to complete your claim.
                           </Text>
+                        
+                        <View style={styles.paymentAddressContainer}>
+                          <Text style={styles.paymentAddressLabel}>Payment Address:</Text>
+                          <View style={styles.paymentAddressRow}>
+                            <Text style={styles.paymentAddressValue}>{paymentAddress}</Text>
                           <TouchableOpacity 
-                            style={styles.copyButton}
-                            onPress={copyWalletAddress}
+                              style={styles.copyPaymentButton}
+                              onPress={copyPaymentAddress}
                           >
                             <Ionicons name="copy-outline" size={16} color="#3154A5" />
                           </TouchableOpacity>
-                        </View>
-                        
-                        {/* QR Code */}
-                        <View style={styles.qrContainer}>
-                          <Text style={styles.qrLabel}>Scan to receive</Text>
-                          <View style={styles.qrCodeWrapper}>
-                            <Image 
-                              source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(walletAddress || '')}` }}
-                              style={styles.qrCode}
-                              resizeMode="contain"
-                            />
                           </View>
                         </View>
+                        
+                        <View style={styles.paymentBreakdown}>
+                          <Text style={styles.paymentBreakdownTitle}>Payment Breakdown:</Text>
+                          <View style={styles.paymentBreakdownRow}>
+                            <Text style={styles.paymentBreakdownLabel}>Service Fee:</Text>
+                            <Text style={styles.paymentBreakdownValue}>1.00 ADA</Text>
+                          </View>
+                          <View style={styles.paymentBreakdownRow}>
+                            <Text style={styles.paymentBreakdownLabel}>Token Validation:</Text>
+                            <Text style={styles.paymentBreakdownValue}>{(totalAdaRequired - serviceFee - 0.2).toFixed(2)} ADA</Text>
+                        </View>
+                          <View style={styles.paymentBreakdownRow}>
+                            <Text style={styles.paymentBreakdownLabel}>Transaction Fee:</Text>
+                            <Text style={styles.paymentBreakdownValue}>0.20 ADA</Text>
+                      </View>
+                          <View style={[styles.paymentBreakdownRow, styles.paymentBreakdownTotal]}>
+                            <Text style={styles.paymentBreakdownTotalLabel}>Total:</Text>
+                            <Text style={styles.paymentBreakdownTotalValue}>{totalAdaRequired.toFixed(2)} ADA</Text>
+                          </View>
+                        </View>
+                        
+                        <View style={styles.claimingButtonContainer}>
+                          <TouchableOpacity 
+                            style={styles.claimingBackButton}
+                            onPress={() => setClaimingStep('confirm')}
+                          >
+                            <Text style={styles.claimingBackButtonText}>Back</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity 
+                            style={styles.claimingCompleteButton}
+                            onPress={() => setClaimingStep('complete')}
+                          >
+                            <Text style={styles.claimingCompleteButtonText}>I've Sent Payment</Text>
+                          </TouchableOpacity>
+                            </View>
+                            </View>
+                    ) : (
+                      <View style={styles.claimingCompleteContainer}>
+                        <View style={styles.claimingCompleteIcon}>
+                          <Ionicons name="checkmark-circle" size={64} color="#10B981" />
+                        </View>
+                        <Text style={styles.claimingCompleteTitle}>Claim Submitted!</Text>
+                        <Text style={styles.claimingCompleteDescription}>
+                          Your claim has been submitted and is being processed. You will receive your tokens once the payment is confirmed on-chain.
+                        </Text>
+                        <TouchableOpacity 
+                          style={styles.claimingNewClaimButton}
+                          onPress={resetClaimingProcess}
+                        >
+                          <Text style={styles.claimingNewClaimButtonText}>Start New Claim</Text>
+                          </TouchableOpacity>
                       </View>
                     )}
-
-                    {walletAction === 'settings' && (
-                      <View style={styles.claimContainer}>
-                        <Text style={styles.claimTitle}>Wallet Settings</Text>
-                        <Text style={styles.featureDescription}>
-                          Manage your wallet preferences and security settings.
-                        </Text>
-                        
-                        <View style={styles.settingsContainer}>
-                          <TouchableOpacity 
-                            style={styles.settingsButton}
-                            onPress={() => Alert.alert('Coming Soon', 'This feature will be available soon.')}
-                          >
-                            <View style={styles.settingsIconContainer}>
-                              <Ionicons name="shield-outline" size={24} color="#3154A5" />
-                            </View>
-                            <View style={styles.settingsInfo}>
-                              <Text style={styles.settingsTitle}>Security Settings</Text>
-                              <Text style={styles.settingsDescription}>Manage PIN, biometrics, and security preferences</Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                          </TouchableOpacity>
+                      </>
+                    ) : (
+                      <WebOnlyMessage />
+                    )
+                    ) : (
+                      <View style={styles.tabContent}>
+                        <View style={styles.walletConnectionContainer}>
+                          <Text style={styles.walletConnectionTitle}>Connect Your Wallet</Text>
+                          <Text style={styles.walletConnectionSubtitle}>
+                            Connect your Cardano wallet to access transaction features, claim tokens, and manage your portfolio.
+                          </Text>
                           
+                          {/* Mobile & Desktop Wallets */}
+                          {mobileWallets.length > 0 && (
+                            <>
+                              <Text style={styles.walletSectionTitle}>Mobile & Desktop</Text>
+                              <View style={styles.walletProvidersGrid}>
+                                {mobileWallets.map((provider) => (
                           <TouchableOpacity 
-                            style={styles.settingsButton}
-                            onPress={() => Alert.alert('Coming Soon', 'This feature will be available soon.')}
-                          >
-                            <View style={styles.settingsIconContainer}>
-                              <Ionicons name="notifications-outline" size={24} color="#3154A5" />
+                                    key={provider.id}
+                                    style={[
+                                      styles.walletProviderCard,
+                                      !provider.isAvailable && styles.walletProviderCardDisabled,
+                                      hoveredWallet === provider.id && styles.walletProviderCardHovered
+                                    ]}
+                                    onPress={() => provider.isAvailable ? handleWalletConnection(provider.id) : null}
+                                    disabled={!provider.isAvailable || walletConnectionLoading}
+                                    onMouseEnter={() => {
+                                      if (isWebPlatform() && provider.isAvailable && !walletConnectionLoading) {
+                                        setHoveredWallet(provider.id);
+                                      }
+                                    }}
+                                    onMouseLeave={() => {
+                                      if (isWebPlatform()) {
+                                        setHoveredWallet('');
+                                      }
+                                    }}
+                                  >
+                                    <View style={styles.walletProviderCardContent}>
+                                      <View style={[styles.walletProviderCardIcon, { backgroundColor: `${getWalletColor(provider.id)}15` }]}>
+                                        <Ionicons name={provider.icon as any} size={32} color={getWalletColor(provider.id)} />
                             </View>
-                            <View style={styles.settingsInfo}>
-                              <Text style={styles.settingsTitle}>Notifications</Text>
-                              <Text style={styles.settingsDescription}>Configure transaction and balance alerts</Text>
+                                      <Text style={styles.walletProviderCardName}>{provider.name}</Text>
+                                      {walletConnectionLoading && selectedWalletProvider === provider.id ? (
+                                        <View style={styles.walletProviderLoading}>
+                                          <ActivityIndicator size="small" color={getWalletColor(provider.id)} />
+                                          <Text style={styles.walletProviderLoadingText}>Connecting...</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                                      ) : (
+                                        <View style={[
+                                          styles.walletProviderConnectOverlay,
+                                          hoveredWallet === provider.id && styles.walletProviderConnectOverlayVisible
+                                        ]}>
+                                          <Text style={styles.walletProviderConnectText}>Connect</Text>
+                                          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                                        </View>
+                    )}
+                  </View>
+                                    {!provider.isAvailable && (
+                                      <View style={styles.walletProviderUnavailableOverlay}>
+                                        <Ionicons name="close-circle" size={20} color="#EF4444" />
+                                        <Text style={styles.walletProviderUnavailableText}>Not Available</Text>
+                                      </View>
+                                    )}
                           </TouchableOpacity>
+                                ))}
+                              </View>
+                  </>
+                )}
                           
+                          {/* Desktop Only Wallets */}
+                          {isWebPlatform() && desktopWallets.length > 0 && (
+                            <>
+                              <Text style={styles.walletSectionTitle}>Desktop Only</Text>
+                              <View style={styles.walletProvidersGrid}>
+                                {desktopWallets.map((provider) => (
                           <TouchableOpacity 
-                            style={styles.settingsButton}
-                            onPress={() => Alert.alert('Coming Soon', 'This feature will be available soon.')}
-                          >
-                            <View style={styles.settingsIconContainer}>
-                              <Ionicons name="help-circle-outline" size={24} color="#3154A5" />
+                                    key={provider.id}
+                                    style={[
+                                      styles.walletProviderCard,
+                                      !provider.isAvailable && styles.walletProviderCardDisabled,
+                                      hoveredWallet === provider.id && styles.walletProviderCardHovered
+                                    ]}
+                                    onPress={() => provider.isAvailable ? handleWalletConnection(provider.id) : null}
+                                    disabled={!provider.isAvailable || walletConnectionLoading}
+                                    onMouseEnter={() => {
+                                      if (isWebPlatform() && provider.isAvailable && !walletConnectionLoading) {
+                                        setHoveredWallet(provider.id);
+                                      }
+                                    }}
+                                    onMouseLeave={() => {
+                                      if (isWebPlatform()) {
+                                        setHoveredWallet('');
+                                      }
+                                    }}
+                                  >
+                                    <View style={styles.walletProviderCardContent}>
+                                      <View style={[styles.walletProviderCardIcon, { backgroundColor: `${getWalletColor(provider.id)}15` }]}>
+                                        <Ionicons name={provider.icon as any} size={32} color={getWalletColor(provider.id)} />
                             </View>
-                            <View style={styles.settingsInfo}>
-                              <Text style={styles.settingsTitle}>Help & Support</Text>
-                              <Text style={styles.settingsDescription}>Get help with your wallet and transactions</Text>
+                                      <Text style={styles.walletProviderCardName}>{provider.name}</Text>
+                                      {walletConnectionLoading && selectedWalletProvider === provider.id ? (
+                                        <View style={styles.walletProviderLoading}>
+                                          <ActivityIndicator size="small" color={getWalletColor(provider.id)} />
+                                          <Text style={styles.walletProviderLoadingText}>Connecting...</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                          </TouchableOpacity>
+                                      ) : (
+                                        <View style={[
+                                          styles.walletProviderConnectOverlay,
+                                          hoveredWallet === provider.id && styles.walletProviderConnectOverlayVisible
+                                        ]}>
+                                          <Text style={styles.walletProviderConnectText}>Connect</Text>
+                                          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                        </View>
+                                      )}
+                                    </View>
+                                    {!provider.isAvailable && (
+                                      <View style={styles.walletProviderUnavailableOverlay}>
+                                        <Ionicons name="close-circle" size={20} color="#EF4444" />
+                                        <Text style={styles.walletProviderUnavailableText}>Not Available</Text>
+                      </View>
+                        )}
+                                  </TouchableOpacity>
+                                ))}
+                              </View>
+                            </>
+                          )}
+                          
+                          <Text style={styles.walletConnectionNote}>
+                            Don't have a Cardano wallet? Download one from your app store or browser extension store.
+                          </Text>
                         </View>
                       </View>
                     )}
-                          </>
-                        ) : (
-                          <WebOnlyMessage />
-                        )}
-                      </View>
+                  </View>
                     ) : null}
-                  </>
-                )}
                 </>
               )}
             </View>
@@ -1677,7 +2073,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>Connect Cardano Wallet</Text>
             <Text style={styles.modalSubtitle}>
-              {isWebPlatform() 
+              {isWebPlatform()
                 ? 'Connect your Cardano wallet to access advanced features and manage your tokens.'
                 : 'Wallet connection is only available on the web version. Please visit our website to connect your Cardano wallet.'
               }
@@ -2037,6 +2433,102 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#333333',
+  },
+  transactionSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  // Portfolio Dashboard styles
+  portfolioDashboard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  portfolioTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  portfolioSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  tokenPortfolioGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  tokenPortfolioCard: {
+    width: '48%',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  tokenPortfolioIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  tokenPortfolioIconImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  tokenPortfolioSymbol: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  tokenPortfolioAmount: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  tokenPortfolioValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  portfolioTotal: {
+    backgroundColor: '#EBF5FF',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+  },
+  portfolioTotalLabel: {
+    fontSize: 14,
+    color: '#3154A5',
+    marginBottom: 4,
+  },
+  portfolioTotalValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#3154A5',
   },
   paginationContainer: {
     flexDirection: 'row',
@@ -3126,6 +3618,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontStyle: 'italic',
   },
+  walletSectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 16,
+    marginTop: 24,
+    textAlign: 'center',
+  },
   // Wallet provider grid styles
   walletProvidersGrid: {
     flexDirection: 'row',
@@ -3240,6 +3740,321 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#FFFFFF',
     marginTop: 4,
+  },
+  // Claiming system styles
+  claimingSelectionContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  claimingTitle: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#333333',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  claimingSubtitle: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  claimingOptionsContainer: {
+    gap: 16,
+  },
+  claimingOptionCard: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 16,
+    padding: 24,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+  },
+  claimingOptionIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#EBF5FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  claimingOptionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  claimingOptionDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 12,
+    lineHeight: 20,
+  },
+  claimingOptionBalance: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3154A5',
+    textAlign: 'center',
+  },
+  claimingConfirmContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cnaSelectionContainer: {
+    marginBottom: 20,
+  },
+  cnaSelectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 16,
+  },
+  claimingSummary: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  claimingSummaryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  claimingSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  claimingSummaryLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  claimingSummaryValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  claimingButtonContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  claimingBackButton: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  claimingBackButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  claimingConfirmButton: {
+    flex: 2,
+    backgroundColor: '#3154A5',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  claimingConfirmButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  claimingPaymentContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  claimingPaymentDescription: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 22,
+  },
+  claimingPaymentAmount: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  paymentAddressContainer: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  paymentAddressLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  paymentAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  paymentAddressValue: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    flex: 1,
+    marginRight: 8,
+  },
+  copyPaymentButton: {
+    padding: 8,
+    borderRadius: 6,
+    backgroundColor: '#EBF5FF',
+  },
+  paymentBreakdown: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  paymentBreakdownTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  paymentBreakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  paymentBreakdownLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  paymentBreakdownValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  paymentBreakdownTotal: {
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    paddingTop: 8,
+    marginTop: 8,
+  },
+  paymentBreakdownTotalLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  paymentBreakdownTotalValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  claimingCompleteButton: {
+    flex: 2,
+    backgroundColor: '#10B981',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  claimingCompleteButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  claimingCompleteContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 32,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    alignItems: 'center',
+  },
+  claimingCompleteIcon: {
+    marginBottom: 20,
+  },
+  claimingCompleteTitle: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  claimingCompleteDescription: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  claimingNewClaimButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    alignItems: 'center',
+  },
+  claimingNewClaimButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  // Loading and empty states
+  loadingContainer: {
+    alignItems: 'center',
+    padding: 32,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  emptyAssetsContainer: {
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyAssetsTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyAssetsDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });
 
