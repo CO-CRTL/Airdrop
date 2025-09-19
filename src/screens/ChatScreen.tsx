@@ -10,13 +10,14 @@ import {
   Platform,
   Image,
   Alert,
-  ScrollView,
-  FlatList,
-  Keyboard,
-  Modal,
-  Animated,
-  Easing
+  ScrollView
 } from 'react-native';
+// Import components that might not be available in all React Native versions
+const FlatList = (require('react-native') as any).FlatList;
+const Keyboard = (require('react-native') as any).Keyboard;
+const Modal = (require('react-native') as any).Modal;
+const Animated = (require('react-native') as any).Animated;
+const Easing = (require('react-native') as any).Easing;
 import { Ionicons } from '@expo/vector-icons';
 import ChatBubble from '../components/ChatBubble';
 import LanguageSelector from '../components/LanguageSelector';
@@ -138,6 +139,9 @@ const ChatScreen = () => {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [chatType, setChatType] = useState<ChatType>('groups');
   const [selectedChat, setSelectedChat] = useState<Group | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [selectedDirectChat, setSelectedDirectChat] = useState<any | null>(null);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null);
   const [showBonds, setShowBonds] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isTyping, setIsTyping] = useState(false);
@@ -172,7 +176,7 @@ const ChatScreen = () => {
   
   const [groups] = useState<Group[]>([]);
   const [bonds, setBonds] = useState<Bond[]>([]);
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef(null);
   const [inputHeight, setInputHeight] = useState<number>(40); // Default single line height
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isBondsPressed, setIsBondsPressed] = useState<boolean>(false);

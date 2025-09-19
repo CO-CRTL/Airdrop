@@ -4,6 +4,8 @@ export interface CardanoWallet {
   address: string;
   balance: number;
   stakeAddress?: string;
+  networkId?: number;
+  walletId?: string;
 }
 
 export interface OnChainSettlement {
@@ -90,37 +92,116 @@ class CardanoBlockchainService {
   }
 
   /**
-   * Connect to user's Cardano wallet
+   * Get available Cardano wallets
    */
-  public async connectWallet(): Promise<CardanoWallet | null> {
+  public getAvailableWallets(): Array<{id: string, name: string, icon: string, isAvailable: boolean}> {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      return [];
+    }
+
+    const cardano = (window as any).cardano;
+    if (!cardano) {
+      return [];
+    }
+
+    const wallets = [
+      { id: 'nami', name: 'Nami', icon: 'wallet-outline', isAvailable: !!cardano.nami },
+      { id: 'eternl', name: 'Eternl', icon: 'wallet-outline', isAvailable: !!cardano.eternl },
+      { id: 'flint', name: 'Flint', icon: 'wallet-outline', isAvailable: !!cardano.flint },
+      { id: 'gero', name: 'Gero', icon: 'wallet-outline', isAvailable: !!cardano.gero },
+      { id: 'typhon', name: 'Typhon', icon: 'wallet-outline', isAvailable: !!cardano.typhon },
+      { id: 'yoroi', name: 'Yoroi', icon: 'wallet-outline', isAvailable: !!cardano.yoroi },
+      { id: 'vespr', name: 'Vespr', icon: 'wallet-outline', isAvailable: !!cardano.vespr },
+      { id: 'lace', name: 'Lace', icon: 'wallet-outline', isAvailable: !!cardano.lace },
+      { id: 'nufi', name: 'NuFi', icon: 'wallet-outline', isAvailable: !!cardano.nufi },
+      { id: 'begin', name: 'Begin', icon: 'wallet-outline', isAvailable: !!cardano.begin },
+    ];
+
+    return wallets.filter(wallet => wallet.isAvailable);
+  }
+
+  /**
+   * Connect to a specific Cardano wallet
+   */
+  public async connectWallet(walletId?: string): Promise<CardanoWallet | null> {
+    try {
+      if (Platform.OS !== 'web' || typeof window === 'undefined') {
+        throw new Error('Wallet connection only available on web');
+      }
+
+      const cardano = (window as any).cardano;
+      if (!cardano) {
+        throw new Error('No Cardano wallet detected');
+      }
+
+      // If no specific wallet ID provided, try to connect to the first available one
+      const availableWallets = this.getAvailableWallets();
+      if (availableWallets.length === 0) {
+        throw new Error('No Cardano wallets available');
+      }
+
+      const targetWalletId = walletId || availableWallets[0].id;
+      const wallet = cardano[targetWalletId];
+      
+      if (!wallet) {
+        throw new Error(`${targetWalletId} wallet not found`);
+      }
+
+      // Enable the wallet
+      const api = await wallet.enable();
+      
+      // Get wallet info
+      const addresses = await api.getUsedAddresses();
+      const balance = await api.getBalance();
+      const networkId = await api.getNetworkId();
+      
+      if (!addresses || addresses.length === 0) {
+        throw new Error('No addresses found in wallet');
+      }
+
+      return {
+        address: addresses[0],
+        balance: parseInt(balance) / 1000000, // Convert from lovelace to ADA
+        networkId: networkId,
+        walletId: targetWalletId
+      };
+    } catch (error) {
+      console.error('Error connecting wallet:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign a message with the connected Cardano wallet for mining verification
+   */
+  public async signMiningVerificationMessage(message: string): Promise<{ signature: string; address: string } | null> {
     try {
       if (Platform.OS === 'web') {
-        // Web wallet connection (Nami, Eternl, etc.)
+        // Web wallet signing
         if (typeof window !== 'undefined' && (window as any).cardano) {
           const nami = (window as any).cardano.nami;
           if (nami) {
             const api = await nami.enable();
             const addresses = await api.getUsedAddresses();
-            const balance = await api.getBalance();
+            const address = addresses[0];
+            
+            // Sign the message
+            const signature = await api.signData(address, message);
             
             return {
-              address: addresses[0],
-              balance: parseInt(balance) / 1000000, // Convert from lovelace
+              signature: signature,
+              address: address
             };
           }
         }
-        throw new Error('No Cardano wallet found');
+        throw new Error('No Cardano wallet found for signing');
       } else {
-        // Mobile wallet connection would require deep linking
-        // For now, return mock data
-        console.log('Mobile wallet connection not implemented yet');
-        return {
-          address: this.CONTRACT_ADDRESS,
-          balance: 0
-        };
+        // Mobile doesn't support wallet signing for mining verification
+        // AdMob will be used instead
+        throw new Error('Wallet signing not supported on mobile - use AdMob verification');
       }
     } catch (error) {
-      console.error('Error connecting wallet:', error);
+      console.error('Error signing mining verification message:', error);
       return null;
     }
   }

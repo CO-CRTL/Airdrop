@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -8,12 +8,14 @@ import {
   Image,
   ScrollView,
   Platform,
-  Modal,
   TextInput,
   Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Share } from 'react-native';
+const { useFocusEffect } = require('@react-navigation/native');
+import * as RN from 'react-native';
+const Modal = (RN as any).Modal;
+const Share = (RN as any).Share;
 import LanguageSelector from '../components/LanguageSelector';
 import MiningSystemService from '../services/MiningSystemService';
 import MiningComponentsService from '../services/MiningComponentsService';
@@ -66,18 +68,19 @@ const MiningRateScreen: React.FC = () => {
     return () => clearInterval(expirationCheckInterval);
   }, [miningRates?.boosters.connect.connected]);
 
+  // Refresh data when screen comes into focus (e.g., after mining verification)
+  useFocusEffect(
+    useCallback(() => {
+      loadMiningData();
+    }, [])
+  );
+
   const loadMiningData = async () => {
     try {
       // First check online status
       const onlineStatus = await OnlineStatusService.checkOnlineStatus();
       setOnlineStatus(onlineStatus);
       setCanAccessMiningRates(onlineStatus.canAccessMiningRates);
-
-      if (!onlineStatus.canAccessMiningRates) {
-        // User is not online/verified, don't load mining data
-        console.log('User not online/verified - cannot access mining rates');
-        return;
-      }
 
       // Initialize mining components
       await MiningComponentsService.initializeMiningComponents();
@@ -184,85 +187,7 @@ const MiningRateScreen: React.FC = () => {
     }
   };
 
-  // Show offline/verification required screen if user is not online
-  if (!canAccessMiningRates) {
-  return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.topHeader}>
-          <View style={styles.onlineIndicator}>
-              <View style={[styles.onlineDot, { backgroundColor: '#EF4444' }]} />
-              <Text style={styles.onlineText}>Offline</Text>
-            </View>
-            <View style={styles.headerRight}>
-              <TouchableOpacity 
-                style={styles.headerButton}
-                onPress={handleShare}
-                onPressIn={() => setIsSharePressed(true)}
-                onPressOut={() => setIsSharePressed(false)}
-                onMouseEnter={() => setIsSharePressed(true)}
-                onMouseLeave={() => setIsSharePressed(false)}
-              >
-                <Ionicons 
-                  name={isSharePressed ? 'share-social' : 'share-social-outline'}
-                  size={36}
-                  color="#3154A5"
-                />
-              </TouchableOpacity>
-              <LanguageSelector
-                selectedLanguage={selectedLanguage}
-                onLanguageChange={handleLanguageChange}
-              />
-            </View>
-          </View>
-
-          <View style={styles.offlineContainer}>
-            <View style={styles.offlineIconContainer}>
-              <Ionicons name="power-outline" size={64} color="#EF4444" />
-            </View>
-            <Text style={styles.offlineTitle}>Verification Required</Text>
-            <Text style={styles.offlineDescription}>
-              You must complete mining verification to access mining rates and rewards.
-            </Text>
-            <Text style={styles.offlineSubDescription}>
-              Go to the Home screen and complete the mining process to become online and access your mining rates.
-            </Text>
-            
-            {onlineStatus && (
-              <View style={styles.statusInfo}>
-                <Text style={styles.statusText}>
-                  Status: {onlineStatus.isVerified ? 'Verified' : 'Not Verified'}
-                </Text>
-                <Text style={styles.statusText}>
-                  Online: {onlineStatus.isOnline ? 'Yes' : 'No'}
-                </Text>
-                {onlineStatus.lastMinedAt && (
-                  <Text style={styles.statusText}>
-                    Last Mined: {new Date(onlineStatus.lastMinedAt).toLocaleString()}
-                  </Text>
-                )}
-              </View>
-            )}
-
-            <TouchableOpacity 
-              style={styles.verifyButton}
-              onPress={() => {
-                // Navigate to home screen for mining
-                // This would typically use navigation.navigate('Home')
-                Alert.alert(
-                  'Go to Mining',
-                  'Please go to the Home screen and complete the mining process to become verified.',
-                  [{ text: 'OK' }]
-                );
-              }}
-            >
-              <Text style={styles.verifyButtonText}>Go to Mining</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+  // Removed hard gate: mining rate screen is visible to everyone
 
   return (
     <SafeAreaView style={styles.container}>
@@ -295,6 +220,15 @@ const MiningRateScreen: React.FC = () => {
             />
           </View>
         </View>
+
+        {!canAccessMiningRates && (
+          <View style={styles.statusInfo}>
+            <Text style={styles.offlineTitle}>Verification Required</Text>
+            <Text style={styles.offlineDescription}>
+              You can view mining rates, but must complete mining verification on the Home screen to earn rewards.
+            </Text>
+          </View>
+        )}
         <View style={styles.header}>
           <View style={styles.calculationBoxes}>
             <View style={styles.baseRateBox}>

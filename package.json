@@ -9,8 +9,7 @@
     "web": "expo start --web",
     "build:web": "npx expo export --platform web",
     "amplify:deploy": "npx ampx sandbox",
-    "amplify:generate": "npx ampx generate client-config",
-    "eas-build-pre-install": "cd ios && pod repo update"
+    "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
     "@aws-amplify/backend": "^1.16.1",
@@ -31,6 +30,7 @@
     "expo": "54.0.8",
     "expo-auth-session": "~7.0.8",
     "expo-av": "~16.0.7",
+    "expo-build-properties": "~0.12.5",
     "expo-constants": "~18.0.9",
     "expo-crypto": "~15.0.7",
     "expo-dev-client": "~6.0.12",
@@ -90,7 +90,7 @@
     "@aws-amplify/graphql-types-generator": {
       "core-js": "2.6.12"
     },
-    "RCT-Folly": "2024.01.01.00"
+    "RCT-Folly": "2022.05.16.00"
   },
   "expo": {
     "doctor": {

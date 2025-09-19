@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import CardanoBlockchainService from './CardanoBlockchainService';
 
 // Extend Window interface for AdSense
 declare global {
@@ -147,12 +148,12 @@ class AdService {
   public async showRewardedAd(): Promise<boolean> {
     try {
       if (Platform.OS === 'web') {
-        // For web, use AdSense
-        console.log('Showing web AdSense ad...');
-        return await this.showWebAd();
+        // For web, use Cardano wallet signing
+        console.log('Showing web Cardano wallet signing verification...');
+        return await this.showWebWalletSigning();
       }
       
-      // Mobile platform - use AdMob
+      // Mobile platform - use AdMob rewarded ad
       console.log('Showing mobile AdMob rewarded ad...');
       
       // Ensure ad is loaded
@@ -295,171 +296,286 @@ class AdService {
         await this.initializeAdSense();
       }
       
-      // Create a simple overlay that doesn't interfere with AdSense
-      const adContainer = document.createElement('div');
-      adContainer.id = 'mining-ad-container';
-      adContainer.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.8);
-        z-index: 10000;
+      return new Promise((resolve) => {
+        // Create a popup window for the ad
+        const popupWidth = 800;
+        const popupHeight = 600;
+        const left = (screen.width / 2) - (popupWidth / 2);
+        const top = (screen.height / 2) - (popupHeight / 2);
+        
+        const popup = window.open(
+          '',
+          'miningAd',
+          `width=${popupWidth},height=${popupHeight},left=${left},top=${top},scrollbars=yes,resizable=yes,toolbar=no,menubar=no,location=no,status=no`
+        );
+        
+        if (!popup) {
+          console.error('Popup blocked by browser');
+          resolve(false);
+          return;
+        }
+        
+        // Create the HTML content for the popup
+        const popupHTML = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Mining Verification</title>
+            <style>
+              body {
+                margin: 0;
+                padding: 20px;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                background: #f3f4f6;
         display: flex;
+                flex-direction: column;
         align-items: center;
         justify-content: center;
-      `;
-      
-      // Create a simple ad wrapper that lets AdSense render naturally
-      const adWrapper = document.createElement('div');
-      adWrapper.style.cssText = `
+                min-height: 100vh;
+              }
+              .container {
         background: white;
         border-radius: 16px;
         padding: 24px;
         max-width: 600px;
-        width: 90%;
+                width: 100%;
         text-align: center;
-        position: relative;
-      `;
-      
-      // Add close button
-      const closeButton = document.createElement('button');
-      closeButton.innerHTML = '✕';
-      closeButton.style.cssText = `
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        background: none;
-        border: none;
-        font-size: 20px;
-        cursor: pointer;
-        color: #666;
-        padding: 4px;
-        border-radius: 4px;
-      `;
-      
-      // Add title
-      const title = document.createElement('h3');
-      title.textContent = 'Mining Verification';
-      title.style.cssText = `
-        margin: 0 0 16px 0;
-        color: #333;
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+              }
+              .title {
         font-size: 18px;
         font-weight: 600;
-      `;
-      
-      // Add AdSense ad container - let it render naturally
-      const adSenseContainer = document.createElement('div');
-      adSenseContainer.style.cssText = `
+                color: #333;
+                margin-bottom: 16px;
+              }
+              .ad-container {
         margin: 16px 0;
         min-height: 250px;
+                width: 100%;
+                background: #f9fafb;
+                border: 2px dashed #d1d5db;
+                border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f9fafb;
-        border: 2px dashed #d1d5db;
+                position: relative;
+              }
+              .loading {
+                color: #6b7280;
+                font-size: 14px;
+              }
+              .error {
+                color: #dc2626;
+                font-size: 14px;
+                margin-bottom: 8px;
+              }
+              .error-sub {
+                color: #6b7280;
+                font-size: 12px;
+              }
+              .close-button {
+                background: #3154A5;
+                color: white;
+                border: none;
+                padding: 12px 24px;
             border-radius: 8px;
-      `;
-      
-      // Add loading message
-      const loadingMessage = document.createElement('div');
-      loadingMessage.innerHTML = `
-        <div style="color: #6b7280; font-size: 14px;">
-          Loading advertisement...
-        </div>
-      `;
-      
-      adSenseContainer.appendChild(loadingMessage);
-      
-      // Assemble the modal
-      adWrapper.appendChild(closeButton);
-      adWrapper.appendChild(title);
-      adWrapper.appendChild(adSenseContainer);
-      adContainer.appendChild(adWrapper);
-      document.body.appendChild(adContainer);
-      
-      // Load the AdSense ad
-      try {
-        // Create the AdSense ad element
-        const adSenseAd = document.createElement('ins');
-        adSenseAd.className = 'adsbygoogle';
-        adSenseAd.style.cssText = 'display:block';
-        adSenseAd.setAttribute('data-ad-client', ADSENSE_CLIENT_ID);
-        adSenseAd.setAttribute('data-ad-slot', AD_IDS.web);
-        adSenseAd.setAttribute('data-ad-format', 'auto');
-        adSenseAd.setAttribute('data-full-width-responsive', 'true');
-        
-        // Add the ad to the container
-        adSenseContainer.appendChild(adSenseAd);
-        
-        // Push the ad to AdSense
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-        console.log('AdSense ad loading...');
+                font-size: 14px;
+                cursor: pointer;
+                margin-top: 16px;
+              }
+              .close-button:hover {
+                background: #1e40af;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <div class="title">Mining Verification</div>
+              <div class="ad-container" id="adContainer">
+                <div class="loading">Loading advertisement...</div>
+              </div>
+              <button class="close-button" onclick="window.close()" style="display: none;" id="closeButton">
+                Complete Mining
+              </button>
+            </div>
+            
+            <script>
+              // Load AdSense script if not already loaded
+              if (typeof adsbygoogle === 'undefined') {
+                const script = document.createElement('script');
+                script.async = true;
+                script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}';
+                document.head.appendChild(script);
+                
+                script.onload = function() {
+                  loadAd();
+                };
+              } else {
+                loadAd();
+              }
+              
+              function loadAd() {
+                const adContainer = document.getElementById('adContainer');
+                const closeButton = document.getElementById('closeButton');
+                
+                try {
+                  // Create AdSense ad element
+                  const adElement = document.createElement('ins');
+                  adElement.className = 'adsbygoogle';
+                  adElement.style.display = 'block';
+                  adElement.style.width = '100%';
+                  adElement.style.minHeight = '250px';
+                  adElement.setAttribute('data-ad-client', '${ADSENSE_CLIENT_ID}');
+                  adElement.setAttribute('data-ad-slot', '${AD_IDS.web}');
+                  adElement.setAttribute('data-ad-format', 'auto');
+                  adElement.setAttribute('data-full-width-responsive', 'true');
+                  
+                  adContainer.innerHTML = '';
+                  adContainer.appendChild(adElement);
+                  
+                  // Push ad to AdSense
+                  (adsbygoogle = adsbygoogle || []).push({});
         
         // Check if ad loaded successfully
         setTimeout(() => {
-          if (loadingMessage.parentNode) {
-            loadingMessage.remove();
-          }
-          
-          // Check if ad content is visible
-          const adElement = adSenseContainer.querySelector('ins.adsbygoogle');
-          if (adElement && adElement.innerHTML.trim() !== '') {
-            console.log('AdSense ad loaded successfully');
+                    if (adElement.innerHTML.trim() !== '') {
+                      console.log('AdSense ad loaded successfully');
+                      // Show close button after ad loads
+                      closeButton.style.display = 'block';
+                      
+                      // Auto-close after 10 seconds
+                      setTimeout(() => {
+                        window.close();
+                      }, 10000);
           } else {
-            console.log('AdSense ad may not have loaded - showing fallback');
-            // Show fallback message
-            const fallbackMessage = document.createElement('div');
-            fallbackMessage.innerHTML = `
-              <div style="color: #dc2626; font-size: 14px; margin-bottom: 8px;">
-                Ad loading failed
-              </div>
-              <div style="color: #6b7280; font-size: 12px;">
-                This may be due to ad blocker or network issues
-              </div>
-            `;
-            adSenseContainer.appendChild(fallbackMessage);
+                      console.log('AdSense ad failed to load');
+                      adContainer.innerHTML = '<div class="error">Ad loading failed</div><div class="error-sub">This may be due to ad blocker or network issues</div>';
+                      closeButton.style.display = 'block';
           }
         }, 3000);
         
       } catch (error) {
         console.error('Error loading AdSense ad:', error);
-        // Show error message
-        const errorMessage = document.createElement('div');
-        errorMessage.innerHTML = `
-          <div style="color: #dc2626; font-size: 14px; margin-bottom: 8px;">
-            Error loading ad
-          </div>
-          <div style="color: #6b7280; font-size: 12px;">
-            ${error.message}
-          </div>
+                  adContainer.innerHTML = '<div class="error">Error loading ad</div><div class="error-sub">' + error.message + '</div>';
+                  closeButton.style.display = 'block';
+                }
+              }
+              
+              // Handle popup close
+              window.addEventListener('beforeunload', function() {
+                // Notify parent window that ad was completed
+                if (window.opener) {
+                  window.opener.postMessage({ type: 'adCompleted', success: true }, '*');
+                }
+              });
+            </script>
+          </body>
+          </html>
         `;
-        adSenseContainer.appendChild(errorMessage);
-      }
-      
-      // Return a promise that resolves when ad is completed
-      return new Promise((resolve) => {
-        const completeAd = () => {
-          if (document.body.contains(adContainer)) {
-          document.body.removeChild(adContainer);
+        
+        // Write content to popup
+        popup.document.write(popupHTML);
+        popup.document.close();
+        
+        // Listen for popup close
+        const checkClosed = setInterval(() => {
+          if (popup.closed) {
+            clearInterval(checkClosed);
+            resolve(true); // Assume ad was completed if popup was closed
           }
-          resolve(true);
+        }, 1000);
+        
+        // Listen for messages from popup
+        const messageHandler = (event: MessageEvent) => {
+          if (event.data.type === 'adCompleted') {
+            clearInterval(checkClosed);
+            window.removeEventListener('message', messageHandler);
+            resolve(event.data.success);
+          }
         };
         
-        const cancelAd = () => {
-          if (document.body.contains(adContainer)) {
-          document.body.removeChild(adContainer);
+        window.addEventListener('message', messageHandler);
+        
+        // Cleanup after 60 seconds (fallback)
+        setTimeout(() => {
+          clearInterval(checkClosed);
+          window.removeEventListener('message', messageHandler);
+          if (!popup.closed) {
+            popup.close();
           }
           resolve(false);
-        };
+        }, 60000);
+      });
+      
+    } catch (error) {
+      console.error('Error showing web ad:', error);
+      return false;
+    }
+  }
+
+  private async showWebWalletSigning(): Promise<boolean> {
+    try {
+      if (Platform.OS !== 'web') return false;
+      
+      return new Promise((resolve) => {
+        // Create a popup window for wallet signing
+        const popupWidth = 500;
+        const popupHeight = 400;
+        const left = (screen.width / 2) - (popupWidth / 2);
+        const top = (screen.height / 2) - (popupHeight / 2);
         
-        closeButton.onclick = cancelAd;
+        const popup = window.open(
+          '',
+          'walletSigning',
+          `width=${popupWidth},height=${popupHeight},left=${left},top=${top},scrollbars=no,resizable=no,toolbar=no,menubar=no,location=no,status=no`
+        );
         
-        // Add a manual complete button for testing
-        const manualCompleteButton = document.createElement('button');
-        manualCompleteButton.textContent = 'Complete Mining (Test)';
-        manualCompleteButton.style.cssText = `
+        if (!popup) {
+          console.error('Popup blocked by browser');
+          resolve(false);
+          return;
+        }
+        
+        // Create the HTML content for the popup
+        const popupHTML = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Mining Verification</title>
+            <style>
+              body {
+                margin: 0;
+                padding: 20px;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                background: #f3f4f6;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+              }
+              .container {
+                background: white;
+                border-radius: 16px;
+                padding: 24px;
+                max-width: 400px;
+                width: 100%;
+                text-align: center;
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+              }
+              .title {
+                font-size: 18px;
+                font-weight: 600;
+                color: #333;
+                margin-bottom: 16px;
+              }
+              .description {
+                font-size: 14px;
+                color: #6b7280;
+                margin-bottom: 24px;
+                line-height: 1.5;
+              }
+              .wallet-button {
           background: #3154A5;
           color: white;
           border: none;
@@ -467,17 +583,177 @@ class AdService {
           border-radius: 8px;
           font-size: 14px;
           cursor: pointer;
+                margin: 8px;
+                width: 100%;
+              }
+              .wallet-button:hover {
+                background: #1e40af;
+              }
+              .wallet-button:disabled {
+                background: #9ca3af;
+                cursor: not-allowed;
+              }
+              .status {
           margin-top: 16px;
+                padding: 12px;
+                border-radius: 8px;
+                font-size: 14px;
+              }
+              .status.success {
+                background: #d1fae5;
+                color: #065f46;
+                border: 1px solid #a7f3d0;
+              }
+              .status.error {
+                background: #fee2e2;
+                color: #991b1b;
+                border: 1px solid #fca5a5;
+              }
+              .status.loading {
+                background: #dbeafe;
+                color: #1e40af;
+                border: 1px solid #93c5fd;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <div class="title">Mining Verification</div>
+              <div class="description">
+                Sign a message with your Cardano wallet to verify your mining session and earn CO rewards.
+              </div>
+              <button class="wallet-button" id="signButton" onclick="signMessage()">
+                Connect Wallet & Sign
+              </button>
+              <div id="status"></div>
+            </div>
+            
+            <script>
+              async function signMessage() {
+                const signButton = document.getElementById('signButton');
+                const status = document.getElementById('status');
+                
+                try {
+                  signButton.disabled = true;
+                  signButton.textContent = 'Connecting...';
+                  status.innerHTML = '<div class="status loading">Connecting to wallet...</div>';
+                  
+                  // Check if Cardano wallet is available
+                  if (typeof window.cardano === 'undefined') {
+                    throw new Error('No Cardano wallet detected. Please install Nami, Eternl, or another Cardano wallet extension.');
+                  }
+                  
+                  // Try to connect to wallet
+                  let wallet = null;
+                  if (window.cardano.nami) {
+                    wallet = window.cardano.nami;
+                  } else if (window.cardano.eternl) {
+                    wallet = window.cardano.eternl;
+                  } else if (window.cardano.flint) {
+                    wallet = window.cardano.flint;
+                  } else {
+                    throw new Error('No supported Cardano wallet found. Please install Nami, Eternl, or Flint.');
+                  }
+                  
+                  const api = await wallet.enable();
+                  const addresses = await api.getUsedAddresses();
+                  const address = addresses[0];
+                  
+                  status.innerHTML = '<div class="status loading">Signing message...</div>';
+                  
+                  // Create verification message
+                  const message = 'Cardano Online Mining Verification - ' + new Date().toISOString();
+                  
+                  // Sign the message
+                  const signature = await api.signData(address, message);
+                  
+                  status.innerHTML = '<div class="status success">✓ Verification successful! Mining session verified.</div>';
+                  signButton.textContent = 'Verification Complete';
+                  
+                  // Notify parent window of success
+                  if (window.opener) {
+                    window.opener.postMessage({ 
+                      type: 'walletSigningCompleted', 
+                      success: true,
+                      signature: signature,
+                      address: address,
+                      message: message
+                    }, '*');
+                  }
+                  
+                  // Close popup after 2 seconds
+                  setTimeout(() => {
+                    window.close();
+                  }, 2000);
+                  
+                } catch (error) {
+                  console.error('Wallet signing error:', error);
+                  status.innerHTML = '<div class="status error">✗ Error: ' + error.message + '</div>';
+                  signButton.disabled = false;
+                  signButton.textContent = 'Retry';
+                  
+                  // Notify parent window of failure
+                  if (window.opener) {
+                    window.opener.postMessage({ 
+                      type: 'walletSigningCompleted', 
+                      success: false,
+                      error: error.message
+                    }, '*');
+                  }
+                }
+              }
+              
+              // Handle popup close
+              window.addEventListener('beforeunload', function() {
+                if (window.opener) {
+                  window.opener.postMessage({ 
+                    type: 'walletSigningCompleted', 
+                    success: false,
+                    error: 'Popup closed without signing'
+                  }, '*');
+                }
+              });
+            </script>
+          </body>
+          </html>
         `;
-        manualCompleteButton.onclick = completeAd;
-        adWrapper.appendChild(manualCompleteButton);
         
-        // Auto-complete after 30 seconds as fallback
-        setTimeout(completeAd, 30000);
+        // Write content to popup
+        popup.document.write(popupHTML);
+        popup.document.close();
+        
+        // Listen for popup close
+        const checkClosed = setInterval(() => {
+          if (popup.closed) {
+            clearInterval(checkClosed);
+            resolve(false); // Assume failure if popup was closed without completion
+          }
+        }, 1000);
+        
+        // Listen for messages from popup
+        const messageHandler = (event: MessageEvent) => {
+          if (event.data.type === 'walletSigningCompleted') {
+            clearInterval(checkClosed);
+            window.removeEventListener('message', messageHandler);
+            resolve(event.data.success);
+          }
+        };
+        
+        window.addEventListener('message', messageHandler);
+        
+        // Cleanup after 60 seconds (fallback)
+        setTimeout(() => {
+          clearInterval(checkClosed);
+          window.removeEventListener('message', messageHandler);
+          if (!popup.closed) {
+            popup.close();
+          }
+          resolve(false);
+        }, 60000);
       });
       
     } catch (error) {
-      console.error('Error showing web ad:', error);
+      console.error('Error showing web wallet signing:', error);
       return false;
     }
   }

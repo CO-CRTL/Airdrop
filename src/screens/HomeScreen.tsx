@@ -9,15 +9,16 @@ import {
   Image,
   ScrollView,
   AccessibilityInfo,
-  Linking,
-  Animated,
-  Dimensions,
   TextInput,
-  Modal,
-  ActivityIndicator,
-  AppState
+  ActivityIndicator
 } from 'react-native';
-import { Share } from 'react-native';
+import * as RN from 'react-native';
+const Linking = (RN as any).Linking;
+const Animated = (RN as any).Animated;
+const Dimensions = (RN as any).Dimensions;
+const Modal = (RN as any).Modal;
+const AppState = (RN as any).AppState;
+const Share = (RN as any).Share;
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -1320,14 +1321,7 @@ const HomeScreen: React.FC = () => {
         const now = new Date();
         setLastMined(now);
         
-        // Update online status to show user is now verified
-        setOnlineStatus(prev => ({
-          ...prev,
-          isVerified: true,
-          isOnline: true,
-        }));
-        
-        // Update user stats in database
+        // Update user stats in database first
         const user = await getCurrentUser();
         if (user) {
           const DynamoDBService = (await import('../services/DynamoDBService')).default;
@@ -1352,8 +1346,18 @@ const HomeScreen: React.FC = () => {
           );
         }
         
-        // Refresh online count
+        // Update online status to show user is now verified and online
+        setOnlineStatus(prev => ({
+          ...prev,
+          isVerified: true,
+          isOnline: true,
+          onlineCount: prev.onlineCount || 0, // Keep current count or default to 0
+        }));
+        
+        // Refresh online count and status from database
+        setTimeout(() => {
         checkOnlineStatus();
+        }, 1000); // Small delay to ensure database updates are processed
         
         console.log('Mining completed successfully!');
       } else {

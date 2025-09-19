@@ -40,6 +40,9 @@ export default {
         "NSHealthUpdateUsageDescription": "This app needs permission to save your physical activity data.",
         "ITSAppUsesNonExemptEncryption": false
       },
+      podfileProperties: {
+        "RCT-Folly": "2022.05.16.00"
+      }
     },
     android: {
       adaptiveIcon: {
@@ -67,6 +70,14 @@ export default {
           ios_app_id: "ca-app-pub-1060451078694263~6300064863",
           androidAppId: "ca-app-pub-1060451078694263~2786752308",
           iosAppId: "ca-app-pub-1060451078694263~6300064863"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          ios: {
+            newArchEnabled: false
+          }
         }
       ]
     ],
