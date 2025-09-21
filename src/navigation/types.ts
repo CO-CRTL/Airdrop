@@ -25,8 +25,8 @@ export type MainTabParamList = {
   Home: undefined;
   Chat: undefined;
   'Mining Rate': undefined;
-  Dispenser: {
-    activeTab?: 'wallet' | 'airdrop' | 'windows';
+  Connect: {
+    activeTab?: 'wallet' | 'dispenser' | 'claim';
     selectedToken?: string;
     timeRange?: string;
   } | undefined;

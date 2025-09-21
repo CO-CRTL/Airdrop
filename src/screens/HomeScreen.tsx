@@ -44,7 +44,7 @@ type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList & {
   Main: {
     screen?: keyof MainTabParamList;
     params?: {
-      activeTab?: 'wallet' | 'airdrop' | 'windows';
+      activeTab?: 'wallet' | 'dispenser' | 'claim';
       selectedToken?: string;
       timeRange?: string;
     };
@@ -269,15 +269,44 @@ const HomeScreen: React.FC = () => {
     }
   ];
 
-  // Top dispensed tokens with CoinGecko IDs for popup functionality
-  const dispensedTokens = [
+  // Convert Cardano native assets to display format for dispensed tokens
+  const convertCardanoAssetToDispensedToken = (asset: CardanoNativeAsset, index: number) => {
+    const blockfrostService = BlockfrostService.getInstance();
+    const decimals = asset.metadata?.decimals || 0;
+    const amount = parseFloat(blockfrostService.formatAssetAmount(asset.quantity, decimals));
+    
+    // Generate mock dollar values based on asset data for display
+    const baseValue = amount * (1000 + (index * 100)); // Mock calculation
+    
+    return {
+      id: asset.unit,
+      name: blockfrostService.getAssetDisplayName(asset),
+      symbol: blockfrostService.getAssetTicker(asset),
+      dollarValue: baseValue,
+      icon: 'diamond', // Default icon for Cardano assets
+      color: '#3154A5', // Cardano blue
+      image: asset.metadata?.image || 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
+      amount: amount
+    };
+  };
+
+  // Get dispensed tokens from Cardano native assets or fallback to hardcoded
+  const getDispensedTokens = () => {
+    if (topDispensedTokens.length > 0) {
+      return topDispensedTokens.map(convertCardanoAssetToDispensedToken);
+    }
+    
+    // Fallback to hardcoded tokens if no Cardano assets available
+    return [
     { 
       id: 'cardano', 
       name: 'Cardano', 
       symbol: 'ADA', 
       dollarValue: 2650000,
       icon: 'logo-bitcoin', 
-      color: '#3154A5' 
+        color: '#3154A5',
+        image: 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
+        amount: 2650000
     },
     { 
       id: 'bitcoin', 
@@ -285,7 +314,9 @@ const HomeScreen: React.FC = () => {
       symbol: 'BTC', 
       dollarValue: 1850000,
       icon: 'logo-bitcoin', 
-      color: '#F7931A' 
+        color: '#F7931A',
+        image: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
+        amount: 1850000
     },
     { 
       id: 'ethereum', 
@@ -293,7 +324,9 @@ const HomeScreen: React.FC = () => {
       symbol: 'ETH', 
       dollarValue: 1250000,
       icon: 'logo-bitcoin', 
-      color: '#627EEA' 
+        color: '#627EEA',
+        image: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png',
+        amount: 1250000
     },
     { 
       id: 'solana', 
@@ -301,7 +334,9 @@ const HomeScreen: React.FC = () => {
       symbol: 'SOL', 
       dollarValue: 750000,
       icon: 'sunny', 
-      color: '#9945FF' 
+        color: '#9945FF',
+        image: 'https://assets.coingecko.com/coins/images/4128/large/solana.png',
+        amount: 750000
     },
     { 
       id: 'binancecoin', 
@@ -309,9 +344,14 @@ const HomeScreen: React.FC = () => {
       symbol: 'BNB', 
       dollarValue: 650000,
       icon: 'diamond', 
-      color: '#F3BA2F' 
+        color: '#F3BA2F',
+        image: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
+        amount: 650000
     },
   ];
+  };
+
+  const dispensedTokens = getDispensedTokens();
 
   const formatTokenAmount = (amount: number) => {
     if (amount >= 1000000) {
@@ -561,7 +601,7 @@ const HomeScreen: React.FC = () => {
     setIsLoadingCardano(true);
     try {
       const blockfrostService = BlockfrostService.getInstance();
-      const data = await blockfrostService.getPopularCardanoAssets(20);
+      const data = await blockfrostService.getTopDispensedTokens(20);
       setCardanoCoins(data);
     } catch (error) {
       console.error('Error fetching Cardano coins:', error);
@@ -1556,9 +1596,9 @@ const HomeScreen: React.FC = () => {
     if (selectedCoin) {
       // Navigate to Main tab navigator, then to Dispenser tab with parameters
       navigation.navigate('Main', {
-        screen: 'Dispenser',
+        screen: 'Connect',
         params: {
-          activeTab: 'airdrop',
+          activeTab: 'dispenser',
           selectedToken: selectedCoin.symbol.toUpperCase(),
           timeRange: selectedTimeRange
         }
@@ -1749,7 +1789,13 @@ const HomeScreen: React.FC = () => {
             </View>
             
             <View style={styles.dispensedTokensList}>
-              {dispensedTokens.map((token, index) => (
+              {blockfrostLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#3154A5" />
+                  <Text style={styles.loadingText}>Loading Cardano assets...</Text>
+                </View>
+              ) : (
+                dispensedTokens.map((token, index) => (
                 <TouchableOpacity 
                   key={token.id} 
                   style={styles.dispensedTokenRow}
@@ -1759,12 +1805,7 @@ const HomeScreen: React.FC = () => {
                   <View style={styles.dispensedTokenLeft}>
                     <Image 
                       source={{ 
-                        uri: token.id === 'cardano' ? 'https://assets.coingecko.com/coins/images/975/large/cardano.png' :
-                             token.id === 'bitcoin' ? 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png' :
-                             token.id === 'ethereum' ? 'https://assets.coingecko.com/coins/images/279/large/ethereum.png' :
-                             token.id === 'solana' ? 'https://assets.coingecko.com/coins/images/4128/large/solana.png' :
-                             token.id === 'binancecoin' ? 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png' :
-                             'https://assets.coingecko.com/coins/images/1/large/bitcoin.png'
+                          uri: token.image || 'https://assets.coingecko.com/coins/images/975/large/cardano.png'
                       }} 
                       style={styles.dispensedTokenLogo}
                       defaultSource={require('../../assets/icon.png')}
@@ -1778,7 +1819,8 @@ const HomeScreen: React.FC = () => {
                     {formatDollarValue(dispensedTokensViewMode === 'today' ? token.dollarValue / 100 : token.dollarValue)}
                   </Text>
                 </TouchableOpacity>
-              ))}
+                ))
+              )}
               
               {/* Airdrop Section */}
               <View style={styles.airdropSection}>
@@ -1786,14 +1828,14 @@ const HomeScreen: React.FC = () => {
                   <Ionicons name="airplane" size={24} color="#3154A5" />
                 </View>
                 <View style={styles.airdropContent}>
-                  <Text style={styles.airdropTitle}>Airdrop a token in the Dispenser!</Text>
-                  <Text style={styles.airdropSubtitle}>Share your favorite crypto with the community</Text>
+                  <Text style={styles.airdropTitle}>Dispense a token to the community!</Text>
+                  <Text style={styles.airdropSubtitle}>Share your favorite crypto with active users</Text>
                 </View>
                 <TouchableOpacity 
                   style={styles.airdropButton}
                   onPress={() => navigation.navigate('Main', {
-                    screen: 'Dispenser',
-                    params: { activeTab: 'airdrop' }
+                    screen: 'Connect',
+                    params: { activeTab: 'dispenser' }
                   })}
                   activeOpacity={0.7}
                 >
@@ -2835,7 +2877,18 @@ const styles = StyleSheet.create({
   coEarningsInfo: {
     gap: 8,
     height: '100%',
-    justifyContent: 'space-between',
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
   },
   coEarningsTitle: {
     fontSize: 18,

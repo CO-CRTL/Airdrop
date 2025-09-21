@@ -59,8 +59,8 @@ const MainNavigator = () => {
                 iconName = focused ? 'chatbubble' : 'chatbubble-outline';
               } else if (route.name === 'Mining Rate') {
                 iconName = focused ? 'flash' : 'flash-outline';
-              } else if (route.name === 'Dispenser') {
-                iconName = focused ? 'wallet' : 'wallet-outline';
+              } else if (route.name === 'Connect') {
+                iconName = focused ? 'link' : 'link-outline';
               } else if (route.name === 'Profile') {
                 iconName = focused ? 'person' : 'person-outline';
               }
@@ -77,7 +77,7 @@ const MainNavigator = () => {
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Chat" component={ChatScreen} />
         <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
-        <Tab.Screen name="Dispenser" component={WalletScreen} />
+        <Tab.Screen name="Connect" component={WalletScreen} />
         <Tab.Screen name="Profile" component={ProfileScreen} />
       </Tab.Navigator>
     );

@@ -29,9 +29,11 @@ class BlockfrostService {
   private baseUrl: string;
 
   private constructor() {
-    // Use testnet for development, mainnet for production
-    this.baseUrl = 'https://cardano-testnet.blockfrost.io/api/v0';
-    this.apiKey = process.env.EXPO_PUBLIC_BLOCKFROST_API_KEY || '';
+    // Use environment variable for URL, fallback to testnet for development
+    this.baseUrl = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production' 
+      ? 'https://cardano-mainnet.blockfrost.io/api/v0'
+      : 'https://cardano-testnet.blockfrost.io/api/v0');
+    this.apiKey = process.env.BLOCKFROST_API_KEY || '';
   }
 
   public static getInstance(): BlockfrostService {

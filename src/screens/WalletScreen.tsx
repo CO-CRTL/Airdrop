@@ -96,7 +96,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   const [pinLoading, setPinLoading] = useState<boolean>(false);
   
   // Tab state for wallet section
-  const [activeTab, setActiveTab] = useState<'portfolio' | 'airdrop' | 'transfer'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'dispenser' | 'claim'>('portfolio');
   
   // Wallet action state
   const [walletAction, setWalletAction] = useState<'claim' | 'deposit' | 'settings'>('claim');
@@ -136,9 +136,25 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   const [claimingStep, setClaimingStep] = useState<'select' | 'confirm' | 'payment' | 'complete'>('select');
   const [randomAdaAmount, setRandomAdaAmount] = useState<number>(0);
   const [serviceFee, setServiceFee] = useState<number>(1.0); // Fixed 1 ADA service fee
+  const [onChainFee, setOnChainFee] = useState<number>(0.17); // Estimated on-chain fee
+  const [eutxoRequirement, setEutxoRequirement] = useState<number>(1.0); // ADA for eUTXO requirement
   const [totalAdaRequired, setTotalAdaRequired] = useState<number>(0);
   const [claimingAddress, setClaimingAddress] = useState<string>('');
   const [claimingLoading, setClaimingLoading] = useState<boolean>(false);
+  const [claimCondition, setClaimCondition] = useState<'native' | 'native-and-co' | null>(null);
+  const [showClaimModal, setShowClaimModal] = useState<boolean>(false);
+  
+  // Epoch boost states
+  const [epochBoostActive, setEpochBoostActive] = useState<boolean>(false);
+  const [epochBoostExpires, setEpochBoostExpires] = useState<Date | null>(null);
+  const [walletConnectionExpires, setWalletConnectionExpires] = useState<Date | null>(null);
+  const [showConnectWalletModal, setShowConnectWalletModal] = useState<boolean>(false);
+  
+  // Airdrop settlement states
+  const [airdropSettlementAddress, setAirdropSettlementAddress] = useState<string>('');
+  const [showAirdropSettlementModal, setShowAirdropSettlementModal] = useState<boolean>(false);
+  const [airdropSettlementLoading, setAirdropSettlementLoading] = useState<boolean>(false);
+  const [selectedAirdropTokens, setSelectedAirdropTokens] = useState<{[key: string]: number}>({});
   
   // Blockfrost API states
   const [userNativeAssets, setUserNativeAssets] = useState<CardanoNativeAsset[]>([]);
@@ -373,7 +389,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
         setActiveTab(activeTab);
       }
       
-      if (selectedToken && activeTab === 'airdrop') {
+      if (selectedToken && activeTab === 'dispenser') {
         // Find the token in available tokens and select it
         const tokenToSelect = availableTokens.find(
           token => token.symbol.toUpperCase() === selectedToken.toUpperCase()
@@ -451,7 +467,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
       // Generate a real wallet address or connect to actual wallet
       const walletAddress = await generateWalletAddress();
       setWalletAddress(walletAddress);
-    setIsWalletConnected(true);
+      setIsWalletConnected(true);
       setWalletConnected(true);
       setPinValues(['', '', '', '']); // Reset PIN
     } catch (error) {
@@ -1036,6 +1052,61 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
+  // Generate random fee between 0.01 and 0.2 ADA
+  const generateRandomFee = (): number => {
+    return Math.random() * (0.2 - 0.01) + 0.01;
+  };
+
+  // Calculate total ADA required for claim
+  const calculateClaimAdaRequired = (): number => {
+    const baseFee = serviceFee + onChainFee + eutxoRequirement;
+    return baseFee + randomAdaAmount;
+  };
+
+  // Check if epoch boost is active
+  const isEpochBoostActive = (): boolean => {
+    if (!epochBoostExpires) return false;
+    return new Date() < epochBoostExpires;
+  };
+
+  // Check if wallet connection is active
+  const isWalletConnectionActive = (): boolean => {
+    if (!walletConnectionExpires) return false;
+    return new Date() < walletConnectionExpires;
+  };
+
+  // Get time remaining for epoch boost
+  const getEpochBoostTimeRemaining = (): { days: number; hours: number; minutes: number; isActive: boolean } => {
+    if (!epochBoostExpires) return { days: 0, hours: 0, minutes: 0, isActive: false };
+    
+    const now = new Date();
+    const diff = epochBoostExpires.getTime() - now.getTime();
+    
+    if (diff <= 0) return { days: 0, hours: 0, minutes: 0, isActive: false };
+    
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    
+    return { days, hours, minutes, isActive: true };
+  };
+
+  // Get time remaining for wallet connection
+  const getWalletConnectionTimeRemaining = (): { days: number; hours: number; minutes: number; isActive: boolean } => {
+    if (!walletConnectionExpires) return { days: 0, hours: 0, minutes: 0, isActive: false };
+    
+    const now = new Date();
+    const diff = walletConnectionExpires.getTime() - now.getTime();
+    
+    if (diff <= 0) return { days: 0, hours: 0, minutes: 0, isActive: false };
+    
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    
+    return { days, hours, minutes, isActive: true };
+  };
+
   // Claiming system functions
   const calculateAdaRequired = () => {
     const selectedTokens = claimableTokens.filter(token => selectedClaimTokens[token.id]);
@@ -1063,6 +1134,88 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     } else {
       // For CO claiming, proceed to payment
       setClaimingStep('payment');
+    }
+  };
+
+  // Handle claim condition selection
+  const handleClaimConditionSelect = (condition: 'native' | 'native-and-co') => {
+    setClaimCondition(condition);
+    // Generate random fee when condition is selected
+    const randomFee = generateRandomFee();
+    setRandomAdaAmount(randomFee);
+    setTotalAdaRequired(calculateClaimAdaRequired());
+  };
+
+  // Handle wallet address input for claim
+  const handleClaimWalletAddressInput = (address: string) => {
+    setClaimingAddress(address);
+    // Generate random fee when address is entered
+    if (claimCondition && randomAdaAmount === 0) {
+      const randomFee = generateRandomFee();
+      setRandomAdaAmount(randomFee);
+      setTotalAdaRequired(calculateClaimAdaRequired());
+    }
+  };
+
+  // Handle claim process
+  const handleClaimProcess = async () => {
+    if (!claimingAddress || !claimCondition) return;
+    
+    setClaimingLoading(true);
+    try {
+      // Simulate claim process
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Trigger epoch boost for current epoch
+      const now = new Date();
+      const epochEnd = new Date(now.getTime() + (5 * 24 * 60 * 60 * 1000)); // 5 days
+      setEpochBoostExpires(epochEnd);
+      setEpochBoostActive(true);
+      
+      setClaimingStep('complete');
+    } catch (error) {
+      console.error('Claim process failed:', error);
+    } finally {
+      setClaimingLoading(false);
+    }
+  };
+
+  // Handle wallet connection
+  const handleConnectWallet = async (address: string) => {
+    try {
+      // Simulate wallet connection
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const now = new Date();
+      const connectionEnd = new Date(now.getTime() + (5 * 24 * 60 * 60 * 1000)); // 5 days
+      setWalletConnectionExpires(connectionEnd);
+      setWalletAddress(address);
+      setIsWalletConnected(true);
+      setShowConnectWalletModal(false);
+      
+      // Trigger epoch boost
+      setEpochBoostExpires(connectionEnd);
+      setEpochBoostActive(true);
+    } catch (error) {
+      console.error('Wallet connection failed:', error);
+    }
+  };
+
+  // Handle airdrop settlement
+  const handleAirdropSettlement = async () => {
+    if (!airdropSettlementAddress) return;
+    
+    setAirdropSettlementLoading(true);
+    try {
+      // Simulate settlement process
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      setShowAirdropSettlementModal(false);
+      setAirdropSettlementAddress('');
+      setSelectedAirdropTokens({});
+    } catch (error) {
+      console.error('Airdrop settlement failed:', error);
+    } finally {
+      setAirdropSettlementLoading(false);
     }
   };
 
@@ -1242,19 +1395,19 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                     </Text>
           </TouchableOpacity>
                   <TouchableOpacity 
-                    style={[styles.tab, activeTab === 'airdrop' && styles.activeTab]}
-                    onPress={() => setActiveTab('airdrop')}
+                    style={[styles.tab, activeTab === 'dispenser' && styles.activeTab]}
+                    onPress={() => setActiveTab('dispenser')}
                   >
-                    <Text style={[styles.tabText, activeTab === 'airdrop' && styles.activeTabText]}>
-                      Airdrop
+                    <Text style={[styles.tabText, activeTab === 'dispenser' && styles.activeTabText]}>
+                      Dispenser
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                        style={[styles.tab, activeTab === 'transfer' && styles.activeTab]}
-                        onPress={() => setActiveTab('transfer')}
+                        style={[styles.tab, activeTab === 'claim' && styles.activeTab]}
+                        onPress={() => setActiveTab('claim')}
                   >
-                        <Text style={[styles.tabText, activeTab === 'transfer' && styles.activeTabText]}>
-                          Transfer
+                        <Text style={[styles.tabText, activeTab === 'claim' && styles.activeTabText]}>
+                          Claim
                     </Text>
           </TouchableOpacity>
         </View>
@@ -1459,7 +1612,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                   </View>
         </View>
                   )
-                ) : activeTab === 'airdrop' ? (
+                ) : activeTab === 'dispenser' ? (
                   <View style={styles.tabContent}>
                     {isWebPlatform() ? (
                       <View style={styles.airdropContainer}>
@@ -1626,22 +1779,51 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                         </Text>
                       </View>
 
-                      {/* Confirm Button */}
-                      <Button
-                        title="Confirm"
-                        onPress={handleAirdropConfirm}
-                        style={[
-                          styles.confirmButton,
-                          !isValidConfiguration() && styles.confirmButtonDisabled
-                        ]}
-                        disabled={!isValidConfiguration()}
-                      />
+                      {/* Settlement Section */}
+                      {isValidConfiguration() && (
+                        <View style={styles.settlementSection}>
+                          <Text style={styles.settlementTitle}>Settlement Required</Text>
+                          <Text style={styles.settlementDescription}>
+                            To complete your dispense, you must send the exact token amount and ADA to the settlement address.
+                          </Text>
+                          
+                          <View style={styles.settlementDetails}>
+                            <Text style={styles.settlementDetailTitle}>Required Payment:</Text>
+                            <View style={styles.settlementDetailRow}>
+                              <Text style={styles.settlementDetailLabel}>Token Amount:</Text>
+                              <Text style={styles.settlementDetailValue}>
+                                {airdropQuantity.toFixed(2)} {availableTokens.find(t => t.id === selectedToken)?.symbol || 'tokens'}
+                              </Text>
+                            </View>
+                            <View style={styles.settlementDetailRow}>
+                              <Text style={styles.settlementDetailLabel}>ADA Amount:</Text>
+                              <Text style={styles.settlementDetailValue}>
+                                {getAdaPerWindow().toFixed(2)} ADA
+                              </Text>
+                            </View>
+                            <View style={styles.settlementDetailRow}>
+                              <Text style={styles.settlementDetailLabel}>Duration:</Text>
+                              <Text style={styles.settlementDetailValue}>
+                                {airdropDuration} window{airdropDuration > 1 ? 's' : ''}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <TouchableOpacity 
+                            style={styles.settlementButton}
+                            onPress={() => setShowAirdropSettlementModal(true)}
+                          >
+                            <Text style={styles.settlementButtonText}>Connect Wallet for Settlement</Text>
+                            <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                      )}
                     </View>
                     ) : (
                       <WebOnlyMessage />
                     )}
                   </View>
-                    ) : activeTab === 'transfer' ? (
+                    ) : activeTab === 'claim' ? (
                   <View style={styles.tabContent}>
                     {isWalletConnected ? (
                       isWebPlatform() ? (
@@ -1660,6 +1842,40 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       </View>
                     </View>
 
+                    {/* Connect Wallet Section */}
+                    <View style={styles.connectWalletCard}>
+                      <View style={styles.connectWalletHeader}>
+                        <Ionicons name="link" size={24} color="#3154A5" />
+                        <Text style={styles.connectWalletTitle}>Connect Wallet</Text>
+                      </View>
+                      
+                      {isWalletConnectionActive() ? (
+                        <View style={styles.walletConnectedStatus}>
+                          <View style={styles.walletStatusRow}>
+                            <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                            <Text style={styles.walletStatusText}>Wallet Connected</Text>
+                          </View>
+                          <Text style={styles.walletAddressText}>{walletAddress}</Text>
+                          <Text style={styles.walletTimeText}>
+                            Boost active for {getWalletConnectionTimeRemaining().days}d {getWalletConnectionTimeRemaining().hours}h {getWalletConnectionTimeRemaining().minutes}m
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.walletDisconnectedStatus}>
+                          <Text style={styles.walletDisconnectedText}>
+                            Connect your Cardano wallet to get 100% mining boost for 5 days
+                          </Text>
+                          <TouchableOpacity 
+                            style={styles.connectWalletButton}
+                            onPress={() => setShowConnectWalletModal(true)}
+                          >
+                            <Text style={styles.connectWalletButtonText}>Connect Wallet</Text>
+                            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+
                     {/* Claiming System */}
                     {claimingStep === 'select' ? (
                       <View style={styles.claimingSelectionContainer}>
@@ -1668,39 +1884,81 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                           Select how you want to claim your rewards. Both methods burn 50% of your CO balance.
                         </Text>
                         
-                        <View style={styles.claimingOptionsContainer}>
-                      <TouchableOpacity 
-                            style={styles.claimingOptionCard}
-                            onPress={() => handleClaimingModeSelect('native')}
+                        {/* Wallet Address Input */}
+                        <View style={styles.walletAddressInputContainer}>
+                          <Text style={styles.walletAddressLabel}>Cardano Wallet Address</Text>
+                          <TextInput
+                            style={styles.walletAddressInput}
+                            placeholder="Enter your Cardano wallet address"
+                            value={claimingAddress}
+                            onChangeText={handleClaimWalletAddressInput}
+                            multiline={false}
+                          />
+                        </View>
+
+                        {/* Claim Condition Selection */}
+                        {claimingAddress && (
+                          <View style={styles.claimConditionContainer}>
+                            <Text style={styles.claimConditionSectionTitle}>Select Claim Condition</Text>
+                            <TouchableOpacity 
+                              style={[
+                                styles.claimConditionCard,
+                                claimCondition === 'native' && styles.claimConditionCardSelected
+                              ]}
+                              onPress={() => handleClaimConditionSelect('native')}
+                            >
+                              <View style={styles.claimConditionIcon}>
+                                <Ionicons name="diamond-outline" size={24} color="#3154A5" />
+                              </View>
+                              <View style={styles.claimConditionContent}>
+                                <Text style={styles.claimConditionItemTitle}>Cardano Native Assets Only</Text>
+                                <Text style={styles.claimConditionDescription}>
+                                  Claim only Cardano native assets (CNAs) earned from Circle of Trust
+                                </Text>
+                                <Text style={styles.claimConditionFee}>
+                                  Fee: {totalAdaRequired.toFixed(2)} ADA (1 ADA service + {onChainFee} ADA on-chain + {eutxoRequirement} ADA eUTXO + {randomAdaAmount.toFixed(2)} ADA random)
+                                </Text>
+                              </View>
+                              {claimCondition === 'native' && (
+                                <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                              )}
+                            </TouchableOpacity>
+                            
+                            <TouchableOpacity 
+                              style={[
+                                styles.claimConditionCard,
+                                claimCondition === 'native-and-co' && styles.claimConditionCardSelected
+                              ]}
+                              onPress={() => handleClaimConditionSelect('native-and-co')}
+                            >
+                              <View style={styles.claimConditionIcon}>
+                                <Ionicons name="diamond" size={24} color="#8B5CF6" />
+                              </View>
+                              <View style={styles.claimConditionContent}>
+                                <Text style={styles.claimConditionItemTitle}>Native Assets + CO</Text>
+                                <Text style={styles.claimConditionDescription}>
+                                  Claim both Cardano native assets and CO tokens
+                                </Text>
+                                <Text style={styles.claimConditionFee}>
+                                  Fee: {totalAdaRequired.toFixed(2)} ADA (1 ADA service + {onChainFee} ADA on-chain + {eutxoRequirement} ADA eUTXO + {randomAdaAmount.toFixed(2)} ADA random)
+                                </Text>
+                              </View>
+                              {claimCondition === 'native-and-co' && (
+                                <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                              )}
+                            </TouchableOpacity>
+                          </View>
+                        )}
+
+                        {/* Proceed Button */}
+                        {claimingAddress && claimCondition && (
+                          <TouchableOpacity 
+                            style={styles.claimProceedButton}
+                            onPress={() => setClaimingStep('confirm')}
                           >
-                            <View style={styles.claimingOptionIcon}>
-                              <Ionicons name="diamond-outline" size={32} color="#3154A5" />
-                            </View>
-                            <Text style={styles.claimingOptionTitle}>Native Tokens (CNAs)</Text>
-                            <Text style={styles.claimingOptionDescription}>
-                              Claim Cardano Native Assets earned from Circle of Trust
-                            </Text>
-                            <Text style={styles.claimingOptionBalance}>
-                              Keeps 50% of your CO balance
-                        </Text>
-                      </TouchableOpacity>
-                          
-                      <TouchableOpacity 
-                            style={styles.claimingOptionCard}
-                            onPress={() => handleClaimingModeSelect('co')}
-                          >
-                            <View style={styles.claimingOptionIcon}>
-                              <Ionicons name="flame-outline" size={32} color="#EF4444" />
-                            </View>
-                            <Text style={styles.claimingOptionTitle}>CO Tokens</Text>
-                            <Text style={styles.claimingOptionDescription}>
-                              Claim your CO tokens directly
-                            </Text>
-                            <Text style={styles.claimingOptionBalance}>
-                              Burns 50% of claimed CO tokens
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                            <Text style={styles.claimProceedButtonText}>Proceed to Confirmation</Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     ) : claimingStep === 'confirm' ? (
                       <View style={styles.claimingConfirmContainer}>
@@ -2011,8 +2269,8 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                     )}
                   </View>
                     ) : null}
-                </>
-              )}
+                        </>
+                      )}
             </View>
           </Card>
         </View>
@@ -2150,6 +2408,104 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
             <TouchableOpacity
               style={styles.modalCloseButton}
               onPress={closePaymentModal}
+            >
+              <Text style={styles.modalCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Connect Wallet Modal */}
+      <Modal
+        visible={showConnectWalletModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowConnectWalletModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Connect Wallet</Text>
+            <Text style={styles.modalDescription}>
+              Connect your Cardano wallet to gain 100% mining boost for 5 days (1 epoch)
+            </Text>
+            
+            {isWalletConnectionActive() && (
+              <View style={styles.connectionStatusContainer}>
+                <Text style={styles.connectionStatusText}>
+                  Wallet Connected: {walletAddress}
+                </Text>
+                <Text style={styles.connectionTimeText}>
+                  Time remaining: {getWalletConnectionTimeRemaining().days}d {getWalletConnectionTimeRemaining().hours}h {getWalletConnectionTimeRemaining().minutes}m
+                </Text>
+              </View>
+            )}
+            
+            {!isWalletConnectionActive() && (
+              <View style={styles.walletInputContainer}>
+                <TextInput
+                  style={styles.walletAddressInput}
+                  placeholder="Enter your Cardano wallet address"
+                  value={walletAddress}
+                  onChangeText={setWalletAddress}
+                  multiline={false}
+                />
+                <TouchableOpacity 
+                  style={styles.connectWalletButton}
+                  onPress={() => handleConnectWallet(walletAddress)}
+                >
+                  <Text style={styles.connectWalletButtonText}>Connect Wallet</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={styles.modalCloseButton}
+              onPress={() => setShowConnectWalletModal(false)}
+            >
+              <Text style={styles.modalCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Airdrop Settlement Modal */}
+      <Modal
+        visible={showAirdropSettlementModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowAirdropSettlementModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Airdrop Settlement</Text>
+            <Text style={styles.modalDescription}>
+              Enter your wallet address to receive settlement instructions
+            </Text>
+            
+            <View style={styles.settlementInputContainer}>
+              <TextInput
+                style={styles.walletAddressInput}
+                placeholder="Enter your Cardano wallet address"
+                value={airdropSettlementAddress}
+                onChangeText={setAirdropSettlementAddress}
+                multiline={false}
+              />
+              <TouchableOpacity 
+                style={styles.settlementConfirmButton}
+                onPress={handleAirdropSettlement}
+                disabled={!airdropSettlementAddress || airdropSettlementLoading}
+              >
+                {airdropSettlementLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.settlementConfirmButtonText}>Get Settlement Instructions</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.modalCloseButton}
+              onPress={() => setShowAirdropSettlementModal(false)}
             >
               <Text style={styles.modalCloseText}>Close</Text>
             </TouchableOpacity>
@@ -4055,6 +4411,252 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  // New claim system styles
+  walletAddressInputContainer: {
+    marginBottom: 20,
+  },
+  walletAddressLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  claimConditionContainer: {
+    marginBottom: 20,
+  },
+  claimConditionSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 12,
+  },
+  claimConditionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    marginBottom: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  claimConditionCardSelected: {
+    borderColor: '#3154A5',
+    backgroundColor: '#F0F4FF',
+  },
+  claimConditionIcon: {
+    marginRight: 12,
+  },
+  claimConditionContent: {
+    flex: 1,
+  },
+  claimConditionItemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  claimConditionDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  claimConditionFee: {
+    fontSize: 12,
+    color: '#8B5CF6',
+    fontWeight: '500',
+  },
+  claimProceedButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  claimProceedButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Settlement styles
+  settlementSection: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  settlementTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  settlementDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  settlementDetails: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  settlementDetailTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  settlementDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  settlementDetailLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  settlementDetailValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  settlementButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#8B5CF6',
+    borderRadius: 12,
+    paddingVertical: 16,
+    gap: 8,
+  },
+  settlementButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Connect wallet styles
+  connectWalletCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  connectWalletHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  connectWalletTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  walletConnectedStatus: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 8,
+    padding: 12,
+  },
+  walletStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  walletStatusText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#10B981',
+  },
+  walletAddressText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+    fontFamily: 'monospace',
+  },
+  walletTimeText: {
+    fontSize: 12,
+    color: '#059669',
+  },
+  walletDisconnectedStatus: {
+    alignItems: 'center',
+  },
+  walletDisconnectedText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  connectWalletButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3154A5',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  connectWalletButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Modal styles
+  connectionStatusContainer: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  connectionStatusText: {
+    fontSize: 14,
+    color: '#10B981',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  connectionTimeText: {
+    fontSize: 12,
+    color: '#059669',
+  },
+  walletInputContainer: {
+    marginBottom: 16,
+  },
+  settlementInputContainer: {
+    marginBottom: 16,
+  },
+  settlementConfirmButton: {
+    backgroundColor: '#8B5CF6',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  settlementConfirmButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  // Additional modal styles
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    width: '90%',
+    maxHeight: '80%',
+  },
+  modalDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 16,
+    textAlign: 'center',
   },
 });
 
