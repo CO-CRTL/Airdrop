@@ -9,11 +9,7 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "NODE_ENV": "development",
-        "APP_AWS_REGION": "eu-north-1",
-        "COGNITO_USER_POOLS_ID": "$COGNITO_USER_POOLS_ID",
-        "COGNITO_USER_POOLS_CLIENT_ID": "$COGNITO_USER_POOLS_CLIENT_ID",
-        "APPSYNC_GRAPHQL_ENDPOINT": "$APPSYNC_GRAPHQL_ENDPOINT"
+        "NODE_ENV": "development"
       },
       "ios": {
         "simulator": false,
