@@ -24,6 +24,9 @@ export default {
     runtimeVersion: {
       policy: "sdkVersion"
     },
+    updates: {
+      url: "https://u.expo.dev/e2812b61-d573-426c-8909-1aebd3b13d83"
+    },
     assetBundlePatterns: [
       "**/*"
     ],

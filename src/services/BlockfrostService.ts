@@ -36,6 +36,36 @@ class BlockfrostService {
     this.apiKey = process.env.BLOCKFROST_API_KEY || '';
   }
 
+  // Epoch helpers
+  async getLatestEpoch(): Promise<{ epoch: number; start_time: number; end_time: number } | null> {
+    try {
+      const data = await this.makeRequest(`/epochs/latest`);
+      // Blockfrost returns seconds since epoch
+      return {
+        epoch: data.epoch,
+        start_time: data.start_time,
+        end_time: data.end_time,
+      };
+    } catch (error) {
+      console.error('Failed to fetch latest epoch:', error);
+      return null;
+    }
+  }
+
+  async getEpochByNumber(epochNumber: number): Promise<{ epoch: number; start_time: number; end_time: number } | null> {
+    try {
+      const data = await this.makeRequest(`/epochs/${epochNumber}`);
+      return {
+        epoch: data.epoch,
+        start_time: data.start_time,
+        end_time: data.end_time,
+      };
+    } catch (error) {
+      console.error(`Failed to fetch epoch ${epochNumber}:`, error);
+      return null;
+    }
+  }
+
   public static getInstance(): BlockfrostService {
     if (!BlockfrostService.instance) {
       BlockfrostService.instance = new BlockfrostService();
