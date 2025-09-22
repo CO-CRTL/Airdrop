@@ -43,9 +43,9 @@ npm install
 ```bash
 npx create amplify@latest
 npx ampx sandbox
-ampx generate graphql-client-code
-ampx generate forms
-ampx generate outputs
+npx ampx generate graphql-client-code
+npx ampx generate forms
+npx ampx generate outputs
 ```
 
 ### Running the App

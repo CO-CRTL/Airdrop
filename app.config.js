@@ -76,7 +76,7 @@ export default {
         "expo-build-properties",
         {
           ios: {
-            newArchEnabled: true
+            buildReactNativeFromSource: true
           }
         }
       ]

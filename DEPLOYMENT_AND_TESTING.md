@@ -88,7 +88,7 @@ npx ampx sandbox
 # 3. For production deployment
 npx ampx deploy --branch main
 ```
-
+GIT
 ### Step 2: Test Backend Functions
 
 ```bash
