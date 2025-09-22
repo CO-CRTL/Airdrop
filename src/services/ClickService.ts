@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { getCurrentUser } from 'aws-amplify/auth';
 import type { Schema } from '../../amplify/data/resource';
 import { client } from '../aws-config';
+import { clickBatchingService } from './ClickBatchingService';
 
 export interface ClickData {
   timestamp: string;
@@ -44,22 +45,34 @@ class ClickService {
       this.pendingClicks++;
       this.lastClickTime = now;
 
-      const clickData: ClickData = {
+      // For mining clicks, use batching system for cost efficiency
+      if (type === 'mining') {
+        await clickBatchingService.addClick(user.userId);
+      } else {
+        // For non-mining clicks (ads, claims), still record individually
+        const clickData: ClickData = {
+          timestamp: new Date().toISOString(),
+          userId: user.userId,
+          type,
+          metadata
+        };
+
+        await client.models.ClickData.create({
+          userId: user.userId,
+          type,
+          timestamp: clickData.timestamp,
+          metadata: metadata ? JSON.stringify(metadata) : null
+        });
+
+        return clickData;
+      }
+
+      return {
         timestamp: new Date().toISOString(),
         userId: user.userId,
         type,
         metadata
       };
-
-      // Store click data in Amplify
-      await client.models.ClickData.create({
-        userId: user.userId,
-        type,
-        timestamp: clickData.timestamp,
-        metadata: metadata ? JSON.stringify(metadata) : null
-      });
-
-      return clickData;
     } catch (error) {
       console.error('Error recording click:', error);
       return null;
@@ -106,6 +119,26 @@ class ClickService {
 
   public getPendingClicks(): number {
     return this.pendingClicks;
+  }
+
+  // Get batching progress for mining clicks
+  public getBatchingProgress(): { clickCount: number; progress: number } {
+    return {
+      clickCount: clickBatchingService.getCurrentClickCount(),
+      progress: clickBatchingService.getBatchProgress()
+    };
+  }
+
+  // Force submit any pending mining click batches
+  public async forceSubmitBatches(): Promise<void> {
+    try {
+      const user = await getCurrentUser();
+      if (user) {
+        await clickBatchingService.forceSubmitBatch(user.userId);
+      }
+    } catch (error) {
+      console.error('Error force submitting batches:', error);
+    }
   }
 
   // Method to bundle remaining clicks when user logs out or app closes

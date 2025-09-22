@@ -1,9 +1,9 @@
 {
   "auth": {
-    "user_pool_id": "eu-north-1_CRyuWUv31",
+    "user_pool_id": "eu-north-1_5ouobnoco",
     "aws_region": "eu-north-1",
-    "user_pool_client_id": "2kvudkk5p8mm02cv3ik0pmjkti",
-    "identity_pool_id": "eu-north-1:7dcf4941-5904-44f7-bb8f-c325ccebfaf7",
+    "user_pool_client_id": "3tovoeahfq5e75f1sd9p5m4i1n",
+    "identity_pool_id": "eu-north-1:34a1e180-a634-45da-a512-518e679e315a",
     "mfa_methods": [],
     "standard_required_attributes": [
       "email"
@@ -26,9 +26,9 @@
     "unauthenticated_identities_enabled": true
   },
   "data": {
-    "url": "https://v5dgibnn6jbixlyjycfuvlxnia.appsync-api.eu-north-1.amazonaws.com/graphql",
+    "url": "https://wnlecsvturap3bmmq4m5zc5xpa.appsync-api.eu-north-1.amazonaws.com/graphql",
     "aws_region": "eu-north-1",
-    "api_key": "da2-ttgobs4t55gwlnauxanpgfif3m",
+    "api_key": "da2-7fbwvwasyfg2phvattxlrpys4m",
     "default_authorization_type": "AMAZON_COGNITO_USER_POOLS",
     "authorization_types": [
       "API_KEY",
@@ -45,6 +45,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "email": {
@@ -156,6 +163,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -256,6 +270,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "userId": {
@@ -474,6 +495,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -571,6 +599,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "referrerId": {
               "name": "referrerId",
               "isArray": false,
@@ -660,6 +695,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -740,6 +782,129 @@
             "sortKeyFieldNames": []
           }
         },
+        "ClickBatch": {
+          "name": "ClickBatch",
+          "fields": {
+            "id": {
+              "name": "id",
+              "isArray": false,
+              "type": "ID",
+              "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "userId": {
+              "name": "userId",
+              "isArray": false,
+              "type": "String",
+              "isRequired": true,
+              "attributes": []
+            },
+            "batchId": {
+              "name": "batchId",
+              "isArray": false,
+              "type": "String",
+              "isRequired": true,
+              "attributes": []
+            },
+            "clickCount": {
+              "name": "clickCount",
+              "isArray": false,
+              "type": "Int",
+              "isRequired": true,
+              "attributes": []
+            },
+            "startTime": {
+              "name": "startTime",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": true,
+              "attributes": []
+            },
+            "endTime": {
+              "name": "endTime",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": true,
+              "attributes": []
+            },
+            "isVerified": {
+              "name": "isVerified",
+              "isArray": false,
+              "type": "Boolean",
+              "isRequired": false,
+              "attributes": []
+            },
+            "verificationTime": {
+              "name": "verificationTime",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": false,
+              "attributes": []
+            },
+            "coEarned": {
+              "name": "coEarned",
+              "isArray": false,
+              "type": "Float",
+              "isRequired": false,
+              "attributes": []
+            },
+            "createdAt": {
+              "name": "createdAt",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": false,
+              "attributes": [],
+              "isReadOnly": true
+            },
+            "updatedAt": {
+              "name": "updatedAt",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": false,
+              "attributes": [],
+              "isReadOnly": true
+            }
+          },
+          "syncable": true,
+          "pluralName": "ClickBatches",
+          "attributes": [
+            {
+              "type": "model",
+              "properties": {}
+            },
+            {
+              "type": "auth",
+              "properties": {
+                "rules": [
+                  {
+                    "provider": "userPools",
+                    "ownerField": "owner",
+                    "allow": "owner",
+                    "identityClaim": "cognito:username",
+                    "operations": [
+                      "create",
+                      "update",
+                      "delete",
+                      "read"
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "primaryKeyInfo": {
+            "isCustomPrimaryKey": false,
+            "primaryKeyFieldName": "id",
+            "sortKeyFieldNames": []
+          }
+        },
         "MiningVerification": {
           "name": "MiningVerification",
           "fields": {
@@ -748,6 +913,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "userId": {
@@ -993,9 +1165,6 @@
                     "allow": "public",
                     "provider": "apiKey",
                     "operations": [
-                      "create",
-                      "update",
-                      "delete",
                       "read"
                     ]
                   }
@@ -1101,9 +1270,6 @@
                     "allow": "public",
                     "provider": "apiKey",
                     "operations": [
-                      "create",
-                      "update",
-                      "delete",
                       "read"
                     ]
                   }
@@ -1125,6 +1291,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "userId": {
@@ -1222,6 +1395,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -1307,6 +1487,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "userId": {
@@ -1411,6 +1598,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -1506,6 +1700,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "userId": {
               "name": "userId",
               "isArray": false,
@@ -1580,13 +1781,10 @@
                     "provider": "userPools",
                     "ownerField": "owner",
                     "allow": "owner",
-                    "identityClaim": "cognito:username",
                     "operations": [
-                      "create",
-                      "update",
-                      "delete",
                       "read"
-                    ]
+                    ],
+                    "identityClaim": "cognito:username"
                   }
                 ]
               }
@@ -1606,6 +1804,13 @@
               "isArray": false,
               "type": "ID",
               "isRequired": true,
+              "attributes": []
+            },
+            "owner": {
+              "name": "owner",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
               "attributes": []
             },
             "userId": {
@@ -1731,13 +1936,10 @@
                     "provider": "userPools",
                     "ownerField": "owner",
                     "allow": "owner",
-                    "identityClaim": "cognito:username",
                     "operations": [
-                      "create",
-                      "update",
-                      "delete",
                       "read"
-                    ]
+                    ],
+                    "identityClaim": "cognito:username"
                   }
                 ]
               }
@@ -1799,11 +2001,11 @@
   },
   "storage": {
     "aws_region": "eu-north-1",
-    "bucket_name": "amplify-co-cardm-sandbox--miningdatastoragebucketa-dx3wcuefhzdp",
+    "bucket_name": "amplify-co-cardm-sandbox--miningdatastoragebucketa-xmspneybr1cz",
     "buckets": [
       {
         "name": "mining-data-storage",
-        "bucket_name": "amplify-co-cardm-sandbox--miningdatastoragebucketa-dx3wcuefhzdp",
+        "bucket_name": "amplify-co-cardm-sandbox--miningdatastoragebucketa-xmspneybr1cz",
         "aws_region": "eu-north-1",
         "paths": {
           "mining-data/{identity_id}/*": {

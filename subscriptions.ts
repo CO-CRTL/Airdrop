@@ -92,6 +92,30 @@ export const onCreateCircleOfTrustMember = /* GraphQL */ `subscription OnCreateC
   APITypes.OnCreateCircleOfTrustMemberSubscriptionVariables,
   APITypes.OnCreateCircleOfTrustMemberSubscription
 >;
+export const onCreateClickBatch = /* GraphQL */ `subscription OnCreateClickBatch(
+  $filter: ModelSubscriptionClickBatchFilterInput
+  $owner: String
+) {
+  onCreateClickBatch(filter: $filter, owner: $owner) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateClickBatchSubscriptionVariables,
+  APITypes.OnCreateClickBatchSubscription
+>;
 export const onCreateClickData = /* GraphQL */ `subscription OnCreateClickData(
   $filter: ModelSubscriptionClickDataFilterInput
   $owner: String
@@ -448,6 +472,30 @@ export const onDeleteCircleOfTrustMember = /* GraphQL */ `subscription OnDeleteC
   APITypes.OnDeleteCircleOfTrustMemberSubscriptionVariables,
   APITypes.OnDeleteCircleOfTrustMemberSubscription
 >;
+export const onDeleteClickBatch = /* GraphQL */ `subscription OnDeleteClickBatch(
+  $filter: ModelSubscriptionClickBatchFilterInput
+  $owner: String
+) {
+  onDeleteClickBatch(filter: $filter, owner: $owner) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteClickBatchSubscriptionVariables,
+  APITypes.OnDeleteClickBatchSubscription
+>;
 export const onDeleteClickData = /* GraphQL */ `subscription OnDeleteClickData(
   $filter: ModelSubscriptionClickDataFilterInput
   $owner: String
@@ -803,6 +851,30 @@ export const onUpdateCircleOfTrustMember = /* GraphQL */ `subscription OnUpdateC
 ` as GeneratedSubscription<
   APITypes.OnUpdateCircleOfTrustMemberSubscriptionVariables,
   APITypes.OnUpdateCircleOfTrustMemberSubscription
+>;
+export const onUpdateClickBatch = /* GraphQL */ `subscription OnUpdateClickBatch(
+  $filter: ModelSubscriptionClickBatchFilterInput
+  $owner: String
+) {
+  onUpdateClickBatch(filter: $filter, owner: $owner) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateClickBatchSubscriptionVariables,
+  APITypes.OnUpdateClickBatchSubscription
 >;
 export const onUpdateClickData = /* GraphQL */ `subscription OnUpdateClickData(
   $filter: ModelSubscriptionClickDataFilterInput

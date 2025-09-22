@@ -3,6 +3,7 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 const schema = a.schema({
   User: a
     .model({
+      owner: a.string(),
       email: a.string().required(),
       username: a.string(),
       profilePicture: a.string(),
@@ -15,6 +16,7 @@ const schema = a.schema({
 
   ActivityStats: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       date: a.date().required(),
       dailyClicks: a.integer(),
@@ -26,6 +28,7 @@ const schema = a.schema({
 
   MiningSession: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       startTime: a.datetime().required(),
       endTime: a.datetime(),
@@ -50,6 +53,7 @@ const schema = a.schema({
 
   AirdropClaim: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       amount: a.float().required(),
       claimedAt: a.datetime(),
@@ -60,6 +64,7 @@ const schema = a.schema({
 
   ReferralReward: a
     .model({
+      owner: a.string(),
       referrerId: a.string().required(),
       referredId: a.string().required(),
       rewardAmount: a.float().required(),
@@ -70,6 +75,7 @@ const schema = a.schema({
 
   ClickData: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       type: a.enum(['ad', 'mining', 'claim']),
       timestamp: a.datetime().required(),
@@ -77,8 +83,23 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.owner()]),
 
+  ClickBatch: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      batchId: a.string().required(),
+      clickCount: a.integer().required(),
+      startTime: a.datetime().required(),
+      endTime: a.datetime().required(),
+      isVerified: a.boolean().default(false),
+      verificationTime: a.datetime(),
+      coEarned: a.float(),
+    })
+    .authorization((allow) => [allow.owner()]),
+
   MiningVerification: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       date: a.date().required(),
       isVerified: a.boolean().required(),
@@ -106,7 +127,9 @@ const schema = a.schema({
       transactionHash: a.string(),
       processedAt: a.datetime(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read'])
+    ]),
 
   GlobalStats: a
     .model({
@@ -118,11 +141,14 @@ const schema = a.schema({
       dailyPlatformClicks: a.integer().required(),
       lastUpdated: a.datetime().required(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read'])
+    ]),
 
   // Mining System Components
   CircleOfTrustMember: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       memberId: a.string().required(),
       memberName: a.string().required(),
@@ -133,6 +159,7 @@ const schema = a.schema({
 
   Bond: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       bondedUserId: a.string().required(),
       bondedUserName: a.string().required(),
@@ -143,6 +170,7 @@ const schema = a.schema({
 
   WalletConnection: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       walletAddress: a.string().required(),
       isConnected: a.boolean().default(false),
@@ -154,6 +182,7 @@ const schema = a.schema({
 
   DailyStreak: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       currentStreak: a.integer().default(0),
       longestStreak: a.integer().default(0),
@@ -164,6 +193,7 @@ const schema = a.schema({
 
   MiningRate: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       baseRates: a.json().required(), // { online: number, walking: object, clicking: object }
       boosters: a.json().required(), // { online: number, circleOfTrust: object, connect: object }
@@ -171,10 +201,13 @@ const schema = a.schema({
       totalRate: a.float().required(),
       lastCalculated: a.datetime().required(),
     })
-    .authorization((allow) => [allow.owner()]),
+    .authorization((allow) => [
+      allow.owner().to(['read'])
+    ]),
 
   MiningReward: a
     .model({
+      owner: a.string(),
       userId: a.string().required(),
       date: a.date().required(),
       baseReward: a.float().required(),
@@ -189,7 +222,9 @@ const schema = a.schema({
       walletConnected: a.boolean(),
       calculatedAt: a.datetime().required(),
     })
-    .authorization((allow) => [allow.owner()]),
+    .authorization((allow) => [
+      allow.owner().to(['read'])
+    ]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

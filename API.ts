@@ -61,6 +61,22 @@ export type CircleOfTrustMember = {
   userId: string,
 };
 
+export type ClickBatch = {
+  __typename: "ClickBatch",
+  batchId: string,
+  clickCount: number,
+  coEarned?: number | null,
+  createdAt: string,
+  endTime: string,
+  id: string,
+  isVerified?: boolean | null,
+  owner?: string | null,
+  startTime: string,
+  updatedAt: string,
+  userId: string,
+  verificationTime?: string | null,
+};
+
 export type ClickData = {
   __typename: "ClickData",
   createdAt: string,
@@ -446,6 +462,30 @@ export type ModelCircleOfTrustMemberConnection = {
   nextToken?: string | null,
 };
 
+export type ModelClickBatchFilterInput = {
+  and?: Array< ModelClickBatchFilterInput | null > | null,
+  batchId?: ModelStringInput | null,
+  clickCount?: ModelIntInput | null,
+  coEarned?: ModelFloatInput | null,
+  createdAt?: ModelStringInput | null,
+  endTime?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  isVerified?: ModelBooleanInput | null,
+  not?: ModelClickBatchFilterInput | null,
+  or?: Array< ModelClickBatchFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  startTime?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  verificationTime?: ModelStringInput | null,
+};
+
+export type ModelClickBatchConnection = {
+  __typename: "ModelClickBatchConnection",
+  items:  Array<ClickBatch | null >,
+  nextToken?: string | null,
+};
+
 export type ModelClickDataFilterInput = {
   and?: Array< ModelClickDataFilterInput | null > | null,
   createdAt?: ModelStringInput | null,
@@ -769,6 +809,7 @@ export type CreateActivityStatsInput = {
   date: string,
   id?: string | null,
   onlineTime?: number | null,
+  owner?: string | null,
   userId: string,
 };
 
@@ -790,6 +831,7 @@ export type CreateAirdropClaimInput = {
   amount: number,
   claimedAt?: string | null,
   id?: string | null,
+  owner?: string | null,
   status?: AirdropClaimStatus | null,
   transactionHash?: string | null,
   userId: string,
@@ -814,6 +856,7 @@ export type CreateBondInput = {
   createdAt?: string | null,
   id?: string | null,
   isOnline?: boolean | null,
+  owner?: string | null,
   userId: string,
 };
 
@@ -837,7 +880,38 @@ export type CreateCircleOfTrustMemberInput = {
   isOnline?: boolean | null,
   memberId: string,
   memberName: string,
+  owner?: string | null,
   userId: string,
+};
+
+export type ModelClickBatchConditionInput = {
+  and?: Array< ModelClickBatchConditionInput | null > | null,
+  batchId?: ModelStringInput | null,
+  clickCount?: ModelIntInput | null,
+  coEarned?: ModelFloatInput | null,
+  createdAt?: ModelStringInput | null,
+  endTime?: ModelStringInput | null,
+  isVerified?: ModelBooleanInput | null,
+  not?: ModelClickBatchConditionInput | null,
+  or?: Array< ModelClickBatchConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  startTime?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  userId?: ModelStringInput | null,
+  verificationTime?: ModelStringInput | null,
+};
+
+export type CreateClickBatchInput = {
+  batchId: string,
+  clickCount: number,
+  coEarned?: number | null,
+  endTime: string,
+  id?: string | null,
+  isVerified?: boolean | null,
+  owner?: string | null,
+  startTime: string,
+  userId: string,
+  verificationTime?: string | null,
 };
 
 export type ModelClickDataConditionInput = {
@@ -856,6 +930,7 @@ export type ModelClickDataConditionInput = {
 export type CreateClickDataInput = {
   id?: string | null,
   metadata?: string | null,
+  owner?: string | null,
   timestamp: string,
   type?: ClickDataType | null,
   userId: string,
@@ -938,6 +1013,7 @@ export type CreateDailyStreakInput = {
   id?: string | null,
   lastActiveDate?: string | null,
   longestStreak?: number | null,
+  owner?: string | null,
   streakStartDate?: string | null,
   userId: string,
 };
@@ -987,6 +1063,7 @@ export type CreateMiningRateInput = {
   boosters: string,
   id?: string | null,
   lastCalculated: string,
+  owner?: string | null,
   totalRate: number,
   userId: string,
 };
@@ -1024,6 +1101,7 @@ export type CreateMiningRewardInput = {
   date: string,
   finalReward: number,
   id?: string | null,
+  owner?: string | null,
   stepsCount?: number | null,
   streakDays?: number | null,
   userId: string,
@@ -1052,6 +1130,7 @@ export type CreateMiningSessionInput = {
   endTime?: string | null,
   id?: string | null,
   isActive?: boolean | null,
+  owner?: string | null,
   startTime: string,
   steps?: number | null,
   userId: string,
@@ -1084,6 +1163,7 @@ export type CreateMiningVerificationInput = {
   date: string,
   id?: string | null,
   isVerified: boolean,
+  owner?: string | null,
   s3Key?: string | null,
   settlementStatus?: MiningVerificationSettlementStatus | null,
   stepsCount?: number | null,
@@ -1108,6 +1188,7 @@ export type ModelReferralRewardConditionInput = {
 export type CreateReferralRewardInput = {
   createdAt?: string | null,
   id?: string | null,
+  owner?: string | null,
   referredId: string,
   referrerId: string,
   rewardAmount: number,
@@ -1134,6 +1215,7 @@ export type CreateUserInput = {
   email: string,
   id?: string | null,
   onlineTime?: number | null,
+  owner?: string | null,
   profilePicture?: string | null,
   totalCOEarned?: number | null,
   totalClicks?: number | null,
@@ -1162,6 +1244,7 @@ export type CreateWalletConnectionInput = {
   id?: string | null,
   isConnected?: boolean | null,
   lastTransactionHash?: string | null,
+  owner?: string | null,
   userId: string,
   walletAddress: string,
 };
@@ -1179,6 +1262,10 @@ export type DeleteBondInput = {
 };
 
 export type DeleteCircleOfTrustMemberInput = {
+  id: string,
+};
+
+export type DeleteClickBatchInput = {
   id: string,
 };
 
@@ -1237,6 +1324,7 @@ export type UpdateActivityStatsInput = {
   date?: string | null,
   id: string,
   onlineTime?: number | null,
+  owner?: string | null,
   userId?: string | null,
 };
 
@@ -1244,6 +1332,7 @@ export type UpdateAirdropClaimInput = {
   amount?: number | null,
   claimedAt?: string | null,
   id: string,
+  owner?: string | null,
   status?: AirdropClaimStatus | null,
   transactionHash?: string | null,
   userId?: string | null,
@@ -1255,6 +1344,7 @@ export type UpdateBondInput = {
   createdAt?: string | null,
   id: string,
   isOnline?: boolean | null,
+  owner?: string | null,
   userId?: string | null,
 };
 
@@ -1264,12 +1354,27 @@ export type UpdateCircleOfTrustMemberInput = {
   isOnline?: boolean | null,
   memberId?: string | null,
   memberName?: string | null,
+  owner?: string | null,
   userId?: string | null,
+};
+
+export type UpdateClickBatchInput = {
+  batchId?: string | null,
+  clickCount?: number | null,
+  coEarned?: number | null,
+  endTime?: string | null,
+  id: string,
+  isVerified?: boolean | null,
+  owner?: string | null,
+  startTime?: string | null,
+  userId?: string | null,
+  verificationTime?: string | null,
 };
 
 export type UpdateClickDataInput = {
   id: string,
   metadata?: string | null,
+  owner?: string | null,
   timestamp?: string | null,
   type?: ClickDataType | null,
   userId?: string | null,
@@ -1305,6 +1410,7 @@ export type UpdateDailyStreakInput = {
   id: string,
   lastActiveDate?: string | null,
   longestStreak?: number | null,
+  owner?: string | null,
   streakStartDate?: string | null,
   userId?: string | null,
 };
@@ -1325,6 +1431,7 @@ export type UpdateMiningRateInput = {
   boosters?: string | null,
   id: string,
   lastCalculated?: string | null,
+  owner?: string | null,
   totalRate?: number | null,
   userId?: string | null,
 };
@@ -1340,6 +1447,7 @@ export type UpdateMiningRewardInput = {
   date?: string | null,
   finalReward?: number | null,
   id: string,
+  owner?: string | null,
   stepsCount?: number | null,
   streakDays?: number | null,
   userId?: string | null,
@@ -1352,6 +1460,7 @@ export type UpdateMiningSessionInput = {
   endTime?: string | null,
   id: string,
   isActive?: boolean | null,
+  owner?: string | null,
   startTime?: string | null,
   steps?: number | null,
   userId?: string | null,
@@ -1364,6 +1473,7 @@ export type UpdateMiningVerificationInput = {
   date?: string | null,
   id: string,
   isVerified?: boolean | null,
+  owner?: string | null,
   s3Key?: string | null,
   settlementStatus?: MiningVerificationSettlementStatus | null,
   stepsCount?: number | null,
@@ -1375,6 +1485,7 @@ export type UpdateMiningVerificationInput = {
 export type UpdateReferralRewardInput = {
   createdAt?: string | null,
   id: string,
+  owner?: string | null,
   referredId?: string | null,
   referrerId?: string | null,
   rewardAmount?: number | null,
@@ -1385,6 +1496,7 @@ export type UpdateUserInput = {
   email?: string | null,
   id: string,
   onlineTime?: number | null,
+  owner?: string | null,
   profilePicture?: string | null,
   totalCOEarned?: number | null,
   totalClicks?: number | null,
@@ -1398,6 +1510,7 @@ export type UpdateWalletConnectionInput = {
   id: string,
   isConnected?: boolean | null,
   lastTransactionHash?: string | null,
+  owner?: string | null,
   userId?: string | null,
   walletAddress?: string | null,
 };
@@ -1515,6 +1628,23 @@ export type ModelSubscriptionCircleOfTrustMemberFilterInput = {
   owner?: ModelStringInput | null,
   updatedAt?: ModelSubscriptionStringInput | null,
   userId?: ModelSubscriptionStringInput | null,
+};
+
+export type ModelSubscriptionClickBatchFilterInput = {
+  and?: Array< ModelSubscriptionClickBatchFilterInput | null > | null,
+  batchId?: ModelSubscriptionStringInput | null,
+  clickCount?: ModelSubscriptionIntInput | null,
+  coEarned?: ModelSubscriptionFloatInput | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  endTime?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  isVerified?: ModelSubscriptionBooleanInput | null,
+  or?: Array< ModelSubscriptionClickBatchFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  startTime?: ModelSubscriptionStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  userId?: ModelSubscriptionStringInput | null,
+  verificationTime?: ModelSubscriptionStringInput | null,
 };
 
 export type ModelSubscriptionClickDataFilterInput = {
@@ -1781,6 +1911,28 @@ export type GetCircleOfTrustMemberQuery = {
     owner?: string | null,
     updatedAt: string,
     userId: string,
+  } | null,
+};
+
+export type GetClickBatchQueryVariables = {
+  id: string,
+};
+
+export type GetClickBatchQuery = {
+  getClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
   } | null,
 };
 
@@ -2130,6 +2282,34 @@ export type ListCircleOfTrustMembersQuery = {
       owner?: string | null,
       updatedAt: string,
       userId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListClickBatchesQueryVariables = {
+  filter?: ModelClickBatchFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListClickBatchesQuery = {
+  listClickBatches?:  {
+    __typename: "ModelClickBatchConnection",
+    items:  Array< {
+      __typename: "ClickBatch",
+      batchId: string,
+      clickCount: number,
+      coEarned?: number | null,
+      createdAt: string,
+      endTime: string,
+      id: string,
+      isVerified?: boolean | null,
+      owner?: string | null,
+      startTime: string,
+      updatedAt: string,
+      userId: string,
+      verificationTime?: string | null,
     } | null >,
     nextToken?: string | null,
   } | null,
@@ -2540,6 +2720,29 @@ export type CreateCircleOfTrustMemberMutation = {
   } | null,
 };
 
+export type CreateClickBatchMutationVariables = {
+  condition?: ModelClickBatchConditionInput | null,
+  input: CreateClickBatchInput,
+};
+
+export type CreateClickBatchMutation = {
+  createClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
+  } | null,
+};
+
 export type CreateClickDataMutationVariables = {
   condition?: ModelClickDataConditionInput | null,
   input: CreateClickDataInput,
@@ -2880,6 +3083,29 @@ export type DeleteCircleOfTrustMemberMutation = {
     owner?: string | null,
     updatedAt: string,
     userId: string,
+  } | null,
+};
+
+export type DeleteClickBatchMutationVariables = {
+  condition?: ModelClickBatchConditionInput | null,
+  input: DeleteClickBatchInput,
+};
+
+export type DeleteClickBatchMutation = {
+  deleteClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
   } | null,
 };
 
@@ -3226,6 +3452,29 @@ export type UpdateCircleOfTrustMemberMutation = {
   } | null,
 };
 
+export type UpdateClickBatchMutationVariables = {
+  condition?: ModelClickBatchConditionInput | null,
+  input: UpdateClickBatchInput,
+};
+
+export type UpdateClickBatchMutation = {
+  updateClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
+  } | null,
+};
+
 export type UpdateClickDataMutationVariables = {
   condition?: ModelClickDataConditionInput | null,
   input: UpdateClickDataInput,
@@ -3569,6 +3818,29 @@ export type OnCreateCircleOfTrustMemberSubscription = {
   } | null,
 };
 
+export type OnCreateClickBatchSubscriptionVariables = {
+  filter?: ModelSubscriptionClickBatchFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateClickBatchSubscription = {
+  onCreateClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
+  } | null,
+};
+
 export type OnCreateClickDataSubscriptionVariables = {
   filter?: ModelSubscriptionClickDataFilterInput | null,
   owner?: string | null,
@@ -3909,6 +4181,29 @@ export type OnDeleteCircleOfTrustMemberSubscription = {
   } | null,
 };
 
+export type OnDeleteClickBatchSubscriptionVariables = {
+  filter?: ModelSubscriptionClickBatchFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteClickBatchSubscription = {
+  onDeleteClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
+  } | null,
+};
+
 export type OnDeleteClickDataSubscriptionVariables = {
   filter?: ModelSubscriptionClickDataFilterInput | null,
   owner?: string | null,
@@ -4246,6 +4541,29 @@ export type OnUpdateCircleOfTrustMemberSubscription = {
     owner?: string | null,
     updatedAt: string,
     userId: string,
+  } | null,
+};
+
+export type OnUpdateClickBatchSubscriptionVariables = {
+  filter?: ModelSubscriptionClickBatchFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateClickBatchSubscription = {
+  onUpdateClickBatch?:  {
+    __typename: "ClickBatch",
+    batchId: string,
+    clickCount: number,
+    coEarned?: number | null,
+    createdAt: string,
+    endTime: string,
+    id: string,
+    isVerified?: boolean | null,
+    owner?: string | null,
+    startTime: string,
+    updatedAt: string,
+    userId: string,
+    verificationTime?: string | null,
   } | null,
 };
 

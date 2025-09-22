@@ -77,6 +77,27 @@ export const getCircleOfTrustMember = /* GraphQL */ `query GetCircleOfTrustMembe
   APITypes.GetCircleOfTrustMemberQueryVariables,
   APITypes.GetCircleOfTrustMemberQuery
 >;
+export const getClickBatch = /* GraphQL */ `query GetClickBatch($id: ID!) {
+  getClickBatch(id: $id) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.GetClickBatchQueryVariables,
+  APITypes.GetClickBatchQuery
+>;
 export const getClickData = /* GraphQL */ `query GetClickData($id: ID!) {
   getClickData(id: $id) {
     createdAt
@@ -417,6 +438,35 @@ export const listCircleOfTrustMembers = /* GraphQL */ `query ListCircleOfTrustMe
 ` as GeneratedQuery<
   APITypes.ListCircleOfTrustMembersQueryVariables,
   APITypes.ListCircleOfTrustMembersQuery
+>;
+export const listClickBatches = /* GraphQL */ `query ListClickBatches(
+  $filter: ModelClickBatchFilterInput
+  $limit: Int
+  $nextToken: String
+) {
+  listClickBatches(filter: $filter, limit: $limit, nextToken: $nextToken) {
+    items {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+    nextToken
+    __typename
+  }
+}
+` as GeneratedQuery<
+  APITypes.ListClickBatchesQueryVariables,
+  APITypes.ListClickBatchesQuery
 >;
 export const listClickData = /* GraphQL */ `query ListClickData(
   $filter: ModelClickDataFilterInput

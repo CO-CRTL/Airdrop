@@ -92,6 +92,30 @@ export const createCircleOfTrustMember = /* GraphQL */ `mutation CreateCircleOfT
   APITypes.CreateCircleOfTrustMemberMutationVariables,
   APITypes.CreateCircleOfTrustMemberMutation
 >;
+export const createClickBatch = /* GraphQL */ `mutation CreateClickBatch(
+  $condition: ModelClickBatchConditionInput
+  $input: CreateClickBatchInput!
+) {
+  createClickBatch(condition: $condition, input: $input) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateClickBatchMutationVariables,
+  APITypes.CreateClickBatchMutation
+>;
 export const createClickData = /* GraphQL */ `mutation CreateClickData(
   $condition: ModelClickDataConditionInput
   $input: CreateClickDataInput!
@@ -451,6 +475,30 @@ export const deleteCircleOfTrustMember = /* GraphQL */ `mutation DeleteCircleOfT
   APITypes.DeleteCircleOfTrustMemberMutationVariables,
   APITypes.DeleteCircleOfTrustMemberMutation
 >;
+export const deleteClickBatch = /* GraphQL */ `mutation DeleteClickBatch(
+  $condition: ModelClickBatchConditionInput
+  $input: DeleteClickBatchInput!
+) {
+  deleteClickBatch(condition: $condition, input: $input) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteClickBatchMutationVariables,
+  APITypes.DeleteClickBatchMutation
+>;
 export const deleteClickData = /* GraphQL */ `mutation DeleteClickData(
   $condition: ModelClickDataConditionInput
   $input: DeleteClickDataInput!
@@ -809,6 +857,30 @@ export const updateCircleOfTrustMember = /* GraphQL */ `mutation UpdateCircleOfT
 ` as GeneratedMutation<
   APITypes.UpdateCircleOfTrustMemberMutationVariables,
   APITypes.UpdateCircleOfTrustMemberMutation
+>;
+export const updateClickBatch = /* GraphQL */ `mutation UpdateClickBatch(
+  $condition: ModelClickBatchConditionInput
+  $input: UpdateClickBatchInput!
+) {
+  updateClickBatch(condition: $condition, input: $input) {
+    batchId
+    clickCount
+    coEarned
+    createdAt
+    endTime
+    id
+    isVerified
+    owner
+    startTime
+    updatedAt
+    userId
+    verificationTime
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.UpdateClickBatchMutationVariables,
+  APITypes.UpdateClickBatchMutation
 >;
 export const updateClickData = /* GraphQL */ `mutation UpdateClickData(
   $condition: ModelClickDataConditionInput
