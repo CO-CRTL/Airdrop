@@ -24,12 +24,14 @@ export default function CircleOfTrustMemberCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     memberId: "",
     memberName: "",
     isOnline: false,
     addedAt: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [memberId, setMemberId] = React.useState(initialValues.memberId);
   const [memberName, setMemberName] = React.useState(initialValues.memberName);
@@ -37,6 +39,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
   const [addedAt, setAddedAt] = React.useState(initialValues.addedAt);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setMemberId(initialValues.memberId);
     setMemberName(initialValues.memberName);
@@ -45,6 +48,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     memberId: [{ type: "Required" }],
     memberName: [{ type: "Required" }],
@@ -94,6 +98,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           memberId,
           memberName,
@@ -153,6 +158,35 @@ export default function CircleOfTrustMemberCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              memberId,
+              memberName,
+              isOnline,
+              addedAt,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -161,6 +195,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               memberId,
               memberName,
@@ -189,6 +224,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               memberId: value,
               memberName,
@@ -217,6 +253,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               memberId,
               memberName: value,
@@ -245,6 +282,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               memberId,
               memberName,
@@ -275,6 +313,7 @@ export default function CircleOfTrustMemberCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               memberId,
               memberName,

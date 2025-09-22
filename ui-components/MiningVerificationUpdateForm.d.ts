@@ -17,6 +17,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type MiningVerificationUpdateFormInputValues = {
+    owner?: string;
     userId?: string;
     date?: string;
     isVerified?: boolean;
@@ -30,6 +31,7 @@ export declare type MiningVerificationUpdateFormInputValues = {
     transactionHash?: string;
 };
 export declare type MiningVerificationUpdateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     date?: ValidationFunction<string>;
     isVerified?: ValidationFunction<boolean>;
@@ -45,6 +47,7 @@ export declare type MiningVerificationUpdateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type MiningVerificationUpdateFormOverridesProps = {
     MiningVerificationUpdateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     date?: PrimitiveOverrideProps<TextFieldProps>;
     isVerified?: PrimitiveOverrideProps<SwitchFieldProps>;

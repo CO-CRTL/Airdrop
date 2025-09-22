@@ -17,6 +17,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type ReferralRewardUpdateFormInputValues = {
+    owner?: string;
     referrerId?: string;
     referredId?: string;
     rewardAmount?: number;
@@ -24,6 +25,7 @@ export declare type ReferralRewardUpdateFormInputValues = {
     createdAt?: string;
 };
 export declare type ReferralRewardUpdateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     referrerId?: ValidationFunction<string>;
     referredId?: ValidationFunction<string>;
     rewardAmount?: ValidationFunction<number>;
@@ -33,6 +35,7 @@ export declare type ReferralRewardUpdateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type ReferralRewardUpdateFormOverridesProps = {
     ReferralRewardUpdateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     referrerId?: PrimitiveOverrideProps<TextFieldProps>;
     referredId?: PrimitiveOverrideProps<TextFieldProps>;
     rewardAmount?: PrimitiveOverrideProps<TextFieldProps>;

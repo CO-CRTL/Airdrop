@@ -78,6 +78,28 @@ export const onCreateCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
+export const onCreateClickBatch = /* GraphQL */ `
+  subscription OnCreateClickBatch(
+    $filter: ModelSubscriptionClickBatchFilterInput
+    $owner: String
+  ) {
+    onCreateClickBatch(filter: $filter, owner: $owner) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
 export const onCreateClickData = /* GraphQL */ `
   subscription OnCreateClickData(
     $filter: ModelSubscriptionClickDataFilterInput
@@ -402,6 +424,28 @@ export const onDeleteCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteClickBatch = /* GraphQL */ `
+  subscription OnDeleteClickBatch(
+    $filter: ModelSubscriptionClickBatchFilterInput
+    $owner: String
+  ) {
+    onDeleteClickBatch(filter: $filter, owner: $owner) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
 export const onDeleteClickData = /* GraphQL */ `
   subscription OnDeleteClickData(
     $filter: ModelSubscriptionClickDataFilterInput
@@ -722,6 +766,28 @@ export const onUpdateCircleOfTrustMember = /* GraphQL */ `
       owner
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onUpdateClickBatch = /* GraphQL */ `
+  subscription OnUpdateClickBatch(
+    $filter: ModelSubscriptionClickBatchFilterInput
+    $owner: String
+  ) {
+    onUpdateClickBatch(filter: $filter, owner: $owner) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
       __typename
     }
   }

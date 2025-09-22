@@ -26,12 +26,14 @@ export default function BondUpdateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     bondedUserId: "",
     bondedUserName: "",
     isOnline: false,
     createdAt: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [bondedUserId, setBondedUserId] = React.useState(
     initialValues.bondedUserId
@@ -46,6 +48,7 @@ export default function BondUpdateForm(props) {
     const cleanValues = bondRecord
       ? { ...initialValues, ...bondRecord }
       : initialValues;
+    setOwner(cleanValues.owner);
     setUserId(cleanValues.userId);
     setBondedUserId(cleanValues.bondedUserId);
     setBondedUserName(cleanValues.bondedUserName);
@@ -70,6 +73,7 @@ export default function BondUpdateForm(props) {
   }, [idProp, bondModelProp]);
   React.useEffect(resetStateValues, [bondRecord]);
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     bondedUserId: [{ type: "Required" }],
     bondedUserName: [{ type: "Required" }],
@@ -119,6 +123,7 @@ export default function BondUpdateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner: owner ?? null,
           userId,
           bondedUserId,
           bondedUserName,
@@ -176,6 +181,35 @@ export default function BondUpdateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              bondedUserId,
+              bondedUserName,
+              isOnline,
+              createdAt,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -184,6 +218,7 @@ export default function BondUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               bondedUserId,
               bondedUserName,
@@ -212,6 +247,7 @@ export default function BondUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               bondedUserId: value,
               bondedUserName,
@@ -240,6 +276,7 @@ export default function BondUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               bondedUserId,
               bondedUserName: value,
@@ -268,6 +305,7 @@ export default function BondUpdateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               bondedUserId,
               bondedUserName,
@@ -298,6 +336,7 @@ export default function BondUpdateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               bondedUserId,
               bondedUserName,

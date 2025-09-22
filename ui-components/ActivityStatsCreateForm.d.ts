@@ -16,6 +16,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type ActivityStatsCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     date?: string;
     dailyClicks?: number;
@@ -24,6 +25,7 @@ export declare type ActivityStatsCreateFormInputValues = {
     onlineTime?: number;
 };
 export declare type ActivityStatsCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     date?: ValidationFunction<string>;
     dailyClicks?: ValidationFunction<number>;
@@ -34,6 +36,7 @@ export declare type ActivityStatsCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type ActivityStatsCreateFormOverridesProps = {
     ActivityStatsCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     date?: PrimitiveOverrideProps<TextFieldProps>;
     dailyClicks?: PrimitiveOverrideProps<TextFieldProps>;

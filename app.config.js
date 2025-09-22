@@ -13,8 +13,7 @@ export default {
       }
     },
     developmentClient: {
-      silentLaunch: false,
-      developmentClient: true
+      silentLaunch: false
     },
     splash: {
       image: "./assets/splash-icon.png",

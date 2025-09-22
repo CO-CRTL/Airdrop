@@ -24,6 +24,7 @@ export default function MiningRewardCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     date: "",
     baseReward: "",
@@ -38,6 +39,7 @@ export default function MiningRewardCreateForm(props) {
     walletConnected: false,
     calculatedAt: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [date, setDate] = React.useState(initialValues.date);
   const [baseReward, setBaseReward] = React.useState(initialValues.baseReward);
@@ -67,6 +69,7 @@ export default function MiningRewardCreateForm(props) {
   );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setDate(initialValues.date);
     setBaseReward(initialValues.baseReward);
@@ -83,6 +86,7 @@ export default function MiningRewardCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     date: [{ type: "Required" }],
     baseReward: [{ type: "Required" }],
@@ -140,6 +144,7 @@ export default function MiningRewardCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           date,
           baseReward,
@@ -207,6 +212,43 @@ export default function MiningRewardCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              date,
+              baseReward,
+              boosterMultiplier,
+              bonusMultiplier,
+              finalReward,
+              stepsCount,
+              clicksCount,
+              circleOfTrustMembers,
+              bondsCount,
+              streakDays,
+              walletConnected,
+              calculatedAt,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -215,6 +257,7 @@ export default function MiningRewardCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               date,
               baseReward,
@@ -252,6 +295,7 @@ export default function MiningRewardCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date: value,
               baseReward,
@@ -292,6 +336,7 @@ export default function MiningRewardCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward: value,
@@ -332,6 +377,7 @@ export default function MiningRewardCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -374,6 +420,7 @@ export default function MiningRewardCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -414,6 +461,7 @@ export default function MiningRewardCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -454,6 +502,7 @@ export default function MiningRewardCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -494,6 +543,7 @@ export default function MiningRewardCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -534,6 +584,7 @@ export default function MiningRewardCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -576,6 +627,7 @@ export default function MiningRewardCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -616,6 +668,7 @@ export default function MiningRewardCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -652,6 +705,7 @@ export default function MiningRewardCreateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,
@@ -690,6 +744,7 @@ export default function MiningRewardCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               baseReward,

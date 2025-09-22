@@ -66,6 +66,25 @@ export const getCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
+export const getClickBatch = /* GraphQL */ `
+  query GetClickBatch($id: ID!) {
+    getClickBatch(id: $id) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
 export const getClickData = /* GraphQL */ `
   query GetClickData($id: ID!) {
     getClickData(id: $id) {
@@ -374,6 +393,33 @@ export const listCircleOfTrustMembers = /* GraphQL */ `
         owner
         updatedAt
         userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listClickBatches = /* GraphQL */ `
+  query ListClickBatches(
+    $filter: ModelClickBatchFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listClickBatches(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        batchId
+        clickCount
+        coEarned
+        createdAt
+        endTime
+        id
+        isVerified
+        owner
+        startTime
+        updatedAt
+        userId
+        verificationTime
         __typename
       }
       nextToken

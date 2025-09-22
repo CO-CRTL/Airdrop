@@ -78,6 +78,28 @@ export const createCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
+export const createClickBatch = /* GraphQL */ `
+  mutation CreateClickBatch(
+    $condition: ModelClickBatchConditionInput
+    $input: CreateClickBatchInput!
+  ) {
+    createClickBatch(condition: $condition, input: $input) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
 export const createClickData = /* GraphQL */ `
   mutation CreateClickData(
     $condition: ModelClickDataConditionInput
@@ -405,6 +427,28 @@ export const deleteCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
+export const deleteClickBatch = /* GraphQL */ `
+  mutation DeleteClickBatch(
+    $condition: ModelClickBatchConditionInput
+    $input: DeleteClickBatchInput!
+  ) {
+    deleteClickBatch(condition: $condition, input: $input) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
+      __typename
+    }
+  }
+`;
 export const deleteClickData = /* GraphQL */ `
   mutation DeleteClickData(
     $condition: ModelClickDataConditionInput
@@ -728,6 +772,28 @@ export const updateCircleOfTrustMember = /* GraphQL */ `
       owner
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const updateClickBatch = /* GraphQL */ `
+  mutation UpdateClickBatch(
+    $condition: ModelClickBatchConditionInput
+    $input: UpdateClickBatchInput!
+  ) {
+    updateClickBatch(condition: $condition, input: $input) {
+      batchId
+      clickCount
+      coEarned
+      createdAt
+      endTime
+      id
+      isVerified
+      owner
+      startTime
+      updatedAt
+      userId
+      verificationTime
       __typename
     }
   }

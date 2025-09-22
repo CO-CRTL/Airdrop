@@ -26,6 +26,7 @@ export default function MiningRateUpdateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     baseRates: "",
     boosters: "",
@@ -33,6 +34,7 @@ export default function MiningRateUpdateForm(props) {
     totalRate: "",
     lastCalculated: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [baseRates, setBaseRates] = React.useState(initialValues.baseRates);
   const [boosters, setBoosters] = React.useState(initialValues.boosters);
@@ -46,6 +48,7 @@ export default function MiningRateUpdateForm(props) {
     const cleanValues = miningRateRecord
       ? { ...initialValues, ...miningRateRecord }
       : initialValues;
+    setOwner(cleanValues.owner);
     setUserId(cleanValues.userId);
     setBaseRates(
       typeof cleanValues.baseRates === "string" ||
@@ -85,6 +88,7 @@ export default function MiningRateUpdateForm(props) {
   }, [idProp, miningRateModelProp]);
   React.useEffect(resetStateValues, [miningRateRecord]);
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     baseRates: [{ type: "Required" }, { type: "JSON" }],
     boosters: [{ type: "Required" }, { type: "JSON" }],
@@ -135,6 +139,7 @@ export default function MiningRateUpdateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner: owner ?? null,
           userId,
           baseRates,
           boosters,
@@ -193,6 +198,36 @@ export default function MiningRateUpdateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              baseRates,
+              boosters,
+              bonuses,
+              totalRate,
+              lastCalculated,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -201,6 +236,7 @@ export default function MiningRateUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               baseRates,
               boosters,
@@ -230,6 +266,7 @@ export default function MiningRateUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               baseRates: value,
               boosters,
@@ -259,6 +296,7 @@ export default function MiningRateUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               baseRates,
               boosters: value,
@@ -288,6 +326,7 @@ export default function MiningRateUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               baseRates,
               boosters,
@@ -321,6 +360,7 @@ export default function MiningRateUpdateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               baseRates,
               boosters,
@@ -352,6 +392,7 @@ export default function MiningRateUpdateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               baseRates,
               boosters,

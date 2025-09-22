@@ -16,12 +16,14 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type ClickDataCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     type?: string;
     timestamp?: string;
     metadata?: string;
 };
 export declare type ClickDataCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     type?: ValidationFunction<string>;
     timestamp?: ValidationFunction<string>;
@@ -30,6 +32,7 @@ export declare type ClickDataCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type ClickDataCreateFormOverridesProps = {
     ClickDataCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     type?: PrimitiveOverrideProps<SelectFieldProps>;
     timestamp?: PrimitiveOverrideProps<TextFieldProps>;

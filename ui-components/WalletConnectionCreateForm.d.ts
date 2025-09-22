@@ -16,6 +16,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type WalletConnectionCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     walletAddress?: string;
     isConnected?: boolean;
@@ -24,6 +25,7 @@ export declare type WalletConnectionCreateFormInputValues = {
     expiresAt?: string;
 };
 export declare type WalletConnectionCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     walletAddress?: ValidationFunction<string>;
     isConnected?: ValidationFunction<boolean>;
@@ -34,6 +36,7 @@ export declare type WalletConnectionCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type WalletConnectionCreateFormOverridesProps = {
     WalletConnectionCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     walletAddress?: PrimitiveOverrideProps<TextFieldProps>;
     isConnected?: PrimitiveOverrideProps<SwitchFieldProps>;

@@ -16,6 +16,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type MiningRewardCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     date?: string;
     baseReward?: number;
@@ -31,6 +32,7 @@ export declare type MiningRewardCreateFormInputValues = {
     calculatedAt?: string;
 };
 export declare type MiningRewardCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     date?: ValidationFunction<string>;
     baseReward?: ValidationFunction<number>;
@@ -48,6 +50,7 @@ export declare type MiningRewardCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type MiningRewardCreateFormOverridesProps = {
     MiningRewardCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     date?: PrimitiveOverrideProps<TextFieldProps>;
     baseReward?: PrimitiveOverrideProps<TextFieldProps>;

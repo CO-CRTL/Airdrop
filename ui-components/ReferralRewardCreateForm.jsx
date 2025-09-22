@@ -24,12 +24,14 @@ export default function ReferralRewardCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     referrerId: "",
     referredId: "",
     rewardAmount: "",
     status: "",
     createdAt: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [referrerId, setReferrerId] = React.useState(initialValues.referrerId);
   const [referredId, setReferredId] = React.useState(initialValues.referredId);
   const [rewardAmount, setRewardAmount] = React.useState(
@@ -39,6 +41,7 @@ export default function ReferralRewardCreateForm(props) {
   const [createdAt, setCreatedAt] = React.useState(initialValues.createdAt);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setReferrerId(initialValues.referrerId);
     setReferredId(initialValues.referredId);
     setRewardAmount(initialValues.rewardAmount);
@@ -47,6 +50,7 @@ export default function ReferralRewardCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     referrerId: [{ type: "Required" }],
     referredId: [{ type: "Required" }],
     rewardAmount: [{ type: "Required" }],
@@ -96,6 +100,7 @@ export default function ReferralRewardCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           referrerId,
           referredId,
           rewardAmount,
@@ -155,6 +160,35 @@ export default function ReferralRewardCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              referrerId,
+              referredId,
+              rewardAmount,
+              status,
+              createdAt,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="Referrer id"
         isRequired={true}
         isReadOnly={false}
@@ -163,6 +197,7 @@ export default function ReferralRewardCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               referrerId: value,
               referredId,
               rewardAmount,
@@ -191,6 +226,7 @@ export default function ReferralRewardCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               referrerId,
               referredId: value,
               rewardAmount,
@@ -223,6 +259,7 @@ export default function ReferralRewardCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               referrerId,
               referredId,
               rewardAmount: value,
@@ -251,6 +288,7 @@ export default function ReferralRewardCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               referrerId,
               referredId,
               rewardAmount,
@@ -297,6 +335,7 @@ export default function ReferralRewardCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               referrerId,
               referredId,
               rewardAmount,

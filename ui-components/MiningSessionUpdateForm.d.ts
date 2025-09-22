@@ -17,6 +17,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type MiningSessionUpdateFormInputValues = {
+    owner?: string;
     userId?: string;
     startTime?: string;
     endTime?: string;
@@ -26,6 +27,7 @@ export declare type MiningSessionUpdateFormInputValues = {
     isActive?: boolean;
 };
 export declare type MiningSessionUpdateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     startTime?: ValidationFunction<string>;
     endTime?: ValidationFunction<string>;
@@ -37,6 +39,7 @@ export declare type MiningSessionUpdateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type MiningSessionUpdateFormOverridesProps = {
     MiningSessionUpdateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     startTime?: PrimitiveOverrideProps<TextFieldProps>;
     endTime?: PrimitiveOverrideProps<TextFieldProps>;

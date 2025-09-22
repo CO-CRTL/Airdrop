@@ -24,6 +24,7 @@ export default function WalletConnectionCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     walletAddress: "",
     isConnected: false,
@@ -31,6 +32,7 @@ export default function WalletConnectionCreateForm(props) {
     lastTransactionHash: "",
     expiresAt: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [walletAddress, setWalletAddress] = React.useState(
     initialValues.walletAddress
@@ -47,6 +49,7 @@ export default function WalletConnectionCreateForm(props) {
   const [expiresAt, setExpiresAt] = React.useState(initialValues.expiresAt);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setWalletAddress(initialValues.walletAddress);
     setIsConnected(initialValues.isConnected);
@@ -56,6 +59,7 @@ export default function WalletConnectionCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     walletAddress: [{ type: "Required" }],
     isConnected: [],
@@ -106,6 +110,7 @@ export default function WalletConnectionCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           walletAddress,
           isConnected,
@@ -166,6 +171,36 @@ export default function WalletConnectionCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              walletAddress,
+              isConnected,
+              connectedAt,
+              lastTransactionHash,
+              expiresAt,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -174,6 +209,7 @@ export default function WalletConnectionCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               walletAddress,
               isConnected,
@@ -203,6 +239,7 @@ export default function WalletConnectionCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               walletAddress: value,
               isConnected,
@@ -232,6 +269,7 @@ export default function WalletConnectionCreateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               walletAddress,
               isConnected: value,
@@ -263,6 +301,7 @@ export default function WalletConnectionCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               walletAddress,
               isConnected,
@@ -292,6 +331,7 @@ export default function WalletConnectionCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               walletAddress,
               isConnected,
@@ -325,6 +365,7 @@ export default function WalletConnectionCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               walletAddress,
               isConnected,

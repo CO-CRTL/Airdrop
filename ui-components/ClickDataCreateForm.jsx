@@ -25,17 +25,20 @@ export default function ClickDataCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     type: "",
     timestamp: "",
     metadata: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [type, setType] = React.useState(initialValues.type);
   const [timestamp, setTimestamp] = React.useState(initialValues.timestamp);
   const [metadata, setMetadata] = React.useState(initialValues.metadata);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setType(initialValues.type);
     setTimestamp(initialValues.timestamp);
@@ -43,6 +46,7 @@ export default function ClickDataCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     type: [],
     timestamp: [{ type: "Required" }],
@@ -91,6 +95,7 @@ export default function ClickDataCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           type,
           timestamp,
@@ -149,6 +154,34 @@ export default function ClickDataCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              type,
+              timestamp,
+              metadata,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -157,6 +190,7 @@ export default function ClickDataCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               type,
               timestamp,
@@ -184,6 +218,7 @@ export default function ClickDataCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               type: value,
               timestamp,
@@ -229,6 +264,7 @@ export default function ClickDataCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               type,
               timestamp: value,
@@ -255,6 +291,7 @@ export default function ClickDataCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               type,
               timestamp,

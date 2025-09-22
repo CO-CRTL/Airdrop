@@ -26,6 +26,7 @@ export default function MiningSessionUpdateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     startTime: "",
     endTime: "",
@@ -34,6 +35,7 @@ export default function MiningSessionUpdateForm(props) {
     coEarned: "",
     isActive: false,
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [startTime, setStartTime] = React.useState(initialValues.startTime);
   const [endTime, setEndTime] = React.useState(initialValues.endTime);
@@ -46,6 +48,7 @@ export default function MiningSessionUpdateForm(props) {
     const cleanValues = miningSessionRecord
       ? { ...initialValues, ...miningSessionRecord }
       : initialValues;
+    setOwner(cleanValues.owner);
     setUserId(cleanValues.userId);
     setStartTime(cleanValues.startTime);
     setEndTime(cleanValues.endTime);
@@ -74,6 +77,7 @@ export default function MiningSessionUpdateForm(props) {
   }, [idProp, miningSessionModelProp]);
   React.useEffect(resetStateValues, [miningSessionRecord]);
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     startTime: [{ type: "Required" }],
     endTime: [],
@@ -125,6 +129,7 @@ export default function MiningSessionUpdateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner: owner ?? null,
           userId,
           startTime,
           endTime: endTime ?? null,
@@ -184,6 +189,37 @@ export default function MiningSessionUpdateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              startTime,
+              endTime,
+              clicks,
+              steps,
+              coEarned,
+              isActive,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -192,6 +228,7 @@ export default function MiningSessionUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               startTime,
               endTime,
@@ -224,6 +261,7 @@ export default function MiningSessionUpdateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime: value,
               endTime,
@@ -256,6 +294,7 @@ export default function MiningSessionUpdateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime,
               endTime: value,
@@ -290,6 +329,7 @@ export default function MiningSessionUpdateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime,
               endTime,
@@ -324,6 +364,7 @@ export default function MiningSessionUpdateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime,
               endTime,
@@ -358,6 +399,7 @@ export default function MiningSessionUpdateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime,
               endTime,
@@ -388,6 +430,7 @@ export default function MiningSessionUpdateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               startTime,
               endTime,

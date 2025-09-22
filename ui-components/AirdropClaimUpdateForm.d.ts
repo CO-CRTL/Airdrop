@@ -17,6 +17,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type AirdropClaimUpdateFormInputValues = {
+    owner?: string;
     userId?: string;
     amount?: number;
     claimedAt?: string;
@@ -24,6 +25,7 @@ export declare type AirdropClaimUpdateFormInputValues = {
     transactionHash?: string;
 };
 export declare type AirdropClaimUpdateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     amount?: ValidationFunction<number>;
     claimedAt?: ValidationFunction<string>;
@@ -33,6 +35,7 @@ export declare type AirdropClaimUpdateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type AirdropClaimUpdateFormOverridesProps = {
     AirdropClaimUpdateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     amount?: PrimitiveOverrideProps<TextFieldProps>;
     claimedAt?: PrimitiveOverrideProps<TextFieldProps>;

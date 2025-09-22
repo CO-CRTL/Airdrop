@@ -24,12 +24,14 @@ export default function AirdropClaimCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     amount: "",
     claimedAt: "",
     status: "",
     transactionHash: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [amount, setAmount] = React.useState(initialValues.amount);
   const [claimedAt, setClaimedAt] = React.useState(initialValues.claimedAt);
@@ -39,6 +41,7 @@ export default function AirdropClaimCreateForm(props) {
   );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setAmount(initialValues.amount);
     setClaimedAt(initialValues.claimedAt);
@@ -47,6 +50,7 @@ export default function AirdropClaimCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     amount: [{ type: "Required" }],
     claimedAt: [],
@@ -96,6 +100,7 @@ export default function AirdropClaimCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           amount,
           claimedAt,
@@ -155,6 +160,35 @@ export default function AirdropClaimCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              amount,
+              claimedAt,
+              status,
+              transactionHash,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -163,6 +197,7 @@ export default function AirdropClaimCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               amount,
               claimedAt,
@@ -195,6 +230,7 @@ export default function AirdropClaimCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               amount: value,
               claimedAt,
@@ -225,6 +261,7 @@ export default function AirdropClaimCreateForm(props) {
             e.target.value === "" ? "" : new Date(e.target.value).toISOString();
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               amount,
               claimedAt: value,
@@ -253,6 +290,7 @@ export default function AirdropClaimCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               amount,
               claimedAt,
@@ -297,6 +335,7 @@ export default function AirdropClaimCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               amount,
               claimedAt,

@@ -12,6 +12,8 @@ export { default as ReferralRewardCreateForm } from "./ReferralRewardCreateForm"
 export { default as ReferralRewardUpdateForm } from "./ReferralRewardUpdateForm";
 export { default as ClickDataCreateForm } from "./ClickDataCreateForm";
 export { default as ClickDataUpdateForm } from "./ClickDataUpdateForm";
+export { default as ClickBatchCreateForm } from "./ClickBatchCreateForm";
+export { default as ClickBatchUpdateForm } from "./ClickBatchUpdateForm";
 export { default as MiningVerificationCreateForm } from "./MiningVerificationCreateForm";
 export { default as MiningVerificationUpdateForm } from "./MiningVerificationUpdateForm";
 export { default as DailySettlementCreateForm } from "./DailySettlementCreateForm";

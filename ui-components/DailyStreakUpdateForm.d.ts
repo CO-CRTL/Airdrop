@@ -17,6 +17,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type DailyStreakUpdateFormInputValues = {
+    owner?: string;
     userId?: string;
     currentStreak?: number;
     longestStreak?: number;
@@ -24,6 +25,7 @@ export declare type DailyStreakUpdateFormInputValues = {
     streakStartDate?: string;
 };
 export declare type DailyStreakUpdateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     currentStreak?: ValidationFunction<number>;
     longestStreak?: ValidationFunction<number>;
@@ -33,6 +35,7 @@ export declare type DailyStreakUpdateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type DailyStreakUpdateFormOverridesProps = {
     DailyStreakUpdateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     currentStreak?: PrimitiveOverrideProps<TextFieldProps>;
     longestStreak?: PrimitiveOverrideProps<TextFieldProps>;

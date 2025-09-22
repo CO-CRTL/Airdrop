@@ -18,6 +18,7 @@ export default function UserCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     email: "",
     username: "",
     profilePicture: "",
@@ -26,6 +27,7 @@ export default function UserCreateForm(props) {
     totalSteps: "",
     onlineTime: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [email, setEmail] = React.useState(initialValues.email);
   const [username, setUsername] = React.useState(initialValues.username);
   const [profilePicture, setProfilePicture] = React.useState(
@@ -41,6 +43,7 @@ export default function UserCreateForm(props) {
   const [onlineTime, setOnlineTime] = React.useState(initialValues.onlineTime);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setEmail(initialValues.email);
     setUsername(initialValues.username);
     setProfilePicture(initialValues.profilePicture);
@@ -51,6 +54,7 @@ export default function UserCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     email: [{ type: "Required" }],
     username: [],
     profilePicture: [],
@@ -85,6 +89,7 @@ export default function UserCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           email,
           username,
           profilePicture,
@@ -146,6 +151,37 @@ export default function UserCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              totalClicks,
+              totalSteps,
+              onlineTime,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="Email"
         isRequired={true}
         isReadOnly={false}
@@ -154,6 +190,7 @@ export default function UserCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               email: value,
               username,
               profilePicture,
@@ -184,6 +221,7 @@ export default function UserCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username: value,
               profilePicture,
@@ -214,6 +252,7 @@ export default function UserCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username,
               profilePicture: value,
@@ -248,6 +287,7 @@ export default function UserCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username,
               profilePicture,
@@ -282,6 +322,7 @@ export default function UserCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username,
               profilePicture,
@@ -316,6 +357,7 @@ export default function UserCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username,
               profilePicture,
@@ -350,6 +392,7 @@ export default function UserCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               email,
               username,
               profilePicture,

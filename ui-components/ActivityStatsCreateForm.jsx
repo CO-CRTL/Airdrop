@@ -18,6 +18,7 @@ export default function ActivityStatsCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     date: "",
     dailyClicks: "",
@@ -25,6 +26,7 @@ export default function ActivityStatsCreateForm(props) {
     dailyCOEarned: "",
     onlineTime: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [date, setDate] = React.useState(initialValues.date);
   const [dailyClicks, setDailyClicks] = React.useState(
@@ -37,6 +39,7 @@ export default function ActivityStatsCreateForm(props) {
   const [onlineTime, setOnlineTime] = React.useState(initialValues.onlineTime);
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
+    setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setDate(initialValues.date);
     setDailyClicks(initialValues.dailyClicks);
@@ -46,6 +49,7 @@ export default function ActivityStatsCreateForm(props) {
     setErrors({});
   };
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     date: [{ type: "Required" }],
     dailyClicks: [],
@@ -79,6 +83,7 @@ export default function ActivityStatsCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner,
           userId,
           date,
           dailyClicks,
@@ -139,6 +144,36 @@ export default function ActivityStatsCreateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              date,
+              dailyClicks,
+              dailySteps,
+              dailyCOEarned,
+              onlineTime,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -147,6 +182,7 @@ export default function ActivityStatsCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               date,
               dailyClicks,
@@ -177,6 +213,7 @@ export default function ActivityStatsCreateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date: value,
               dailyClicks,
@@ -210,6 +247,7 @@ export default function ActivityStatsCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               dailyClicks: value,
@@ -243,6 +281,7 @@ export default function ActivityStatsCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               dailyClicks,
@@ -276,6 +315,7 @@ export default function ActivityStatsCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               dailyClicks,
@@ -309,6 +349,7 @@ export default function ActivityStatsCreateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               date,
               dailyClicks,

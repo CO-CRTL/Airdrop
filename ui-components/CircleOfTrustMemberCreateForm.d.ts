@@ -16,6 +16,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type CircleOfTrustMemberCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     memberId?: string;
     memberName?: string;
@@ -23,6 +24,7 @@ export declare type CircleOfTrustMemberCreateFormInputValues = {
     addedAt?: string;
 };
 export declare type CircleOfTrustMemberCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     memberId?: ValidationFunction<string>;
     memberName?: ValidationFunction<string>;
@@ -32,6 +34,7 @@ export declare type CircleOfTrustMemberCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type CircleOfTrustMemberCreateFormOverridesProps = {
     CircleOfTrustMemberCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     memberId?: PrimitiveOverrideProps<TextFieldProps>;
     memberName?: PrimitiveOverrideProps<TextFieldProps>;

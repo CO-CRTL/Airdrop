@@ -20,12 +20,14 @@ export default function DailyStreakUpdateForm(props) {
     ...rest
   } = props;
   const initialValues = {
+    owner: "",
     userId: "",
     currentStreak: "",
     longestStreak: "",
     lastActiveDate: "",
     streakStartDate: "",
   };
+  const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [currentStreak, setCurrentStreak] = React.useState(
     initialValues.currentStreak
@@ -44,6 +46,7 @@ export default function DailyStreakUpdateForm(props) {
     const cleanValues = dailyStreakRecord
       ? { ...initialValues, ...dailyStreakRecord }
       : initialValues;
+    setOwner(cleanValues.owner);
     setUserId(cleanValues.userId);
     setCurrentStreak(cleanValues.currentStreak);
     setLongestStreak(cleanValues.longestStreak);
@@ -69,6 +72,7 @@ export default function DailyStreakUpdateForm(props) {
   }, [idProp, dailyStreakModelProp]);
   React.useEffect(resetStateValues, [dailyStreakRecord]);
   const validations = {
+    owner: [],
     userId: [{ type: "Required" }],
     currentStreak: [],
     longestStreak: [],
@@ -101,6 +105,7 @@ export default function DailyStreakUpdateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
+          owner: owner ?? null,
           userId,
           currentStreak: currentStreak ?? null,
           longestStreak: longestStreak ?? null,
@@ -158,6 +163,35 @@ export default function DailyStreakUpdateForm(props) {
       {...rest}
     >
       <TextField
+        label="Owner"
+        isRequired={false}
+        isReadOnly={false}
+        value={owner}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner: value,
+              userId,
+              currentStreak,
+              longestStreak,
+              lastActiveDate,
+              streakStartDate,
+            };
+            const result = onChange(modelFields);
+            value = result?.owner ?? value;
+          }
+          if (errors.owner?.hasError) {
+            runValidationTasks("owner", value);
+          }
+          setOwner(value);
+        }}
+        onBlur={() => runValidationTasks("owner", owner)}
+        errorMessage={errors.owner?.errorMessage}
+        hasError={errors.owner?.hasError}
+        {...getOverrideProps(overrides, "owner")}
+      ></TextField>
+      <TextField
         label="User id"
         isRequired={true}
         isReadOnly={false}
@@ -166,6 +200,7 @@ export default function DailyStreakUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId: value,
               currentStreak,
               longestStreak,
@@ -198,6 +233,7 @@ export default function DailyStreakUpdateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               currentStreak: value,
               longestStreak,
@@ -230,6 +266,7 @@ export default function DailyStreakUpdateForm(props) {
             : parseInt(e.target.value);
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               currentStreak,
               longestStreak: value,
@@ -259,6 +296,7 @@ export default function DailyStreakUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               currentStreak,
               longestStreak,
@@ -288,6 +326,7 @@ export default function DailyStreakUpdateForm(props) {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
+              owner,
               userId,
               currentStreak,
               longestStreak,

@@ -16,6 +16,7 @@ export declare type ValidationResponse = {
 };
 export declare type ValidationFunction<T> = (value: T, validationResponse: ValidationResponse) => ValidationResponse | Promise<ValidationResponse>;
 export declare type BondCreateFormInputValues = {
+    owner?: string;
     userId?: string;
     bondedUserId?: string;
     bondedUserName?: string;
@@ -23,6 +24,7 @@ export declare type BondCreateFormInputValues = {
     createdAt?: string;
 };
 export declare type BondCreateFormValidationValues = {
+    owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     bondedUserId?: ValidationFunction<string>;
     bondedUserName?: ValidationFunction<string>;
@@ -32,6 +34,7 @@ export declare type BondCreateFormValidationValues = {
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type BondCreateFormOverridesProps = {
     BondCreateFormGrid?: PrimitiveOverrideProps<GridProps>;
+    owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     bondedUserId?: PrimitiveOverrideProps<TextFieldProps>;
     bondedUserName?: PrimitiveOverrideProps<TextFieldProps>;
