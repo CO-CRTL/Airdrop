@@ -12,8 +12,6 @@
     "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
-    "@aws-amplify/backend": "^1.16.1",
-    "@aws-amplify/backend-cli": "^1.8.0",
     "@aws-amplify/react-native": "1.1.10",
     "@expo/metro-runtime": "^6.1.2",
     "@expo/vector-icons": "^15.0.2",
@@ -61,6 +59,8 @@
     "uuid": "^9.0.1"
   },
   "devDependencies": {
+    "@aws-amplify/backend": "^1.16.1",
+    "@aws-amplify/backend-cli": "^1.8.0",
     "@babel/core": "^7.26.0",
     "@babel/runtime": "^7.26.0",
     "@tsconfig/react-native": "^3.0.0",
@@ -71,6 +71,7 @@
     "esbuild": "^0.25.9",
     "eslint": "^9.34.0",
     "prettier": "^3.0.0",
+    "semver": "7.5.4",
     "tsx": "^4.20.5",
     "typescript": "~5.9.2"
   },

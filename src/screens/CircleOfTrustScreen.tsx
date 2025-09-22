@@ -45,26 +45,8 @@ const CircleOfTrustScreen: React.FC = () => {
   };
   
   const getCircleImage = () => {
-    if (circleSize === 0) {
-      return require('../../assets/CircleOfTrust/0of3.png');
-    }
-    
-    if (circleSize === maxCircleSize) {
-      return require('../../assets/CircleOfTrust/MAX.png');
-    }
-    
-    switch(circleSize) {
-      case 1:
-        return require('../../assets/CircleOfTrust/1of5.png');
-      case 2:
-        return require('../../assets/CircleOfTrust/2of7.png');
-      case 3:
-        return require('../../assets/CircleOfTrust/3of7.png');
-      case 5:
-        return require('../../assets/CircleOfTrust/5of7.png');
-      default:
-        return require('../../assets/CircleOfTrust/3of7.png');
-    }
+    // Using vector icons instead of missing images
+    return null; // Will use Ionicons based on circleSize/maxCircleSize
   };
 
   const renderProgressBar = () => {

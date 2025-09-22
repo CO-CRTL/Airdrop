@@ -29,9 +29,10 @@ import LegalDocumentModal from '../components/LegalDocumentModal';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
 
 // Import the local avatar image
-const avatarImage = require('../../assets/Profile/pfp.png');
-const circleNotFullImage = require('../../assets/Profile/Group 2354.png');
-const circleFullImage = require('../../assets/Profile/Group 2356.png');
+// Using vector icons instead of missing images
+const avatarImage = null; // Will use Ionicons
+const circleNotFullImage = null; // Will use Ionicons
+const circleFullImage = null; // Will use Ionicons
 
 type ProfileScreenNavigationProp = StackNavigationProp<RootStackParamList>;
 

@@ -8,7 +8,6 @@ import type { RootStackParamList, MainTabParamList, AuthStackParamList } from '.
 
 // Import screens directly
 import HomeScreen from '../screens/HomeScreen';
-import CoolHomeScreen from '../screens/CoolHomeScreen';
 import ChatScreen from '../screens/ChatScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -75,7 +74,7 @@ const MainNavigator = () => {
           },
         })}
       >
-        <Tab.Screen name="Home" component={CoolHomeScreen} />
+        <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Chat" component={ChatScreen} />
         <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
         <Tab.Screen name="Connect" component={WalletScreen} />
