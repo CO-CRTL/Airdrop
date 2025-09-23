@@ -9,6 +9,8 @@ backend:
       commands:
         - export PATH="$HOME/.bun/bin:$PATH"
         - bun install
+        - rm -f package-lock.json
+        - export AMPLIFY_DEPENDENCY_LOCK_FILE_PATH=bun.lock
         - npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID
 frontend:
   phases:
