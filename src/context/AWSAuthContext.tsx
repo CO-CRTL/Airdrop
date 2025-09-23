@@ -133,7 +133,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: {
           userAttributes: {
             email,
-            'custom:username': username,
+
+            preferred_username: username,
           },
         },
       });
