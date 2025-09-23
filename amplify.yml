@@ -1,0 +1,32 @@
+version: 1
+backend:
+  phases:
+    preBuild:
+      commands:
+        - curl -fsSL https://bun.sh/install | bash
+        - export PATH="$HOME/.bun/bin:$PATH"
+    build:
+      commands:
+        - export PATH="$HOME/.bun/bin:$PATH"
+        - bun install
+        - npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - curl -fsSL https://bun.sh/install | bash
+        - export PATH="$HOME/.bun/bin:$PATH"
+        - bun install
+    build:
+      commands:
+        - export PATH="$HOME/.bun/bin:$PATH"
+        - bun run build:web
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - .bun/install/cache/**/*
+      - .next/cache/**/*
