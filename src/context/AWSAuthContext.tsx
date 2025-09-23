@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import BlockfrostService from '../services/BlockfrostService';
 
 // Platform-specific imports for AWS Amplify v6
 let authModule: any;
@@ -133,7 +134,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: {
           userAttributes: {
             email,
-
             preferred_username: username,
           },
         },
@@ -272,17 +272,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const logoutDate = new Date(lastLogoutTime);
       const now = new Date();
-      const timeDiff = now.getTime() - logoutDate.getTime();
-      const hoursDiff = timeDiff / (1000 * 60 * 60);
 
-      if (hoursDiff >= 48) {
-        // Cooldown period has passed, clear the timestamp
+      // Try to align cooldown with Cardano epochs: block login until the end of the current epoch
+      try {
+        const bf = BlockfrostService.getInstance();
+        const latest = await bf.getLatestEpoch();
+        if (latest && latest.end_time) {
+          const epochEnd = new Date(latest.end_time * 1000);
+          // If user logged out before epoch end and we're still before epoch end, block until epoch end
+          if (logoutDate < epochEnd && now < epochEnd) {
+            const msRemaining = epochEnd.getTime() - now.getTime();
+            const days = Math.floor(msRemaining / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((msRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
+            const remainingTime = days > 0
+              ? `${days}d ${hours}h`
+              : hours > 0
+                ? `${hours}h ${minutes}m`
+                : `${minutes}m`;
+            return { canLogin: false, remainingTime };
+          }
+
+          // Epoch ended; clear cooldown
+          await AsyncStorage.removeItem('lastLogoutTime');
+          return { canLogin: true };
+        }
+      } catch (e) {
+        console.warn('Epoch lookup failed, falling back to fixed cooldown');
+      }
+
+      // Fallback: 5-day fixed cooldown from logout time if epoch lookup fails
+      const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+      const msSinceLogout = now.getTime() - logoutDate.getTime();
+      if (msSinceLogout >= fiveDaysMs) {
         await AsyncStorage.removeItem('lastLogoutTime');
         return { canLogin: true };
       }
-
-      const remainingHours = Math.ceil(48 - hoursDiff);
-      const remainingTime = `${remainingHours} hours`;
+      const msRemaining = fiveDaysMs - msSinceLogout;
+      const days = Math.floor(msRemaining / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((msRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60));
+      const remainingTime = days > 0
+        ? `${days}d ${hours}h`
+        : hours > 0
+          ? `${hours}h ${minutes}m`
+          : `${minutes}m`;
       return { canLogin: false, remainingTime };
     } catch (error) {
       console.error('Error checking logout cooldown:', error);

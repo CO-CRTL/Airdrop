@@ -15,6 +15,7 @@ import './src/aws-config';
 
 // Import AWS auth provider
 import { AuthProvider } from './src/context/AWSAuthContext';
+import { ThemeProvider } from './src/context/ThemeContext';
 import Button from './src/components/Button';
 
 // Import navigation directly
@@ -196,12 +197,14 @@ export default function App() {
     <ErrorBoundary>
       <SafeAreaProvider>
         <GestureHandlerRootView style={styles.container}>
-          <AuthProvider>
-            <NavigationContainer>
-              <StatusBar style="auto" />
-                <AppNavigator />
-            </NavigationContainer>
-          </AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <NavigationContainer>
+                <StatusBar style="auto" />
+                  <AppNavigator />
+              </NavigationContainer>
+            </AuthProvider>
+          </ThemeProvider>
         </GestureHandlerRootView>
       </SafeAreaProvider>
     </ErrorBoundary>

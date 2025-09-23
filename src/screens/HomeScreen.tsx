@@ -11,12 +11,14 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { RootStackParamList, MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
 import ClickService from '../services/ClickService';
 import CoinGeckoService from '../services/CoinGeckoService';
 import BlockfrostService from '../services/BlockfrostService';
 import AdService from '../services/AdService';
+import { useTheme } from '../context/ThemeContext';
 
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList & { 
   Main: {
@@ -33,6 +35,7 @@ const days = ['Tue','Wed','Thu','Fri','Sat','Sun','Mon'];
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeScreenNavigationProp>();
+  const { theme } = useTheme();
   const [isMineAvailable, setIsMineAvailable] = useState(true);
   const [lastMined, setLastMined] = useState<Date | null>(null);
   const [adaPrice, setAdaPrice] = useState<string>('-');
@@ -155,25 +158,39 @@ const HomeScreen: React.FC = () => {
     return `Available in ${diffHrs}h ${diffMins}m`;
   };
 
+  const isBright = theme === 'bright';
+  const containerStyle = isBright ? styles.containerBright : styles.container;
+  const headerTextStyle = isBright ? styles.headerTextBright : styles.headerText;
+  const balanceTextStyle = isBright ? styles.balanceTextBright : styles.balanceText;
+  const countdownTextStyle = isBright ? styles.countdownTextBright : styles.countdownText;
+  const nextMiningTextStyle = isBright ? styles.nextMiningTextBright : styles.nextMiningText;
+  const windowLabelStyle = isBright ? styles.windowLabelBright : styles.windowLabel;
+  const metricValueStyle = isBright ? styles.metricValueBright : styles.metricValue;
+  const metricLabelStyle = isBright ? styles.metricLabelBright : styles.metricLabel;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerLeft}>
-          <Ionicons name="flame" size={16} color="#FFA72E" />
-          <Text style={styles.headerText}>Daily Streak: {dailyStreak}</Text>
-          <View style={styles.dot} />
-          <Text style={styles.headerText}>1 ADA {adaPrice}</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <TouchableOpacity onPress={handleShare} style={styles.iconBtn}>
-            <Ionicons name="share-social-outline" size={20} color="#fff" />
-          </TouchableOpacity>
-          <View style={styles.balancePill}>
-            <Ionicons name="cash-outline" size={16} color="#fff" />
-            <Text style={styles.balanceText}>{coBalance} CO</Text>
+    <SafeAreaView style={containerStyle}>
+      <BlurView intensity={isBright ? 20 : 30} tint={isBright ? 'light' : 'dark'} style={styles.headerBlur}>
+        <View style={styles.headerRow}>
+          <View style={styles.headerLeft}>
+            <Ionicons name="flame" size={16} color="#FFA72E" />
+            <Text style={headerTextStyle}>Daily Streak: {dailyStreak}</Text>
+            <View style={[styles.dot, isBright && styles.dotBright]} />
+            <Text style={headerTextStyle}>1 ADA {adaPrice}</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity onPress={handleShare} style={[styles.iconBtn, isBright && styles.iconBtnBright]}>
+              <Ionicons name="share-social-outline" size={20} color={isBright ? "#000" : "#fff"} />
+            </TouchableOpacity>
+            <BlurView intensity={isBright ? 15 : 25} tint={isBright ? 'light' : 'dark'} style={styles.balancePillBlur}>
+              <View style={[styles.balancePill, isBright && styles.balancePillBright]}>
+                <Ionicons name="cash-outline" size={16} color={isBright ? "#000" : "#fff"} />
+                <Text style={balanceTextStyle}>{coBalance} CO</Text>
+              </View>
+            </BlurView>
           </View>
         </View>
-      </View>
+      </BlurView>
 
       <View style={styles.ringSection}>
         <TouchableOpacity
@@ -192,51 +209,55 @@ const HomeScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
         
-        <Text style={styles.countdownText}>
+        <Text style={countdownTextStyle}>
           Reset in {timeLeft}{epoch !== null ? ` · Epoch ${epoch}` : ''}
         </Text>
         
         {!isMineAvailable && lastMined && (
-          <Text style={styles.nextMiningText}>
+          <Text style={nextMiningTextStyle}>
             {getTimeUntilNextMining()}
           </Text>
         )}
       </View>
 
-      <View style={styles.epochCard}>
-        <View style={styles.epochRow}>
-          {epochWindows.map((w) => (
-            <TouchableOpacity 
-              key={w.key} 
-              onPress={() => navigation.navigate('Main', { screen: 'Connect' })} 
-              style={styles.windowDotWrap}
-            >
-              <View style={[
-                styles.windowDot, 
-                w.online && styles.windowDotOn,
-                w.isCurrent && styles.windowDotCurrent
-              ]}>
-                {w.online && <Ionicons name="checkmark" size={16} color="#fff" />}
-              </View>
-              <Text style={styles.windowLabel}>{w.label}</Text>
-            </TouchableOpacity>
-          ))}
+      <BlurView intensity={isBright ? 15 : 25} tint={isBright ? 'light' : 'dark'} style={styles.epochCardBlur}>
+        <View style={[styles.epochCard, isBright && styles.epochCardBright]}>
+          <View style={styles.epochRow}>
+            {epochWindows.map((w) => (
+              <TouchableOpacity 
+                key={w.key} 
+                onPress={() => navigation.navigate('Main', { screen: 'Connect' })} 
+                style={styles.windowDotWrap}
+              >
+                <View style={[
+                  styles.windowDot, 
+                  w.online && styles.windowDotOn,
+                  w.isCurrent && styles.windowDotCurrent
+                ]}>
+                  {w.online && <Ionicons name="checkmark" size={16} color="#fff" />}
+                </View>
+                <Text style={windowLabelStyle}>{w.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
-      </View>
+      </BlurView>
 
       <View style={styles.metricsSection}>
-        <View style={styles.metricRow}>
-          <View style={styles.metricItem}>
-            <Ionicons name="hand-left-outline" size={24} color="#3154A5" />
-            <Text style={styles.metricValue}>{dailyClicks}</Text>
-            <Text style={styles.metricLabel}>Clicks</Text>
+        <BlurView intensity={isBright ? 15 : 25} tint={isBright ? 'light' : 'dark'} style={styles.metricRowBlur}>
+          <View style={[styles.metricRow, isBright && styles.metricRowBright]}>
+            <View style={styles.metricItem}>
+              <Ionicons name="hand-left-outline" size={24} color="#3154A5" />
+              <Text style={metricValueStyle}>{dailyClicks}</Text>
+              <Text style={metricLabelStyle}>Clicks</Text>
+            </View>
+            <View style={styles.metricItem}>
+              <Ionicons name="walk-outline" size={24} color="#3154A5" />
+              <Text style={metricValueStyle}>{dailySteps.toLocaleString()}</Text>
+              <Text style={metricLabelStyle}>Steps</Text>
+            </View>
           </View>
-          <View style={styles.metricItem}>
-            <Ionicons name="walk-outline" size={24} color="#3154A5" />
-            <Text style={styles.metricValue}>{dailySteps.toLocaleString()}</Text>
-            <Text style={styles.metricLabel}>Steps</Text>
-          </View>
-        </View>
+        </BlurView>
       </View>
     </SafeAreaView>
   );
@@ -247,6 +268,17 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#0E0B2B', 
     paddingTop: Platform.OS === 'web' ? 24 : 0 
+  },
+  containerBright: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'web' ? 24 : 0
+  },
+  headerBlur: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   headerRow: { 
     flexDirection: 'row', 
@@ -269,12 +301,19 @@ const styles = StyleSheet.create({
     color: '#fff', 
     fontSize: 13 
   },
+  headerTextBright: {
+    color: '#000',
+    fontSize: 13
+  },
   dot: { 
     width: 4, 
     height: 4, 
     borderRadius: 2, 
     backgroundColor: '#6B6B80', 
     marginHorizontal: 6 
+  },
+  dotBright: {
+    backgroundColor: '#9CA3AF',
   },
   iconBtn: { 
     width: 36, 
@@ -283,6 +322,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.12)', 
     alignItems: 'center', 
     justifyContent: 'center' 
+  },
+  iconBtnBright: {
+    backgroundColor: 'rgba(0,0,0,0.08)',
   },
   balancePill: { 
     flexDirection: 'row', 
@@ -293,9 +335,20 @@ const styles = StyleSheet.create({
     paddingVertical: 6, 
     borderRadius: 18 
   },
+  balancePillBright: {
+    backgroundColor: 'rgba(0,0,0,0.08)',
+  },
+  balancePillBlur: {
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
   balanceText: { 
     color: '#fff', 
     fontWeight: '600' 
+  },
+  balanceTextBright: {
+    color: '#000',
+    fontWeight: '600'
   },
   ringSection: { 
     alignItems: 'center', 
@@ -345,9 +398,19 @@ const styles = StyleSheet.create({
     color: '#CFCFE8', 
     fontSize: 12 
   },
+  countdownTextBright: {
+    marginTop: 6,
+    color: '#6B7280',
+    fontSize: 12,
+  },
   nextMiningText: {
     marginTop: 8,
     color: '#6B7280',
+    fontSize: 12,
+  },
+  nextMiningTextBright: {
+    marginTop: 8,
+    color: '#9CA3AF',
     fontSize: 12,
   },
   epochCard: { 
@@ -355,6 +418,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)', 
     borderRadius: 16, 
     padding: 12 
+  },
+  epochCardBright: {
+    backgroundColor: 'rgba(0,0,0,0.04)',
+  },
+  epochCardBlur: {
+    marginHorizontal: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   epochRow: { 
     flexDirection: 'row', 
@@ -387,6 +458,10 @@ const styles = StyleSheet.create({
     color: '#d7d6ff', 
     fontSize: 12
   },
+  windowLabelBright: {
+    color: '#6B7280',
+    fontSize: 12
+  },
   metricsSection: { 
     marginTop: 16, 
     paddingHorizontal: 16 
@@ -397,6 +472,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 16,
     padding: 16,
+  },
+  metricRowBright: {
+    backgroundColor: 'rgba(0,0,0,0.04)',
+  },
+  metricRowBlur: {
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   metricItem: {
     alignItems: 'center',
@@ -409,8 +491,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 4,
   },
+  metricValueBright: {
+    color: '#000',
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginTop: 8,
+    marginBottom: 4,
+  },
   metricLabel: {
     color: '#CFCFE8',
+    fontSize: 14,
+  },
+  metricLabelBright: {
+    color: '#6B7280',
     fontSize: 14,
   },
 });

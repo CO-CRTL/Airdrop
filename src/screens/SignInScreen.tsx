@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,9 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList, RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AWSAuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '../context/ThemeContext';
+import { BlurView } from 'expo-blur';
 import Button from '../components/Button';
 import LegalDocumentModal from '../components/LegalDocumentModal';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
@@ -40,11 +43,13 @@ const SignInScreen: React.FC = () => {
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordValidation, setPasswordValidation] = useState({
-    hasLower: false,
     hasUpper: false,
-    hasNumber: false,
-    hasMinLength: false
+    hasSymbol: false,
+    hasMinLength: false,
   });
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [newPasswordStrength, setNewPasswordStrength] = useState<'Weak' | 'Medium' | 'Strong'>('Weak');
+  const [acceptedTermsNew, setAcceptedTermsNew] = useState(false);
   const [confirmCode, setConfirmCode] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [newResetPassword, setNewResetPassword] = useState('');
@@ -53,6 +58,12 @@ const SignInScreen: React.FC = () => {
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const [showTermsOfService, setShowTermsOfService] = useState(false);
   const [pendingEmail, setPendingEmail] = useState('');
+  const { theme: appTheme, setTheme } = useTheme();
+
+  const toggleTheme = async () => {
+    const next = appTheme === 'dark' ? 'bright' : 'dark';
+    setTheme(next);
+  };
 
   const navigateToSignUp = () => {
     navigation.navigate('SignUp');
@@ -61,37 +72,37 @@ const SignInScreen: React.FC = () => {
   const handleCreateAccount = async () => {
     setShowNewAccountModal(true);
     setPasswordValidation({
-      hasLower: false,
       hasUpper: false,
-      hasNumber: false,
-      hasMinLength: false
+      hasSymbol: false,
+      hasMinLength: false,
     });
+    setNewPasswordStrength('Weak');
+    setAcceptedTermsNew(false);
   };
 
   const handlePasswordChange = (password: string) => {
     setNewPassword(password);
     const validation = validatePassword(password);
     setPasswordValidation({
-      hasLower: validation.hasLower,
       hasUpper: validation.hasUpper,
-      hasNumber: validation.hasNumber,
-      hasMinLength: validation.hasMinLength
+      hasSymbol: validation.hasSymbol,
+      hasMinLength: validation.hasMinLength,
     });
+    setNewPasswordStrength(validation.strength);
   };
 
   const validatePassword = (password: string) => {
-    const hasLower = /[a-z]/.test(password);
     const hasUpper = /[A-Z]/.test(password);
-    const hasNumber = /\d/.test(password);
+    const hasSymbol = /[^A-Za-z0-9]/.test(password);
     const hasMinLength = password.length >= 8;
-    
-    return {
-      isValid: hasLower && hasUpper && hasNumber && hasMinLength,
-      hasLower,
-      hasUpper,
-      hasNumber,
-      hasMinLength
-    };
+    const isValid = hasUpper && hasSymbol && hasMinLength;
+
+    let strength: 'Weak' | 'Medium' | 'Strong' = 'Weak';
+    const checksPassed = [hasUpper, hasSymbol, hasMinLength].filter(Boolean).length;
+    if (checksPassed >= 2) strength = 'Medium';
+    if (isValid && password.length >= 12) strength = 'Strong';
+
+    return { isValid, hasUpper, hasSymbol, hasMinLength, strength };
   };
 
   const handleCreateAccountSubmit = async () => {
@@ -107,10 +118,9 @@ const SignInScreen: React.FC = () => {
 
     const passwordValidation = validatePassword(newPassword);
     if (!passwordValidation.isValid) {
-      const missingRequirements = [];
-      if (!passwordValidation.hasLower) missingRequirements.push('lowercase letter');
+      const missingRequirements: string[] = [];
       if (!passwordValidation.hasUpper) missingRequirements.push('uppercase letter');
-      if (!passwordValidation.hasNumber) missingRequirements.push('number');
+      if (!passwordValidation.hasSymbol) missingRequirements.push('symbol');
       if (!passwordValidation.hasMinLength) missingRequirements.push('8+ characters');
       
       Alert.alert('Password Requirements', 
@@ -223,10 +233,9 @@ const SignInScreen: React.FC = () => {
 
     const passwordValidation = validatePassword(newResetPassword);
     if (!passwordValidation.isValid) {
-      const missingRequirements = [];
-      if (!passwordValidation.hasLower) missingRequirements.push('lowercase letter');
+      const missingRequirements = [] as string[];
       if (!passwordValidation.hasUpper) missingRequirements.push('uppercase letter');
-      if (!passwordValidation.hasNumber) missingRequirements.push('number');
+      if (!passwordValidation.hasSymbol) missingRequirements.push('symbol');
       if (!passwordValidation.hasMinLength) missingRequirements.push('8+ characters');
       
       Alert.alert('Password Requirements', 
@@ -308,6 +317,14 @@ const SignInScreen: React.FC = () => {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <View style={styles.content}>
+          <View style={styles.topBar}>
+            <View style={styles.topBarSpacer} />
+            <BlurView intensity={appTheme === 'dark' ? 30 : 25} tint={appTheme === 'dark' ? 'dark' : 'light'} style={styles.blurBadge}>
+              <TouchableOpacity style={styles.themeToggle} onPress={toggleTheme}>
+                <Ionicons name={appTheme === 'dark' ? 'sunny' : 'moon'} size={18} color={appTheme === 'dark' ? '#F59E0B' : '#6B7280'} />
+              </TouchableOpacity>
+            </BlurView>
+          </View>
           <View style={styles.mainContent}>
             <Text style={styles.title}>Welcome to Cardano Online</Text>
             
@@ -469,6 +486,8 @@ const SignInScreen: React.FC = () => {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="emailAddress"
+                  autoComplete="email"
                 />
               </View>
 
@@ -481,27 +500,62 @@ const SignInScreen: React.FC = () => {
                   placeholder="Choose a username..."
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="username"
+                  autoComplete="off"
                 />
               </View>
 
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Password</Text>
+                <View style={styles.passwordInputRow}>
                 <TextInput
-                  style={styles.textInput}
+                    style={[styles.textInput, styles.textInputFlex]}
                   value={newPassword}
-                  onChangeText={setNewPassword}
-                  placeholder="Enter your password (min 8 characters)..."
-                  secureTextEntry
+                    onChangeText={handlePasswordChange}
+                    placeholder="Enter your password..."
+                    secureTextEntry={!showNewPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
-                />
+                    textContentType="newPassword"
+                    autoComplete="new-password"
+                  />
+                  <TouchableOpacity style={styles.eyeButton} onPress={() => setShowNewPassword(!showNewPassword)}>
+                    <Ionicons name={showNewPassword ? 'eye-off' : 'eye'} size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.passwordRequirements}>
+                  <Text style={styles.passwordRequirementsTitle}>Password must include:</Text>
+                  <View style={styles.requirementItem}>
+                    <Ionicons name={passwordValidation.hasUpper ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasUpper ? '#10B981' : '#9CA3AF'} />
+                    <Text style={[styles.requirementText, passwordValidation.hasUpper && styles.requirementTextValid]}>At least one uppercase letter</Text>
+                  </View>
+                  <View style={styles.requirementItem}>
+                    <Ionicons name={passwordValidation.hasSymbol ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasSymbol ? '#10B981' : '#9CA3AF'} />
+                    <Text style={[styles.requirementText, passwordValidation.hasSymbol && styles.requirementTextValid]}>At least one symbol</Text>
+                  </View>
+                  <View style={styles.requirementItem}>
+                    <Ionicons name={passwordValidation.hasMinLength ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasMinLength ? '#10B981' : '#9CA3AF'} />
+                    <Text style={[styles.requirementText, passwordValidation.hasMinLength && styles.requirementTextValid]}>At least 8 characters</Text>
+                  </View>
+                  <Text style={styles.passwordStrengthText}>Strength: {newPasswordStrength}</Text>
+                </View>
+              </View>
+
+              <View style={styles.checkboxRow}>
+                <TouchableOpacity style={styles.checkbox} onPress={() => setAcceptedTermsNew(!acceptedTermsNew)}>
+                  <Ionicons name={acceptedTermsNew ? 'checkbox' : 'square-outline'} size={20} color={acceptedTermsNew ? '#3154A5' : '#9CA3AF'} />
+                </TouchableOpacity>
+                <Text style={styles.checkboxText}>I agree to the Terms of Service and Privacy Policy</Text>
               </View>
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
-                  style={[styles.primaryButton, (!newEmail.trim() || !newUsername.trim() || !newPassword.trim()) && styles.disabledButton]} 
+                  style={[
+                    styles.primaryButton,
+                    (!newEmail.trim() || !newUsername.trim() || !newPassword.trim() || !validatePassword(newPassword).isValid || !acceptedTermsNew) && styles.disabledButton
+                  ]} 
                   onPress={handleCreateAccountSubmit}
-                  disabled={!newEmail.trim() || !newUsername.trim() || !newPassword.trim() || loading}
+                  disabled={!newEmail.trim() || !newUsername.trim() || !newPassword.trim() || !validatePassword(newPassword).isValid || !acceptedTermsNew || loading}
                 >
                   <Text style={[styles.primaryButtonText, (!newEmail.trim() || !newUsername.trim() || !newPassword.trim()) && styles.disabledButtonText]}>
                     {loading ? 'Creating Account...' : 'Create Account'}
@@ -719,6 +773,23 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
   },
+  topBar: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 8,
+  },
+  topBarSpacer: { width: 24 },
+  themeToggle: {
+    alignSelf: 'flex-end',
+    padding: 8,
+    borderRadius: 12,
+  },
+  blurBadge: {
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   content: {
     flex: 1,
     justifyContent: 'center',
@@ -889,6 +960,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F9FAFB',
     minHeight: 56,
   },
+  textInputFlex: { flex: 1 },
   modalButtonContainer: {
     paddingBottom: 32,
   },
@@ -920,6 +992,28 @@ const styles = StyleSheet.create({
     color: '#10B981',
     fontWeight: '500',
   },
+  passwordStrengthText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#6B7280',
+  },
+  passwordInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyeButton: {
+    padding: 8,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  checkbox: { padding: 4 },
+  checkboxText: { color: '#374151' },
 });
 
 export default SignInScreen; 

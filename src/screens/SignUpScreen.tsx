@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,9 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList, RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AWSAuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '../context/ThemeContext';
+import { BlurView } from 'expo-blur';
 
 type SignUpScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -23,7 +26,7 @@ type SignUpScreenNavigationProp = StackNavigationProp<
 
 const SignUpScreen: React.FC = () => {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
-  const { signUp, confirmSignUp, resendSignUp } = useAuth();
+  const { signUp, confirmSignUp, resendSignUp, signIn } = useAuth();
 
   const [showSignUpModal, setShowSignUpModal] = useState(false);
   const [showConfirmSignUpModal, setShowConfirmSignUpModal] = useState(false);
@@ -33,29 +36,48 @@ const SignUpScreen: React.FC = () => {
   const [confirmCode, setConfirmCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [pendingEmail, setPendingEmail] = useState('');
+  const [pendingPassword, setPendingPassword] = useState('');
+  const [resendSecondsLeft, setResendSecondsLeft] = useState(0);
   const [passwordValidation, setPasswordValidation] = useState({
-    hasLower: false,
     hasUpper: false,
-    hasNumber: false,
+    hasSymbol: false,
     hasMinLength: false
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState<'Weak' | 'Medium' | 'Strong'>('Weak');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const { theme: appTheme, setTheme } = useTheme();
+
+  const toggleTheme = async () => {
+    const next = appTheme === 'dark' ? 'bright' : 'dark';
+    setTheme(next);
+  };
+  const [emailError, setEmailError] = useState('');
+  const [usernameError, setUsernameError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const navigateToSignIn = () => {
     navigation.navigate('SignIn');
   };
 
   const validatePassword = (password: string) => {
-    const hasLower = /[a-z]/.test(password);
     const hasUpper = /[A-Z]/.test(password);
-    const hasNumber = /\d/.test(password);
+    const hasSymbol = /[^A-Za-z0-9]/.test(password);
     const hasMinLength = password.length >= 8;
+    const isValid = hasUpper && hasSymbol && hasMinLength;
+
+    // strength: weak (only length), medium (two of three), strong (all three and length >= 12)
+    let strength: 'Weak' | 'Medium' | 'Strong' = 'Weak';
+    const checksPassed = [hasUpper, hasSymbol, hasMinLength].filter(Boolean).length;
+    if (checksPassed >= 2) strength = 'Medium';
+    if (isValid && password.length >= 12) strength = 'Strong';
     
     return {
-      isValid: hasLower && hasUpper && hasNumber && hasMinLength,
-      hasLower,
+      isValid,
       hasUpper,
-      hasNumber,
-      hasMinLength
+      hasSymbol,
+      hasMinLength,
+      strength,
     };
   };
 
@@ -63,21 +85,28 @@ const SignUpScreen: React.FC = () => {
     setPassword(password);
     const validation = validatePassword(password);
     setPasswordValidation({
-      hasLower: validation.hasLower,
       hasUpper: validation.hasUpper,
-      hasNumber: validation.hasNumber,
+      hasSymbol: validation.hasSymbol,
       hasMinLength: validation.hasMinLength
     });
+    setPasswordStrength(validation.strength);
+    setPasswordError(
+      validation.isValid ? '' : 'Password must be 8+ chars, include uppercase and symbol'
+    );
   };
 
   const handleCreateAccount = () => {
     setShowSignUpModal(true);
     setPasswordValidation({
-      hasLower: false,
       hasUpper: false,
-      hasNumber: false,
+      hasSymbol: false,
       hasMinLength: false
     });
+    setPasswordStrength('Weak');
+    setAcceptedTerms(false);
+    setEmailError('');
+    setUsernameError('');
+    setPasswordError('');
   };
 
   const handleCreateAccountSubmit = async () => {
@@ -93,10 +122,9 @@ const SignUpScreen: React.FC = () => {
 
     const passwordValidation = validatePassword(password);
     if (!passwordValidation.isValid) {
-      const missingRequirements = [];
-      if (!passwordValidation.hasLower) missingRequirements.push('lowercase letter');
+      const missingRequirements = [] as string[];
       if (!passwordValidation.hasUpper) missingRequirements.push('uppercase letter');
-      if (!passwordValidation.hasNumber) missingRequirements.push('number');
+      if (!passwordValidation.hasSymbol) missingRequirements.push('symbol');
       if (!passwordValidation.hasMinLength) missingRequirements.push('8+ characters');
       
       Alert.alert('Password Requirements', 
@@ -112,12 +140,39 @@ const SignUpScreen: React.FC = () => {
       if (result.success) {
         setShowSignUpModal(false);
         setPendingEmail(email);
+        setPendingPassword(password);
         setShowConfirmSignUpModal(true);
+        setResendSecondsLeft(30);
         setEmail('');
         setUsername('');
         setPassword('');
       } else {
-        Alert.alert('Error', result.error || 'Failed to create account. Please try again.');
+        // Handle existing email flow
+        if ((result.error || '').toLowerCase().includes('already')) {
+          setPendingEmail(email);
+          setPendingPassword(password);
+          // Try to resend code; if user already confirmed, prompt to sign in
+          const resend = await resendSignUp(email);
+          if (resend.success) {
+            setShowSignUpModal(false);
+            setShowConfirmSignUpModal(true);
+            setResendSecondsLeft(30);
+            Alert.alert('Code sent', 'We found an unconfirmed account. A new code was sent.');
+          } else if ((resend.error || '').toLowerCase().includes('already confirmed')) {
+            Alert.alert(
+              'Email already in use',
+              'This email is already confirmed. Would you like to sign in?',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign In', onPress: () => navigation.navigate('SignIn') },
+              ]
+            );
+          } else {
+            Alert.alert('Error', resend.error || 'This email may already be in use.');
+          }
+        } else {
+          Alert.alert('Error', result.error || 'Failed to create account. Please try again.');
+        }
       }
     } catch (error: any) {
       console.error('Account creation error:', error);
@@ -141,10 +196,28 @@ const SignUpScreen: React.FC = () => {
       if (result.success) {
         setShowConfirmSignUpModal(false);
         setConfirmCode('');
+        // Auto sign-in the newly confirmed user, then navigate to Home
+        const signInResult = await signIn(pendingEmail, pendingPassword);
+
         setPendingEmail('');
-        Alert.alert('Success', 'Account confirmed! You can now sign in.', [
-          { text: 'OK', onPress: () => navigation.navigate('SignIn') }
-        ]);
+        setPendingPassword('');
+
+        if (signInResult.success) {
+          navigation.dispatch(
+            CommonActions.reset({
+              index: 0,
+              routes: [
+                {
+                  name: 'Main',
+                  params: { screen: 'Home' },
+                },
+              ],
+            })
+          );
+        } else {
+          // Fallback: if auto sign-in fails, send user to Sign In screen
+          navigation.navigate('SignIn');
+        }
       } else {
         Alert.alert('Error', result.error || 'Failed to confirm account. Please try again.');
       }
@@ -157,6 +230,7 @@ const SignUpScreen: React.FC = () => {
   };
 
   const handleResendCode = async () => {
+    if (resendSecondsLeft > 0) return;
     setLoading(true);
     try {
       console.log('📧 Resending confirmation code...');
@@ -164,6 +238,7 @@ const SignUpScreen: React.FC = () => {
       
       if (result.success) {
         Alert.alert('Success', 'Confirmation code has been resent to your email.');
+        setResendSecondsLeft(30);
       } else {
         Alert.alert('Error', result.error || 'Failed to resend code. Please try again.');
       }
@@ -175,6 +250,15 @@ const SignUpScreen: React.FC = () => {
     }
   };
 
+  // Countdown timer for resend button
+  useEffect(() => {
+    if (resendSecondsLeft <= 0) return;
+    const id = setInterval(() => {
+      setResendSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [resendSecondsLeft]);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -183,7 +267,11 @@ const SignUpScreen: React.FC = () => {
             <Ionicons name="arrow-back" size={24} color="#374151" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Create Account</Text>
-          <View style={styles.placeholder} />
+          <BlurView intensity={appTheme === 'dark' ? 30 : 25} tint={appTheme === 'dark' ? 'dark' : 'light'} style={styles.blurBadge}>
+            <TouchableOpacity onPress={toggleTheme} style={styles.themeToggle}>
+              <Ionicons name={appTheme === 'dark' ? 'sunny' : 'moon'} size={18} color={appTheme === 'dark' ? '#F59E0B' : '#6B7280'} />
+            </TouchableOpacity>
+          </BlurView>
         </View>
 
         <View style={styles.content}>
@@ -213,15 +301,27 @@ const SignUpScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
               
+              <View style={styles.bottomButtonsRow}>
               <TouchableOpacity 
-                style={[styles.secondaryButton, loading && styles.disabledSecondaryButton]} 
+                  style={[styles.secondaryButton, styles.halfButton, loading && styles.disabledSecondaryButton]} 
                 onPress={navigateToSignIn}
                 disabled={loading}
               >
                 <Text style={[styles.secondaryButtonText, loading && styles.disabledButtonText]}>
-                  I have an existing account
+                    Sign In
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.secondaryButton, styles.halfButton, loading && styles.disabledSecondaryButton]} 
+                  onPress={() => {}}
+                  disabled={loading}
+                >
+                  <Text style={[styles.secondaryButtonText, loading && styles.disabledButtonText]}>
+                    Skip
                 </Text>
               </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.infoContainer}>
@@ -260,7 +360,7 @@ const SignUpScreen: React.FC = () => {
               <View style={styles.placeholder} />
             </View>
             
-            <View style={styles.modalContent}>
+            <View style={styles.modalContentCompact}>
               <Text style={styles.modalSubtitle}>
                 Create a new account with email, username, and password
               </Text>
@@ -270,12 +370,18 @@ const SignUpScreen: React.FC = () => {
                 <TextInput
                   style={styles.textInput}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(v) => {
+                    setEmail(v);
+                    setEmailError(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter a valid email');
+                  }}
                   placeholder="Enter your email..."
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="emailAddress"
+                  autoComplete="email"
                 />
+                {!!emailError && <Text style={styles.inputError}>{emailError}</Text>}
               </View>
 
               <View style={styles.inputContainer}>
@@ -283,36 +389,39 @@ const SignUpScreen: React.FC = () => {
                 <TextInput
                   style={styles.textInput}
                   value={username}
-                  onChangeText={setUsername}
+                  onChangeText={(v) => {
+                    setUsername(v);
+                    setUsernameError(v.trim().length >= 3 ? '' : 'Username must be at least 3 characters');
+                  }}
                   placeholder="Choose a username..."
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="username"
+                  autoComplete="off"
                 />
+                {!!usernameError && <Text style={styles.inputError}>{usernameError}</Text>}
               </View>
 
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Password</Text>
+                <View style={styles.passwordInputRow}>
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, styles.textInputFlex]}
                   value={password}
                   onChangeText={handlePasswordChange}
                   placeholder="Enter your password..."
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="newPassword"
+                  autoComplete="new-password"
                 />
+                <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
+                  <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={20} color="#6B7280" />
+                </TouchableOpacity>
+                </View>
                 <View style={styles.passwordRequirements}>
                   <Text style={styles.passwordRequirementsTitle}>Password must include:</Text>
-                  <View style={styles.requirementItem}>
-                    <Ionicons 
-                      name={passwordValidation.hasLower ? "checkmark-circle" : "ellipse-outline"} 
-                      size={16} 
-                      color={passwordValidation.hasLower ? "#10B981" : "#9CA3AF"} 
-                    />
-                    <Text style={[styles.requirementText, passwordValidation.hasLower && styles.requirementTextValid]}>
-                      At least one lowercase letter
-                    </Text>
-                  </View>
                   <View style={styles.requirementItem}>
                     <Ionicons 
                       name={passwordValidation.hasUpper ? "checkmark-circle" : "ellipse-outline"} 
@@ -325,12 +434,12 @@ const SignUpScreen: React.FC = () => {
                   </View>
                   <View style={styles.requirementItem}>
                     <Ionicons 
-                      name={passwordValidation.hasNumber ? "checkmark-circle" : "ellipse-outline"} 
+                      name={passwordValidation.hasSymbol ? "checkmark-circle" : "ellipse-outline"} 
                       size={16} 
-                      color={passwordValidation.hasNumber ? "#10B981" : "#9CA3AF"} 
+                      color={passwordValidation.hasSymbol ? "#10B981" : "#9CA3AF"} 
                     />
-                    <Text style={[styles.requirementText, passwordValidation.hasNumber && styles.requirementTextValid]}>
-                      At least one number
+                    <Text style={[styles.requirementText, passwordValidation.hasSymbol && styles.requirementTextValid]}>
+                      At least one symbol
                     </Text>
                   </View>
                   <View style={styles.requirementItem}>
@@ -343,14 +452,26 @@ const SignUpScreen: React.FC = () => {
                       At least 8 characters
                     </Text>
                   </View>
+                  <Text style={styles.passwordStrengthText}>Strength: {passwordStrength}</Text>
                 </View>
+                {!!passwordError && <Text style={styles.inputError}>{passwordError}</Text>}
+                </View>
+              
+              <View style={styles.checkboxRow}>
+                <TouchableOpacity style={styles.checkbox} onPress={() => setAcceptedTerms(!acceptedTerms)}>
+                  <Ionicons name={acceptedTerms ? 'checkbox' : 'square-outline'} size={20} color={acceptedTerms ? '#3154A5' : '#9CA3AF'} />
+                </TouchableOpacity>
+                <Text style={styles.checkboxText}>I agree to the Terms of Service and Privacy Policy</Text>
               </View>
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
-                  style={[styles.primaryButton, (!email.trim() || !username.trim() || !password.trim()) && styles.disabledButton]} 
+                  style={[
+                    styles.primaryButton,
+                    (!email.trim() || !username.trim() || !password.trim() || !validatePassword(password).isValid || !acceptedTerms) && styles.disabledButton
+                  ]} 
                   onPress={handleCreateAccountSubmit}
-                  disabled={!email.trim() || !username.trim() || !password.trim() || loading}
+                  disabled={!email.trim() || !username.trim() || !password.trim() || !validatePassword(password).isValid || !acceptedTerms || loading}
                 >
                   <Text style={[styles.primaryButtonText, (!email.trim() || !username.trim() || !password.trim()) && styles.disabledButtonText]}>
                     {loading ? 'Creating Account...' : 'Create Account'}
@@ -390,32 +511,33 @@ const SignUpScreen: React.FC = () => {
                 <TextInput
                   style={styles.textInput}
                   value={confirmCode}
-                  onChangeText={setConfirmCode}
+                  onChangeText={(v) => setConfirmCode(v.replace(/\D/g, '').slice(0,6))}
                   placeholder="Enter the 6-digit code..."
                   keyboardType="number-pad"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoFocus
                 />
               </View>
               
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity 
-                  style={[styles.primaryButton, !confirmCode.trim() && styles.disabledButton]} 
+                  style={[styles.primaryButton, (confirmCode.length !== 6) && styles.disabledButton]} 
                   onPress={handleConfirmSignUp}
-                  disabled={!confirmCode.trim() || loading}
+                  disabled={confirmCode.length !== 6 || loading}
                 >
-                  <Text style={[styles.primaryButtonText, !confirmCode.trim() && styles.disabledButtonText]}>
+                  <Text style={[styles.primaryButtonText, (confirmCode.length !== 6) && styles.disabledButtonText]}>
                     {loading ? 'Confirming...' : 'Confirm Account'}
                   </Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity 
-                  style={styles.secondaryButton}
+                  style={[styles.secondaryButton, resendSecondsLeft > 0 && styles.disabledSecondaryButton]}
                   onPress={handleResendCode}
-                  disabled={loading}
+                  disabled={loading || resendSecondsLeft > 0}
                 >
                   <Text style={styles.secondaryButtonText}>
-                    {loading ? 'Sending...' : 'Resend Code'}
+                    {loading ? 'Sending...' : resendSecondsLeft > 0 ? `Resend in ${resendSecondsLeft}s` : 'Resend Code'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -455,6 +577,14 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     width: 40,
+  },
+  themeToggle: {
+    padding: 8,
+    borderRadius: 12,
+  },
+  blurBadge: {
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   content: {
     flex: 1,
@@ -496,6 +626,10 @@ const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 32,
   },
+  bottomButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
   primaryButton: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -520,6 +654,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     minHeight: 56,
+  },
+  halfButton: {
+    flex: 1,
   },
   secondaryButtonText: {
     color: '#3154A5',
@@ -569,6 +706,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 32,
   },
+  modalContentCompact: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    gap: 12,
+  },
   modalSubtitle: {
     fontSize: 16,
     color: '#6B7280',
@@ -577,7 +720,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   inputContainer: {
-    marginBottom: 24,
+    marginBottom: 12,
   },
   inputLabel: {
     fontSize: 16,
@@ -589,25 +732,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D1D5DB',
     borderRadius: 12,
-    paddingVertical: 16,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     fontSize: 16,
     backgroundColor: '#F9FAFB',
     minHeight: 56,
   },
+  inputError: {
+    color: '#EF4444',
+    marginTop: 6,
+    fontSize: 12,
+  },
+  textInputFlex: {
+    flex: 1,
+  },
+  passwordInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyeButton: {
+    padding: 8,
+  },
   modalButtonContainer: {
-    paddingBottom: 32,
+    paddingBottom: 16,
   },
   passwordRequirements: {
-    marginTop: 12,
-    padding: 16,
+    marginTop: 8,
+    padding: 12,
     backgroundColor: '#F9FAFB',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   passwordRequirementsTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#374151',
     marginBottom: 8,
@@ -618,13 +777,18 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   requirementText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#6B7280',
     marginLeft: 8,
   },
   requirementTextValid: {
     color: '#10B981',
     fontWeight: '500',
+  },
+  passwordStrengthText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#6B7280',
   },
   disabledButton: {
     backgroundColor: '#E5E7EB',
@@ -635,6 +799,19 @@ const styles = StyleSheet.create({
   disabledSecondaryButton: {
     borderColor: '#D1D5DB',
     backgroundColor: '#F9FAFB',
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  checkbox: {
+    padding: 4,
+  },
+  checkboxText: {
+    color: '#374151',
   },
 });
 

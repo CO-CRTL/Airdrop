@@ -18,4 +18,7 @@ config.resolver.sourceExts = [
   'native.tsx'
 ];
 
+// Reduce worker count to avoid file watcher timeouts on Windows
+config.maxWorkers = 4;
+
 module.exports = config; 

@@ -251,16 +251,15 @@ const ProfileScreen: React.FC = () => {
     setSelectedLanguage(language);
   };
 
-  const getThemeColor = (theme: 'bright' | 'dark' | 'snake') => {
+  const getThemeColor = (theme: 'bright' | 'dark') => {
     switch (theme) {
       case 'bright': return '#F59E0B';
       case 'dark': return '#9CA3AF';
-      case 'snake': return '#8B5CF6';
       default: return '#F59E0B';
     }
   };
 
-  const handleThemeSelect = (theme: 'bright' | 'dark' | 'snake') => {
+  const handleThemeSelect = (theme: 'bright' | 'dark') => {
     setSelectedTheme(theme);
     setShowThemeDropdown(false);
     // Update dark mode setting based on selection
@@ -630,16 +629,6 @@ const ProfileScreen: React.FC = () => {
                 <Ionicons name="moon" size={20} color="#9CA3AF" />
                 <Text style={[styles.themeOptionText, selectedTheme === 'dark' && styles.selectedThemeText]}>
                   Dark
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.themeOptionDivider} />
-              <TouchableOpacity 
-                style={[styles.themeOption, selectedTheme === 'snake' && styles.selectedThemeOption]}
-                onPress={() => handleThemeSelect('snake')}
-              >
-                <Ionicons name="color-palette" size={20} color="#8B5CF6" />
-                <Text style={[styles.themeOptionText, selectedTheme === 'snake' && styles.selectedThemeText]}>
-                  Snake
                 </Text>
               </TouchableOpacity>
             </View>
