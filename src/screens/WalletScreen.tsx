@@ -103,7 +103,6 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   // Wallet action state
   const [walletAction, setWalletAction] = useState<'claim' | 'deposit' | 'settings'>('claim');
   const [currentUserId, setCurrentUserId] = useState<string>('');
-  const [currentUserId, setCurrentUserId] = useState<string>('');
   
   // Wallet connection states
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState<boolean>(false);
