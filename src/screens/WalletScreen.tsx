@@ -2298,9 +2298,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       </View>
                     )}
                   </View>
-                    ) : null}
-                        </>
-                      )}
+                    )}
             </View>
           </Card>
         </View>
