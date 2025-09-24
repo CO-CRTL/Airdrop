@@ -1839,7 +1839,7 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                   </View>
                     ) : activeTab === 'claim' ? (
                       // Claim tab
-                      <>
+                      <View style={styles.tabContent}>
                         {walletAddress && currentUserId ? (
                           <ClaimAirdropPanel userId={currentUserId} userAddress={walletAddress} />
                         ) : (
@@ -1852,8 +1852,9 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                             <WindowRewardsPanel userId={currentUserId} onSelectWindow={(id) => setActiveTab('claim')} />
                           </div>
                         ) : null}
-                      </>
-                  <View style={styles.tabContent}>
+                      </View>
+                    ) : (
+                      <View style={styles.tabContent}>
                     {isWalletConnected ? (
                       isWebPlatform() ? (
                       <>
