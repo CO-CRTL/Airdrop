@@ -5,7 +5,10 @@ import { type Schema } from '../../data/resource.js';
 const client = generateClient<Schema>();
 
 export const handler: Handler = async (event) => {
-  console.log('Click verification handler triggered:', JSON.stringify(event, null, 2));
+  // Only log in development or for errors
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('Click verification handler triggered');
+  }
 
   try {
     // Get all unverified click batches
@@ -13,7 +16,13 @@ export const handler: Handler = async (event) => {
       filter: { isVerified: { eq: false } }
     });
 
-    console.log(`Found ${unverifiedBatches.length} unverified click batches`);
+    // Only log batch count if there are batches to process
+    if (unverifiedBatches.length > 0 && process.env.NODE_ENV !== 'production') {
+      console.log(`Found ${unverifiedBatches.length} unverified click batches`);
+    }
+
+    let verifiedCount = 0;
+    let errorCount = 0;
 
     for (const batch of unverifiedBatches) {
       try {
@@ -30,13 +39,17 @@ export const handler: Handler = async (event) => {
             coEarned: calculateCoEarned(batch.clickCount)
           });
 
-          console.log(`Verified click batch ${batch.batchId} with ${batch.clickCount} clicks`);
-        } else {
-          console.log(`Invalid click batch ${batch.batchId}, skipping verification`);
+          verifiedCount++;
         }
       } catch (error) {
+        errorCount++;
         console.error(`Error verifying batch ${batch.batchId}:`, error);
       }
+    }
+
+    // Log summary only
+    if (process.env.NODE_ENV !== 'production' || verifiedCount > 0 || errorCount > 0) {
+      console.log(`Processed ${unverifiedBatches.length} batches: ${verifiedCount} verified, ${errorCount} errors`);
     }
 
     return {
@@ -71,7 +84,10 @@ async function validateClickBatch(batch: any): Promise<boolean> {
   
   // Basic validation: click count shouldn't exceed reasonable limits
   if (batch.clickCount > maxClicksForPeriod) {
-    console.log(`Batch ${batch.batchId} failed validation: ${batch.clickCount} clicks in ${timeDiff}ms`);
+    // Only log validation failures in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Batch ${batch.batchId} failed validation: ${batch.clickCount} clicks in ${timeDiff}ms`);
+    }
     return false;
   }
   
@@ -81,6 +97,6 @@ async function validateClickBatch(batch: any): Promise<boolean> {
 function calculateCoEarned(clickCount: number): number {
   // Calculate CO earned based on click count
   // This should match your reward calculation logic
-  const baseRate = 0.1; // 0.1 CO per 1000 clicks
-  return (clickCount / 1000) * baseRate;
+  const base = 0.1; // 0.1 CO per 1000 clicks
+  return (clickCount / 1000) * base;
 }

@@ -20,7 +20,10 @@ interface OnlineStatusResponse {
 
 export const handler: Handler = async (event) => {
   try {
-    console.log('Online status manager triggered:', event);
+    // Only log in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Online status manager triggered');
+    }
     
     const request: OnlineStatusRequest = JSON.parse(event.body || '{}');
     const { action, userId, data } = request;

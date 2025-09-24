@@ -1,124 +1,264 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, Text, StyleSheet, View, ActivityIndicator } from 'react-native';
+import React from 'react';
+import { Button } from '@aws-amplify/ui-react';
+import { useClickManager } from '../hooks/useClickManager';
 
 interface MiningButtonProps {
-  onPress: () => Promise<void>;
-  isAvailable: boolean;
-  lastMined?: Date | null;
+  onMiningClick: (clickCount: number) => void;
+  isVerified: boolean;
+  maxClicksPerSecond?: number;
+  isMining?: boolean;
+  onStartMining?: () => void;
+  onStopMining?: () => void;
 }
 
-const MiningButton: React.FC<MiningButtonProps> = ({ 
-  onPress, 
-  isAvailable, 
-  lastMined 
+export const MiningButton: React.FC<MiningButtonProps> = ({
+  onMiningClick,
+  isVerified,
+  maxClicksPerSecond = 1,
+  isMining = false,
+  onStartMining,
+  onStopMining
 }) => {
-  const [isLoading, setIsLoading] = useState(false);
+  const { 
+    canClick, 
+    clickCount, 
+    handleClick, 
+    timeUntilNextClick, 
+    isRateLimited,
+    progressToNextReward,
+    clicksToNextReward,
+    currentReward
+  } = useClickManager(maxClicksPerSecond);
 
-  const handlePress = async () => {
-    if (!isAvailable || isLoading) return;
+  const handleMiningClick = () => {
+    if (!isVerified) {
+      // Only show this warning once
+      if (!localStorage.getItem('verification-warning-shown')) {
+        alert('Please verify with ad first!');
+        localStorage.setItem('verification-warning-shown', 'true');
+      }
+      return;
+    }
+
+    // Try to process click
+    const wasProcessed = handleClick();
     
-    setIsLoading(true);
-    try {
-      await onPress();
-    } catch (error) {
-      console.error('Mining error:', error);
-    } finally {
-      setIsLoading(false);
+    if (wasProcessed) {
+      onMiningClick(clickCount);
+    }
+    // If not processed, silently ignore (no warning)
+  };
+
+  const handleStartMining = () => {
+    if (onStartMining) {
+      onStartMining();
     }
   };
 
-  const getTimeUntilNextMining = () => {
-    if (!lastMined) return '';
-    
-    const now = new Date();
-    const nextMiningTime = new Date(lastMined);
-    nextMiningTime.setDate(nextMiningTime.getDate() + 1);
-    
-    const diffMs = nextMiningTime.getTime() - now.getTime();
-    if (diffMs <= 0) return '';
-    
-    const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-    
-    return `Available in ${diffHrs}h ${diffMins}m`;
+  const handleStopMining = () => {
+    if (onStopMining) {
+      onStopMining();
+    }
   };
 
+  const getButtonText = () => {
+    if (!isVerified) return 'Verify First';
+    if (!isMining) return 'Start Mining';
+    if (canClick) return 'Click to Mine';
+    return `Wait ${timeUntilNextClick}s`;
+  };
+
+  const getButtonStyle = () => {
+    if (!isVerified) return { opacity: 0.6 };
+    if (isRateLimited) return { 
+      transform: 'scale(0.95)', 
+      transition: 'transform 0.1s ease',
+      backgroundColor: '#ff6b6b' 
+    };
+    if (!canClick) return { opacity: 0.8 };
+    return {};
+  };
+
+  if (!isMining) {
+    return (
+      <div className="mining-button-container">
+        <Button
+          onClick={handleStartMining}
+          disabled={!isVerified}
+          className="mining-button start-button"
+        >
+          {getButtonText()}
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={[
-          styles.button,
-          !isAvailable && styles.disabledButton,
-        ]}
-        onPress={handlePress}
-        disabled={!isAvailable || isLoading}
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '1rem',
+      padding: '1rem',
+      backgroundColor: '#f8f9fa',
+      borderRadius: '12px',
+      border: '1px solid #e9ecef'
+    }}>
+      {/* Progress Bar */}
+      <div style={{
+        width: '100%',
+        maxWidth: '300px'
+      }}>
+        <div style={{
+          width: '100%',
+          height: '20px',
+          backgroundColor: '#e9ecef',
+          borderRadius: '10px',
+          overflow: 'hidden',
+          marginBottom: '8px'
+        }}>
+          <div 
+            style={{ 
+              width: `${progressToNextReward}%`,
+              height: '100%',
+              backgroundColor: '#28a745',
+              transition: 'width 0.3s ease',
+              borderRadius: '10px'
+            }}
+          />
+        </div>
+        <div style={{
+          textAlign: 'center',
+          fontSize: '0.9rem',
+          color: '#6c757d',
+          fontWeight: '500'
+        }}>
+          {clicksToNextReward} clicks to next 0.1 CO
+        </div>
+      </div>
+
+      {/* Mining Area */}
+      <div 
+        style={{
+          width: '200px',
+          height: '200px',
+          backgroundColor: isRateLimited ? '#ff6b6b' : '#007bff',
+          borderRadius: '50%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: canClick ? 'pointer' : 'not-allowed',
+          transition: 'all 0.2s ease',
+          transform: isRateLimited ? 'scale(0.95)' : 'scale(1)',
+          opacity: canClick ? 1 : 0.8,
+          boxShadow: '0 4px 15px rgba(0, 123, 255, 0.3)'
+        }}
+        onClick={handleMiningClick}
       >
-        {isLoading ? (
-          <ActivityIndicator color="#FFFFFF" size="large" />
-        ) : (
-          <>
-            <View style={styles.innerButton}>
-              <Text style={styles.buttonText}>
-                {isAvailable ? 'MINE CO TODAY' : 'MINED TODAY'}
-              </Text>
-            </View>
-          </>
-        )}
-      </TouchableOpacity>
-      
-      {!isAvailable && lastMined && (
-        <Text style={styles.nextMiningText}>
-          {getTimeUntilNextMining()}
-        </Text>
-      )}
-    </View>
+        <div style={{
+          textAlign: 'center',
+          color: 'white'
+        }}>
+          <div style={{
+            fontSize: '3rem',
+            marginBottom: '0.5rem'
+          }}>⛏️</div>
+          <div style={{
+            fontSize: '1.1rem',
+            fontWeight: 'bold',
+            marginBottom: '0.25rem'
+          }}>{getButtonText()}</div>
+          {isRateLimited && (
+            <div style={{
+              fontSize: '0.8rem',
+              opacity: 0.8,
+              animation: 'pulse 0.5s ease-in-out'
+            }}>⏱️ Too fast!</div>
+          )}
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: '1rem',
+        width: '100%',
+        maxWidth: '300px'
+      }}>
+        <div style={{
+          textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Clicks</div>
+          <div style={{
+            fontSize: '1.2rem',
+            fontWeight: 'bold',
+            color: '#007bff'
+          }}>{clickCount}</div>
+        </div>
+        <div style={{
+          textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Rewards</div>
+          <div style={{
+            fontSize: '1.2rem',
+            fontWeight: 'bold',
+            color: '#28a745'
+          }}>{currentReward.toFixed(1)} CO</div>
+        </div>
+        <div style={{
+          textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Progress</div>
+          <div style={{
+            fontSize: '1.2rem',
+            fontWeight: 'bold',
+            color: '#ffc107'
+          }}>{progressToNextReward.toFixed(1)}%</div>
+        </div>
+      </div>
+
+      {/* Stop Button */}
+      <Button
+        onClick={handleStopMining}
+        size="small"
+        style={{
+          backgroundColor: '#dc3545',
+          borderColor: '#dc3545',
+          color: 'white',
+          padding: '0.5rem 1rem',
+          borderRadius: '6px',
+          border: 'none',
+          cursor: 'pointer',
+          fontSize: '0.9rem'
+        }}
+      >
+        Stop Mining
+      </Button>
+    </div>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-  },
-  button: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: '#3154A5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 4.65,
-    elevation: 8,
-  },
-  innerButton: {
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: '#2A4C99',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 18,
-    textAlign: 'center',
-  },
-  disabledButton: {
-    backgroundColor: '#6B7280',
-  },
-  nextMiningText: {
-    marginTop: 12,
-    color: '#6B7280',
-    fontSize: 14,
-  },
-});
-
-export default MiningButton; 

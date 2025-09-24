@@ -30,7 +30,10 @@ interface SettlementData {
 
 export const handler: Handler = async (event) => {
   try {
-    console.log('Daily settlement scheduler triggered:', event);
+    // Only log in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Daily settlement scheduler triggered');
+    }
     
     const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -45,7 +48,10 @@ export const handler: Handler = async (event) => {
     });
 
     if (!verifiedMiningData || verifiedMiningData.length === 0) {
-      console.log('No verified mining data found for settlement');
+      // Only log when there's no data in development
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('No verified mining data found for settlement');
+      }
       return {
         statusCode: 200,
         body: JSON.stringify({
@@ -92,7 +98,10 @@ export const handler: Handler = async (event) => {
       options: {
         contentType: 'application/json',
         onProgress: ({ transferredBytes, totalBytes }) => {
-          console.log(`Upload progress: ${transferredBytes}/${totalBytes}`);
+          // Only log progress in development
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`Upload progress: ${transferredBytes}/${totalBytes}`);
+          }
         }
       }
     });
@@ -119,8 +128,11 @@ export const handler: Handler = async (event) => {
       });
     }
 
-    console.log(`Settlement data uploaded successfully: ${s3Key}`);
-    console.log(`Total users: ${totalUsers}, Total CO: ${totalCOEarned}`);
+    // Only log success in development or when there are users
+    if (process.env.NODE_ENV !== 'production' || totalUsers > 0) {
+      console.log(`Settlement data uploaded successfully: ${s3Key}`);
+      console.log(`Total users: ${totalUsers}, Total CO: ${totalCOEarned}`);
+    }
 
     return {
       statusCode: 200,

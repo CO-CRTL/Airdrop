@@ -1,7 +1,6 @@
 import { defineFunction } from '@aws-amplify/backend';
 
 export const miningComponentsManager = defineFunction({
-  name: 'mining-components-manager',
   entry: './handler.ts',
   runtime: 20,
   timeoutSeconds: 30,

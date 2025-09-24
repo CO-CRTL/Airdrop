@@ -1,0 +1,121 @@
+# CloudWatch Log Optimization Template
+# This template sets up log retention policies to reduce CloudWatch costs
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'CloudWatch Log Optimization for COHW Project'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: 'production'
+    AllowedValues: ['development', 'staging', 'production']
+    Description: 'Environment name'
+
+Resources:
+  # Log Groups with optimized retention policies
+  ClickVerificationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-click-verification'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  DailySchedulerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-daily-scheduler'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  MiningSettlementLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-mining-settlement'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  RewardCalculationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-reward-calculation'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  MiningRateCalculatorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-mining-rate-calculator'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  MiningComponentsManagerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-mining-components-manager'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  OnlineStatusManagerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-online-status-manager'
+      RetentionInDays: !If [IsProduction, 7, 30]
+      KmsKeyId: !Ref LogEncryptionKey
+
+  # Error logs with longer retention
+  ErrorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-errors'
+      RetentionInDays: 30
+      KmsKeyId: !Ref LogEncryptionKey
+
+  # KMS Key for log encryption (optional but recommended)
+  LogEncryptionKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: 'KMS key for CloudWatch logs encryption'
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: 'Enable IAM User Permissions'
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+
+  # CloudWatch Alarms for cost monitoring
+  HighLogIngestionAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-High-Log-Ingestion'
+      AlarmDescription: 'Alert when log ingestion exceeds 10GB per month'
+      MetricName: 'IncomingLogEvents'
+      Namespace: 'AWS/Logs'
+      Statistic: 'Sum'
+      Period: 86400  # 24 hours
+      EvaluationPeriods: 1
+      Threshold: 10000000  # 10GB in bytes
+      ComparisonOperator: 'GreaterThanThreshold'
+      TreatMissingData: 'notBreaching'
+
+  # Cost anomaly detection
+  LogCostAnomalyDetector:
+    Type: AWS::CloudWatch::AnomalyDetector
+    Properties:
+      AnomalyDetectorName: !Sub '${AWS::StackName}-Log-Cost-Anomaly'
+      AnomalyDetectorConfig:
+        AnomalyDetectorFrequency: 'DAILY'
+
+Conditions:
+  IsProduction: !Equals [!Ref Environment, 'production']
+
+Outputs:
+  LogGroupsCreated:
+    Description: 'List of log groups created with retention policies'
+    Value: !Sub 'Created ${AWS::StackName} log groups with ${IsProduction} retention policies'
+  
+  CostOptimizationApplied:
+    Description: 'Cost optimization measures applied'
+    Value: 'Log retention policies, KMS encryption, and cost monitoring alarms configured'

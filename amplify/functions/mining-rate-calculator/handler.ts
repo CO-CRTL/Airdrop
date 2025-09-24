@@ -15,7 +15,7 @@ interface MiningRateCalculationRequest {
 }
 
 interface MiningRateCalculationResponse {
-  baseRates: {
+  base: {
     online: number;
     walking: {
       stepsRequired: number;
@@ -61,7 +61,10 @@ interface MiningRateCalculationResponse {
 
 export const handler: Handler = async (event) => {
   try {
-    console.log('Mining rate calculation triggered:', event);
+    // Only log in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Mining rate calculation triggered');
+    }
     
     const request: MiningRateCalculationRequest = JSON.parse(event.body || '{}');
     const {
@@ -78,18 +81,21 @@ export const handler: Handler = async (event) => {
     const maxClicksAllowed = Math.min(clicksCount, 1 * 86400); // 1 CPS * 24 hours
     const effectiveClicks = maxClicksAllowed;
 
-    // Calculate base rates according to new specification
-    const baseRates = {
+    // Calculate base according to new specification
+    const walkingTotal = Math.min(Math.floor(stepsCount / 1000) * 0.1, 10); // MAX 10 CO
+    const clickingTotal = Math.min(Math.floor(effectiveClicks / 1000) * 0.1, 10); // MAX 10 CO
+    
+    const base = {
       online: 10, // Fixed rate at 10 CO for being online and verified
       walking: {
         stepsRequired: Math.floor(stepsCount / 1000),
         ratePerStep: 0.1,
-        total: Math.floor(stepsCount / 1000) * 0.1 // 0.1 CO per 1000 steps
+        total: walkingTotal // 0.1 CO per 1000 steps, MAX 10 CO
       },
       clicking: {
         ratePerClick: 0.1,
         clicks: Math.floor(effectiveClicks / 1000),
-        total: Math.floor(effectiveClicks / 1000) * 0.1, // 0.1 CO per 1000 clicks
+        total: clickingTotal, // 0.1 CO per 1000 clicks, MAX 10 CO
         clicksRequired: 1000
       }
     };
@@ -99,8 +105,8 @@ export const handler: Handler = async (event) => {
       online: 1, // 100% base
       circleOfTrust: {
         members: circleOfTrustMembers,
-        ratePerMember: circleOfTrustMembers >= 7 ? 1.0 : 0, // 1x if 7 members online
-        total: circleOfTrustMembers >= 7 ? 1.0 : 0
+        ratePerMember: circleOfTrustMembers === 7 ? 1.0 : 0, // 1x if exactly 7 members
+        total: circleOfTrustMembers === 7 ? 1.0 : 0
       },
       connect: {
         connected: walletConnected,
@@ -125,14 +131,14 @@ export const handler: Handler = async (event) => {
       }
     };
 
-    // Calculate total mining rate: Base Rate × Boosters × Bonuses
-    const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
+    // Calculate total mining rate: Base × Boosters × Bonuses
+    const baseTotal = base.online + base.walking.total + base.clicking.total;
     const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.connect.total;
     const bonusMultiplier = bonuses.online + bonuses.bonds.total + bonuses.streak.total;
     const totalRate = baseTotal * boosterMultiplier * bonusMultiplier;
 
     const calculation: MiningRateCalculationResponse = {
-      baseRates,
+      base,
       boosters,
       bonuses,
       totalRate
@@ -141,7 +147,7 @@ export const handler: Handler = async (event) => {
     // Save mining rate calculation to database
     await client.models.MiningRate.create({
       userId,
-      baseRates: JSON.stringify(baseRates),
+      baseRates: JSON.stringify(base),
       boosters: JSON.stringify(boosters),
       bonuses: JSON.stringify(bonuses),
       totalRate,
@@ -165,7 +171,10 @@ export const handler: Handler = async (event) => {
       calculatedAt: new Date().toISOString()
     });
 
-    console.log(`Mining rate calculated for user ${userId}: ${totalRate} CO/w`);
+    // Only log in development or when there's significant activity
+    if (process.env.NODE_ENV !== 'production' || totalRate > 0) {
+      console.log(`Mining rate calculated for user ${userId}: ${totalRate} CO/w`);
+    }
 
     return {
       statusCode: 200,

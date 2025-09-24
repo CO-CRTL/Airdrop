@@ -16,7 +16,7 @@ interface RewardCalculationResponse {
   steps: number;
   clicks: number;
   verified: boolean;
-  baseReward: number;
+  base: number;
   boosterMultiplier: number;
   bonusMultiplier: number;
   finalReward: number;
@@ -38,19 +38,36 @@ export const handler: Handler<RewardCalculationRequest, RewardCalculationRespons
     // Online: 10 CO (only if verified)
     const onlineReward = verified ? rewardFactors.onlineBaseRate : 0;
     
-    // Walking: 0.1 CO per 1000 steps
-    const walkingReward = Math.floor(steps / 1000) * rewardFactors.walkingRatePer1000Steps;
+    // Walking: 0.1 CO per 1000 steps (MAX 10 CO)
+    const walkingReward = Math.min(
+      Math.floor(steps / 1000) * rewardFactors.walkingRatePer1000Steps,
+      10
+    );
     
-    // Clicking: 0.1 CO per 1000 clicks (with CPS limit applied)
-    const clickingReward = Math.floor(effectiveClicks / 1000) * rewardFactors.clickingRatePer1000Clicks;
+    // Clicking: 0.1 CO per 1000 clicks (MAX 10 CO, with CPS limit applied)
+    const clickingReward = Math.min(
+      Math.floor(effectiveClicks / 1000) * rewardFactors.clickingRatePer1000Clicks,
+      10
+    );
     
-    const baseReward = onlineReward + walkingReward + clickingReward;
+    const base = onlineReward + walkingReward + clickingReward;
+
+    // CLOUDWATCH ALERTS FOR SUSPICIOUS ACTIVITY
+    // Alert if user exceeds 5 CO from clicks (50,000 clicks)
+    if (clickingReward > 5) {
+      console.warn(`SUSPICIOUS ACTIVITY: User ${userId} earned ${clickingReward} CO from clicks (${effectiveClicks} clicks) - Potential abuse detected`);
+    }
+    
+    // Alert if user exceeds 8 CO from steps (80,000 steps)
+    if (walkingReward > 8) {
+      console.warn(`SUSPICIOUS ACTIVITY: User ${userId} earned ${walkingReward} CO from steps (${steps} steps) - Potential abuse detected`);
+    }
 
     // BOOSTERS CALCULATION
     let boosterMultiplier = 1.0;
     
-    // Circle of Trust: 1x if 7 members online
-    if (circleOfTrustMembers && circleOfTrustMembers >= rewardFactors.circleOfTrustRequiredMembers) {
+    // Circle of Trust: 1x if exactly 7 members
+    if (circleOfTrustMembers && circleOfTrustMembers === rewardFactors.circleOfTrustRequiredMembers) {
       boosterMultiplier += 1.0; // 1x booster
     }
     
@@ -70,15 +87,15 @@ export const handler: Handler<RewardCalculationRequest, RewardCalculationRespons
     const streakBonus = Math.min(streakDays * rewardFactors.streakPerPercent, rewardFactors.maxStreakBonus);
     bonusMultiplier += streakBonus / 100; // Convert percentage to multiplier
 
-    // FINAL CALCULATION: Base Rate × Boosters × Bonuses
-    const finalReward = Math.floor(baseReward * boosterMultiplier * bonusMultiplier * 100) / 100;
+    // FINAL CALCULATION: Base × Boosters × Bonuses
+    const finalReward = Math.floor(base * boosterMultiplier * bonusMultiplier * 100) / 100;
     
     const response: RewardCalculationResponse = {
       userId,
       steps,
       clicks: effectiveClicks,
       verified,
-      baseReward,
+      base,
       boosterMultiplier,
       bonusMultiplier,
       finalReward,

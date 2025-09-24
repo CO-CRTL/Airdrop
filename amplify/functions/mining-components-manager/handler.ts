@@ -13,7 +13,10 @@ interface ComponentAction {
 
 export const handler: Handler = async (event) => {
   try {
-    console.log('Mining components manager triggered:', event);
+    // Only log in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Mining components manager triggered');
+    }
     
     const action: ComponentAction = JSON.parse(event.body || '{}');
     const { action: actionType, componentType, userId, data } = action;
