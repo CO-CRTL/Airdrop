@@ -29,14 +29,36 @@ export const onCreateAirdropClaim = /* GraphQL */ `
   ) {
     onCreateAirdropClaim(filter: $filter, owner: $owner) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const onCreateAirdropPool = /* GraphQL */ `
+  subscription OnCreateAirdropPool(
+    $filter: ModelSubscriptionAirdropPoolFilterInput
+    $owner: String
+  ) {
+    onCreateAirdropPool(filter: $filter, owner: $owner) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -307,12 +329,31 @@ export const onCreateReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const onCreateSettlementWindow = /* GraphQL */ `
+  subscription OnCreateSettlementWindow(
+    $filter: ModelSubscriptionSettlementWindowFilterInput
+    $owner: String
+  ) {
+    onCreateSettlementWindow(filter: $filter, owner: $owner) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateUser = /* GraphQL */ `
   subscription OnCreateUser(
     $filter: ModelSubscriptionUserFilterInput
     $owner: String
   ) {
     onCreateUser(filter: $filter, owner: $owner) {
+      cotOnlineCount
       createdAt
       email
       id
@@ -375,14 +416,36 @@ export const onDeleteAirdropClaim = /* GraphQL */ `
   ) {
     onDeleteAirdropClaim(filter: $filter, owner: $owner) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const onDeleteAirdropPool = /* GraphQL */ `
+  subscription OnDeleteAirdropPool(
+    $filter: ModelSubscriptionAirdropPoolFilterInput
+    $owner: String
+  ) {
+    onDeleteAirdropPool(filter: $filter, owner: $owner) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -653,12 +716,31 @@ export const onDeleteReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteSettlementWindow = /* GraphQL */ `
+  subscription OnDeleteSettlementWindow(
+    $filter: ModelSubscriptionSettlementWindowFilterInput
+    $owner: String
+  ) {
+    onDeleteSettlementWindow(filter: $filter, owner: $owner) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onDeleteUser = /* GraphQL */ `
   subscription OnDeleteUser(
     $filter: ModelSubscriptionUserFilterInput
     $owner: String
   ) {
     onDeleteUser(filter: $filter, owner: $owner) {
+      cotOnlineCount
       createdAt
       email
       id
@@ -721,14 +803,36 @@ export const onUpdateAirdropClaim = /* GraphQL */ `
   ) {
     onUpdateAirdropClaim(filter: $filter, owner: $owner) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const onUpdateAirdropPool = /* GraphQL */ `
+  subscription OnUpdateAirdropPool(
+    $filter: ModelSubscriptionAirdropPoolFilterInput
+    $owner: String
+  ) {
+    onUpdateAirdropPool(filter: $filter, owner: $owner) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -999,12 +1103,31 @@ export const onUpdateReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateSettlementWindow = /* GraphQL */ `
+  subscription OnUpdateSettlementWindow(
+    $filter: ModelSubscriptionSettlementWindowFilterInput
+    $owner: String
+  ) {
+    onUpdateSettlementWindow(filter: $filter, owner: $owner) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onUpdateUser = /* GraphQL */ `
   subscription OnUpdateUser(
     $filter: ModelSubscriptionUserFilterInput
     $owner: String
   ) {
     onUpdateUser(filter: $filter, owner: $owner) {
+      cotOnlineCount
       createdAt
       email
       id

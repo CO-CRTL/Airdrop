@@ -1,10 +1,11 @@
 import { defineFunction } from '@aws-amplify/backend';
 
 export const miningSettlement = defineFunction({
+  name: 'mining-settlement-function',
   entry: './handler.ts',
-  timeoutSeconds: 900,
+  runtime: 20,
+  timeoutSeconds: 360,
   environment: {
-    BLOCKFROST_API_KEY: process.env.BLOCKFROST_API_KEY,
-    BLOCKFROST_URL: process.env.BLOCKFROST_URL
+    NODE_ENV: 'production'
   }
 });

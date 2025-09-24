@@ -29,14 +29,36 @@ export const createAirdropClaim = /* GraphQL */ `
   ) {
     createAirdropClaim(condition: $condition, input: $input) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const createAirdropPool = /* GraphQL */ `
+  mutation CreateAirdropPool(
+    $condition: ModelAirdropPoolConditionInput
+    $input: CreateAirdropPoolInput!
+  ) {
+    createAirdropPool(condition: $condition, input: $input) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -310,12 +332,31 @@ export const createReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const createSettlementWindow = /* GraphQL */ `
+  mutation CreateSettlementWindow(
+    $condition: ModelSettlementWindowConditionInput
+    $input: CreateSettlementWindowInput!
+  ) {
+    createSettlementWindow(condition: $condition, input: $input) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createUser = /* GraphQL */ `
   mutation CreateUser(
     $condition: ModelUserConditionInput
     $input: CreateUserInput!
   ) {
     createUser(condition: $condition, input: $input) {
+      cotOnlineCount
       createdAt
       email
       id
@@ -378,14 +419,36 @@ export const deleteAirdropClaim = /* GraphQL */ `
   ) {
     deleteAirdropClaim(condition: $condition, input: $input) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const deleteAirdropPool = /* GraphQL */ `
+  mutation DeleteAirdropPool(
+    $condition: ModelAirdropPoolConditionInput
+    $input: DeleteAirdropPoolInput!
+  ) {
+    deleteAirdropPool(condition: $condition, input: $input) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -659,12 +722,31 @@ export const deleteReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const deleteSettlementWindow = /* GraphQL */ `
+  mutation DeleteSettlementWindow(
+    $condition: ModelSettlementWindowConditionInput
+    $input: DeleteSettlementWindowInput!
+  ) {
+    deleteSettlementWindow(condition: $condition, input: $input) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const deleteUser = /* GraphQL */ `
   mutation DeleteUser(
     $condition: ModelUserConditionInput
     $input: DeleteUserInput!
   ) {
     deleteUser(condition: $condition, input: $input) {
+      cotOnlineCount
       createdAt
       email
       id
@@ -727,14 +809,36 @@ export const updateAirdropClaim = /* GraphQL */ `
   ) {
     updateAirdropClaim(condition: $condition, input: $input) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const updateAirdropPool = /* GraphQL */ `
+  mutation UpdateAirdropPool(
+    $condition: ModelAirdropPoolConditionInput
+    $input: UpdateAirdropPoolInput!
+  ) {
+    updateAirdropPool(condition: $condition, input: $input) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -1008,12 +1112,31 @@ export const updateReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const updateSettlementWindow = /* GraphQL */ `
+  mutation UpdateSettlementWindow(
+    $condition: ModelSettlementWindowConditionInput
+    $input: UpdateSettlementWindowInput!
+  ) {
+    updateSettlementWindow(condition: $condition, input: $input) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const updateUser = /* GraphQL */ `
   mutation UpdateUser(
     $condition: ModelUserConditionInput
     $input: UpdateUserInput!
   ) {
     updateUser(condition: $condition, input: $input) {
+      cotOnlineCount
       createdAt
       email
       id

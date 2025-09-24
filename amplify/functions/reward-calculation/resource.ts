@@ -1,6 +1,7 @@
 import { defineFunction } from '@aws-amplify/backend';
 
 export const rewardCalculation = defineFunction({
+  name: 'claim-fee-distribution',
   entry: './handler.ts',
   runtime: 20,
   timeoutSeconds: 30,

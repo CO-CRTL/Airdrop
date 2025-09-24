@@ -28,6 +28,7 @@ export default function UserUpdateForm(props) {
     totalClicks: "",
     totalSteps: "",
     onlineTime: "",
+    cotOnlineCount: "",
   };
   const [owner, setOwner] = React.useState(initialValues.owner);
   const [email, setEmail] = React.useState(initialValues.email);
@@ -43,6 +44,9 @@ export default function UserUpdateForm(props) {
   );
   const [totalSteps, setTotalSteps] = React.useState(initialValues.totalSteps);
   const [onlineTime, setOnlineTime] = React.useState(initialValues.onlineTime);
+  const [cotOnlineCount, setCotOnlineCount] = React.useState(
+    initialValues.cotOnlineCount
+  );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
     const cleanValues = userRecord
@@ -56,6 +60,7 @@ export default function UserUpdateForm(props) {
     setTotalClicks(cleanValues.totalClicks);
     setTotalSteps(cleanValues.totalSteps);
     setOnlineTime(cleanValues.onlineTime);
+    setCotOnlineCount(cleanValues.cotOnlineCount);
     setErrors({});
   };
   const [userRecord, setUserRecord] = React.useState(userModelProp);
@@ -83,6 +88,7 @@ export default function UserUpdateForm(props) {
     totalClicks: [],
     totalSteps: [],
     onlineTime: [],
+    cotOnlineCount: [],
   };
   const runValidationTasks = async (
     fieldName,
@@ -118,6 +124,7 @@ export default function UserUpdateForm(props) {
           totalClicks: totalClicks ?? null,
           totalSteps: totalSteps ?? null,
           onlineTime: onlineTime ?? null,
+          cotOnlineCount: cotOnlineCount ?? null,
         };
         const validationResponses = await Promise.all(
           Object.keys(validations).reduce((promises, fieldName) => {
@@ -186,6 +193,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.owner ?? value;
@@ -217,6 +225,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.email ?? value;
@@ -248,6 +257,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.username ?? value;
@@ -279,6 +289,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.profilePicture ?? value;
@@ -314,6 +325,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.totalCOEarned ?? value;
@@ -349,6 +361,7 @@ export default function UserUpdateForm(props) {
               totalClicks: value,
               totalSteps,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.totalClicks ?? value;
@@ -384,6 +397,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps: value,
               onlineTime,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.totalSteps ?? value;
@@ -419,6 +433,7 @@ export default function UserUpdateForm(props) {
               totalClicks,
               totalSteps,
               onlineTime: value,
+              cotOnlineCount,
             };
             const result = onChange(modelFields);
             value = result?.onlineTime ?? value;
@@ -432,6 +447,42 @@ export default function UserUpdateForm(props) {
         errorMessage={errors.onlineTime?.errorMessage}
         hasError={errors.onlineTime?.hasError}
         {...getOverrideProps(overrides, "onlineTime")}
+      ></TextField>
+      <TextField
+        label="Cot online count"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={cotOnlineCount}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              totalClicks,
+              totalSteps,
+              onlineTime,
+              cotOnlineCount: value,
+            };
+            const result = onChange(modelFields);
+            value = result?.cotOnlineCount ?? value;
+          }
+          if (errors.cotOnlineCount?.hasError) {
+            runValidationTasks("cotOnlineCount", value);
+          }
+          setCotOnlineCount(value);
+        }}
+        onBlur={() => runValidationTasks("cotOnlineCount", cotOnlineCount)}
+        errorMessage={errors.cotOnlineCount?.errorMessage}
+        hasError={errors.cotOnlineCount?.hasError}
+        {...getOverrideProps(overrides, "cotOnlineCount")}
       ></TextField>
       <Flex
         justifyContent="space-between"

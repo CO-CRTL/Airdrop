@@ -55,7 +55,7 @@ export const handler: Handler = async (event) => {
     if (!dailySettlements || dailySettlements.length === 0) {
       // Only log when there's no data in development
       if (process.env.NODE_ENV !== 'production') {
-        console.log('No settlement data found for processing');
+      console.log('No settlement data found for processing');
       }
       return {
         statusCode: 404,
@@ -79,7 +79,7 @@ export const handler: Handler = async (event) => {
         onProgress: ({ transferredBytes, totalBytes }) => {
           // Only log progress in development
           if (process.env.NODE_ENV !== 'production') {
-            console.log(`Download progress: ${transferredBytes}/${totalBytes}`);
+          console.log(`Download progress: ${transferredBytes}/${totalBytes}`);
           }
         }
       }
@@ -96,8 +96,8 @@ export const handler: Handler = async (event) => {
 
     // Only log when there are users to process
     if (settlementData.totalUsers > 0) {
-      console.log(`Processing settlement for ${settlementData.totalUsers} users`);
-      console.log(`Total CO to settle: ${settlementData.totalCOEarned}`);
+    console.log(`Processing settlement for ${settlementData.totalUsers} users`);
+    console.log(`Total CO to settle: ${settlementData.totalCOEarned}`);
     }
 
     // Process blockchain settlement
@@ -203,9 +203,9 @@ async function processBlockchainSettlement(settlementData: SettlementData): Prom
 
 function createMockTransaction(): CardanoTransaction {
   return {
-    txHash: `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-    blockHeight: Math.floor(Math.random() * 1000000) + 10000000,
-    timestamp: new Date().toISOString(),
-    status: 'confirmed'
-  };
+      txHash: `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      blockHeight: Math.floor(Math.random() * 1000000) + 10000000,
+      timestamp: new Date().toISOString(),
+      status: 'confirmed'
+    };
 }

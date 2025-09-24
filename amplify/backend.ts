@@ -4,6 +4,7 @@ import { data } from './data/resource.js';
 import { storage } from './storage/resource.js';
 import { miningSettlement } from './functions/mining-settlement/resource.js';
 import { dailyScheduler } from './functions/daily-scheduler/resource.js';
+import { monthlyFeePayout } from './functions/monthly-fee-payout/resource.js';
 import { rewardCalculation } from './functions/reward-calculation/resource.js';
 import { miningRateCalculator } from './functions/mining-rate-calculator/resource.js';
 import { miningComponentsManager } from './functions/mining-components-manager/resource.js';
@@ -19,6 +20,7 @@ export const backend = defineBackend({
   storage,
   miningSettlement,
   dailyScheduler,
+  monthlyFeePayout,
   rewardCalculation,
   miningRateCalculator,
   miningComponentsManager,

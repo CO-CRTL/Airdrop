@@ -1,0 +1,191 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import AirdropService from '../services/AirdropService';
+
+type BurnMode = 'ASSETS_ONLY' | 'CO_AND_ASSETS';
+
+type Props = {
+  userId: string;
+  userAddress: string;
+};
+
+export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [burnMode, setBurnMode] = useState<BurnMode>('ASSETS_ONLY');
+  const [settledWindowIds, setSettledWindowIds] = useState<string[]>([]);
+  const [preselected, setPreselected] = useState<AirdropService['ClaimAsset'][]>([] as any);
+  const [optional, setOptional] = useState<AirdropService['ClaimAsset'][]>([] as any);
+  const [selectedUnits, setSelectedUnits] = useState<Record<string, boolean>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [txHash, setTxHash] = useState<string | null>(null);
+
+  const selectedAssets = useMemo(
+    () => [...preselected, ...optional].filter(a => selectedUnits[a.unit]),
+    [preselected, optional, selectedUnits]
+  );
+
+  const totalSelectedValue = useMemo(
+    () => selectedAssets.reduce((sum, a) => sum + (a.valueAda || 0), 0),
+    [selectedAssets]
+  );
+
+  const load = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const service = AirdropService.getInstance();
+      const build = await service.buildClaim(userId, userAddress);
+      setSettledWindowIds(build.settledWindowIds);
+      setPreselected(build.preselected as any);
+      setOptional(build.optional as any);
+
+      // Default-select all preselected (>= 1 ADA)
+      const defaults: Record<string, boolean> = {};
+      for (const a of build.preselected) defaults[a.unit] = true;
+      setSelectedUnits(defaults);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load claimable assets');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (userId && userAddress) load();
+  }, [userId, userAddress]);
+
+  const toggleUnit = (unit: string) => {
+    setSelectedUnits(prev => ({ ...prev, [unit]: !prev[unit] }));
+  };
+
+  const selectAllGte1Ada = () => {
+    const next: Record<string, boolean> = {};
+    for (const a of preselected) next[a.unit] = true;
+    // keep existing optional selections
+    for (const a of optional) if (selectedUnits[a.unit]) next[a.unit] = true;
+    setSelectedUnits(next);
+  };
+
+  const submit = async () => {
+    try {
+      setSubmitting(true);
+      setError(null);
+      setTxHash(null);
+      if (selectedAssets.length === 0) {
+        throw new Error('Select at least one asset to claim');
+      }
+      const service = AirdropService.getInstance();
+      const claim = await service.submitClaim({
+        userId,
+        userAddress,
+        assets: selectedAssets as any,
+        burnMode,
+        windowIds: settledWindowIds
+      });
+      if (!claim) throw new Error('Claim failed');
+      // AirdropClaim model stores tx hash; refresh view
+      setTxHash(claim.id);
+      await load();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to submit claim');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '12px' }}>
+      <h3 style={{ margin: 0 }}>Claim Airdrop</h3>
+      {error && (
+        <div style={{ color: '#b00020' }}>{error}</div>
+      )}
+      {loading ? (
+        <div>Loading claimable assets…</div>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gap: '8px' }}>
+            <div style={{ fontWeight: 600 }}>Settled windows</div>
+            <div style={{ fontSize: '0.9rem', color: '#555' }}>
+              {settledWindowIds.length > 0 ? settledWindowIds.join(', ') : 'None'}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontWeight: 600 }}>Assets ≥ 1 ADA (preselected)</div>
+              <button onClick={selectAllGte1Ada} disabled={preselected.length === 0}>
+                Select All (≥ 1 ADA)
+              </button>
+            </div>
+            {preselected.length === 0 && (
+              <div style={{ fontSize: '0.9rem', color: '#777' }}>No assets above 1 ADA</div>
+            )}
+            {preselected.map(a => (
+              <label key={a.unit} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={!!selectedUnits[a.unit]} onChange={() => toggleUnit(a.unit)} />
+                <span style={{ fontFamily: 'monospace' }}>{a.tokenName}</span>
+                <span style={{ marginLeft: 'auto' }}>{a.valueAda.toFixed(4)} ADA</span>
+              </label>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gap: '6px', marginTop: 8 }}>
+            <div style={{ fontWeight: 600 }}>Optional (&lt; 1 ADA)</div>
+            {optional.length === 0 && (
+              <div style={{ fontSize: '0.9rem', color: '#777' }}>None available</div>
+            )}
+            {optional.map(a => (
+              <label key={a.unit} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={!!selectedUnits[a.unit]} onChange={() => toggleUnit(a.unit)} />
+                <span style={{ fontFamily: 'monospace' }}>{a.tokenName}</span>
+                <span style={{ marginLeft: 'auto' }}>{a.valueAda.toFixed(6)} ADA</span>
+              </label>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+            <div style={{ fontWeight: 600 }}>Burn mode</div>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                type="radio"
+                name="burnMode"
+                checked={burnMode === 'ASSETS_ONLY'}
+                onChange={() => setBurnMode('ASSETS_ONLY')}
+              />
+              Assets only (burn 50% CO; keep 50%)
+            </label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                type="radio"
+                name="burnMode"
+                checked={burnMode === 'CO_AND_ASSETS'}
+                onChange={() => setBurnMode('CO_AND_ASSETS')}
+              />
+              CO & Assets (burn 50% CO, withdraw remaining 50% → CO = 0)
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
+            <div>Total selected value</div>
+            <div>{totalSelectedValue.toFixed(6)} ADA</div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button onClick={submit} disabled={submitting || selectedAssets.length === 0}>
+              {submitting ? 'Submitting…' : 'Claim Selected'}
+            </button>
+            <button onClick={load} disabled={submitting}>Refresh</button>
+          </div>
+
+          {txHash && (
+            <div style={{ marginTop: 8, color: '#0a7' }}>Submitted. Claim id: {txHash}</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
+export default ClaimAirdropPanel;
+
+

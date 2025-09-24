@@ -37,7 +37,7 @@ export const handler: Handler = async (event) => {
         break;
       case 'update':
         if (!userId) throw new Error('UserId is required for update action');
-        result = await updateOnlineStatus(userId, data);
+      result = await updateOnlineStatus(userId, data);
         break;
       case 'getGlobalStats':
         result = await getGlobalStats();
@@ -120,8 +120,21 @@ async function checkOnlineStatus(userId: string): Promise<OnlineStatusResponse> 
 }
 
 async function updateOnlineStatus(userId: string, data: any) {
-  // This could be used to update user's online status
-  // For now, we'll just return the current status
+  // Update CoT online count snapshot field for cheaper eligibility queries
+  const client = generateClient<Schema>();
+  const { data: members } = await client.models.CircleOfTrustMember.list({
+    filter: { userId: { eq: userId }, isOnline: { eq: true } }
+  });
+  const count = (members?.length || 0);
+  try {
+    const { data: users } = await client.models.User.list({ filter: { id: { eq: userId } } });
+    const u = users?.[0];
+    if (u) {
+      await client.models.User.update({ id: u.id, cotOnlineCount: count });
+    }
+  } catch (e) {
+    console.error('Failed updating cotOnlineCount:', e);
+  }
   return await checkOnlineStatus(userId);
 }
 

@@ -23,14 +23,33 @@ export const getAirdropClaim = /* GraphQL */ `
   query GetAirdropClaim($id: ID!) {
     getAirdropClaim(id: $id) {
       amount
+      burnMode
       claimedAt
+      coBurnAmount
       createdAt
       id
       owner
       status
+      totalFeeAda
       transactionHash
       updatedAt
       userId
+      windowIds
+      __typename
+    }
+  }
+`;
+export const getAirdropPool = /* GraphQL */ `
+  query GetAirdropPool($id: ID!) {
+    getAirdropPool(id: $id) {
+      amountAda
+      createdAt
+      id
+      owner
+      tokenName
+      tokenPolicyId
+      updatedAt
+      windowId
       __typename
     }
   }
@@ -265,9 +284,25 @@ export const getReferralReward = /* GraphQL */ `
     }
   }
 `;
+export const getSettlementWindow = /* GraphQL */ `
+  query GetSettlementWindow($id: String!) {
+    getSettlementWindow(id: $id) {
+      createdAt
+      eligibleUserIds
+      id
+      isSettled
+      owner
+      settledAt
+      totalPoolAda
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const getUser = /* GraphQL */ `
   query GetUser($id: ID!) {
     getUser(id: $id) {
+      cotOnlineCount
       createdAt
       email
       id
@@ -325,6 +360,42 @@ export const listActivityStats = /* GraphQL */ `
     }
   }
 `;
+export const listAirdropClaimByUserId = /* GraphQL */ `
+  query ListAirdropClaimByUserId(
+    $filter: ModelAirdropClaimFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $userId: String!
+  ) {
+    listAirdropClaimByUserId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      userId: $userId
+    ) {
+      items {
+        amount
+        burnMode
+        claimedAt
+        coBurnAmount
+        createdAt
+        id
+        owner
+        status
+        totalFeeAda
+        transactionHash
+        updatedAt
+        userId
+        windowIds
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listAirdropClaims = /* GraphQL */ `
   query ListAirdropClaims(
     $filter: ModelAirdropClaimFilterInput
@@ -334,14 +405,72 @@ export const listAirdropClaims = /* GraphQL */ `
     listAirdropClaims(filter: $filter, limit: $limit, nextToken: $nextToken) {
       items {
         amount
+        burnMode
         claimedAt
+        coBurnAmount
         createdAt
         id
         owner
         status
+        totalFeeAda
         transactionHash
         updatedAt
         userId
+        windowIds
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listAirdropPoolByWindowId = /* GraphQL */ `
+  query ListAirdropPoolByWindowId(
+    $filter: ModelAirdropPoolFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $windowId: String!
+  ) {
+    listAirdropPoolByWindowId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      windowId: $windowId
+    ) {
+      items {
+        amountAda
+        createdAt
+        id
+        owner
+        tokenName
+        tokenPolicyId
+        updatedAt
+        windowId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listAirdropPools = /* GraphQL */ `
+  query ListAirdropPools(
+    $filter: ModelAirdropPoolFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listAirdropPools(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        amountAda
+        createdAt
+        id
+        owner
+        tokenName
+        tokenPolicyId
+        updatedAt
+        windowId
         __typename
       }
       nextToken
@@ -703,6 +832,37 @@ export const listReferralRewards = /* GraphQL */ `
     }
   }
 `;
+export const listSettlementWindows = /* GraphQL */ `
+  query ListSettlementWindows(
+    $filter: ModelSettlementWindowFilterInput
+    $id: String
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listSettlementWindows(
+      filter: $filter
+      id: $id
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        eligibleUserIds
+        id
+        isSettled
+        owner
+        settledAt
+        totalPoolAda
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listUsers = /* GraphQL */ `
   query ListUsers(
     $filter: ModelUserFilterInput
@@ -711,6 +871,7 @@ export const listUsers = /* GraphQL */ `
   ) {
     listUsers(filter: $filter, limit: $limit, nextToken: $nextToken) {
       items {
+        cotOnlineCount
         createdAt
         email
         id

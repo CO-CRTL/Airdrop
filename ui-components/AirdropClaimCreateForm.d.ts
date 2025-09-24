@@ -22,6 +22,10 @@ export declare type AirdropClaimCreateFormInputValues = {
     claimedAt?: string;
     status?: string;
     transactionHash?: string;
+    burnMode?: string;
+    coBurnAmount?: number;
+    totalFeeAda?: number;
+    windowIds?: string[];
 };
 export declare type AirdropClaimCreateFormValidationValues = {
     owner?: ValidationFunction<string>;
@@ -30,6 +34,10 @@ export declare type AirdropClaimCreateFormValidationValues = {
     claimedAt?: ValidationFunction<string>;
     status?: ValidationFunction<string>;
     transactionHash?: ValidationFunction<string>;
+    burnMode?: ValidationFunction<string>;
+    coBurnAmount?: ValidationFunction<number>;
+    totalFeeAda?: ValidationFunction<number>;
+    windowIds?: ValidationFunction<string>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type AirdropClaimCreateFormOverridesProps = {
@@ -40,6 +48,10 @@ export declare type AirdropClaimCreateFormOverridesProps = {
     claimedAt?: PrimitiveOverrideProps<TextFieldProps>;
     status?: PrimitiveOverrideProps<SelectFieldProps>;
     transactionHash?: PrimitiveOverrideProps<TextFieldProps>;
+    burnMode?: PrimitiveOverrideProps<SelectFieldProps>;
+    coBurnAmount?: PrimitiveOverrideProps<TextFieldProps>;
+    totalFeeAda?: PrimitiveOverrideProps<TextFieldProps>;
+    windowIds?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;
 export declare type AirdropClaimCreateFormProps = React.PropsWithChildren<{
     overrides?: AirdropClaimCreateFormOverridesProps | undefined | null;

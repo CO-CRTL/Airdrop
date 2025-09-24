@@ -73,6 +73,8 @@ class CardanoBlockchainService {
     ? 'https://cardano-mainnet.blockfrost.io/api/v0'
     : 'https://cardano-preprod.blockfrost.io/api/v0');
   private readonly BLOCKFROST_API_KEY = process.env.BLOCKFROST_API_KEY || '';
+  private readonly FEE_WALLET_A = process.env.FEE_WALLET_A || '';
+  private readonly FEE_WALLET_B = process.env.FEE_WALLET_B || '';
   private readonly KOIOS_API_URL = process.env.KOIOS_URL || (process.env.NODE_ENV === 'production'
     ? 'https://api.koios.rest/api/v0'
     : 'https://preprod.koios.rest/api/v0');
@@ -261,7 +263,7 @@ class CardanoBlockchainService {
   /**
    * Submit airdrop transaction (minimum 50 ADA value)
    */
-  public async submitAirdrop(airdrop: Omit<AirdropTransaction, 'txHash' | 'timestamp'>): Promise<string | null> {
+  public async submitAirdrop(airdrop: Omit<AirdropTransaction, 'txHash' | 'timestamp'> & { windowId?: string }): Promise<string | null> {
     try {
       if (airdrop.minimumValue < this.MIN_AIRDROP_VALUE) {
         throw new Error(`Airdrop value must be at least ${this.MIN_AIRDROP_VALUE} ADA`);
@@ -321,7 +323,11 @@ class CardanoBlockchainService {
     tokenPolicyId: string,
     tokenName: string,
     amount: number,
-    userSentAmount?: number // Optional: amount user actually sent for validation
+    options?: {
+      burnMode?: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
+      coBalanceBefore?: number;
+      userSentAmount?: number;
+    }
   ): Promise<{ txHash: string | null; transactionDetails: ClaimingTransactionDetails; validation?: any }> {
     try {
       console.log('Claiming airdrop tokens:', {
@@ -336,6 +342,7 @@ class CardanoBlockchainService {
       
       // Validate user-sent amount if provided
       let validation = null;
+      const userSentAmount = options?.userSentAmount;
       if (userSentAmount !== undefined) {
         validation = await this.validateClaimingTransaction(
           userSentAmount,
@@ -348,16 +355,32 @@ class CardanoBlockchainService {
       }
 
       // In a real implementation, this would:
-      // 1. Build transaction to transfer tokens from Future Dispenser wallet
-      // 2. Send tokens to user's connected wallet
-      // 3. Update claim records
-      // 4. Burn 50% of user's CO balance
-      // 5. Process the exact ADA amount validation
+      // 1. Build transaction to transfer tokens from Dispenser to user
+      // 2. Add fee on top (doesn't reduce any window minimums)
+      // 3. Burn 50% of user's CO
+      // 4. If CO_AND_ASSETS: withdraw remaining 50% CO → end state 0
+      // 5. Update claim records
+      // 6. Split the fixed 1 ADA claim fee 50/50 between two wallets
 
       const mockTxHash = `claim-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
       console.log('Airdrop tokens claimed with tx hash:', mockTxHash);
       console.log('Transaction details:', transactionDetails);
+
+      // Simulate burn/withdraw flows
+      const burnMode = options?.burnMode || 'ASSETS_ONLY';
+      const coBefore = options?.coBalanceBefore ?? 0;
+      const coBurn = coBefore * 0.5;
+      const coAfter = burnMode === 'ASSETS_ONLY' ? coBefore - coBurn : 0;
+      console.log(`Burn mode: ${burnMode}. CO before=${coBefore}, burned=${coBurn}, after=${coAfter}`);
+
+      // Simulate fee split (1 ADA total → 0.5 ADA to each wallet)
+      const feeSplit = this.SERVICE_FEE_ADA / 2;
+      if (this.FEE_WALLET_A && this.FEE_WALLET_B) {
+        console.log(`Service fee split: ${feeSplit} ADA -> ${this.FEE_WALLET_A}, ${feeSplit} ADA -> ${this.FEE_WALLET_B}`);
+      } else {
+        console.warn('Fee split wallets not configured (FEE_WALLET_A / FEE_WALLET_B). Skipping split simulation.');
+      }
       
       return {
         txHash: mockTxHash,

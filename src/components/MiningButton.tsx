@@ -80,7 +80,7 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
   };
 
   if (!isMining) {
-    return (
+  return (
       <div className="mining-button-container">
         <Button
           onClick={handleStartMining}
@@ -97,7 +97,7 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
     <div style={{
       display: 'flex',
       flexDirection: 'column',
-      alignItems: 'center',
+    alignItems: 'center',
       gap: '1rem',
       padding: '1rem',
       backgroundColor: '#f8f9fa',
@@ -145,8 +145,8 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
           backgroundColor: isRateLimited ? '#ff6b6b' : '#007bff',
           borderRadius: '50%',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
           cursor: canClick ? 'pointer' : 'not-allowed',
           transition: 'all 0.2s ease',
           transform: isRateLimited ? 'scale(0.95)' : 'scale(1)',
@@ -218,12 +218,12 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
           }}>Rewards</div>
           <div style={{
             fontSize: '1.2rem',
-            fontWeight: 'bold',
+    fontWeight: 'bold',
             color: '#28a745'
           }}>{currentReward.toFixed(1)} CO</div>
         </div>
         <div style={{
-          textAlign: 'center',
+    textAlign: 'center',
           padding: '0.5rem',
           backgroundColor: 'white',
           borderRadius: '8px',

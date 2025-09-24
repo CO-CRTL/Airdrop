@@ -11,6 +11,7 @@ const schema = a.schema({
       totalClicks: a.integer(),
       totalSteps: a.integer(),
       onlineTime: a.integer(),
+      cotOnlineCount: a.integer().default(0),
     })
     .authorization((allow) => [allow.owner()]),
 
@@ -59,7 +60,15 @@ const schema = a.schema({
       claimedAt: a.datetime(),
       status: a.enum(['pending', 'completed', 'failed']),
       transactionHash: a.string(),
+      // New fields for complete airdrop bookkeeping
+      burnMode: a.enum(['ASSETS_ONLY', 'CO_AND_ASSETS']),
+      coBurnAmount: a.float(),
+      totalFeeAda: a.float(),
+      windowIds: a.string().array(),
     })
+    .secondaryIndexes((index) => [
+      index('userId'),
+    ])
     .authorization((allow) => [allow.owner()]),
 
   ReferralReward: a
@@ -144,6 +153,32 @@ const schema = a.schema({
     .authorization((allow) => [
       allow.publicApiKey().to(['read'])
     ]),
+
+  // Settlement window metadata to gate claims and enforce min pool
+  SettlementWindow: a
+    .model({
+      id: a.string().required(), // e.g. YYYY-MM-DD
+      isSettled: a.boolean().default(false),
+      settledAt: a.datetime(),
+      totalPoolAda: a.float(), // must be >= 50 ADA
+      eligibleUserIds: a.string().array(), // users with exactly 7/7 CoT at snapshot
+    })
+    .authorization((allow) => [allow.owner()]),
+
+  // Per-window airdrop pool submissions (dispenser deposits)
+  AirdropPool: a
+    .model({
+      owner: a.string(),
+      windowId: a.string().required(), // YYYY-MM-DD
+      tokenPolicyId: a.string(),
+      tokenName: a.string(),
+      amountAda: a.float().required(), // ADA value contributed to the pool
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('windowId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
 
   // Mining System Components
   CircleOfTrustMember: a

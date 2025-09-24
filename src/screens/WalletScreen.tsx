@@ -19,6 +19,8 @@ const Modal = (RN as any).Modal;
 const Share = (RN as any).Share;
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
+import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -100,6 +102,8 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
   
   // Wallet action state
   const [walletAction, setWalletAction] = useState<'claim' | 'deposit' | 'settings'>('claim');
+  const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [currentUserId, setCurrentUserId] = useState<string>('');
   
   // Wallet connection states
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState<boolean>(false);
@@ -371,6 +375,17 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
     };
     
     loadData();
+  }, []);
+
+  // Track user id for claim wiring
+  useEffect(() => {
+    (async () => {
+      try {
+        const { getCurrentUser } = await import('aws-amplify/auth');
+        const user = await getCurrentUser();
+        if (user?.username) setCurrentUserId(user.username);
+      } catch {}
+    })();
   }, []);
 
   // Load user native assets when wallet is connected
@@ -1824,6 +1839,21 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                     )}
                   </View>
                     ) : activeTab === 'claim' ? (
+                      // Claim tab
+                      <>
+                        {walletAddress && currentUserId ? (
+                          <ClaimAirdropPanel userId={currentUserId} userAddress={walletAddress} />
+                        ) : (
+                          <Text style={{ color: '#666', marginTop: 12 }}>
+                            Connect a wallet to build your claim.
+                          </Text>
+                        )}
+                        {currentUserId ? (
+                          <div style={{ marginTop: 16 }}>
+                            <WindowRewardsPanel userId={currentUserId} onSelectWindow={(id) => setActiveTab('claim')} />
+                          </div>
+                        ) : null}
+                      </>
                   <View style={styles.tabContent}>
                     {isWalletConnected ? (
                       isWebPlatform() ? (

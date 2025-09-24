@@ -24,6 +24,7 @@ export declare type UserCreateFormInputValues = {
     totalClicks?: number;
     totalSteps?: number;
     onlineTime?: number;
+    cotOnlineCount?: number;
 };
 export declare type UserCreateFormValidationValues = {
     owner?: ValidationFunction<string>;
@@ -34,6 +35,7 @@ export declare type UserCreateFormValidationValues = {
     totalClicks?: ValidationFunction<number>;
     totalSteps?: ValidationFunction<number>;
     onlineTime?: ValidationFunction<number>;
+    cotOnlineCount?: ValidationFunction<number>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type UserCreateFormOverridesProps = {
@@ -46,6 +48,7 @@ export declare type UserCreateFormOverridesProps = {
     totalClicks?: PrimitiveOverrideProps<TextFieldProps>;
     totalSteps?: PrimitiveOverrideProps<TextFieldProps>;
     onlineTime?: PrimitiveOverrideProps<TextFieldProps>;
+    cotOnlineCount?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;
 export declare type UserCreateFormProps = React.PropsWithChildren<{
     overrides?: UserCreateFormOverridesProps | undefined | null;

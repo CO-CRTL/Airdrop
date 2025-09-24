@@ -134,6 +134,57 @@ export const handler: Handler = async (event) => {
       console.log(`Total users: ${totalUsers}, Total CO: ${totalCOEarned}`);
     }
 
+    // === Create/update SettlementWindow for yesterday ===
+    try {
+      // Determine eligible users with a single query (cotOnlineCount == 7)
+      const eligibleUserIds: string[] = [];
+      try {
+        const { data: eligibleUsers } = await client.models.User.list({
+          filter: { cotOnlineCount: { eq: 7 } }
+        });
+        for (const u of eligibleUsers || []) {
+          if ((u as any).id) eligibleUserIds.push((u as any).id);
+        }
+      } catch (eligErr) {
+        console.error('Error querying eligible users by cotOnlineCount:', eligErr);
+      }
+
+      // Compute totalPoolAda from recorded airdrop pool for the window
+      let totalPoolAda = 0;
+      try {
+        const { data: pools } = await client.models.AirdropPool.list({
+          filter: { windowId: { eq: yesterday } }
+        });
+        totalPoolAda = (pools || []).reduce((sum, p: any) => sum + (p.amountAda || 0), 0);
+      } catch (poolErr) {
+        console.error('Error reading AirdropPool:', poolErr);
+      }
+      const isSettled = totalPoolAda >= 50; // enforce 50 ADA minimum per window
+
+      // Upsert SettlementWindow (id = yesterday)
+      // Upsert via list/update to avoid get() variability across clients
+      const existingList = await client.models.SettlementWindow.list({ filter: { id: { eq: yesterday } } });
+      if ((existingList.data || []).length > 0) {
+        await client.models.SettlementWindow.update({
+          id: yesterday,
+          isSettled,
+          settledAt: new Date().toISOString(),
+          totalPoolAda,
+          eligibleUserIds
+        });
+      } else {
+        await client.models.SettlementWindow.create({
+          id: yesterday,
+          isSettled,
+          settledAt: new Date().toISOString(),
+          totalPoolAda,
+          eligibleUserIds
+        });
+      }
+    } catch (e) {
+      console.error('Error creating SettlementWindow:', e);
+    }
+
     return {
       statusCode: 200,
       body: JSON.stringify({

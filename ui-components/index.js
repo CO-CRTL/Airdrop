@@ -20,6 +20,10 @@ export { default as DailySettlementCreateForm } from "./DailySettlementCreateFor
 export { default as DailySettlementUpdateForm } from "./DailySettlementUpdateForm";
 export { default as GlobalStatsCreateForm } from "./GlobalStatsCreateForm";
 export { default as GlobalStatsUpdateForm } from "./GlobalStatsUpdateForm";
+export { default as SettlementWindowCreateForm } from "./SettlementWindowCreateForm";
+export { default as SettlementWindowUpdateForm } from "./SettlementWindowUpdateForm";
+export { default as AirdropPoolCreateForm } from "./AirdropPoolCreateForm";
+export { default as AirdropPoolUpdateForm } from "./AirdropPoolUpdateForm";
 export { default as CircleOfTrustMemberCreateForm } from "./CircleOfTrustMemberCreateForm";
 export { default as CircleOfTrustMemberUpdateForm } from "./CircleOfTrustMemberUpdateForm";
 export { default as BondCreateForm } from "./BondCreateForm";

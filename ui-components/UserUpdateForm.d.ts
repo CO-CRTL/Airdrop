@@ -25,6 +25,7 @@ export declare type UserUpdateFormInputValues = {
     totalClicks?: number;
     totalSteps?: number;
     onlineTime?: number;
+    cotOnlineCount?: number;
 };
 export declare type UserUpdateFormValidationValues = {
     owner?: ValidationFunction<string>;
@@ -35,6 +36,7 @@ export declare type UserUpdateFormValidationValues = {
     totalClicks?: ValidationFunction<number>;
     totalSteps?: ValidationFunction<number>;
     onlineTime?: ValidationFunction<number>;
+    cotOnlineCount?: ValidationFunction<number>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type UserUpdateFormOverridesProps = {
@@ -47,6 +49,7 @@ export declare type UserUpdateFormOverridesProps = {
     totalClicks?: PrimitiveOverrideProps<TextFieldProps>;
     totalSteps?: PrimitiveOverrideProps<TextFieldProps>;
     onlineTime?: PrimitiveOverrideProps<TextFieldProps>;
+    cotOnlineCount?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;
 export declare type UserUpdateFormProps = React.PropsWithChildren<{
     overrides?: UserUpdateFormOverridesProps | undefined | null;
