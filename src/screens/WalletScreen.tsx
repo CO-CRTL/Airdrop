@@ -2166,7 +2166,8 @@ const WalletScreen: React.FC<{ route?: any }> = ({ route }) => {
                       </>
                     ) : (
                       <WebOnlyMessage />
-                    )
+                    )}
+                  </View>
                     ) : (
                       <View style={styles.tabContent}>
                         <View style={styles.walletConnectionContainer}>
