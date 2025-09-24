@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, ViewStyle, TouchableOpacity, Animated } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  Image, 
+  ViewStyle, 
+  TouchableOpacity
+} from 'react-native';
+// @ts-ignore
+import { Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 interface Reaction {
@@ -18,7 +27,10 @@ interface ChatBubbleProps {
   reactions?: Reaction[];
   isDelivered?: boolean;
   isRead?: boolean;
+  isFailed?: boolean;
+  isRetrying?: boolean;
   replyTo?: {
+    id: string;
     username: string;
     message: string;
   };
@@ -26,11 +38,12 @@ interface ChatBubbleProps {
   onReact?: (emoji: string) => void;
   onReply?: () => void;
   onAvatarPress?: () => void;
+  onRetry?: () => void;
   messageType?: 'text' | 'image' | 'voice' | 'file';
   attachmentUrl?: string;
 }
 
-const ChatBubble: React.FC<ChatBubbleProps> = ({
+const ChatBubble = ({
   message,
   timestamp,
   isCurrentUser,
@@ -40,23 +53,94 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
   reactions = [],
   isDelivered = true,
   isRead = false,
+  isFailed = false,
+  isRetrying = false,
   replyTo,
   onLongPress,
   onReact,
   onReply,
   onAvatarPress,
+  onRetry,
   messageType = 'text',
   attachmentUrl,
-}) => {
+}: ChatBubbleProps) => {
   const [showReactions, setShowReactions] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+  
+  // Animation for message appearance
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      })
+    ]).start();
+  }, []);
+  
+  // Animation for press feedback
+  useEffect(() => {
+    if (isPressed) {
+      Animated.timing(scaleAnim, {
+        toValue: 0.98,
+        duration: 100,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isPressed]);
   
   const formatTime = (date: Date) => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const messageDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    
+    // If message is from today, show time only
+    if (messageDate.getTime() === today.getTime()) {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    
+    // If message is from yesterday, show "Yesterday" + time
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (messageDate.getTime() === yesterday.getTime()) {
+      return `Yesterday ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    
+    // Otherwise show date + time
+    return date.toLocaleDateString([], { 
+      month: 'short', 
+      day: 'numeric' 
+    }) + ' ' + date.toLocaleTimeString([], { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
   };
 
   const handleLongPress = () => {
     setShowReactions(true);
     onLongPress?.();
+  };
+
+  const handlePressIn = () => {
+    setIsPressed(true);
+  };
+
+  const handlePressOut = () => {
+    setIsPressed(false);
   };
 
   const handleReaction = (emoji: string) => {
@@ -70,7 +154,21 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
         return (
           <View>
             {attachmentUrl && (
-              <Image source={{ uri: attachmentUrl }} style={styles.imageMessage} />
+              <View style={styles.imageContainer}>
+                <Image 
+                  source={{ uri: attachmentUrl }} 
+                  style={styles.imageMessage}
+                  resizeMode="cover" 
+                />
+                <View style={styles.imageOverlay}>
+                  <TouchableOpacity style={styles.imageAction}>
+                    <Ionicons name="download-outline" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.imageAction}>
+                    <Ionicons name="share-outline" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
             )}
             {message && (
               <Text style={[
@@ -85,41 +183,115 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
       case 'voice':
         return (
           <View style={styles.voiceMessage}>
+            <View style={styles.voiceIcon}>
             <Ionicons 
               name="mic" 
               size={16} 
               color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
             />
+            </View>
+            <View style={styles.voiceWaveform}>
+              {Array(15).fill(0).map((_, i) => (
+                <View 
+                  key={i} 
+                  style={[
+                    styles.voiceBar,
+                    { 
+                      height: Math.random() * 20 + 5,
+                      backgroundColor: isCurrentUser ? '#FFFFFF' : '#3154A5',
+                      opacity: Math.random() * 0.5 + 0.5
+                    }
+                  ]} 
+                />
+              ))}
+            </View>
+            <TouchableOpacity style={styles.voicePlayButton}>
+              <Ionicons 
+                name="play" 
+                size={16} 
+                color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
+              />
+            </TouchableOpacity>
             <Text style={[
-              styles.voiceText,
+              styles.voiceDuration,
               isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
             ]}>
-              Voice message
+              0:37
             </Text>
-            <Ionicons 
-              name="play" 
-              size={16} 
-              color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
-            />
           </View>
         );
       case 'file':
         return (
           <View style={styles.fileMessage}>
+            <View style={[
+              styles.fileIcon,
+              isCurrentUser ? styles.fileIconCurrentUser : styles.fileIconOtherUser
+            ]}>
+              <Ionicons 
+                name="document-outline" 
+                size={24} 
+                color={isCurrentUser ? '#3154A5' : '#FFFFFF'} 
+              />
+            </View>
+            <View style={styles.fileInfo}>
+              <Text style={[
+                styles.fileName,
+                isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+              ]}>
+                {message || 'Document.pdf'}
+              </Text>
+              <Text style={[
+                styles.fileSize,
+                isCurrentUser ? styles.currentUserSubtext : styles.otherUserSubtext,
+              ]}>
+                2.4 MB • PDF
+              </Text>
+            </View>
+            <TouchableOpacity style={styles.fileDownload}>
             <Ionicons 
-              name="document-attach" 
-              size={16} 
+                name="download-outline" 
+                size={20} 
               color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
             />
+            </TouchableOpacity>
+          </View>
+        );
+      default:
+        // Check if message contains URLs
+        const urlRegex = /(https?:\/\/[^\s]+)/g;
+        const hasUrl = urlRegex.test(message);
+        
+        if (hasUrl) {
+          // Split message into parts (text and urls)
+          const parts = message.split(urlRegex);
+          const matches = message.match(urlRegex) || [];
+          
+          return (
             <Text style={[
               styles.message,
               isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
             ]}>
-              {message || 'File attachment'}
+              {parts.map((part, i) => {
+                // If this part is a URL
+                // Check if this part is a URL
+                const isUrl = matches.some(match => match === part);
+                if (isUrl) {
+                  return (
+                    <Text 
+                      key={i} 
+                      style={styles.messageLink}
+                      onPress={() => {}}
+                    >
+                      {part}
+                    </Text>
+                  );
+                }
+                return part;
+              })}
             </Text>
-          </View>
         );
-      default:
+        }
+        
         return (
           <Text style={[
             styles.message,
@@ -135,7 +307,10 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
     if (reactions.length === 0) return null;
     
     return (
-      <View style={styles.reactionsContainer}>
+      <View style={[
+        styles.reactionsContainer,
+        isCurrentUser ? styles.reactionsContainerRight : styles.reactionsContainerLeft
+      ]}>
         {reactions.map((reaction, index) => (
           <TouchableOpacity
             key={index}
@@ -146,7 +321,12 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
             onPress={() => handleReaction(reaction.emoji)}
           >
             <Text style={styles.reactionEmoji}>{reaction.emoji}</Text>
-            <Text style={styles.reactionCount}>{reaction.count}</Text>
+            <Text style={[
+              styles.reactionCount,
+              reaction.userReacted && styles.userReactedText
+            ]}>
+              {reaction.count}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -156,10 +336,16 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
   const renderQuickReactions = () => {
     if (!showReactions) return null;
     
-    const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '😡'];
+    const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '😡', '🎉', '🙏'];
     
     return (
-      <View style={styles.quickReactionsContainer}>
+      <Animated.View 
+        style={[
+          styles.quickReactionsContainer,
+          isCurrentUser ? styles.quickReactionsRight : styles.quickReactionsLeft,
+          { opacity: opacityAnim, transform: [{ translateY: slideAnim }] }
+        ]}
+      >
         {quickEmojis.map((emoji, index) => (
           <TouchableOpacity
             key={index}
@@ -169,7 +355,7 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
             <Text style={styles.quickReactionEmoji}>{emoji}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </Animated.View>
     );
   };
 
@@ -178,10 +364,24 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
     
     return (
       <View style={styles.replyToContainer}>
-        <View style={styles.replyLine} />
+        <View style={[
+          styles.replyLine,
+          isCurrentUser ? styles.replyLineCurrentUser : styles.replyLineOtherUser
+        ]} />
         <View style={styles.replyContent}>
-          <Text style={styles.replyUsername}>{replyTo.username}</Text>
-          <Text style={styles.replyMessage} numberOfLines={1}>
+          <Text style={[
+            styles.replyUsername,
+            isCurrentUser ? styles.replyUsernameCurrentUser : styles.replyUsernameOtherUser
+          ]}>
+            {replyTo.username}
+          </Text>
+          <Text 
+            style={[
+              styles.replyMessage,
+              isCurrentUser ? styles.replyMessageCurrentUser : styles.replyMessageOtherUser
+            ]} 
+            numberOfLines={1}
+          >
             {replyTo.message}
           </Text>
         </View>
@@ -190,11 +390,18 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
   };
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.container,
         isCurrentUser ? styles.currentUserContainer : styles.otherUserContainer,
         style,
+        { 
+          opacity: opacityAnim,
+          transform: [
+            { translateX: isCurrentUser ? slideAnim : Animated.multiply(slideAnim, new Animated.Value(-1)) },
+            { scale: scaleAnim }
+          ]
+        }
       ]}
     >
       {!isCurrentUser && (
@@ -209,6 +416,7 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
               <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
             </View>
           )}
+          <View style={styles.onlineIndicator} />
         </TouchableOpacity>
       )}
       
@@ -225,7 +433,10 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
             isCurrentUser ? styles.currentUserBubble : styles.otherUserBubble,
           ]}
           onLongPress={handleLongPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
           delayLongPress={500}
+          activeOpacity={0.8}
         >
           {renderReplyTo()}
           {renderMessageContent()}
@@ -233,12 +444,40 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
         
         {renderReactions()}
         
-        <View style={styles.messageFooter}>
+        <View style={[
+          styles.messageFooter,
+          isCurrentUser ? styles.messageFooterRight : styles.messageFooterLeft
+        ]}>
           <Text style={styles.timestamp}>{formatTime(timestamp)}</Text>
           {isCurrentUser && (
             <View style={styles.messageStatus}>
-              {isRead ? (
+              {isFailed ? (
+                <TouchableOpacity 
+                  style={styles.retryButton} 
+                  onPress={onRetry}
+                  disabled={isRetrying}
+                >
+                  {isRetrying ? (
+                    <View style={styles.retryingContainer}>
+                      <Text style={styles.retryingText}>Retrying</Text>
+                      <View style={styles.loadingDots}>
+                        <View style={styles.loadingDot} />
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+                        <View style={styles.loadingDot} />
+                      </View>
+                    </View>
+                  ) : (
+                    <>
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              ) : isRead ? (
+                <View style={styles.readStatus}>
                 <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+                  <Text style={styles.readText}>Read</Text>
+                </View>
               ) : isDelivered ? (
                 <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
               ) : (
@@ -248,14 +487,32 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
           )}
         </View>
         
+        <View style={styles.messageActions}>
         {onReply && (
-          <TouchableOpacity style={styles.replyButton} onPress={onReply}>
-            <Ionicons name="arrow-undo" size={12} color="#6B7280" />
-            <Text style={styles.replyButtonText}>Reply</Text>
+            <TouchableOpacity 
+              style={[
+                styles.messageAction,
+                styles.replyAction
+              ]} 
+              onPress={onReply}
+            >
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+            </TouchableOpacity>
+          )}
+          
+          <TouchableOpacity 
+            style={styles.messageAction}
+            onPress={() => setShowReactions(!showReactions)}
+          >
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
           </TouchableOpacity>
-        )}
+          
+          <TouchableOpacity style={styles.messageAction}>
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
+    </Animated.View>
   );
 };
 
@@ -274,6 +531,7 @@ const styles = StyleSheet.create({
   },
   avatarContainer: {
     marginRight: 8,
+    position: 'relative',
   },
   avatar: {
     width: 36,
@@ -292,6 +550,17 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: 'bold',
   },
+  onlineIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
   contentContainer: {
     maxWidth: '80%',
   },
@@ -305,11 +574,14 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     maxWidth: '100%',
+    marginBottom: 2,
   },
   currentUserBubble: {
     backgroundColor: '#3154A5',
     borderBottomRightRadius: 4,
     alignSelf: 'flex-end',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   otherUserBubble: {
     backgroundColor: '#FFFFFF',
@@ -323,7 +595,11 @@ const styles = StyleSheet.create({
   },
   message: {
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: 22,
+  },
+  messageLink: {
+    color: '#3B82F6',
+    textDecorationLine: 'underline',
   },
   currentUserMessage: {
     color: '#FFFFFF',
@@ -331,11 +607,22 @@ const styles = StyleSheet.create({
   otherUserMessage: {
     color: '#333333',
   },
+  currentUserSubtext: {
+    color: 'rgba(255,255,255,0.7)',
+  },
+  otherUserSubtext: {
+    color: '#6B7280',
+  },
   messageFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     marginTop: 4,
+  },
+  messageFooterRight: {
+    justifyContent: 'flex-end',
+  },
+  messageFooterLeft: {
+    justifyContent: 'flex-start',
   },
   timestamp: {
     fontSize: 12,
@@ -343,12 +630,66 @@ const styles = StyleSheet.create({
   },
   messageStatus: {
     marginLeft: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  readStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  readText: {
+    fontSize: 10,
+    color: '#3154A5',
+    marginLeft: 2,
+  },
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 4,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+  },
+  retryText: {
+    fontSize: 11,
+    color: '#EF4444',
+    marginLeft: 4,
+  },
+  retryingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  retryingText: {
+    fontSize: 11,
+    color: '#6B7280',
+    fontStyle: 'italic',
+  },
+  loadingDots: {
+    flexDirection: 'row',
+    marginLeft: 4,
+  },
+  loadingDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#6B7280',
+    marginHorizontal: 1,
+  },
+  loadingDotMiddle: {
+    marginTop: -2,
   },
   // Reaction styles
   reactionsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     marginTop: 4,
+  },
+  reactionsContainerRight: {
+    justifyContent: 'flex-end',
+  },
+  reactionsContainerLeft: {
+    justifyContent: 'flex-start',
   },
   reactionBubble: {
     flexDirection: 'row',
@@ -365,6 +706,10 @@ const styles = StyleSheet.create({
     borderColor: '#3154A5',
     borderWidth: 1,
   },
+  userReactedText: {
+    color: '#3154A5',
+    fontWeight: 'bold',
+  },
   reactionEmoji: {
     fontSize: 12,
     marginRight: 2,
@@ -378,7 +723,6 @@ const styles = StyleSheet.create({
   quickReactionsContainer: {
     position: 'absolute',
     top: -50,
-    right: 0,
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
     borderRadius: 25,
@@ -390,6 +734,12 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 5,
     zIndex: 1000,
+  },
+  quickReactionsRight: {
+    right: 0,
+  },
+  quickReactionsLeft: {
+    left: 0,
   },
   quickReactionButton: {
     paddingHorizontal: 6,
@@ -406,9 +756,14 @@ const styles = StyleSheet.create({
   },
   replyLine: {
     width: 3,
-    backgroundColor: '#3154A5',
     borderRadius: 2,
     marginRight: 8,
+  },
+  replyLineCurrentUser: {
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  replyLineOtherUser: {
+    backgroundColor: '#3154A5',
   },
   replyContent: {
     flex: 1,
@@ -416,47 +771,143 @@ const styles = StyleSheet.create({
   replyUsername: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#3154A5',
     marginBottom: 2,
+  },
+  replyUsernameCurrentUser: {
+    color: 'rgba(255,255,255,0.9)',
+  },
+  replyUsernameOtherUser: {
+    color: '#3154A5',
   },
   replyMessage: {
     fontSize: 12,
-    color: '#6B7280',
     fontStyle: 'italic',
   },
-  replyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-    alignSelf: 'flex-start',
+  replyMessageCurrentUser: {
+    color: 'rgba(255,255,255,0.7)',
   },
-  replyButtonText: {
-    fontSize: 11,
+  replyMessageOtherUser: {
     color: '#6B7280',
-    marginLeft: 4,
+  },
+  // Message actions
+  messageActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 4,
+    opacity: 0.7,
+  },
+  messageAction: {
+    padding: 4,
+    marginLeft: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  replyAction: {
+    backgroundColor: 'rgba(49,84,165,0.1)',
   },
   // Media message styles
-  imageMessage: {
-    width: 200,
-    height: 150,
-    borderRadius: 8,
+  imageContainer: {
+    position: 'relative',
     marginBottom: 4,
+  },
+  imageMessage: {
+    width: 220,
+    height: 180,
+    borderRadius: 8,
+  },
+  imageOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+  },
+  imageAction: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
   },
   voiceMessage: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 8,
   },
-  voiceText: {
-    marginHorizontal: 8,
-    fontSize: 14,
+  voiceIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  voiceWaveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 24,
+    flex: 1,
+  },
+  voiceBar: {
+    width: 3,
+    borderRadius: 1.5,
+    marginHorizontal: 1,
+  },
+  voicePlayButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  voiceDuration: {
+    fontSize: 12,
+    marginLeft: 8,
   },
   fileMessage: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingVertical: 8,
+  },
+  fileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  fileIconCurrentUser: {
+    backgroundColor: '#FFFFFF',
+  },
+  fileIconOtherUser: {
+    backgroundColor: '#3154A5',
+  },
+  fileInfo: {
+    flex: 1,
+  },
+  fileName: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  fileSize: {
+    fontSize: 12,
+  },
+  fileDownload: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
   },
 });
 
-export default ChatBubble; 
+export default ChatBubble;
