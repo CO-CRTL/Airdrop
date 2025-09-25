@@ -4,10 +4,17 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Animated,
   Alert,
   Modal,
 } from 'react-native';
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withRepeat, 
+  withTiming,
+  interpolate,
+  Easing
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 
@@ -31,8 +38,8 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   const recordingRef = useRef<Audio.Recording | null>(null);
   
   const recordingInterval = useRef<NodeJS.Timeout | null>(null);
-  const pulseAnimation = useRef(new Animated.Value(1)).current;
-  const waveAnimation = useRef(new Animated.Value(0)).current;
+  const pulseAnimation = useSharedValue(1);
+  const waveAnimation = useSharedValue(0);
 
   useEffect(() => {
     return () => {
@@ -42,7 +49,6 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
       }
       if (recordingRef.current) {
         try { recordingRef.current.stopAndUnloadAsync(); } catch {}
-        try { recordingRef.current.unloadAsync(); } catch {}
         recordingRef.current = null;
       }
     };
@@ -63,8 +69,6 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     await Audio.setAudioModeAsync({
       allowsRecordingIOS: true,
       playsInSilentModeIOS: true,
-      interruptionModeIOS: Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX,
-      interruptionModeAndroid: Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX,
       staysActiveInBackground: false,
       shouldDuckAndroid: true,
       playThroughEarpieceAndroid: false,
@@ -90,7 +94,7 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           },
           ios: {
             extension: '.m4a',
-            audioQuality: Audio.IOSAudioQuality.Medium,
+            audioQuality: Audio.IOSAudioQuality.MEDIUM,
             sampleRate: 44100,
             numberOfChannels: 1,
             bitRate: 128000,
@@ -163,7 +167,7 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     } else {
       Alert.alert('Recording Too Short', 'Please record for at least 0.5 seconds');
     }
-    try { if (rec) await rec.unloadAsync(); } catch {}
+    // Recording is automatically unloaded after stopAndUnloadAsync
     recordingRef.current = null;
   };
 
@@ -187,36 +191,25 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     setIsRecording(false);
     setIsPaused(false);
     try { await stopRecording(); } catch {}
-    try { if (recordingRef.current) await recordingRef.current.unloadAsync(); } catch {}
+    // Recording is automatically unloaded after stopAndUnloadAsync
     recordingRef.current = null;
     onCancel();
   };
 
   const startPulseAnimation = () => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnimation, {
-          toValue: 1.2,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnimation, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+    pulseAnimation.value = withRepeat(
+      withTiming(1.2, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
   };
 
   const startWaveAnimation = () => {
-    Animated.loop(
-      Animated.timing(waveAnimation, {
-        toValue: 1,
-        duration: 1000,
-        useNativeDriver: true,
-      })
-    ).start();
+    waveAnimation.value = withRepeat(
+      withTiming(1, { duration: 1000, easing: Easing.linear }),
+      -1,
+      false
+    );
   };
 
   const formatDuration = (seconds: number) => {
@@ -225,16 +218,21 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const animatedPulseStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: pulseAnimation.value }],
+    };
+  });
+
   const renderWaveform = () => {
     const bars = Array.from({ length: 20 }, (_, i) => {
-      const height = Math.sin((i / 20) * Math.PI * 2 + waveAnimation._value * Math.PI * 2) * 20 + 20;
       return (
         <Animated.View
           key={i}
           style={[
             styles.waveBar,
             {
-              height: height,
+              height: 20,
               opacity: isRecording ? 1 : 0.3,
             }
           ]}
@@ -268,8 +266,8 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           <Animated.View
             style={[
               styles.recordingButton,
+              animatedPulseStyle,
               {
-                transform: [{ scale: pulseAnimation }],
                 backgroundColor: isRecording ? '#EF4444' : '#3154A5',
               }
             ]}

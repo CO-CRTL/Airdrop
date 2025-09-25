@@ -7,7 +7,7 @@ import { useAuth } from '../context/AWSAuthContext';
 import type { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
 
 // Import screens directly
-import HomeScreen from '../screens/HomeScreen';
+import { HomeScreen } from '../screens/HomeScreen';
 import ChatScreen from '../screens/ChatScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
