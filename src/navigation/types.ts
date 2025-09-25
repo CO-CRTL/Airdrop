@@ -30,7 +30,7 @@ export type MainTabParamList = {
     selectedToken?: string;
     timeRange?: string;
   } | undefined;
-  Profile: undefined;
+  Wallet: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

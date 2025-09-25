@@ -61,8 +61,8 @@ const MainNavigator = () => {
                 iconName = focused ? 'flash' : 'flash-outline';
               } else if (route.name === 'Connect') {
                 iconName = focused ? 'link' : 'link-outline';
-              } else if (route.name === 'Profile') {
-                iconName = focused ? 'person' : 'person-outline';
+              } else if (route.name === 'Wallet') {
+                iconName = focused ? 'wallet' : 'wallet-outline';
               }
 
               return <Ionicons name={iconName} size={size} color={color} />;
@@ -78,7 +78,7 @@ const MainNavigator = () => {
         <Tab.Screen name="Chat" component={ChatScreen} />
         <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
         <Tab.Screen name="Connect" component={WalletScreen} />
-        <Tab.Screen name="Profile" component={ProfileScreen} />
+        <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>
     );
 };

@@ -360,6 +360,30 @@ const SignInScreen: React.FC = () => {
                   {loading ? 'Creating Account...' : 'Create New Account'}
                 </Text>
               </TouchableOpacity>
+
+              <View style={styles.walletButtonsContainer}>
+                <TouchableOpacity 
+                  style={[styles.walletButton, loading && styles.disabledWalletButton]} 
+                  onPress={() => console.log('Connect Wallet')}
+                  disabled={loading}
+                >
+                  <Ionicons name="wallet-outline" size={20} color="#3154A5" />
+                  <Text style={[styles.walletButtonText, loading && styles.disabledWalletButtonText]}>
+                    Connect Wallet
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={[styles.walletButton, loading && styles.disabledWalletButton]} 
+                  onPress={() => console.log('Create Wallet')}
+                  disabled={loading}
+                >
+                  <Ionicons name="add-circle-outline" size={20} color="#3154A5" />
+                  <Text style={[styles.walletButtonText, loading && styles.disabledWalletButtonText]}>
+                    Create Wallet
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.footer}>
@@ -1014,6 +1038,36 @@ const styles = StyleSheet.create({
   },
   checkbox: { padding: 4 },
   checkboxText: { color: '#374151' },
+  walletButtonsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16
+  },
+  walletButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    gap: 8
+  },
+  walletButtonText: {
+    color: '#3154A5',
+    fontSize: 14,
+    fontWeight: '600'
+  },
+  disabledWalletButton: {
+    borderColor: '#D1D5DB',
+    backgroundColor: '#F9FAFB'
+  },
+  disabledWalletButtonText: {
+    color: '#9CA3AF'
+  }
 });
 
 export default SignInScreen; 
