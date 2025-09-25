@@ -327,6 +327,7 @@ class CardanoBlockchainService {
       burnMode?: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
       coBalanceBefore?: number;
       userSentAmount?: number;
+      externalWalletAddress?: string; // External wallet to receive tokens
     }
   ): Promise<{ txHash: string | null; transactionDetails: ClaimingTransactionDetails; validation?: any }> {
     try {
@@ -355,17 +356,19 @@ class CardanoBlockchainService {
       }
 
       // In a real implementation, this would:
-      // 1. Build transaction to transfer tokens from Dispenser to user
+      // 1. Build transaction to transfer tokens from Dispenser to external wallet
       // 2. Add fee on top (doesn't reduce any window minimums)
       // 3. Burn 50% of user's CO
       // 4. If CO_AND_ASSETS: withdraw remaining 50% CO → end state 0
       // 5. Update claim records
       // 6. Split the fixed 1 ADA claim fee 50/50 between two wallets
+      // 7. Send tokens to externalWalletAddress instead of userAddress
 
       const mockTxHash = `claim-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
       console.log('Airdrop tokens claimed with tx hash:', mockTxHash);
       console.log('Transaction details:', transactionDetails);
+      console.log('Tokens sent to external wallet:', options?.externalWalletAddress || userAddress);
 
       // Simulate burn/withdraw flows
       const burnMode = options?.burnMode || 'ASSETS_ONLY';

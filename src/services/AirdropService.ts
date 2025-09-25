@@ -2,6 +2,7 @@ import { getCurrentUser } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import Cardano from './CardanoBlockchainService';
+import SNEKPaymentService from './SNEKPaymentService';
 
 const client = generateClient<Schema>();
 
@@ -16,6 +17,20 @@ export interface AirdropClaim {
   coBurnAmount?: number;
   totalFeeAda?: number;
   windowIds?: string[];
+}
+
+export interface ClaimAsset {
+  unit: string; // policyId+tokenName unit
+  tokenPolicyId: string;
+  tokenName: string;
+  amount: number; // token units to claim
+  valueAda: number; // ADA value for 1 ADA threshold logic
+}
+
+export interface ClaimBuild {
+  settledWindowIds: string[];
+  preselected: ClaimAsset[]; // value >= 1 ADA
+  optional: ClaimAsset[]; // value < 1 ADA
 }
 
 export default class AirdropService {
@@ -37,21 +52,6 @@ export default class AirdropService {
     ASSETS_ONLY: 'ASSETS_ONLY',
     CO_AND_ASSETS: 'CO_AND_ASSETS'
   } as const;
-  public type BurnMode = typeof AirdropService.BURN_MODES[keyof typeof AirdropService.BURN_MODES];
-
-  public type ClaimAsset = {
-    unit: string; // policyId+tokenName unit
-    tokenPolicyId: string;
-    tokenName: string;
-    amount: number; // token units to claim
-    valueAda: number; // ADA value for 1 ADA threshold logic
-  };
-
-  public type ClaimBuild = {
-    settledWindowIds: string[];
-    preselected: ClaimAsset[]; // value >= 1 ADA
-    optional: ClaimAsset[]; // value < 1 ADA
-  };
 
   /**
    * Fetch settled windows and build the claim sets.
@@ -87,13 +87,17 @@ export default class AirdropService {
    * - Option A: burn 50% CO
    * - Option B: burn 50% CO + withdraw remaining 50% (final CO = 0)
    * - Records AirdropClaim with extended bookkeeping
+   * - Uses external wallet for sending tokens
+   * - Supports SNEK payment for 1 ADA claim fees
    */
   async submitClaim(params: {
     userId: string;
     userAddress: string;
+    externalWalletAddress: string; // External wallet to receive tokens
     assets: ClaimAsset[];
     burnMode: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
     windowIds: string[];
+    paymentMethod?: 'ADA' | 'SNEK'; // Payment method for claim fees
   }): Promise<AirdropClaim | null> {
     const user = await getCurrentUser();
     if (!user) throw new Error('User not authenticated');
@@ -101,26 +105,50 @@ export default class AirdropService {
     // Fetch user CO balance (on-chain) prior to burn
     const coBalanceBefore = await Cardano.getUserCOBalance(params.userAddress);
 
-    // Aggregate claims on-chain: for now submit sequentially and sum fees
+    // Handle payment method for claim fees
+    const paymentMethod = params.paymentMethod || 'ADA';
     let totalFeeAda = 0;
     let txHash: string | null = null;
 
-    for (const asset of params.assets) {
-      const result = await Cardano.claimAirdropTokens(
-        params.userAddress,
-        asset.tokenPolicyId,
-        asset.tokenName,
-        asset.amount,
-        {
-          burnMode: params.burnMode,
-          coBalanceBefore
-        }
-      );
-      if (!result.txHash) {
-        throw new Error('Airdrop claim transaction failed');
+    if (paymentMethod === 'SNEK') {
+      // Process SNEK payment for 1 ADA claim fees
+      const snekService = SNEKPaymentService.getInstance();
+      const snekAmount = await snekService.calculateSNEKAmount(1); // 1 ADA claim fee using live rate
+      
+      const snekResult = await snekService.processSNEKPayment({
+        userAddress: params.userAddress,
+        externalWalletAddress: params.externalWalletAddress,
+        amountAda: 1, // Fixed 1 ADA claim fee
+        snekAmount,
+        burnAddress: snekService.getBurnAddress()
+      });
+
+      if (!snekResult.success) {
+        throw new Error(`SNEK payment failed: ${snekResult.message}`);
       }
-      txHash = result.txHash; // last tx (or aggregate hash if batched in future)
-      totalFeeAda += result.transactionDetails.totalRequiredADA;
+
+      totalFeeAda = 1; // 1 ADA equivalent
+      txHash = snekResult.transactionHash || null;
+    } else {
+      // Standard ADA payment processing
+      for (const asset of params.assets) {
+        const result = await Cardano.claimAirdropTokens(
+          params.userAddress,
+          asset.tokenPolicyId,
+          asset.tokenName,
+          asset.amount,
+          {
+            burnMode: params.burnMode,
+            coBalanceBefore,
+            externalWalletAddress: params.externalWalletAddress // Send to external wallet
+          }
+        );
+        if (!result.txHash) {
+          throw new Error('Airdrop claim transaction failed');
+        }
+        txHash = result.txHash; // last tx (or aggregate hash if batched in future)
+        totalFeeAda += result.transactionDetails.totalRequiredADA;
+      }
     }
 
     // Compute CO burn amount (Cardano service returns calculated burn)

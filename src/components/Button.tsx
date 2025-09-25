@@ -4,13 +4,13 @@ import {
   Text, 
   StyleSheet, 
   ActivityIndicator, 
-  TouchableOpacityProps, 
   ViewStyle, 
   TextStyle,
-  AccessibilityProps
+  View
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-interface ButtonProps extends TouchableOpacityProps, AccessibilityProps {
+interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'outline';
@@ -21,6 +21,7 @@ interface ButtonProps extends TouchableOpacityProps, AccessibilityProps {
   textStyle?: TextStyle;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  icon?: string;
 }
 
 const Button: React.FC<ButtonProps> = ({
@@ -34,7 +35,7 @@ const Button: React.FC<ButtonProps> = ({
   textStyle,
   accessibilityLabel,
   accessibilityHint,
-  ...rest
+  icon
 }) => {
   // Determine button styles based on variant and size
   const getButtonStyle = () => {
@@ -108,7 +109,6 @@ const Button: React.FC<ButtonProps> = ({
       ]}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      {...rest}
     >
       {loading ? (
         <ActivityIndicator 
@@ -116,7 +116,18 @@ const Button: React.FC<ButtonProps> = ({
           size={getActivityIndicatorSize()} 
         />
       ) : (
-        <Text style={[styles.buttonText, getTextStyle(), textStyle]}>{title}</Text>
+        <View style={styles.buttonContent}>
+          {icon && (
+            <View style={styles.buttonIcon}>
+              <Ionicons 
+                name={icon as any} 
+                size={20} 
+                color={variant === 'outline' ? '#3154A5' : '#FFFFFF'} 
+              />
+            </View>
+          )}
+          <Text style={[styles.buttonText, getTextStyle(), textStyle]}>{title}</Text>
+        </View>
       )}
     </TouchableOpacity>
   );
@@ -165,6 +176,14 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.5,
+  },
+  buttonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonIcon: {
+    marginRight: 8,
   },
 });
 
