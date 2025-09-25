@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { client } from '../aws-config';
 import AdaPriceService from './AdaPriceService';
+import SnekPriceService from './SnekPriceService';
 
 export interface Subscription {
   id: string;
@@ -118,6 +119,30 @@ class SubscriptionService {
   }
 
   /**
+   * Get current SNEK price for subscription (100% burnt)
+   */
+  public async getSnekPriceForSubscription(): Promise<{ snekAmount: number; gbpPrice: number; snekPrice: number }> {
+    try {
+      const snekPriceService = SnekPriceService.getInstance();
+      const snekPrice = await snekPriceService.getGbpToSnekRate();
+      
+      return {
+        snekAmount: this.SUB_PRICE_GBP * snekPrice,
+        gbpPrice: this.SUB_PRICE_GBP,
+        snekPrice: snekPrice
+      };
+    } catch (error) {
+      console.error('Error getting SNEK price:', error);
+      // Fallback price (example: £1 = 10,000 SNEK)
+      return {
+        snekAmount: 10000,
+        gbpPrice: 1.0,
+        snekPrice: 10000
+      };
+    }
+  }
+
+  /**
    * Purchase a subscription
    */
   public async purchaseSubscription(userId: string, paymentMethod: string = 'stripe'): Promise<SubscriptionPurchase> {
@@ -180,6 +205,73 @@ class SubscriptionService {
   }
 
   /**
+   * Purchase subscription with SNEK payment (100% burnt)
+   */
+  public async purchaseSubscriptionWithSnek(userId: string, userWalletAddress: string): Promise<SubscriptionPurchase> {
+    try {
+      // Get current SNEK price
+      const priceInfo = await this.getSnekPriceForSubscription();
+      
+      // In production, this would:
+      // 1. Create a burn transaction for SNEK tokens
+      // 2. Wait for transaction confirmation
+      // 3. Verify the burn transaction on-chain
+      // 4. Create subscription record
+      
+      // For now, simulate successful SNEK burn payment
+      const subscriptionData = {
+        userId,
+        type: 'sub' as const,
+        status: 'active' as const,
+        startDate: new Date().toISOString(),
+        endDate: new Date(Date.now() + this.SUB_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+        price: this.SUB_PRICE_GBP,
+        paymentMethod: 'snek_burn',
+        transactionId: `snek_burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      };
+
+      const { data: subscription } = await client.models.Subscription.create(subscriptionData);
+
+      if (subscription) {
+        // Trigger Connect booster for SNEK subscription (on-chain transaction)
+        try {
+          const { default: miningSystem } = await import('./MiningSystemService');
+          
+          // Activate Connect booster for crypto subscription
+          miningSystem.updateBoosters({
+            connect: {
+              connected: true,
+              ratePerConnection: 1.0,
+              total: 1.0,
+              lastConnectedAt: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
+            }
+          });
+        } catch (error) {
+          console.error('Error activating Connect booster for SNEK subscription:', error);
+          // Don't fail the subscription creation if booster activation fails
+        }
+
+        return {
+          success: true,
+          subscription: subscription as unknown as Subscription
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to create subscription'
+        };
+      }
+    } catch (error) {
+      console.error('Error purchasing subscription with SNEK burn:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'SNEK burn payment failed'
+      };
+    }
+  }
+
+  /**
    * Purchase subscription with ADA payment
    */
   public async purchaseSubscriptionWithAda(userId: string, userWalletAddress: string): Promise<SubscriptionPurchase> {
@@ -208,6 +300,25 @@ class SubscriptionService {
       const { data: subscription } = await client.models.Subscription.create(subscriptionData);
 
       if (subscription) {
+        // Trigger Connect booster for ADA subscription (on-chain transaction)
+        try {
+          const { default: miningSystem } = await import('./MiningSystemService');
+          
+          // Activate Connect booster for crypto subscription
+          miningSystem.updateBoosters({
+            connect: {
+              connected: true,
+              ratePerConnection: 1.0,
+              total: 1.0,
+              lastConnectedAt: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
+            }
+          });
+        } catch (error) {
+          console.error('Error activating Connect booster for ADA subscription:', error);
+          // Don't fail the subscription creation if booster activation fails
+        }
+
         return {
           success: true,
           subscription: subscription as unknown as Subscription
@@ -254,6 +365,85 @@ class SubscriptionService {
     // Subscriptions never remove on-chain verification on web
     // This is for future premium tiers if needed
     return false;
+  }
+
+  /**
+   * Check if user's subscription is expired
+   */
+  public async isSubscriptionExpired(userId: string): Promise<boolean> {
+    try {
+      const subscription = await this.getUserSubscription(userId);
+      if (!subscription) {
+        return true; // No subscription = expired
+      }
+
+      const now = new Date();
+      const endDate = new Date(subscription.endDate);
+      return endDate <= now;
+    } catch (error) {
+      console.error('Error checking subscription expiry:', error);
+      return true; // Assume expired on error
+    }
+  }
+
+  /**
+   * Check if subscription was purchased with crypto (ADA/SNEK)
+   */
+  public async isCryptoSubscription(userId: string): Promise<boolean> {
+    try {
+      const subscription = await this.getUserSubscription(userId);
+      if (!subscription) {
+        return false;
+      }
+
+      return subscription.paymentMethod === 'ada' || subscription.paymentMethod === 'snek_burn';
+    } catch (error) {
+      console.error('Error checking crypto subscription:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Get subscription expiry info
+   */
+  public async getSubscriptionExpiryInfo(userId: string): Promise<{
+    isExpired: boolean;
+    isCrypto: boolean;
+    daysUntilExpiry: number;
+    expiryDate: string | null;
+  }> {
+    try {
+      const subscription = await this.getUserSubscription(userId);
+      if (!subscription) {
+        return {
+          isExpired: true,
+          isCrypto: false,
+          daysUntilExpiry: 0,
+          expiryDate: null
+        };
+      }
+
+      const now = new Date();
+      const endDate = new Date(subscription.endDate);
+      const isExpired = endDate <= now;
+      const isCrypto = subscription.paymentMethod === 'ada' || subscription.paymentMethod === 'snek_burn';
+      const daysUntilExpiry = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+      return {
+        isExpired,
+        isCrypto,
+        daysUntilExpiry: Math.max(0, daysUntilExpiry),
+        expiryDate: subscription.endDate
+      };
+    } catch (error) {
+      console.error('Error getting subscription expiry info:', error);
+      return {
+        isExpired: true,
+        isCrypto: false,
+        daysUntilExpiry: 0,
+        expiryDate: null
+      };
+    }
   }
 }
 

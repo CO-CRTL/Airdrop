@@ -208,6 +208,7 @@ class MiningSystemService {
         this.isConnectBoostActive() ? 
         this.miningRates!.boosters.connect.ratePerConnection : 0;
     }
+    
   }
 
   // Update bonuses

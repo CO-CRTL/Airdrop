@@ -7,15 +7,15 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
-  BackHandler,
   Image,
   Alert
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import MiningButton from '../components/MiningButton';
+// import MiningButton from '../components/MiningButton'; // Not used in this implementation
 import Card from '../components/Card';
 import Button from '../components/Button';
+import SubscriptionRenewalModal from '../components/SubscriptionRenewalModal';
 import AdService from '../services/AdService';
 import RewardCalculationService from '../services/RewardCalculationService';
 import ClickService from '../services/ClickService';
@@ -40,18 +40,12 @@ const MiningScreen: React.FC = () => {
   const [countdown, setCountdown] = useState<number>(5);
   const [error, setError] = useState<string>('');
   const [adStatus, setAdStatus] = useState<string>('Ready');
+  const [showRenewalModal, setShowRenewalModal] = useState<boolean>(false);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
 
   useEffect(() => {
     // Initialize mining state
     initializeMining();
-
-    // Handle back button on Android
-    const backHandler = BackHandler.addEventListener(
-      'hardwareBackPress',
-      handleBackPress
-    );
-
-    return () => backHandler.remove();
   }, []);
 
   const initializeMining = async () => {
@@ -117,6 +111,20 @@ const MiningScreen: React.FC = () => {
         return;
       }
 
+      // Check for subscription expiry before mining
+      const user = await getCurrentUser();
+      if (user) {
+        setCurrentUserId(user.userId);
+        
+        const verificationService = MiningVerificationService.getInstance();
+        const verificationResult = await verificationService.verifyMining();
+        
+        if (!verificationResult.success && verificationResult.requiresRenewal) {
+          setShowRenewalModal(true);
+          return;
+        }
+      }
+
       setMiningState(MiningState.MINING);
       setCountdown(5);
       
@@ -175,17 +183,18 @@ const MiningScreen: React.FC = () => {
       const realUserData = await getUserActivityData();
       
       // Verify mining session with ad watching requirement
-      const verificationResult = await verificationService.verifyMiningSession(
-        realUserData.stepsCount,
-        realUserData.clicksCount,
-        true // adWatched = true since we just showed the ad
-      );
+      const verificationResult = await verificationService.verifyMining();
       
       if (!verificationResult.success) {
         throw new Error(verificationResult.error || 'Mining verification failed');
       }
       
-      return verificationResult.coEarned || 0;
+      // Calculate reward based on user activity
+      const baseReward = 10; // Base reward for being online
+      const walkingReward = Math.min(Math.floor(realUserData.stepsCount / 1000) * 0.1, 10);
+      const clickingReward = Math.min(Math.floor(realUserData.clicksCount / 1000) * 0.1, 10);
+      
+      return baseReward + walkingReward + clickingReward;
     } catch (error) {
       console.error('Error calculating mining reward:', error);
       // Fallback reward calculation
@@ -342,6 +351,17 @@ const MiningScreen: React.FC = () => {
         </TouchableOpacity>
       )}
       {renderContent()}
+      
+      <SubscriptionRenewalModal
+        isOpen={showRenewalModal}
+        onClose={() => setShowRenewalModal(false)}
+        onRenew={() => {
+          setShowRenewalModal(false);
+          // Navigate to profile or subscription purchase
+          navigation.navigate('Profile' as never);
+        }}
+        userId={currentUserId}
+      />
     </SafeAreaView>
   );
 };

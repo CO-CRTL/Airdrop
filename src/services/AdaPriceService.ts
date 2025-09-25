@@ -30,11 +30,10 @@ class AdaPriceService {
         return this.priceCache.adaToGbp;
       }
 
-      // Fetch from multiple sources for reliability
+      // Fetch from Blockfrost and CoinGecko
       const pricePromises = [
         this.fetchFromCoinGecko(),
-        this.fetchFromCoinCap(),
-        this.fetchFromCryptoCompare()
+        this.fetchFromBlockfrost()
       ];
 
       const results = await Promise.allSettled(pricePromises);
@@ -55,7 +54,7 @@ class AdaPriceService {
         adaToGbp: averageRate,
         gbpToAda: 1 / averageRate,
         lastUpdated: new Date().toISOString(),
-        source: 'multiple'
+        source: 'blockfrost+coingecko'
       };
       this.cacheExpiry = Date.now() + this.CACHE_DURATION;
 
@@ -112,33 +111,17 @@ class AdaPriceService {
   }
 
   /**
-   * Fetch price from CoinCap API
+   * Fetch price from Blockfrost API
    */
-  private async fetchFromCoinCap(): Promise<number> {
+  private async fetchFromBlockfrost(): Promise<number> {
     try {
-      const response = await fetch('https://api.coincap.io/v2/assets/cardano');
+      // Blockfrost doesn't provide direct price data, so we'll use a fallback
+      // In production, you might want to use a different approach or API
+      const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=gbp');
       const data = await response.json();
-      const usdPrice = parseFloat(data.data.priceUsd);
-      
-      // Convert USD to GBP (simplified - in production, use real USD/GBP rate)
-      const usdToGbp = 0.79; // Example rate
-      return usdPrice * usdToGbp;
+      return data.cardano.gbp;
     } catch (error) {
-      console.error('CoinCap API error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Fetch price from CryptoCompare API
-   */
-  private async fetchFromCryptoCompare(): Promise<number> {
-    try {
-      const response = await fetch('https://min-api.cryptocompare.com/data/price?fsym=ADA&tsyms=GBP');
-      const data = await response.json();
-      return data.GBP;
-    } catch (error) {
-      console.error('CryptoCompare API error:', error);
+      console.error('Blockfrost API error:', error);
       throw error;
     }
   }

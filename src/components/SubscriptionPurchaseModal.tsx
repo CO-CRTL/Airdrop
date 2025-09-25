@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import SubscriptionService, { SubscriptionPurchase } from '../services/SubscriptionService';
 import AdaPriceService from '../services/AdaPriceService';
+import SnekPriceService from '../services/SnekPriceService';
 
 interface SubscriptionPurchaseModalProps {
   isOpen: boolean;
@@ -16,25 +17,33 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
 }) => {
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [purchaseResult, setPurchaseResult] = useState<SubscriptionPurchase | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'ada'>('stripe');
+  const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'ada' | 'snek'>('stripe');
   const [adaPrice, setAdaPrice] = useState<{ adaAmount: number; gbpPrice: number; adaPrice: number } | null>(null);
+  const [snekPrice, setSnekPrice] = useState<{ snekAmount: number; gbpPrice: number; snekPrice: number } | null>(null);
   const [isLoadingPrice, setIsLoadingPrice] = useState(false);
 
-  // Load ADA price when modal opens
+  // Load prices when modal opens
   useEffect(() => {
     if (isOpen && Platform.OS === 'web') {
-      loadAdaPrice();
+      loadPrices();
     }
   }, [isOpen]);
 
-  const loadAdaPrice = async () => {
+  const loadPrices = async () => {
     setIsLoadingPrice(true);
     try {
       const subscriptionService = SubscriptionService.getInstance();
-      const priceInfo = await subscriptionService.getAdaPriceForSubscription();
-      setAdaPrice(priceInfo);
+      
+      // Load both ADA and SNEK prices
+      const [adaPriceInfo, snekPriceInfo] = await Promise.all([
+        subscriptionService.getAdaPriceForSubscription(),
+        subscriptionService.getSnekPriceForSubscription()
+      ]);
+      
+      setAdaPrice(adaPriceInfo);
+      setSnekPrice(snekPriceInfo);
     } catch (error) {
-      console.error('Error loading ADA price:', error);
+      console.error('Error loading prices:', error);
     } finally {
       setIsLoadingPrice(false);
     }
@@ -53,6 +62,10 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
         // In production, this would be obtained from wallet connection
         const userWalletAddress = 'user-wallet-address'; // This should come from wallet connection
         result = await subscriptionService.purchaseSubscriptionWithAda('current-user-id', userWalletAddress);
+      } else if (paymentMethod === 'snek') {
+        // For SNEK payments (100% burnt), we need the user's wallet address
+        const userWalletAddress = 'user-wallet-address'; // This should come from wallet connection
+        result = await subscriptionService.purchaseSubscriptionWithSnek('current-user-id', userWalletAddress);
       } else {
         result = await subscriptionService.purchaseSubscription('current-user-id', 'stripe');
       }
@@ -126,17 +139,17 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
             }}>
               Payment Method
             </div>
-            <div style={{ display: 'flex', gap: '12px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 onClick={() => setPaymentMethod('stripe')}
                 style={{
-                  padding: '8px 16px',
+                  padding: '8px 12px',
                   borderRadius: '6px',
                   border: `2px solid ${paymentMethod === 'stripe' ? '#007bff' : '#e9ecef'}`,
                   backgroundColor: paymentMethod === 'stripe' ? '#e7f3ff' : 'white',
                   color: paymentMethod === 'stripe' ? '#007bff' : '#6c757d',
                   cursor: 'pointer',
-                  fontSize: '14px',
+                  fontSize: '12px',
                   fontWeight: '500'
                 }}
               >
@@ -145,17 +158,32 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
               <button
                 onClick={() => setPaymentMethod('ada')}
                 style={{
-                  padding: '8px 16px',
+                  padding: '8px 12px',
                   borderRadius: '6px',
                   border: `2px solid ${paymentMethod === 'ada' ? '#007bff' : '#e9ecef'}`,
                   backgroundColor: paymentMethod === 'ada' ? '#e7f3ff' : 'white',
                   color: paymentMethod === 'ada' ? '#007bff' : '#6c757d',
                   cursor: 'pointer',
-                  fontSize: '14px',
+                  fontSize: '12px',
                   fontWeight: '500'
                 }}
               >
                 ₳ ADA
+              </button>
+              <button
+                onClick={() => setPaymentMethod('snek')}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: `2px solid ${paymentMethod === 'snek' ? '#007bff' : '#e9ecef'}`,
+                  backgroundColor: paymentMethod === 'snek' ? '#e7f3ff' : 'white',
+                  color: paymentMethod === 'snek' ? '#007bff' : '#6c757d',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: '500'
+                }}
+              >
+                🐍 SNEK (Burn)
               </button>
             </div>
           </div>
@@ -200,6 +228,37 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
               ) : (
                 <div style={{ fontSize: '14px', color: '#dc3545' }}>
                   Unable to load ADA price
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SNEK Price Display */}
+          {paymentMethod === 'snek' && (
+            <div style={{
+              marginBottom: '12px',
+              padding: '8px 12px',
+              backgroundColor: '#fff3cd',
+              borderRadius: '6px',
+              border: '1px solid #ffeaa7'
+            }}>
+              {isLoadingPrice ? (
+                <div style={{ fontSize: '14px', color: '#6c757d' }}>
+                  Loading SNEK price...
+                </div>
+              ) : snekPrice ? (
+                <div style={{ fontSize: '14px', color: '#856404' }}>
+                  <strong>🐍 {snekPrice.snekAmount.toLocaleString()} SNEK</strong> 
+                  <span style={{ marginLeft: '8px', color: '#6c757d' }}>
+                    (≈ £{snekPrice.gbpPrice.toFixed(2)})
+                  </span>
+                  <div style={{ fontSize: '12px', color: '#dc3545', marginTop: '4px', fontWeight: '600' }}>
+                    ⚠️ 100% BURNT - Tokens will be permanently destroyed
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: '14px', color: '#dc3545' }}>
+                  Unable to load SNEK price
                 </div>
               )}
             </div>
@@ -254,9 +313,9 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
           justifyContent: 'flex-end',
           alignItems: 'center'
         }}>
-          {paymentMethod === 'ada' && (
+          {(paymentMethod === 'ada' || paymentMethod === 'snek') && (
             <button
-              onClick={loadAdaPrice}
+              onClick={loadPrices}
               disabled={isLoadingPrice}
               style={{
                 padding: '8px 12px',
@@ -292,21 +351,23 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
           
           <button
             onClick={handlePurchase}
-            disabled={isPurchasing || (paymentMethod === 'ada' && !adaPrice)}
+            disabled={isPurchasing || (paymentMethod === 'ada' && !adaPrice) || (paymentMethod === 'snek' && !snekPrice)}
             style={{
-              backgroundColor: '#007bff',
-              borderColor: '#007bff',
+              backgroundColor: paymentMethod === 'snek' ? '#dc3545' : '#007bff',
+              borderColor: paymentMethod === 'snek' ? '#dc3545' : '#007bff',
               color: 'white',
               padding: '8px 16px',
               borderRadius: '6px',
               border: 'none',
-              cursor: (isPurchasing || (paymentMethod === 'ada' && !adaPrice)) ? 'not-allowed' : 'pointer',
-              opacity: (isPurchasing || (paymentMethod === 'ada' && !adaPrice)) ? 0.6 : 1
+              cursor: (isPurchasing || (paymentMethod === 'ada' && !adaPrice) || (paymentMethod === 'snek' && !snekPrice)) ? 'not-allowed' : 'pointer',
+              opacity: (isPurchasing || (paymentMethod === 'ada' && !adaPrice) || (paymentMethod === 'snek' && !snekPrice)) ? 0.6 : 1
             }}
           >
             {isPurchasing ? 'Processing...' : 
              paymentMethod === 'ada' ? 
                (adaPrice ? `Pay ₳${adaPrice.adaAmount.toFixed(2)} ADA` : 'Loading...') : 
+             paymentMethod === 'snek' ?
+               (snekPrice ? `Burn 🐍 ${snekPrice.snekAmount.toLocaleString()} SNEK` : 'Loading...') :
                'Subscribe for £1'}
           </button>
         </div>
@@ -319,6 +380,8 @@ export const SubscriptionPurchaseModal: React.FC<SubscriptionPurchaseModalProps>
         }}>
           {paymentMethod === 'ada' ? 
             'Payment processed on Cardano blockchain' : 
+          paymentMethod === 'snek' ?
+            'SNEK tokens will be permanently burnt on Cardano blockchain' :
             'Payment processed securely via Stripe'
           }
         </div>

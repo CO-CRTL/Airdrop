@@ -11,6 +11,7 @@ export interface UnifiedVerificationResult {
   adType?: 'interstitial' | 'rewarded' | 'banner';
   transactionHash?: string;
   feePaid?: number;
+  requiresRenewal?: boolean;
 }
 
 class MiningVerificationService {
@@ -43,6 +44,19 @@ class MiningVerificationService {
           success: false,
           error: 'User not authenticated',
           platform: Platform.OS === 'web' ? 'web' : 'mobile'
+        };
+      }
+
+      // Check if subscription is expired (for crypto subscriptions)
+      const isExpired = await this.subscriptionService.isSubscriptionExpired(user.userId);
+      const isCrypto = await this.subscriptionService.isCryptoSubscription(user.userId);
+      
+      if (isExpired && isCrypto) {
+        return {
+          success: false,
+          error: 'subscription_expired',
+          platform: Platform.OS === 'web' ? 'web' : 'mobile',
+          requiresRenewal: true
         };
       }
 
