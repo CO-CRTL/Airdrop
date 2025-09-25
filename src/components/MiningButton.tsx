@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@aws-amplify/ui-react';
 import { useClickManager } from '../hooks/useClickManager';
+import { Platform } from 'react-native';
 
 interface MiningButtonProps {
   onMiningClick: (clickCount: number) => void;
@@ -29,6 +30,49 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
     clicksToNextReward,
     currentReward
   } = useClickManager(maxClicksPerSecond);
+
+  const [periodicAdAvailable, setPeriodicAdAvailable] = useState(false);
+  const [timeUntilNextAd, setTimeUntilNextAd] = useState(0);
+
+  // Initialize periodic ad system for web
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    const initializePeriodicAds = async () => {
+      try {
+        const PeriodicAdService = (await import('../services/PeriodicAdService')).default;
+        const periodicAdService = PeriodicAdService.getInstance();
+        
+        // Check initial ad availability
+        setPeriodicAdAvailable(periodicAdService.isAdAvailable());
+        
+        // Update time until next ad
+        const updateTimeUntilNextAd = () => {
+          const timeLeft = periodicAdService.getTimeUntilNextAd();
+          setTimeUntilNextAd(timeLeft);
+        };
+        
+        updateTimeUntilNextAd();
+        const interval = setInterval(updateTimeUntilNextAd, 1000);
+        
+        // Listen for periodic ad availability
+        const handleAdAvailable = () => {
+          setPeriodicAdAvailable(true);
+        };
+        
+        window.addEventListener('periodicAdAvailable', handleAdAvailable);
+        
+        return () => {
+          clearInterval(interval);
+          window.removeEventListener('periodicAdAvailable', handleAdAvailable);
+        };
+      } catch (error) {
+        console.error('Error initializing periodic ads:', error);
+      }
+    };
+
+    initializePeriodicAds();
+  }, []);
 
   const handleMiningClick = () => {
     if (!isVerified) {
@@ -66,6 +110,12 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
     if (!isMining) return 'Start Mining';
     if (canClick) return 'Click to Mine';
     return `Wait ${timeUntilNextClick}s`;
+  };
+
+  const formatTimeUntilNextAd = (milliseconds: number) => {
+    const minutes = Math.floor(milliseconds / 60000);
+    const seconds = Math.floor((milliseconds % 60000) / 1000);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
 
   const getButtonStyle = () => {
@@ -241,6 +291,68 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
           }}>{progressToNextReward.toFixed(1)}%</div>
         </div>
       </div>
+
+      {/* Periodic Ad Container (Web only) */}
+      {Platform.OS === 'web' && (
+        <div style={{
+          width: '100%',
+          maxWidth: '400px',
+          marginTop: '1rem',
+          padding: '1rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.9rem',
+            fontWeight: 'bold',
+            color: '#495057',
+            marginBottom: '0.5rem',
+            textAlign: 'center'
+          }}>
+            Periodic Ad (Every 10-30 mins)
+          </div>
+          
+          {periodicAdAvailable ? (
+            <div style={{
+              textAlign: 'center',
+              padding: '0.5rem',
+              backgroundColor: '#d4edda',
+              color: '#155724',
+              borderRadius: '4px',
+              marginBottom: '0.5rem'
+            }}>
+              ✅ Ad Available! Click to earn extra rewards
+            </div>
+          ) : (
+            <div style={{
+              textAlign: 'center',
+              padding: '0.5rem',
+              backgroundColor: '#f8d7da',
+              color: '#721c24',
+              borderRadius: '4px',
+              marginBottom: '0.5rem'
+            }}>
+              ⏰ Next ad in: {formatTimeUntilNextAd(timeUntilNextAd)}
+            </div>
+          )}
+          
+          <div id="periodic-ad-container" style={{
+            width: '100%',
+            minHeight: '250px',
+            backgroundColor: '#f8f9fa',
+            borderRadius: '4px',
+            border: '2px dashed #dee2e6',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#6c757d',
+            fontSize: '0.9rem'
+          }}>
+            {periodicAdAvailable ? 'Ad will appear here when clicked' : 'Ad not available yet'}
+          </div>
+        </div>
+      )}
 
       {/* Stop Button */}
       <Button

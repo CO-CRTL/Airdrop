@@ -1,39 +1,28 @@
+import { Platform } from 'react-native';
+import AdMobVerificationService, { VerificationResult } from './AdMobVerificationService';
+import WebVerificationService, { WebVerificationResult } from './WebVerificationService';
+import SubscriptionService from './SubscriptionService';
 import { getCurrentUser } from 'aws-amplify/auth';
-import type { Schema } from '../../amplify/data/resource';
-import S3StorageService from './S3StorageService';
-import RewardCalculationService from './RewardCalculationService';
-import ClickService from './ClickService';
-import { client } from '../aws-config';
 
-export interface MiningSession {
-  userId: string;
-  date: string;
-  stepsCount: number;
-  clicksCount: number;
-  coEarned: number;
-  isVerified: boolean;
-  adWatched: boolean;
-  verificationTime?: string;
-  settlementStatus: 'pending' | 'uploaded' | 'settled' | 'failed';
-}
-
-export interface VerificationResult {
+export interface UnifiedVerificationResult {
   success: boolean;
-  miningSession?: MiningSession;
   error?: string;
-  coEarned?: number;
+  platform: 'mobile' | 'web';
+  adType?: 'interstitial' | 'rewarded' | 'banner';
+  transactionHash?: string;
+  feePaid?: number;
 }
 
-export default class MiningVerificationService {
+class MiningVerificationService {
   private static instance: MiningVerificationService;
-  private s3Service: S3StorageService;
-  private rewardService: RewardCalculationService;
-  private clickService: ClickService;
+  private adMobService: AdMobVerificationService;
+  private webService: WebVerificationService;
+  private subscriptionService: SubscriptionService;
 
   private constructor() {
-    this.s3Service = S3StorageService.getInstance();
-    this.rewardService = RewardCalculationService.getInstance();
-    this.clickService = ClickService;
+    this.adMobService = AdMobVerificationService.getInstance();
+    this.webService = WebVerificationService.getInstance();
+    this.subscriptionService = SubscriptionService.getInstance();
   }
 
   public static getInstance(): MiningVerificationService {
@@ -43,193 +32,198 @@ export default class MiningVerificationService {
     return MiningVerificationService.instance;
   }
 
-  async verifyMiningSession(
-    stepsCount: number,
-    clicksCount: number,
-    adWatched: boolean = false
-  ): Promise<VerificationResult> {
+  /**
+   * Verify mining based on platform
+   */
+  public async verifyMining(): Promise<UnifiedVerificationResult> {
     try {
       const user = await getCurrentUser();
       if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      const today = new Date().toISOString().split('T')[0];
-      
-      // Check if user has already mined today
-      const existingSession = await this.getTodayMiningSession(user.userId, today);
-      if (existingSession && existingSession.isVerified) {
         return {
           success: false,
-          error: 'User has already mined today',
-          miningSession: existingSession
+          error: 'User not authenticated',
+          platform: Platform.OS === 'web' ? 'web' : 'mobile'
         };
       }
 
-      // Only allow mining if ad was watched
-      if (!adWatched) {
-        return {
-          success: false,
-          error: 'Ad must be watched to verify mining session'
-        };
-      }
-
-      // Calculate CO rewards based on verified activity
-      const rewardCalculation = await this.rewardService.calculateReward(
-        user.userId,
-        stepsCount,
-        clicksCount,
-        true, // verified = true since ad was watched
-        0 // streak days (can be enhanced later)
-      );
-
-      const coEarned = rewardCalculation.finalReward;
-
-      // Create mining session data
-      const miningData = {
-        date: today,
-        stepsCount,
-        clicksCount,
-        coEarned,
-        isVerified: true,
-        adWatched: true
-      };
-
-      // Upload to S3
-      const uploadResult = await this.s3Service.uploadMiningData(user.userId, miningData);
+      // Check if user has subscription that skips ad verification
+      const canSkipAdVerification = await this.subscriptionService.canSkipAdVerification(user.userId);
       
-      if (!uploadResult.success) {
-        throw new Error(`Failed to upload mining data: ${uploadResult.error}`);
+      if (Platform.OS === 'web') {
+        return await this.verifyWebMining(canSkipAdVerification);
+      } else {
+        return await this.verifyMobileMining(canSkipAdVerification);
       }
-
-      // Record click for mining
-      await this.clickService.recordClick('mining', {
-        stepsCount,
-        clicksCount,
-        coEarned,
-        verified: true,
-        adWatched: true
-      });
-
-      const miningSession: MiningSession = {
-        userId: user.userId,
-        ...miningData,
-        verificationTime: new Date().toISOString(),
-        settlementStatus: 'pending'
-      };
-
-      console.log(`Mining session verified: ${coEarned} CO earned`);
-      
-      return {
-        success: true,
-        miningSession,
-        coEarned
-      };
-
     } catch (error) {
-      console.error('Error verifying mining session:', error);
+      console.error('Error in verifyMining:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Verification failed',
+        platform: Platform.OS === 'web' ? 'web' : 'mobile'
       };
     }
   }
 
-  async getTodayMiningSession(userId: string, date?: string): Promise<MiningSession | null> {
+  /**
+   * Verify mining on mobile with AdMob ads
+   */
+  private async verifyMobileMining(canSkipAdVerification: boolean): Promise<UnifiedVerificationResult> {
     try {
-      const targetDate = date || new Date().toISOString().split('T')[0];
+      // If user has subscription, skip ad verification
+      if (canSkipAdVerification) {
+        return {
+          success: true,
+          platform: 'mobile',
+          adType: 'rewarded'
+        };
+      }
+
+      // Otherwise, show AdMob ad
+      const result = await this.adMobService.verifyMiningWithAd();
       
-      const { data: verificationRecords } = await client.models.MiningVerification.list({
-        filter: {
-          userId: { eq: userId },
-          date: { eq: targetDate }
-        }
-      });
-
-      if (!verificationRecords || verificationRecords.length === 0) {
-        return null;
-      }
-
-      const record = verificationRecords[0];
       return {
-        userId: record.userId,
-        date: record.date,
-        stepsCount: record.stepsCount || 0,
-        clicksCount: record.clicksCount || 0,
-        coEarned: record.coEarned || 0,
-        isVerified: record.isVerified,
-        adWatched: record.adWatched,
-        verificationTime: record.verificationTime || undefined,
-        settlementStatus: record.settlementStatus as 'pending' | 'uploaded' | 'settled' | 'failed'
+        success: result.success,
+        error: result.error,
+        platform: 'mobile',
+        adType: result.adType
       };
     } catch (error) {
-      console.error('Error getting today\'s mining session:', error);
-      return null;
+      console.error('Mobile verification failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Mobile verification failed',
+        platform: 'mobile'
+      };
     }
   }
 
-  async getUserMiningHistory(userId: string, limit: number = 30): Promise<MiningSession[]> {
+  /**
+   * Verify mining on web with on-chain transaction
+   */
+  private async verifyWebMining(canSkipAdVerification: boolean): Promise<UnifiedVerificationResult> {
     try {
-      const { data: verificationRecords } = await client.models.MiningVerification.list({
-        filter: {
-          userId: { eq: userId }
-        }
-      });
-
-      if (!verificationRecords) {
-        return [];
-      }
-
-      return verificationRecords
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        .slice(0, limit)
-        .map(record => ({
-          userId: record.userId,
-          date: record.date,
-          stepsCount: record.stepsCount || 0,
-          clicksCount: record.clicksCount || 0,
-          coEarned: record.coEarned || 0,
-          isVerified: record.isVerified,
-          adWatched: record.adWatched,
-          verificationTime: record.verificationTime || undefined,
-          settlementStatus: record.settlementStatus as 'pending' | 'uploaded' | 'settled' | 'failed'
-        }));
-    } catch (error) {
-      console.error('Error getting user mining history:', error);
-      return [];
-    }
-  }
-
-  async canMineToday(userId: string): Promise<boolean> {
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const session = await this.getTodayMiningSession(userId, today);
-      return !session || !session.isVerified;
-    } catch (error) {
-      console.error('Error checking if user can mine today:', error);
-      return false;
-    }
-  }
-
-  async getSettlementStatus(userId: string, date?: string): Promise<{
-    status: 'pending' | 'uploaded' | 'settled' | 'failed';
-    transactionHash?: string;
-  }> {
-    try {
-      const targetDate = date || new Date().toISOString().split('T')[0];
-      const session = await this.getTodayMiningSession(userId, targetDate);
+      // On web, subscription only skips ad verification, not on-chain verification
+      // Users with subscription still need to pay on-chain fees
+      const result = await this.webService.verifyMiningWithTransaction();
       
-      if (!session) {
-        return { status: 'pending' };
-      }
-
       return {
-        status: session.settlementStatus,
-        transactionHash: session.settlementStatus === 'settled' ? 'tx_hash_placeholder' : undefined
+        success: result.success,
+        error: result.error,
+        platform: 'web',
+        transactionHash: result.transactionHash,
+        feePaid: result.feePaid
       };
     } catch (error) {
-      console.error('Error getting settlement status:', error);
-      return { status: 'pending' };
+      console.error('Web verification failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Web verification failed',
+        platform: 'web'
+      };
+    }
+  }
+
+  /**
+   * Show clicking score ad (AdSense on web, AdMob on mobile)
+   */
+  public async showClickingScoreAd(): Promise<UnifiedVerificationResult> {
+    if (Platform.OS === 'web') {
+      // On web, use periodic AdSense ads
+      try {
+        const PeriodicAdService = (await import('./PeriodicAdService')).default;
+        const periodicAdService = PeriodicAdService.getInstance();
+        
+        if (!periodicAdService.isAdAvailable()) {
+          return {
+            success: false,
+            error: 'No periodic ad available yet. Please wait.',
+            platform: 'web',
+            adType: 'banner'
+          };
+        }
+
+        // Show the periodic ad
+        const adShown = await periodicAdService.showPeriodicAd('periodic-ad-container');
+        
+        return {
+          success: adShown,
+          error: adShown ? undefined : 'Failed to display periodic ad',
+          platform: 'web',
+          adType: 'banner'
+        };
+      } catch (error) {
+        console.error('Web clicking ad failed:', error);
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Web clicking ad failed',
+          platform: 'web'
+        };
+      }
+    } else {
+      // On mobile, show AdMob rewarded ad
+      try {
+        const result = await this.adMobService.showRewardedAd();
+        
+        return {
+          success: result.success,
+          error: result.error,
+          platform: 'mobile',
+          adType: result.adType
+        };
+      } catch (error) {
+        console.error('Mobile clicking ad failed:', error);
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Mobile clicking ad failed',
+          platform: 'mobile'
+        };
+      }
+    }
+  }
+
+  /**
+   * Check if verification is available
+   */
+  public async isVerificationAvailable(): Promise<boolean> {
+    if (Platform.OS === 'web') {
+      return await this.webService.hasSufficientBalance();
+    } else {
+      return await this.adMobService.areAdsAvailable();
+    }
+  }
+
+  /**
+   * Get verification requirements for current platform
+   */
+  public getVerificationRequirements(): string {
+    if (Platform.OS === 'web') {
+      const fee = this.webService.getVerificationFee();
+      return `Pay ${fee} ADA transaction fee to verify mining`;
+    } else {
+      return 'Watch a short ad to verify mining';
+    }
+  }
+
+  /**
+   * Preload verification resources
+   */
+  public async preloadResources(): Promise<void> {
+    if (Platform.OS !== 'web') {
+      await this.adMobService.preloadAds();
+    }
+  }
+
+  /**
+   * Get banner ad ID for clicking score ads
+   */
+  public getBannerAdId(): string | null {
+    if (Platform.OS === 'web') {
+      // Return AdSense publisher ID or null
+      return null; // AdSense integration would return publisher ID
+    } else {
+      return this.adMobService.getBannerAdId();
     }
   }
 }
+
+export default MiningVerificationService;

@@ -16,15 +16,15 @@ let AdEventType: any = null;
 
 const { extra } = Constants.expoConfig || {};
 
-// Ad IDs for production
+// Test Ad IDs only (no real AdSense IDs to avoid policy issues)
 const AD_IDS = {
-  ios: 'ca-app-pub-3940256099942544/1712485313',      // TEST_IOS_MINING_FUNCTION (keep test for iOS)
-  android: 'ca-app-pub-3940256099942544/5224354917',  // TEST_ANDROID_MINING_FUNCTION (keep test for Android)
-  web: '1629515434'                                   // REAL_ADSENSE_AD_SLOT_ID for web mining
+  ios: 'ca-app-pub-3940256099942544/1712485313',      // Test iOS rewarded ad
+  android: 'ca-app-pub-3940256099942544/5224354917',  // Test Android rewarded ad
+  web: 'ca-app-pub-3940256099942544/6300978111'       // Test AdSense slot
 };
 
-// Real AdSense client ID for production
-const ADSENSE_CLIENT_ID = 'ca-pub-1060451078694263';
+// Test AdSense client ID
+const ADSENSE_CLIENT_ID = 'ca-pub-3940256099942544';
 
 const REWARDED_AD_UNIT_ID = Platform.select({
   ios: AD_IDS.ios,

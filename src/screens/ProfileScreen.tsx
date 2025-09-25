@@ -22,6 +22,9 @@ import AuthenticationService, { AuthUser } from '../services/AuthenticationServi
 import AccountDeletionService from '../services/AccountDeletionService';
 import WalletGenerationService from '../services/WalletGenerationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
+import SubscriptionService, { Subscription } from '../services/SubscriptionService';
+import SubscriptionPurchaseModal from '../components/SubscriptionPurchaseModal';
+import SubscriptionBadge from '../components/SubscriptionBadge';
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -29,6 +32,7 @@ const ProfileScreen: React.FC = () => {
   const deletionService = AccountDeletionService.getInstance();
   const walletService = WalletGenerationService.getInstance();
   const nicknameService = NicknameGenerationService.getInstance();
+  const subscriptionService = SubscriptionService.getInstance();
   
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +47,8 @@ const ProfileScreen: React.FC = () => {
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [circleOfTrust, setCircleOfTrust] = useState<string[]>([]);
   const [bonds, setBonds] = useState<Array<{id: string, name: string, avatar?: string}>>([]);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
 
   useEffect(() => {
     loadUserData();
@@ -57,6 +63,12 @@ const ProfileScreen: React.FC = () => {
       if (currentUser?.walletAddress) {
         const nickname = nicknameService.generateNicknameFromWallet(currentUser.walletAddress);
         setCurrentNickname(nickname);
+      }
+
+      // Load subscription data
+      if (currentUser?.userId) {
+        const userSubscription = await subscriptionService.getUserSubscription(currentUser.userId);
+        setSubscription(userSubscription);
       }
 
       // Load mock data for now - in production, fetch from API
@@ -206,7 +218,16 @@ const ProfileScreen: React.FC = () => {
         </TouchableOpacity>
       </TouchableOpacity>
       
-      <Text style={styles.username}>{currentNickname || user?.username || 'User'}</Text>
+      <View style={styles.usernameContainer}>
+        <Text style={styles.username}>{currentNickname || user?.username || 'User'}</Text>
+        {subscription && (
+          <SubscriptionBadge 
+            hasSubscription={true} 
+            subscriptionType={subscription.type}
+            size="small"
+          />
+        )}
+      </View>
       <Text style={styles.walletUsername}>
         @{user?.walletAddress ? nicknameService.getUsernameFromWallet(user.walletAddress) : 'unknown'}
       </Text>
@@ -336,6 +357,54 @@ const ProfileScreen: React.FC = () => {
     </View>
   );
 
+  const renderSubscriptionSection = () => (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Subscription</Text>
+      
+      {subscription ? (
+        <View style={styles.subscriptionActive}>
+          <View style={styles.subscriptionInfo}>
+            <SubscriptionBadge 
+              hasSubscription={true} 
+              subscriptionType={subscription.type}
+              size="medium"
+            />
+            <View style={styles.subscriptionDetails}>
+              <Text style={styles.subscriptionType}>
+                {subscription.type === 'sub' ? 'Sub' : 'Premium'} Subscription
+              </Text>
+              <Text style={styles.subscriptionExpiry}>
+                Expires: {new Date(subscription.endDate).toLocaleDateString()}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity 
+            style={styles.manageSubscriptionButton}
+            onPress={() => console.log('Manage subscription')}
+          >
+            <Text style={styles.manageSubscriptionText}>Manage</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.subscriptionInactive}>
+          <View style={styles.subscriptionInfo}>
+            <Text style={styles.subscriptionTitle}>Upgrade to Sub</Text>
+            <Text style={styles.subscriptionDescription}>
+              Skip ad verification and mine instantly
+            </Text>
+            <Text style={styles.subscriptionPrice}>£1/month</Text>
+          </View>
+          <TouchableOpacity 
+            style={styles.subscribeButton}
+            onPress={() => setShowSubscriptionModal(true)}
+          >
+            <Text style={styles.subscribeButtonText}>Subscribe</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
   const renderSettingsSection = () => (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Settings</Text>
@@ -449,6 +518,7 @@ const ProfileScreen: React.FC = () => {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {renderProfileHeader()}
         {renderWalletSection()}
+        {renderSubscriptionSection()}
         {renderCircleOfTrustSection()}
         {renderSettingsSection()}
         {renderAccountSection()}
@@ -645,6 +715,15 @@ const ProfileScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      <SubscriptionPurchaseModal
+        isOpen={showSubscriptionModal}
+        onClose={() => setShowSubscriptionModal(false)}
+        onPurchaseComplete={(newSubscription) => {
+          setSubscription(newSubscription);
+          setShowSubscriptionModal(false);
+        }}
+      />
     </SafeAreaView>
   );
 };
@@ -1051,6 +1130,90 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#111827',
     fontWeight: '500'
+  },
+  // Subscription styles
+  usernameContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4
+  },
+  subscriptionActive: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    backgroundColor: '#f0f9ff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#0ea5e9'
+  },
+  subscriptionInactive: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e9ecef'
+  },
+  subscriptionInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12
+  },
+  subscriptionDetails: {
+    flex: 1
+  },
+  subscriptionType: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2
+  },
+  subscriptionExpiry: {
+    fontSize: 14,
+    color: '#6b7280'
+  },
+  subscriptionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4
+  },
+  subscriptionDescription: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginBottom: 4
+  },
+  subscriptionPrice: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#059669'
+  },
+  manageSubscriptionButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#0ea5e9',
+    borderRadius: 8
+  },
+  manageSubscriptionText: {
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 14
+  },
+  subscribeButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#059669',
+    borderRadius: 8
+  },
+  subscribeButtonText: {
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 14
   }
 });
 
