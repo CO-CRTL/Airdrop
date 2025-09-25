@@ -1,31 +1,37 @@
-import { defineAuth } from '@aws-amplify/backend';
+import { defineAuth, secret } from '@aws-amplify/backend';
 
 export const auth = defineAuth({
   loginWith: {
     email: true,
     externalProviders: {
       google: {
-        clientId: process.env.GOOGLE_CLIENT_ID || 'your_google_client_id',
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'your_google_client_secret',
+        clientId: secret('GOOGLE_CLIENT_ID'),
+        clientSecret: secret('GOOGLE_CLIENT_SECRET'),
         scopes: ['email', 'profile', 'openid']
       },
-      apple: {
-        clientId: process.env.IOS_CLIENT_ID || 'your_ios_client_id',
-        teamId: process.env.APPLE_TEAM_ID || 'your_apple_team_id',
-        keyId: process.env.APPLE_KEY_ID || 'your_apple_key_id',
-        privateKey: process.env.APPLE_PRIVATE_KEY || 'your_apple_private_key'
-      },
       callbackUrls: [
+        // Development URLs
         'http://localhost:3000/',
-        'https://yourdomain.com/',
         'exp://localhost:19000/',
-        'exp://192.168.1.100:19000/'
+        'exp://192.168.1.100:19000/',
+        // Custom development build URLs (using your app scheme)
+        'co.mining.app://redirect',
+        // Production URLs (replace with your actual domain)
+        'https://yourdomain.com/',
+        // Standalone build URLs
+        'co.mining.app://'
       ],
       logoutUrls: [
+        // Development URLs
         'http://localhost:3000/',
-        'https://yourdomain.com/',
         'exp://localhost:19000/',
-        'exp://192.168.1.100:19000/'
+        'exp://192.168.1.100:19000/',
+        // Custom development build URLs
+        'co.mining.app://redirect',
+        // Production URLs
+        'https://yourdomain.com/',
+        // Standalone build URLs
+        'co.mining.app://'
       ]
     }
   }

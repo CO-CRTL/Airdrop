@@ -4,6 +4,7 @@ import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import EmailVerificationService from './EmailVerificationService';
 import WalletGenerationService from './WalletGenerationService';
+import { getEnvironmentRedirectUri } from '../utils/redirectUri';
 
 const client = generateClient<Schema>();
 
@@ -277,9 +278,14 @@ export default class AuthenticationService {
     try {
       console.log(`Starting OAuth sign in with ${provider}`);
       
+      // Get the appropriate redirect URI for the current environment
+      const redirectUri = getEnvironmentRedirectUri();
+      console.log(`Using redirect URI: ${redirectUri}`);
+      
       // Configure OAuth redirect
       await signInWithRedirect({
-        provider: provider.toUpperCase() as any
+        provider: provider.toUpperCase() as any,
+        customState: redirectUri // Pass the redirect URI as custom state
       });
 
       // Listen for OAuth completion
