@@ -3,7 +3,7 @@ import { Hub } from 'aws-amplify/utils';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import EmailVerificationService from './EmailVerificationService';
-import WalletGenerationService from './WalletGenerationService';
+import WalletGenerationService, { NonCustodialWalletResult } from './WalletGenerationService';
 import { getEnvironmentRedirectUri } from '../utils/redirectUri';
 
 const client = generateClient<Schema>();
@@ -17,6 +17,7 @@ export interface AuthUser {
   hasWallet: boolean;
   authMethod: 'email' | 'wallet' | 'oauth';
   walletManaged?: boolean; // true if system manages wallet, false if user manages
+  isNonCustodial?: boolean; // true if wallet is encrypted client-side
 }
 
 export interface SignInOptions {
@@ -440,6 +441,42 @@ export default class AuthenticationService {
   }
 
   /**
+   * Create a non-custodial wallet for authenticated user
+   */
+  async createNonCustodialWallet(
+    userId: string,
+    passphrase: string
+  ): Promise<{ success: boolean; message: string; wallet?: NonCustodialWalletResult }> {
+    try {
+      const walletService = WalletGenerationService.getInstance();
+      
+      // Check if user already has a wallet
+      const hasWallet = await walletService.hasEncryptedWallet(userId);
+      if (hasWallet) {
+        return {
+          success: false,
+          message: 'User already has a wallet'
+        };
+      }
+
+      // Generate non-custodial wallet
+      const wallet = await walletService.generateNonCustodialWallet(userId, passphrase);
+
+      return {
+        success: true,
+        message: 'Non-custodial wallet created successfully',
+        wallet
+      };
+    } catch (error) {
+      console.error('Error creating non-custodial wallet:', error);
+      return {
+        success: false,
+        message: 'Failed to create secure wallet'
+      };
+    }
+  }
+
+  /**
    * Get available authentication methods
    */
   getAvailableAuthMethods(): Array<{id: string, name: string, description: string, icon: string, enabled: boolean}> {
@@ -447,7 +484,7 @@ export default class AuthenticationService {
       {
         id: 'email',
         name: 'Email & Password',
-        description: 'Sign up with email and get a wallet generated',
+        description: 'Sign up with email and get a secure wallet',
         icon: '📧',
         enabled: true
       },

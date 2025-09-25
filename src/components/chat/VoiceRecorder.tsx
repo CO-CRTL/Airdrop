@@ -9,6 +9,7 @@ import {
   Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Audio } from 'expo-av';
 
 interface VoiceRecorderProps {
   isVisible: boolean;
@@ -24,31 +25,28 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   maxDuration = 60,
 }) => {
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [audioLevel, setAudioLevel] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const recordingRef = useRef<Audio.Recording | null>(null);
   
   const recordingInterval = useRef<NodeJS.Timeout | null>(null);
-  const audioLevelInterval = useRef<NodeJS.Timeout | null>(null);
   const pulseAnimation = useRef(new Animated.Value(1)).current;
   const waveAnimation = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (isRecording) {
-      startRecording();
-    } else {
-      stopRecording();
-    }
-
     return () => {
       if (recordingInterval.current) {
         clearInterval(recordingInterval.current);
+        recordingInterval.current = null;
       }
-      if (audioLevelInterval.current) {
-        clearInterval(audioLevelInterval.current);
+      if (recordingRef.current) {
+        try { recordingRef.current.stopAndUnloadAsync(); } catch {}
+        try { recordingRef.current.unloadAsync(); } catch {}
+        recordingRef.current = null;
       }
     };
-  }, [isRecording]);
+  }, []);
 
   useEffect(() => {
     if (recordingDuration >= maxDuration) {
@@ -56,70 +54,141 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     }
   }, [recordingDuration, maxDuration]);
 
-  const startRecording = () => {
-    // In a real app, you would start actual audio recording here
-    console.log('Starting voice recording...');
-    
-    // Start duration timer
-    recordingInterval.current = setInterval(() => {
-      setRecordingDuration(prev => prev + 0.1);
-    }, 100);
-
-    // Simulate audio level changes
-    audioLevelInterval.current = setInterval(() => {
-      setAudioLevel(Math.random() * 100);
-    }, 100);
-
-    // Start pulse animation
-    startPulseAnimation();
-    startWaveAnimation();
+  const requestPermissionsAndPrepare = async () => {
+    const permission = await Audio.requestPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Microphone Permission', 'Microphone access is required to record audio.');
+      return false;
+    }
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: true,
+      playsInSilentModeIOS: true,
+      interruptionModeIOS: Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX,
+      interruptionModeAndroid: Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX,
+      staysActiveInBackground: false,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    });
+    return true;
   };
 
-  const stopRecording = () => {
+  const startRecording = async () => {
+    try {
+      const ok = await requestPermissionsAndPrepare();
+      if (!ok) return;
+
+      const { recording } = await Audio.Recording.createAsync(
+        {
+          isMeteringEnabled: true,
+          android: {
+            extension: '.m4a',
+            outputFormat: Audio.AndroidOutputFormat.MPEG_4,
+            audioEncoder: Audio.AndroidAudioEncoder.AAC,
+            sampleRate: 44100,
+            numberOfChannels: 1,
+            bitRate: 128000,
+          },
+          ios: {
+            extension: '.m4a',
+            audioQuality: Audio.IOSAudioQuality.Medium,
+            sampleRate: 44100,
+            numberOfChannels: 1,
+            bitRate: 128000,
+            outputFormat: Audio.IOSOutputFormat.MPEG4AAC,
+          },
+          web: {
+            mimeType: 'audio/mp4',
+            bitsPerSecond: 128000,
+          },
+        },
+        (status) => {
+          if (!status) return;
+          if ('durationMillis' in status && typeof status.durationMillis === 'number') {
+            setRecordingDuration(status.durationMillis / 1000);
+          }
+          // status has metering on native when enabled; normalize to 0-100
+          // @ts-ignore metering may exist on native
+          const meter = status.metering as number | undefined;
+          if (typeof meter === 'number' && !Number.isNaN(meter)) {
+            const clamped = Math.max(-160, Math.min(0, meter));
+            const level = ((clamped + 160) / 160) * 100;
+            setAudioLevel(level);
+          }
+        }
+      );
+
+      recordingRef.current = recording;
+      setIsRecording(true);
+      setIsPaused(false);
+    startPulseAnimation();
+    startWaveAnimation();
+    } catch (e) {
+      console.error('Failed to start recording', e);
+      Alert.alert('Recording Error', 'Could not start audio recording.');
+    }
+  };
+
+  const stopRecording = async () => {
     if (recordingInterval.current) {
       clearInterval(recordingInterval.current);
       recordingInterval.current = null;
     }
-    if (audioLevelInterval.current) {
-      clearInterval(audioLevelInterval.current);
-      audioLevelInterval.current = null;
-    }
+    const rec = recordingRef.current;
+    if (!rec) return;
+    try {
+      await rec.stopAndUnloadAsync();
+    } catch {}
   };
 
   const handleStartRecording = () => {
-    setIsRecording(true);
     setRecordingDuration(0);
     setAudioLevel(0);
+    startRecording();
   };
 
-  const handleStopRecording = () => {
+  const handleStopRecording = async () => {
     setIsRecording(false);
-    stopRecording();
-    
-    if (recordingDuration > 0.5) { // Minimum recording duration
-      // In a real app, you would process the recorded audio here
-      const audioUri = `voice_${Date.now()}.m4a`; // Mock audio URI
-      onRecordingComplete(audioUri, recordingDuration);
+    setIsPaused(false);
+    await stopRecording();
+
+    const rec = recordingRef.current;
+    let uri: string | null = null;
+    try {
+      uri = rec ? rec.getURI() : null;
+    } catch {
+      uri = null;
+    }
+    if (uri && recordingDuration > 0.5) {
+      onRecordingComplete(uri, recordingDuration);
     } else {
       Alert.alert('Recording Too Short', 'Please record for at least 0.5 seconds');
     }
+    try { if (rec) await rec.unloadAsync(); } catch {}
+    recordingRef.current = null;
   };
 
-  const handlePauseResume = () => {
+  const handlePauseResume = async () => {
+    const rec = recordingRef.current;
+    if (!rec) return;
+    try {
     if (isPaused) {
-      // Resume recording
+        await rec.startAsync();
       setIsPaused(false);
-      startRecording();
     } else {
-      // Pause recording
+        await rec.pauseAsync();
       setIsPaused(true);
-      stopRecording();
+      }
+    } catch (e) {
+      console.error('Pause/Resume error', e);
     }
   };
 
-  const handleCancel = () => {
+  const handleCancel = async () => {
     setIsRecording(false);
-    stopRecording();
+    setIsPaused(false);
+    try { await stopRecording(); } catch {}
+    try { if (recordingRef.current) await recordingRef.current.unloadAsync(); } catch {}
+    recordingRef.current = null;
     onCancel();
   };
 
@@ -281,6 +350,7 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           <Text style={styles.tipText}>• Hold the microphone steady</Text>
           <Text style={styles.tipText}>• Speak clearly and at normal volume</Text>
           <Text style={styles.tipText}>• Maximum recording time: {maxDuration} seconds</Text>
+        </View>
         </View>
       </View>
       </View>

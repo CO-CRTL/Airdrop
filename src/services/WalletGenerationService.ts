@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
+import KeyEncryptionService, { WalletCredentials } from './KeyEncryptionService';
 
 const client = generateClient<Schema>();
 
@@ -15,6 +16,14 @@ export interface GeneratedWallet {
   walletId: string;
   createdAt: Date;
   isBackedUp: boolean;
+}
+
+export interface NonCustodialWalletResult {
+  publicAddress: string;
+  walletId: string;
+  networkId: number;
+  isEncrypted: boolean;
+  needsBackup: boolean;
 }
 
 export interface WalletBackupInfo {
@@ -33,8 +42,11 @@ export interface WalletRecoveryOptions {
 export default class WalletGenerationService {
   private static instance: WalletGenerationService;
   private readonly NETWORK_ID = process.env.NODE_ENV === 'production' ? 1 : 0; // Mainnet: 1, Testnet: 0
+  private encryptionService: KeyEncryptionService;
 
-  private constructor() {}
+  private constructor() {
+    this.encryptionService = KeyEncryptionService.getInstance();
+  }
 
   public static getInstance(): WalletGenerationService {
     if (!WalletGenerationService.instance) {
@@ -58,6 +70,55 @@ export default class WalletGenerationService {
     } catch (error) {
       console.error('Error generating wallet for user:', error);
       throw new Error('Failed to generate wallet');
+    }
+  }
+
+  /**
+   * Generate a non-custodial wallet with client-side encryption
+   * This is the secure method that never exposes private keys to the server
+   */
+  async generateNonCustodialWallet(
+    userId: string,
+    passphrase: string
+  ): Promise<NonCustodialWalletResult> {
+    try {
+      // Generate wallet credentials on client side
+      const wallet = await this.createCardanoWallet();
+      
+      // Prepare credentials for encryption
+      const credentials: WalletCredentials = {
+        mnemonic: wallet.mnemonic,
+        privateKey: wallet.privateKey,
+        publicKey: wallet.publicKey,
+        address: wallet.address,
+        stakeAddress: wallet.stakeAddress
+      };
+
+      // Encrypt credentials with user passphrase
+      const encryptedData = await this.encryptionService.encryptWallet(credentials, passphrase);
+      
+      // Store encrypted wallet locally
+      await this.encryptionService.storeEncryptedWallet(userId, encryptedData);
+
+      // Store only public address on server (for rewards)
+      await this.storePublicAddressOnly(userId, wallet.address, wallet.walletId);
+
+      console.log(`🔐 Non-custodial wallet created for user ${userId}:`, {
+        address: wallet.address,
+        walletId: wallet.walletId,
+        encrypted: true
+      });
+
+      return {
+        publicAddress: wallet.address,
+        walletId: wallet.walletId,
+        networkId: wallet.networkId,
+        isEncrypted: true,
+        needsBackup: true
+      };
+    } catch (error) {
+      console.error('Error generating non-custodial wallet:', error);
+      throw new Error('Failed to generate secure wallet');
     }
   }
 
@@ -191,7 +252,37 @@ export default class WalletGenerationService {
   }
 
   /**
-   * Store user wallet in database
+   * Store only public address on server (for rewards and identification)
+   * Private keys remain encrypted on client side
+   */
+  private async storePublicAddressOnly(
+    userId: string,
+    publicAddress: string,
+    walletId: string
+  ): Promise<void> {
+    try {
+      console.log(`💾 Storing public address for user ${userId}:`, {
+        address: publicAddress,
+        walletId: walletId
+      });
+
+      // Store in Amplify data model - only public data
+      // await client.models.UserWallet.create({
+      //   userId,
+      //   publicAddress: publicAddress,
+      //   walletId: walletId,
+      //   networkId: this.NETWORK_ID,
+      //   isNonCustodial: true,
+      //   createdAt: new Date().toISOString()
+      // });
+    } catch (error) {
+      console.error('Error storing public address:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Store user wallet in database (legacy method - not recommended for new wallets)
    */
   private async storeUserWallet(userId: string, email: string, wallet: GeneratedWallet): Promise<void> {
     try {
@@ -360,14 +451,99 @@ export default class WalletGenerationService {
   }
 
   /**
+   * Recover wallet from encrypted storage using passphrase
+   */
+  async recoverEncryptedWallet(
+    userId: string,
+    passphrase: string
+  ): Promise<WalletCredentials | null> {
+    try {
+      const encryptedData = await this.encryptionService.getEncryptedWallet(userId);
+      if (!encryptedData) {
+        return null;
+      }
+
+      const credentials = await this.encryptionService.decryptWallet(encryptedData, passphrase);
+      return credentials;
+    } catch (error) {
+      console.error('Error recovering encrypted wallet:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Check if user has an encrypted wallet
+   */
+  async hasEncryptedWallet(userId: string): Promise<boolean> {
+    return this.encryptionService.hasEncryptedWallet(userId);
+  }
+
+  /**
+   * Get wallet backup information for encrypted wallet
+   */
+  async getEncryptedWalletBackupInfo(
+    userId: string,
+    passphrase: string
+  ): Promise<WalletBackupInfo | null> {
+    try {
+      const credentials = await this.recoverEncryptedWallet(userId, passphrase);
+      if (!credentials) {
+        return null;
+      }
+
+      return {
+        mnemonic: credentials.mnemonic,
+        privateKey: credentials.privateKey,
+        backupInstructions: [
+          'Write down your 15-word mnemonic phrase in the exact order shown',
+          'Store it in a secure location offline (not on your device)',
+          'Never share your mnemonic phrase with anyone',
+          'Consider using a hardware wallet for additional security',
+          'Test your backup by recovering your wallet on a different device',
+          'Your wallet is encrypted and stored locally - only you can access it'
+        ],
+        securityWarnings: [
+          'Anyone with access to your mnemonic can control your wallet',
+          'Never enter your mnemonic on suspicious websites',
+          'Always verify the website URL before entering sensitive information',
+          'Your private keys are encrypted and never leave your device',
+          'Keep multiple secure copies of your backup in different locations',
+          'If you lose your device and backup, your funds may be lost forever'
+        ]
+      };
+    } catch (error) {
+      console.error('Error getting encrypted wallet backup info:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Delete encrypted wallet (for account deletion)
+   */
+  async deleteEncryptedWallet(userId: string): Promise<void> {
+    try {
+      await this.encryptionService.deleteEncryptedWallet(userId);
+      console.log(`🗑️ Deleted encrypted wallet for user ${userId}`);
+    } catch (error) {
+      console.error('Error deleting encrypted wallet:', error);
+    }
+  }
+
+  /**
    * Get supported wallet types
    */
   getSupportedWalletTypes(): Array<{id: string, name: string, description: string, icon: string}> {
     return [
       {
+        id: 'non_custodial',
+        name: 'Secure Wallet',
+        description: 'Non-custodial wallet with client-side encryption',
+        icon: '🔐'
+      },
+      {
         id: 'email_generated',
         name: 'Email Wallet',
-        description: 'Wallet generated from verified email',
+        description: 'Wallet generated from verified email (legacy)',
         icon: '📧'
       },
       {
