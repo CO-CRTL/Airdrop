@@ -950,4 +950,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default CircleOfTrustScreen;
+export default CircleOfTrustScreen; 
