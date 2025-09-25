@@ -1,7 +1,29 @@
 import { getCurrentUser } from 'aws-amplify/auth';
 import type { Schema } from '../../amplify/data/resource';
-import { AppState, AppStateStatus } from 'react-native';
+import { Platform } from 'react-native';
 import { client } from '../aws-config';
+
+// Conditional import for AppState
+let AppState: any;
+let AppStateStatus: any;
+
+try {
+  const RN = require('react-native');
+  AppState = RN.AppState;
+  AppStateStatus = RN.AppStateStatus;
+} catch (e) {
+  // Fallback for web
+  AppState = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    currentState: 'active'
+  };
+  AppStateStatus = {
+    active: 'active',
+    background: 'background',
+    inactive: 'inactive'
+  };
+}
 
 export interface OnlineSession {
   userId: string;

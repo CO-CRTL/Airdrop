@@ -76,12 +76,12 @@ class ClickBatchingService {
     try {
       // Create the click batch record
       await client.models.ClickBatch.create({
-        userId,
-        batchId,
-        clickCount: this.clickCount,
-        startTime: this.batchStartTime.toISOString(),
-        endTime: endTime.toISOString(),
-        isVerified: false, // Will be verified by backend
+        userId: [userId],
+        batchId: [batchId],
+        clickCount: [this.clickCount.toString()],
+        startTime: [this.batchStartTime.toISOString()],
+        endTime: [endTime.toISOString()],
+        isVerified: [false.toString()], // Will be verified by backend
       });
 
       // Reset counters

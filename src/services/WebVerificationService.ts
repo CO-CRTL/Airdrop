@@ -11,10 +11,10 @@ export interface WebVerificationResult {
 class WebVerificationService {
   private static instance: WebVerificationService;
   private readonly MIN_VERIFICATION_FEE = 0.1; // ADA
-  private cardanoService: CardanoBlockchainService;
+  private cardanoService: typeof CardanoBlockchainService;
 
   private constructor() {
-    this.cardanoService = CardanoBlockchainService.getInstance();
+    this.cardanoService = CardanoBlockchainService;
   }
 
   public static getInstance(): WebVerificationService {
@@ -126,7 +126,7 @@ class WebVerificationService {
   public async hasSufficientBalance(): Promise<boolean> {
     try {
       const wallet = await this.getConnectedWallet();
-      return wallet && wallet.balance >= this.VERIFICATION_FEE;
+      return wallet && wallet.balance >= this.MIN_VERIFICATION_FEE;
     } catch (error) {
       console.error('Balance check failed:', error);
       return false;

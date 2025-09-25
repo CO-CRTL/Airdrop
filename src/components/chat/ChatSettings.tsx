@@ -3,12 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
-  Modal,
   Switch,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Modal from '../ui/Modal';
+import ActionSheet from '../ui/ActionSheet';
 
 interface ChatSettingsProps {
   visible: boolean;
@@ -102,101 +103,121 @@ const ChatSettings: React.FC<ChatSettingsProps> = ({
     );
   };
 
+  const chatActions = [
+    {
+      id: 'export',
+      title: 'Export Chat',
+      icon: 'download',
+      color: '#3154A5',
+      onPress: handleExportChat,
+    },
+    {
+      id: 'clear',
+      title: 'Clear History',
+      icon: 'trash',
+      color: '#EF4444',
+      destructive: true,
+      onPress: handleClearHistory,
+    },
+  ];
+
+  const userActions = [
+    {
+      id: 'block',
+      title: 'Block User',
+      icon: 'ban',
+      color: '#EF4444',
+      destructive: true,
+      onPress: handleBlockUser,
+    },
+    {
+      id: 'report',
+      title: 'Report User',
+      icon: 'flag',
+      color: '#F59E0B',
+      onPress: handleReportUser,
+    },
+  ];
+
   return (
     <Modal
       visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Chat Settings"
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Chat Settings</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color="#6B7280" />
+      <View style={styles.content}>
+        {/* Notification Settings */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Notifications</Text>
+          
+          <View style={styles.settingRow}>
+            <View style={styles.settingInfo}>
+              <Ionicons name="notifications" size={20} color="#3154A5" />
+              <Text style={styles.settingLabel}>Enable Notifications</Text>
+            </View>
+            <Switch
+              value={notificationsEnabled}
+              onValueChange={setNotificationsEnabled}
+              trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
+              thumbColor={notificationsEnabled ? '#FFFFFF' : '#FFFFFF'}
+            />
+          </View>
+
+          <View style={styles.settingRow}>
+            <View style={styles.settingInfo}>
+              <Ionicons name="volume-high" size={20} color="#3154A5" />
+              <Text style={styles.settingLabel}>Sound</Text>
+            </View>
+            <Switch
+              value={soundEnabled}
+              onValueChange={setSoundEnabled}
+              trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
+              thumbColor={soundEnabled ? '#FFFFFF' : '#FFFFFF'}
+            />
+          </View>
+
+          <View style={styles.settingRow}>
+            <View style={styles.settingInfo}>
+              <Ionicons name="phone-portrait" size={20} color="#3154A5" />
+              <Text style={styles.settingLabel}>Vibration</Text>
+            </View>
+            <Switch
+              value={vibrationEnabled}
+              onValueChange={setVibrationEnabled}
+              trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
+              thumbColor={vibrationEnabled ? '#FFFFFF' : '#FFFFFF'}
+            />
+          </View>
+        </View>
+
+        {/* Chat Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Chat Actions</Text>
+          
+          {chatActions.map((action) => (
+            <TouchableOpacity key={action.id} style={styles.actionButton} onPress={action.onPress}>
+              <Ionicons name={action.icon as any} size={20} color={action.color} />
+              <Text style={[styles.actionLabel, action.destructive && styles.destructiveText]}>
+                {action.title}
+              </Text>
+              <Ionicons name="chevron-forward" size={20} color="#6B7280" />
             </TouchableOpacity>
-          </View>
+          ))}
+        </View>
 
-          <View style={styles.content}>
-            {/* Notification Settings */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Notifications</Text>
-              
-              <View style={styles.settingRow}>
-                <View style={styles.settingInfo}>
-                  <Ionicons name="notifications" size={20} color="#3154A5" />
-                  <Text style={styles.settingLabel}>Enable Notifications</Text>
-                </View>
-                <Switch
-                  value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
-                  trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
-                  thumbColor={notificationsEnabled ? '#FFFFFF' : '#FFFFFF'}
-                />
-              </View>
-
-              <View style={styles.settingRow}>
-                <View style={styles.settingInfo}>
-                  <Ionicons name="volume-high" size={20} color="#3154A5" />
-                  <Text style={styles.settingLabel}>Sound</Text>
-                </View>
-                <Switch
-                  value={soundEnabled}
-                  onValueChange={setSoundEnabled}
-                  trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
-                  thumbColor={soundEnabled ? '#FFFFFF' : '#FFFFFF'}
-                />
-              </View>
-
-              <View style={styles.settingRow}>
-                <View style={styles.settingInfo}>
-                  <Ionicons name="phone-portrait" size={20} color="#3154A5" />
-                  <Text style={styles.settingLabel}>Vibration</Text>
-                </View>
-                <Switch
-                  value={vibrationEnabled}
-                  onValueChange={setVibrationEnabled}
-                  trackColor={{ false: '#D1D5DB', true: '#3154A5' }}
-                  thumbColor={vibrationEnabled ? '#FFFFFF' : '#FFFFFF'}
-                />
-              </View>
-            </View>
-
-            {/* Chat Actions */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Chat Actions</Text>
-              
-              <TouchableOpacity style={styles.actionButton} onPress={handleExportChat}>
-                <Ionicons name="download" size={20} color="#3154A5" />
-                <Text style={styles.actionLabel}>Export Chat</Text>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.actionButton} onPress={handleClearHistory}>
-                <Ionicons name="trash" size={20} color="#EF4444" />
-                <Text style={[styles.actionLabel, { color: '#EF4444' }]}>Clear History</Text>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-
-            {/* User Actions */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>User Actions</Text>
-              
-              <TouchableOpacity style={styles.actionButton} onPress={handleBlockUser}>
-                <Ionicons name="ban" size={20} color="#EF4444" />
-                <Text style={[styles.actionLabel, { color: '#EF4444' }]}>Block User</Text>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.actionButton} onPress={handleReportUser}>
-                <Ionicons name="flag" size={20} color="#F59E0B" />
-                <Text style={[styles.actionLabel, { color: '#F59E0B' }]}>Report User</Text>
-                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-          </View>
+        {/* User Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>User Actions</Text>
+          
+          {userActions.map((action) => (
+            <TouchableOpacity key={action.id} style={styles.actionButton} onPress={action.onPress}>
+              <Ionicons name={action.icon as any} size={20} color={action.color} />
+              <Text style={[styles.actionLabel, action.destructive && styles.destructiveText]}>
+                {action.title}
+              </Text>
+              <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+            </TouchableOpacity>
+          ))}
         </View>
       </View>
     </Modal>
@@ -204,33 +225,6 @@ const ChatSettings: React.FC<ChatSettingsProps> = ({
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '80%',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333333',
-  },
-  closeButton: {
-    padding: 4,
-  },
   content: {
     padding: 20,
   },
@@ -273,6 +267,9 @@ const styles = StyleSheet.create({
     color: '#333333',
     marginLeft: 12,
     flex: 1,
+  },
+  destructiveText: {
+    color: '#EF4444',
   },
 });
 

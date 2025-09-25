@@ -61,7 +61,7 @@ export default class AirdropService {
   async buildClaim(userId: string, userAddress: string): Promise<ClaimBuild> {
     // 1) Get settled windows
     const { data: windows } = await client.models.SettlementWindow.list({
-      filter: { isSettled: { eq: true } }
+      filter: { isSettled: { eq: 'true' } }
     });
     const settledWindowIds = (windows || []).map(w => w.id);
 
@@ -156,14 +156,14 @@ export default class AirdropService {
 
     // Persist the claim record
     const { data: claim } = await client.models.AirdropClaim.create({
-      userId: params.userId,
-      amount: params.assets.reduce((sum, a) => sum + a.amount, 0),
-      claimedAt: new Date().toISOString(),
-      status: 'completed',
-      transactionHash: txHash || undefined,
-      burnMode: params.burnMode,
-      coBurnAmount,
-      totalFeeAda,
+      userId: [params.userId],
+      amount: [params.assets.reduce((sum, a) => sum + a.amount, 0).toString()],
+      claimedAt: [new Date().toISOString()],
+      status: ['completed'],
+      transactionHash: txHash ? [txHash] : undefined,
+      burnMode: [params.burnMode],
+      coBurnAmount: [coBurnAmount.toString()],
+      totalFeeAda: [totalFeeAda.toString()],
       windowIds: params.windowIds
     });
 
@@ -215,14 +215,14 @@ export default class AirdropService {
       if (!user) throw new Error('User not authenticated');
 
       const { data: claim } = await client.models.AirdropClaim.create({
-        userId: params.userId,
-        amount: params.totalAmount,
-        claimedAt: new Date().toISOString(),
-        status: 'completed',
-        transactionHash: params.txHash,
-        burnMode: params.burnMode,
-        coBurnAmount: params.coBurnAmount,
-        totalFeeAda: params.totalFeeAda,
+        userId: [params.userId],
+        amount: [params.totalAmount.toString()],
+        claimedAt: [new Date().toISOString()],
+        status: ['completed'],
+        transactionHash: [params.txHash],
+        burnMode: [params.burnMode],
+        coBurnAmount: [params.coBurnAmount.toString()],
+        totalFeeAda: [params.totalFeeAda.toString()],
         windowIds: params.windowIds,
       });
 
@@ -283,11 +283,11 @@ export default class AirdropService {
     try {
       // Write to pool model immediately
       await client.models.AirdropPool.create({
-        windowId: params.windowId,
-        tokenPolicyId: params.tokenPolicyId,
-        tokenName: params.tokenName,
-        amountAda: params.amountAda,
-        createdAt: new Date().toISOString()
+        windowId: [params.windowId],
+        tokenPolicyId: [params.tokenPolicyId],
+        tokenName: [params.tokenName],
+        amountAda: [params.amountAda.toString()],
+        createdAt: [new Date().toISOString()]
       });
       return true;
     } catch (e) {
@@ -304,12 +304,12 @@ export default class AirdropService {
       }
 
       // Create airdrop claim in Amplify
-      const { data: claim } = await client.models.AirdropClaim.create({
-        userId,
-        amount,
-        claimedAt: new Date().toISOString(),
-        status: 'completed'
-      });
+    const { data: claim } = await client.models.AirdropClaim.create({
+      userId: [userId],
+      amount: [amount.toString()],
+      claimedAt: [new Date().toISOString()],
+      status: ['completed']
+    });
 
       if (claim) {
         return {
@@ -331,11 +331,11 @@ export default class AirdropService {
   async createReferralReward(referrerId: string, referredId: string, rewardAmount: number): Promise<boolean> {
     try {
       await client.models.ReferralReward.create({
-        referrerId,
-        referredId,
-        rewardAmount,
-        status: 'completed',
-        createdAt: new Date().toISOString()
+        referrerId: [referrerId],
+        referredId: [referredId],
+        rewardAmount: [rewardAmount.toString()],
+        status: ['completed'],
+        createdAt: [new Date().toISOString()]
       });
 
       return true;

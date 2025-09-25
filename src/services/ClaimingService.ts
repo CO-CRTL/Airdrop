@@ -5,7 +5,7 @@ import CardanoBlockchainService, { ClaimingTransactionDetails } from './CardanoB
  */
 export default class ClaimingService {
   private static instance: ClaimingService;
-  private cardanoService: CardanoBlockchainService;
+  private cardanoService: typeof CardanoBlockchainService;
 
   private constructor() {
     this.cardanoService = CardanoBlockchainService;

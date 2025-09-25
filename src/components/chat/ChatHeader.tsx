@@ -1,87 +1,107 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
-  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import OnlineIndicator from './OnlineIndicator';
+import LanguageSelector from '../LanguageSelector';
 
 interface ChatHeaderProps {
-  onSearch: (query: string) => void;
+  selectedChat?: any;
+  onBackToList: () => void;
+  onGroupInfo: () => void;
+  onSearch: () => void;
+  onBondsToggle: () => void;
   onSettings: () => void;
-  onGroupManagement: () => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  isSearchVisible: boolean;
-  onToggleSearch: () => void;
+  showBonds: boolean;
+  onlineBondsCount: number;
+  totalBondsCount: number;
+  onlineCount: number;
+  pulseAnimation: any;
+  selectedLanguage: string;
+  onLanguageChange: (language: string) => void;
 }
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({
+  selectedChat,
+  onBackToList,
+  onGroupInfo,
   onSearch,
+  onBondsToggle,
   onSettings,
-  onGroupManagement,
-  searchQuery,
-  onSearchChange,
-  isSearchVisible,
-  onToggleSearch,
+  showBonds,
+  onlineBondsCount,
+  totalBondsCount,
+  onlineCount,
+  pulseAnimation,
+  selectedLanguage,
+  onLanguageChange,
 }) => {
-  const [showSearchModal, setShowSearchModal] = useState(false);
-
-  const handleSearch = () => {
-    onSearch(searchQuery);
-    setShowSearchModal(false);
-  };
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Chat</Text>
+        {selectedChat ? (
+          <View style={styles.headerWithBack}>
+            <TouchableOpacity onPress={onBackToList} style={styles.backButton}>
+              <Ionicons name="arrow-back" size={24} color="#333333" />
+            </TouchableOpacity>
+            <Text style={styles.title}>{selectedChat.name}</Text>
+            <TouchableOpacity 
+              style={styles.groupInfoButton}
+              onPress={onGroupInfo}
+            >
+              <Ionicons name="information-circle-outline" size={24} color="#333333" />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <OnlineIndicator
+            showBonds={showBonds}
+            onlineBondsCount={onlineBondsCount}
+            totalBondsCount={totalBondsCount}
+            onlineCount={onlineCount}
+            pulseAnimation={pulseAnimation}
+          />
+        )}
         
         <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={onToggleSearch}
-          >
-            <Ionicons name="search" size={24} color="#3154A5" />
-          </TouchableOpacity>
+          {!selectedChat && (
+            <>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={onSearch}
+              >
+                <Ionicons name="search" size={24} color="#6B7280" />
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={onBondsToggle}
+              >
+                <Ionicons 
+                  name={showBonds ? "git-merge" : "git-merge-outline"} 
+                  size={36} 
+                  color={showBonds ? '#3154A5' : '#6B7280'}
+                />
+              </TouchableOpacity>
+            </>
+          )}
           
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={onGroupManagement}
-          >
-            <Ionicons name="people" size={24} color="#3154A5" />
-          </TouchableOpacity>
+          <LanguageSelector
+            selectedLanguage={selectedLanguage}
+            onLanguageChange={onLanguageChange}
+          />
           
           <TouchableOpacity
             style={styles.actionButton}
             onPress={onSettings}
           >
-            <Ionicons name="settings" size={24} color="#3154A5" />
+            <Ionicons name="settings" size={24} color="#6B7280" />
           </TouchableOpacity>
         </View>
       </View>
-
-      {isSearchVisible && (
-        <View style={styles.searchContainer}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search messages..."
-            value={searchQuery}
-            onChangeText={onSearchChange}
-            onSubmitEditing={handleSearch}
-            autoFocus
-          />
-          <TouchableOpacity
-            style={styles.searchButton}
-            onPress={handleSearch}
-          >
-            <Ionicons name="search" size={20} color="#3154A5" />
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };
@@ -99,38 +119,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
+  headerWithBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  backButton: {
+    marginRight: 16,
+    padding: 4,
+  },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#333333',
+    flex: 1,
+  },
+  groupInfoButton: {
+    padding: 4,
+    marginLeft: 16,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
   actionButton: {
     padding: 8,
-    marginLeft: 8,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    height: 40,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    backgroundColor: '#F9FAFB',
-  },
-  searchButton: {
-    padding: 8,
-    marginLeft: 8,
   },
 });
 

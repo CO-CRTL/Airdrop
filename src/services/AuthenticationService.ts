@@ -252,7 +252,8 @@ export default class AuthenticationService {
         return {
           success: true,
           message: 'Signed in with wallet successfully',
-          user
+          user,
+          requiresWalletGeneration: false
         };
       } else {
         // Wallet doesn't exist, offer to create account
@@ -294,8 +295,8 @@ export default class AuthenticationService {
         const unsubscribe = Hub.listen('auth', ({ payload }) => {
           if (payload.event === 'signInWithRedirect') {
             unsubscribe();
-            if (payload.data) {
-              this.handleOAuthSuccess(payload.data, provider, resolve);
+            if ((payload as any).data) {
+              this.handleOAuthSuccess((payload as any).data, provider, resolve);
             } else {
               resolve({
                 success: false,
