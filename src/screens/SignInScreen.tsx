@@ -22,6 +22,7 @@ import Button from '../components/Button';
 import LegalDocumentModal from '../components/LegalDocumentModal';
 import AuthHeader from '../components/AuthHeader';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
+import TrueCOLogo from '../../assets/BalanceDashboard/trueCOlogo.png';
 
 type SignInScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -324,7 +325,7 @@ const SignInScreen: React.FC = () => {
             
             <View style={styles.logoContainer}>
               <Image
-                source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                source={TrueCOLogo}
                 style={styles.authImage}
                 resizeMode="contain"
               />

@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MiningVerificationToggle from '../MiningVerificationToggle';
 
 interface MiningButtonProps {
   state: 'READY' | 'LOADING' | 'AD_READY' | 'MINING' | 'COMPLETED' | 'ERROR';
@@ -15,6 +16,8 @@ interface MiningButtonProps {
   countdown?: number;
   reward?: number;
   error?: string;
+  verificationMethod: 'online' | 'onchain';
+  onToggleVerification: (method: 'online' | 'onchain') => void;
 }
 
 const MiningButton: React.FC<MiningButtonProps> = ({
@@ -24,6 +27,8 @@ const MiningButton: React.FC<MiningButtonProps> = ({
   countdown = 0,
   reward = 0,
   error = '',
+  verificationMethod,
+  onToggleVerification,
 }) => {
   const getButtonContent = () => {
     switch (state) {
@@ -104,18 +109,32 @@ const MiningButton: React.FC<MiningButtonProps> = ({
   };
 
   return (
-    <TouchableOpacity
-      style={getButtonStyle()}
-      onPress={onPress}
-      disabled={disabled || state === 'LOADING'}
-      activeOpacity={0.8}
-    >
-      {getButtonContent()}
-    </TouchableOpacity>
+    <View style={styles.container}>
+      <TouchableOpacity
+        style={getButtonStyle()}
+        onPress={onPress}
+        disabled={disabled || state === 'LOADING'}
+        activeOpacity={0.8}
+      >
+        {getButtonContent()}
+      </TouchableOpacity>
+      
+      {/* Verification Method Toggle */}
+      <View style={styles.toggleContainer}>
+        <MiningVerificationToggle
+          verificationMethod={verificationMethod as 'online' | 'onchain'}
+          onToggle={onToggleVerification}
+          size="small"
+        />
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+  },
   button: {
     width: 200,
     height: 200,
@@ -127,6 +146,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
+  },
+  toggleContainer: {
+    marginTop: 16,
   },
   readyButton: {
     backgroundColor: '#3154A5',

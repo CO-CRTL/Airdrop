@@ -34,9 +34,9 @@ class MiningVerificationService {
   }
 
   /**
-   * Verify mining based on platform
+   * Verify mining based on platform and verification method
    */
-  public async verifyMining(): Promise<UnifiedVerificationResult> {
+  public async verifyMining(verificationMethod: 'online' | 'onchain' = 'online'): Promise<UnifiedVerificationResult> {
     try {
       const user = await getCurrentUser();
       if (!user) {
@@ -64,9 +64,9 @@ class MiningVerificationService {
       const canSkipAdVerification = await this.subscriptionService.canSkipAdVerification(user.userId);
       
       if (Platform.OS === 'web') {
-        return await this.verifyWebMining(canSkipAdVerification);
+        return await this.verifyWebMining(canSkipAdVerification, verificationMethod);
       } else {
-        return await this.verifyMobileMining(canSkipAdVerification);
+        return await this.verifyMobileMining(canSkipAdVerification, verificationMethod);
       }
     } catch (error) {
       console.error('Error in verifyMining:', error);
@@ -79,9 +79,9 @@ class MiningVerificationService {
   }
 
   /**
-   * Verify mining on mobile with AdMob ads
+   * Verify mining on mobile with AdMob ads or on-chain payment
    */
-  private async verifyMobileMining(canSkipAdVerification: boolean): Promise<UnifiedVerificationResult> {
+  private async verifyMobileMining(canSkipAdVerification: boolean, verificationMethod: 'online' | 'onchain' = 'online'): Promise<UnifiedVerificationResult> {
     try {
       // If user has subscription, skip ad verification
       if (canSkipAdVerification) {
@@ -92,15 +92,21 @@ class MiningVerificationService {
         };
       }
 
-      // Otherwise, show AdMob ad
-      const result = await this.adMobService.verifyMiningWithAd();
-      
-      return {
-        success: result.success,
-        error: result.error,
-        platform: 'mobile',
-        adType: result.adType
-      };
+      // Choose verification method
+      if (verificationMethod === 'onchain') {
+        // Use on-chain payment for mobile
+        return await this.verifyMobileOnChainPayment();
+      } else {
+        // Use AdMob ad for mobile
+        const result = await this.adMobService.verifyMiningWithAd();
+        
+        return {
+          success: result.success,
+          error: result.error,
+          platform: 'mobile',
+          adType: result.adType
+        };
+      }
     } catch (error) {
       console.error('Mobile verification failed:', error);
       return {
@@ -112,21 +118,42 @@ class MiningVerificationService {
   }
 
   /**
-   * Verify mining on web with on-chain transaction
+   * Verify mining on web with on-chain transaction or ads
    */
-  private async verifyWebMining(canSkipAdVerification: boolean): Promise<UnifiedVerificationResult> {
+  private async verifyWebMining(canSkipAdVerification: boolean, verificationMethod: 'online' | 'onchain' = 'onchain'): Promise<UnifiedVerificationResult> {
     try {
-      // On web, subscription only skips ad verification, not on-chain verification
-      // Users with subscription still need to pay on-chain fees
-      const result = await this.webService.verifyMiningWithTransaction();
-      
-      return {
-        success: result.success,
-        error: result.error,
-        platform: 'web',
-        transactionHash: result.transactionHash,
-        feePaid: result.feePaid
-      };
+      // Choose verification method for web
+      if (verificationMethod === 'onchain') {
+        // Use on-chain transaction for web
+        const result = await this.webService.verifyMiningWithTransaction();
+        
+        return {
+          success: result.success,
+          error: result.error,
+          platform: 'web',
+          transactionHash: result.transactionHash,
+          feePaid: result.feePaid
+        };
+      } else {
+        // Use online ads for web (if available)
+        if (canSkipAdVerification) {
+          return {
+            success: true,
+            platform: 'web',
+            adType: 'banner'
+          };
+        }
+        
+        // Show web ads
+        const result = await this.webService.verifyMiningWithAd();
+        
+        return {
+          success: result.success,
+          error: result.error,
+          platform: 'web',
+          adType: result.adType
+        };
+      }
     } catch (error) {
       console.error('Web verification failed:', error);
       return {
@@ -236,6 +263,31 @@ class MiningVerificationService {
       return null; // AdSense integration would return publisher ID
     } else {
       return this.adMobService.getBannerAdId();
+    }
+  }
+
+  /**
+   * Verify mining on mobile with on-chain payment
+   */
+  private async verifyMobileOnChainPayment(): Promise<UnifiedVerificationResult> {
+    try {
+      // Use the same web service for on-chain transactions on mobile
+      const result = await this.webService.verifyMiningWithTransaction();
+      
+      return {
+        success: result.success,
+        error: result.error,
+        platform: 'mobile',
+        transactionHash: result.transactionHash,
+        feePaid: result.feePaid
+      };
+    } catch (error) {
+      console.error('Mobile on-chain verification failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Mobile on-chain verification failed',
+        platform: 'mobile'
+      };
     }
   }
 }

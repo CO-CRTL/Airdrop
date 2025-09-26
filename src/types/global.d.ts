@@ -105,6 +105,32 @@ declare module 'aws-amplify';
 declare module 'expo-notifications';
 declare module 'expo-device';
 
+// Image module declarations for web compatibility
+declare module '*.png' {
+  const value: any;
+  export default value;
+}
+
+declare module '*.jpg' {
+  const value: any;
+  export default value;
+}
+
+declare module '*.jpeg' {
+  const value: any;
+  export default value;
+}
+
+declare module '*.gif' {
+  const value: any;
+  export default value;
+}
+
+declare module '*.svg' {
+  const value: any;
+  export default value;
+}
+
 // Extend the ProcessEnv interface
 declare global {
   namespace NodeJS {

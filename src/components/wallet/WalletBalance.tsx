@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import TrueCOLogo from '../../../assets/BalanceDashboard/trueCOlogo.png';
+import TrueCOLogoDark from '../../../assets/BalanceDashboard/trueCOlogo-dark.png';
 
 interface WalletBalanceProps {
   coBalance: number;
@@ -36,9 +38,9 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
   // Theme-aware logo selection
   const getLogoSource = () => {
     if (theme === 'dark') {
-      return require('../../../../assets/BalanceDashboard/trueCOlogo-dark.png');
+      return TrueCOLogoDark;
     }
-    return require('../../../../assets/BalanceDashboard/trueCOlogo.png');
+    return TrueCOLogo;
   };
 
   const styles = createStyles(theme);

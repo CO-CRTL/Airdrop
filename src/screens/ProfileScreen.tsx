@@ -14,12 +14,14 @@ import AccountDeletionService from '../services/AccountDeletionService';
 import WalletGenerationService from '../services/WalletGenerationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
 import SubscriptionService, { Subscription } from '../services/SubscriptionService';
+import UserPreferencesService from '../services/UserPreferencesService';
 
 // Import existing modals
 import WalletAddressModal from '../components/WalletAddressModal';
 import DeleteDataModal from '../components/DeleteDataModal';
 import ProfileStatsModal from '../components/ProfileStatsModal';
 import SubscriptionPurchaseModal from '../components/SubscriptionPurchaseModal';
+import AvatarPickerModal from '../components/AvatarPickerModal';
 
 // Import our new components
 import ProfileHeader from '../components/profile/ProfileHeader';
@@ -42,12 +44,14 @@ const ProfileScreen: React.FC = () => {
   const [showWalletAddress, setShowWalletAddress] = useState(false);
   const [showNicknameModal, setShowNicknameModal] = useState(false);
   const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
-  const [showNftAvatarModal, setShowNftAvatarModal] = useState(false);
+  const [showAvatarPickerModal, setShowAvatarPickerModal] = useState(false);
   const [showProfileStatsModal, setShowProfileStatsModal] = useState(false);
   const [showBondsModal, setShowBondsModal] = useState(false);
   const [currentNickname, setCurrentNickname] = useState('');
   const [newNickname, setNewNickname] = useState('');
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [avatarType, setAvatarType] = useState<'picture' | 'nft'>('picture');
+  const [nftData, setNftData] = useState<any>(null);
   const [circleOfTrust, setCircleOfTrust] = useState<string[]>([]);
   const [bonds, setBonds] = useState<Array<{id: string, name: string, avatar?: string, isOnline?: boolean}>>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -56,10 +60,29 @@ const ProfileScreen: React.FC = () => {
   // Settings states
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
+  const [miningVerificationMethod, setMiningVerificationMethod] = useState<'online' | 'onchain'>('online');
 
   useEffect(() => {
     loadUserData();
+    loadUserPreferences();
   }, []);
+
+  const loadUserPreferences = async () => {
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      const [verificationMethod, notifications, darkMode] = await Promise.all([
+        preferencesService.getMiningVerificationMethod(),
+        preferencesService.getNotificationsEnabled(),
+        preferencesService.getDarkModeEnabled(),
+      ]);
+      
+      setMiningVerificationMethod(verificationMethod);
+      setNotificationsEnabled(notifications);
+      setDarkModeEnabled(darkMode);
+    } catch (error) {
+      console.error('Error loading user preferences:', error);
+    }
+  };
 
   const loadUserData = async () => {
     try {
@@ -211,17 +234,46 @@ const ProfileScreen: React.FC = () => {
   };
 
   const handleChangeAvatar = () => {
-    setShowNftAvatarModal(true);
+    setShowAvatarPickerModal(true);
   };
 
-  const handleToggleNotifications = (enabled: boolean) => {
+  const handleAvatarSelect = (imageUrl: string, avatarType: 'picture' | 'nft', nftData?: any) => {
+    setProfileImage(imageUrl);
+    setAvatarType(avatarType);
+    setNftData(nftData);
+    // In a real app, you would save this to the backend
+    console.log('Avatar selected:', { imageUrl, avatarType, nftData });
+  };
+
+  const handleToggleNotifications = async (enabled: boolean) => {
     setNotificationsEnabled(enabled);
-    // In a real app, you would save this to user preferences
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      await preferencesService.setNotificationsEnabled(enabled);
+    } catch (error) {
+      console.error('Error saving notifications preference:', error);
+    }
   };
 
-  const handleToggleDarkMode = (enabled: boolean) => {
+  const handleToggleDarkMode = async (enabled: boolean) => {
     setDarkModeEnabled(enabled);
-    // In a real app, you would save this to user preferences and apply theme
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      await preferencesService.setDarkModeEnabled(enabled);
+    } catch (error) {
+      console.error('Error saving dark mode preference:', error);
+    }
+  };
+
+  const handleToggleMiningVerification = async (method: 'online' | 'onchain') => {
+    setMiningVerificationMethod(method);
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      await preferencesService.setMiningVerificationMethod(method);
+      console.log('Mining verification method changed to:', method);
+    } catch (error) {
+      console.error('Error saving mining verification preference:', error);
+    }
   };
 
   if (loading) {
@@ -252,13 +304,17 @@ const ProfileScreen: React.FC = () => {
             nickname: currentNickname || user.username || 'User',
             email: user.email || '',
             profileImage: profileImage,
+            avatarType: avatarType,
+            nftData: nftData,
+            walletAddress: user.walletAddress,
             subscription: subscription ? {
               type: subscription.type,
-              isActive: subscription.isActive || false,
+              isActive: subscription.status === 'active',
             } : undefined,
           }}
           onEditProfile={() => {}}
           onChangeAvatar={handleChangeAvatar}
+          showNftIndicator={true}
         />
 
         <ProfileStats
@@ -308,6 +364,8 @@ const ProfileScreen: React.FC = () => {
           onToggleNotifications={handleToggleNotifications}
           darkModeEnabled={darkModeEnabled}
           onToggleDarkMode={handleToggleDarkMode}
+          miningVerificationMethod={miningVerificationMethod}
+          onToggleMiningVerification={handleToggleMiningVerification}
         />
       </ScrollView>
 
@@ -333,6 +391,9 @@ const ProfileScreen: React.FC = () => {
           username: user.username || 'user',
           email: user.email,
           avatar: profileImage,
+          avatarType: avatarType,
+          nftData: nftData,
+          walletAddress: user.walletAddress,
           stats: {
             totalCoEarned: 1250.75,
             totalSteps: 15420,
@@ -342,6 +403,15 @@ const ProfileScreen: React.FC = () => {
             trustedBonds: 3,
           }
         } : null}
+      />
+
+      <AvatarPickerModal
+        visible={showAvatarPickerModal}
+        onClose={() => setShowAvatarPickerModal(false)}
+        onSelect={handleAvatarSelect}
+        walletAddress={user.walletAddress || ''}
+        currentAvatar={profileImage || undefined}
+        currentAvatarType={avatarType}
       />
 
       <SubscriptionPurchaseModal

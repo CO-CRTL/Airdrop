@@ -10,11 +10,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
+import NftIndicator from '../NftIndicator';
 
 interface UserProfileData {
   id: string;
   username: string;
   avatar?: string;
+  avatarType?: 'picture' | 'nft';
+  nftData?: any;
+  walletAddress?: string;
   email: string;
   joined: Date;
   totalCo: number;
@@ -85,10 +89,21 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
         <View style={styles.profileHeader}>
-          <Image
-            source={{ uri: user.avatar || 'https://via.placeholder.com/100' }}
-            style={styles.avatar}
-          />
+          <View style={styles.avatarContainer}>
+            <Image
+              source={{ uri: user.avatar || 'https://via.placeholder.com/100' }}
+              style={styles.avatar}
+            />
+            {user.avatarType === 'nft' && (
+              <View style={styles.nftIndicatorContainer}>
+                <NftIndicator
+                  nftData={user.nftData}
+                  walletAddress={user.walletAddress}
+                  size="medium"
+                />
+              </View>
+            )}
+          </View>
           <Text style={styles.username}>{user.username}</Text>
           <Text style={styles.email}>{user.email}</Text>
           <Text style={styles.joinedDate}>Joined {formatDate(user.joined)}</Text>
@@ -230,11 +245,19 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
     marginBottom: 20,
   },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 12,
+  },
   avatar: {
     width: 100,
     height: 100,
     borderRadius: 50,
-    marginBottom: 12,
+  },
+  nftIndicatorContainer: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
   },
   username: {
     fontSize: 24,

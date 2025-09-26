@@ -1,6 +1,6 @@
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../amplify/data/resource';
+// import type { Schema } from '../../amplify/data/resource';
 
 // Import the generated outputs from Amplify Gen 2
 import outputs from '../amplify_outputs.json';
@@ -9,6 +9,6 @@ import outputs from '../amplify_outputs.json';
 Amplify.configure(outputs);
 
 // Generate the data client for Amplify Gen 2
-export const client = generateClient<Schema>();
+export const client = generateClient();
 
 export default outputs;

@@ -8,6 +8,7 @@ import {
   Image
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import NftIndicator from './NftIndicator';
 
 interface UserProfile {
   id: string;
@@ -15,6 +16,9 @@ interface UserProfile {
   username: string;
   email?: string;
   avatar?: string;
+  avatarType?: 'picture' | 'nft';
+  nftData?: any;
+  walletAddress?: string;
   stats: {
     totalCoEarned: number;
     totalSteps: number;
@@ -80,7 +84,18 @@ const ProfileStatsModal: React.FC<ProfileStatsModalProps> = ({
           <View style={styles.profileHeader}>
             <View style={styles.avatarContainer}>
               {user.avatar ? (
-                <Image source={{ uri: user.avatar }} style={styles.avatar} />
+                <View style={styles.avatarWrapper}>
+                  <Image source={{ uri: user.avatar }} style={styles.avatar} />
+                  {user.avatarType === 'nft' && (
+                    <View style={styles.nftIndicatorContainer}>
+                      <NftIndicator
+                        nftData={user.nftData}
+                        walletAddress={user.walletAddress}
+                        size="medium"
+                      />
+                    </View>
+                  )}
+                </View>
               ) : (
                 <View style={styles.defaultAvatar}>
                   <Ionicons name="person" size={32} color="#6B7280" />
@@ -208,12 +223,21 @@ const styles = StyleSheet.create({
     marginBottom: 20
   },
   avatarContainer: {
-    marginBottom: 12
+    marginBottom: 12,
+    position: 'relative',
+  },
+  avatarWrapper: {
+    position: 'relative',
   },
   avatar: {
     width: 80,
     height: 80,
     borderRadius: 40
+  },
+  nftIndicatorContainer: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
   },
   defaultAvatar: {
     width: 80,

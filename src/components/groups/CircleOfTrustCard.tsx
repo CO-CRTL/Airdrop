@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../Card';
 import ProgressBar from '../ProgressBar';
+import IkigaiIcon from '../../../assets/CircleOfTrust/ikigai-icon.png';
 
 interface CircleMember {
   id: string;
@@ -38,7 +39,7 @@ const CircleOfTrustCard: React.FC<CircleOfTrustCardProps> = ({
 }) => {
   const getCircleIcon = () => {
     // Use Ikigai icon for Circle of Trust
-    return require('../../../../assets/CircleOfTrust/ikigai-icon.png');
+    return IkigaiIcon;
   };
 
   const getCircleColor = () => {

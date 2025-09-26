@@ -2,22 +2,22 @@
 // Pre-loads all language icons at bundle time for optimal performance
 
 // Selected language icons
-const SelectedEN = require('../../assets/Language/Selected/Group 2346.png');
-const SelectedCN = require('../../assets/Language/Selected/Group 2347.png');
-const SelectedES = require('../../assets/Language/Selected/Group 2348.png');
-const SelectedFR = require('../../assets/Language/Selected/Group 2349.png');
-const SelectedJP = require('../../assets/Language/Selected/Group 2350.png');
-const SelectedAR = require('../../assets/Language/Selected/Group 2351.png');
-const SelectedHI = require('../../assets/Language/Selected/Group 2352.png');
+import SelectedEN from '../../assets/Language/Selected/Group 2346.png';
+import SelectedCN from '../../assets/Language/Selected/Group 2347.png';
+import SelectedES from '../../assets/Language/Selected/Group 2348.png';
+import SelectedFR from '../../assets/Language/Selected/Group 2349.png';
+import SelectedJP from '../../assets/Language/Selected/Group 2350.png';
+import SelectedAR from '../../assets/Language/Selected/Group 2351.png';
+import SelectedHI from '../../assets/Language/Selected/Group 2352.png';
 
 // Unselected language icons
-const UnselectedEN = require('../../assets/Language/Unselected/Group 2339.png');
-const UnselectedCN = require('../../assets/Language/Unselected/Group 2340.png');
-const UnselectedES = require('../../assets/Language/Unselected/Group 2341.png');
-const UnselectedFR = require('../../assets/Language/Unselected/Group 2342.png');
-const UnselectedJP = require('../../assets/Language/Unselected/Group 2343.png');
-const UnselectedAR = require('../../assets/Language/Unselected/Group 2344.png');
-const UnselectedHI = require('../../assets/Language/Unselected/Group 2345.png');
+import UnselectedEN from '../../assets/Language/Unselected/Group 2339.png';
+import UnselectedCN from '../../assets/Language/Unselected/Group 2340.png';
+import UnselectedES from '../../assets/Language/Unselected/Group 2341.png';
+import UnselectedFR from '../../assets/Language/Unselected/Group 2342.png';
+import UnselectedJP from '../../assets/Language/Unselected/Group 2343.png';
+import UnselectedAR from '../../assets/Language/Unselected/Group 2344.png';
+import UnselectedHI from '../../assets/Language/Unselected/Group 2345.png';
 
 export interface LanguageIcon {
   code: string;

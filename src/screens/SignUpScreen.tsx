@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { BlurView } from 'expo-blur';
 import AuthHeader from '../components/AuthHeader';
+import TrueCOLogo from '../../assets/BalanceDashboard/trueCOlogo.png';
 
 type SignUpScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -273,7 +274,7 @@ const SignUpScreen: React.FC = () => {
           <View style={styles.mainContent}>
             <View style={styles.logoContainer}>
               <Image
-                source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+                source={TrueCOLogo}
                 style={styles.authImage}
                 resizeMode="contain"
               />

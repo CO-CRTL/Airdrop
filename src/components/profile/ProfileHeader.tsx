@@ -7,12 +7,16 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import NftIndicator from '../NftIndicator';
 
 interface ProfileHeaderProps {
   user: {
     nickname: string;
     email: string;
     profileImage?: string;
+    avatarType?: 'picture' | 'nft';
+    nftData?: any;
+    walletAddress?: string;
     subscription?: {
       type: string;
       isActive: boolean;
@@ -20,19 +24,32 @@ interface ProfileHeaderProps {
   };
   onEditProfile: () => void;
   onChangeAvatar: () => void;
+  showNftIndicator?: boolean;
 }
 
 const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   user,
   onEditProfile,
   onChangeAvatar,
+  showNftIndicator = true,
 }) => {
   return (
     <View style={styles.container}>
       <View style={styles.avatarContainer}>
         <TouchableOpacity onPress={onChangeAvatar} style={styles.avatarButton}>
           {user.profileImage ? (
-            <Image source={{ uri: user.profileImage }} style={styles.avatar} />
+            <View style={styles.avatarWrapper}>
+              <Image source={{ uri: user.profileImage }} style={styles.avatar} />
+              {user.avatarType === 'nft' && showNftIndicator && (
+                <View style={styles.nftIndicatorContainer}>
+                  <NftIndicator
+                    nftData={user.nftData}
+                    walletAddress={user.walletAddress}
+                    size="small"
+                  />
+                </View>
+              )}
+            </View>
           ) : (
             <View style={styles.defaultAvatar}>
               <Ionicons name="person" size={40} color="#FFFFFF" />
@@ -80,10 +97,18 @@ const styles = StyleSheet.create({
   avatarButton: {
     position: 'relative',
   },
+  avatarWrapper: {
+    position: 'relative',
+  },
   avatar: {
     width: 80,
     height: 80,
     borderRadius: 40,
+  },
+  nftIndicatorContainer: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
   },
   defaultAvatar: {
     width: 80,

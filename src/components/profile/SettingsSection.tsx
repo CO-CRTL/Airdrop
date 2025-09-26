@@ -20,6 +20,8 @@ interface SettingsSectionProps {
   onToggleNotifications: (enabled: boolean) => void;
   darkModeEnabled: boolean;
   onToggleDarkMode: (enabled: boolean) => void;
+  miningVerificationMethod: 'online' | 'onchain';
+  onToggleMiningVerification: (method: 'online' | 'onchain') => void;
 }
 
 const SettingsSection: React.FC<SettingsSectionProps> = ({
@@ -33,6 +35,8 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
   onToggleNotifications,
   darkModeEnabled,
   onToggleDarkMode,
+  miningVerificationMethod,
+  onToggleMiningVerification,
 }) => {
   const handleSignOut = () => {
     Alert.alert(
@@ -120,6 +124,43 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
             thumbColor={darkModeEnabled ? '#FFFFFF' : '#FFFFFF'}
           />
         </View>
+
+        <View style={styles.settingItem}>
+          <View style={styles.settingInfo}>
+            <Ionicons name="diamond-outline" size={20} color="#8B5CF6" />
+            <Text style={styles.settingLabel}>Mining Verification</Text>
+          </View>
+          <View style={styles.verificationToggle}>
+            <TouchableOpacity
+              style={[
+                styles.toggleOption,
+                miningVerificationMethod === 'online' && styles.toggleOptionActive
+              ]}
+              onPress={() => onToggleMiningVerification('online')}
+            >
+              <Text style={[
+                styles.toggleOptionText,
+                miningVerificationMethod === 'online' && styles.toggleOptionTextActive
+              ]}>
+                Online
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.toggleOption,
+                miningVerificationMethod === 'onchain' && styles.toggleOptionActive
+              ]}
+              onPress={() => onToggleMiningVerification('onchain')}
+            >
+              <Text style={[
+                styles.toggleOptionText,
+                miningVerificationMethod === 'onchain' && styles.toggleOptionTextActive
+              ]}>
+                On-Chain
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
 
       {/* Profile Actions */}
@@ -200,6 +241,30 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333333',
     marginLeft: 12,
+  },
+  verificationToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    padding: 2,
+  },
+  toggleOption: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+    minWidth: 80,
+    alignItems: 'center',
+  },
+  toggleOptionActive: {
+    backgroundColor: '#8B5CF6',
+  },
+  toggleOptionText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  toggleOptionTextActive: {
+    color: '#FFFFFF',
   },
   actionItem: {
     flexDirection: 'row',

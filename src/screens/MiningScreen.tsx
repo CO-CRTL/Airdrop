@@ -27,6 +27,7 @@ import RewardCalculationService from '../services/RewardCalculationService';
 import ClickService from '../services/ClickService';
 import MiningVerificationService from '../services/MiningVerificationService';
 import ActivityDataService from '../services/ActivityDataService';
+import UserPreferencesService from '../services/UserPreferencesService';
 
 enum MiningState {
   READY,
@@ -47,11 +48,23 @@ const MiningScreen: React.FC = () => {
   const [adStatus, setAdStatus] = useState<string>('Ready');
   const [showRenewalModal, setShowRenewalModal] = useState<boolean>(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [miningVerificationMethod, setMiningVerificationMethod] = useState<'online' | 'onchain'>('online');
 
   useEffect(() => {
     // Initialize mining state
     initializeMining();
+    loadUserPreferences();
   }, []);
+
+  const loadUserPreferences = async () => {
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      const verificationMethod = await preferencesService.getMiningVerificationMethod();
+      setMiningVerificationMethod(verificationMethod);
+    } catch (error) {
+      console.error('Error loading user preferences:', error);
+    }
+  };
 
   const initializeMining = async () => {
     try {
@@ -143,18 +156,18 @@ const MiningScreen: React.FC = () => {
     try {
       setMiningState(MiningState.LOADING);
       
-      // Show ad before mining
-      const adService = AdService.getInstance();
-      const adShown = await adService.showAd();
+      // Use MiningVerificationService with selected verification method
+      const verificationService = MiningVerificationService.getInstance();
+      const verificationResult = await verificationService.verifyMining(miningVerificationMethod);
       
-      if (adShown) {
-        setAdStatus('Ad completed');
+      if (verificationResult.success) {
+        setAdStatus(verificationResult.platform === 'mobile' ? 'Ad completed' : 'Transaction completed');
         setMiningState(MiningState.MINING);
         setCountdown(5); // 5 second mining process
       } else {
-        setAdStatus('Ad failed');
+        setAdStatus(verificationResult.platform === 'mobile' ? 'Ad failed' : 'Transaction failed');
         setMiningState(MiningState.ERROR);
-        setError('Failed to show ad. Please try again.');
+        setError(verificationResult.error || 'Verification failed. Please try again.');
       }
     } catch (error) {
       console.error('Error starting mining:', error);
@@ -200,6 +213,17 @@ const MiningScreen: React.FC = () => {
     initializeMining();
   };
 
+  const handleToggleVerification = async (method: 'online' | 'onchain') => {
+    setMiningVerificationMethod(method);
+    try {
+      const preferencesService = UserPreferencesService.getInstance();
+      await preferencesService.setMiningVerificationMethod(method);
+      console.log('Mining verification method changed to:', method);
+    } catch (error) {
+      console.error('Error saving mining verification preference:', error);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -221,10 +245,10 @@ const MiningScreen: React.FC = () => {
           />
 
           <MiningButton
-            miningState={MiningState[miningState] as any}
-            onStartMining={handleStartMining}
-            onRetry={handleRetry}
-            onRenewSubscription={handleRenewSubscription}
+            state={MiningState[miningState] as any}
+            onPress={handleStartMining}
+            verificationMethod={miningVerificationMethod}
+            onToggleVerification={handleToggleVerification}
           />
         </Card>
 
