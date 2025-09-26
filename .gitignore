@@ -55,6 +55,11 @@ google-service-account.json
 credentials.json
 *.p8
 .amplify/
+amplify/
+env.example
+
+# Markdown files
+*.md
 
 # Deployment guides (contain sensitive information)
 deployment-guide.md

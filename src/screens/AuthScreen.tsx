@@ -16,6 +16,7 @@ import Button from '../components/Button';
 import InputField from '../components/InputField';
 import EmailVerificationModal from '../components/EmailVerificationModal';
 import WalletBackupModal from '../components/WalletBackupModal';
+import AuthHeader from '../components/AuthHeader';
 import AuthenticationService, { AuthUser } from '../services/AuthenticationService';
 
 type AuthMode = 'signin' | 'signup' | 'wallet' | 'oauth';
@@ -415,6 +416,7 @@ const AuthScreen: React.FC = () => {
         style={styles.keyboardContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <AuthHeader />
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           <View style={styles.header}>
             <Text style={styles.logo}>CO</Text>

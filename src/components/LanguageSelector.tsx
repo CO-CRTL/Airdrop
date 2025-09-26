@@ -9,74 +9,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
-interface Language {
-  code: string;
-  name: string;
-  selectedImage: any;
-  unselectedImage: any;
-}
-
-// Import the images at the top level
-const SelectedEN = require('../../assets/Language/Selected/Group 2346.png');
-const UnselectedEN = require('../../assets/Language/Unselected/Group 2339.png');
-const SelectedCN = require('../../assets/Language/Selected/Group 2347.png');
-const UnselectedCN = require('../../assets/Language/Unselected/Group 2340.png');
-const SelectedES = require('../../assets/Language/Selected/Group 2348.png');
-const UnselectedES = require('../../assets/Language/Unselected/Group 2341.png');
-const SelectedFR = require('../../assets/Language/Selected/Group 2349.png');
-const UnselectedFR = require('../../assets/Language/Unselected/Group 2342.png');
-const SelectedJP = require('../../assets/Language/Selected/Group 2350.png');
-const UnselectedJP = require('../../assets/Language/Unselected/Group 2343.png');
-const SelectedAR = require('../../assets/Language/Selected/Group 2351.png');
-const UnselectedAR = require('../../assets/Language/Unselected/Group 2344.png');
-const SelectedHI = require('../../assets/Language/Selected/Group 2352.png');
-const UnselectedHI = require('../../assets/Language/Unselected/Group 2345.png');
-
-const languages: Language[] = [
-  {
-    code: 'EN',
-    name: 'English',
-    selectedImage: SelectedEN,
-    unselectedImage: UnselectedEN,
-  },
-  {
-    code: 'CN',
-    name: 'Chinese',
-    selectedImage: SelectedCN,
-    unselectedImage: UnselectedCN,
-  },
-  {
-    code: 'ES',
-    name: 'Spanish',
-    selectedImage: SelectedES,
-    unselectedImage: UnselectedES,
-  },
-  {
-    code: 'FR',
-    name: 'French',
-    selectedImage: SelectedFR,
-    unselectedImage: UnselectedFR,
-  },
-  {
-    code: 'JP',
-    name: 'Japanese',
-    selectedImage: SelectedJP,
-    unselectedImage: UnselectedJP,
-  },
-  {
-    code: 'AR',
-    name: 'Arabic',
-    selectedImage: SelectedAR,
-    unselectedImage: UnselectedAR,
-  },
-  {
-    code: 'HI',
-    name: 'Hindi',
-    selectedImage: SelectedHI,
-    unselectedImage: UnselectedHI,
-  },
-];
+import { languageIcons, getLanguageIcon, getLanguageName } from '../utils/languageIcons';
 
 interface LanguageSelectorProps {
   selectedLanguage?: string;
@@ -85,8 +18,7 @@ interface LanguageSelectorProps {
 
 // Helper function to get the selected language image
 export const getSelectedLanguageImage = (languageCode: string) => {
-  const language = languages.find(lang => lang.code === languageCode);
-  return language ? language.unselectedImage : UnselectedEN;
+  return getLanguageIcon(languageCode, false);
 };
 
 const LanguageSelector: React.FC<LanguageSelectorProps> = ({
@@ -144,20 +76,17 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({
             </View>
             
             <View style={styles.languageGrid}>
-              {languages.map((language) => (
+              {languageIcons.map((language) => (
                 <TouchableOpacity
                   key={language.code}
                   style={styles.languageOption}
                   onPress={() => selectLanguage(language.code)}
                 >
                   <Image
-                    source={
-                      language.code === selectedLanguage
-                        ? language.selectedImage
-                        : language.unselectedImage
-                    }
+                    source={getLanguageIcon(language.code, language.code === selectedLanguage)}
                     style={styles.languageImage}
                     resizeMode="contain"
+                    fadeDuration={0} // Disable fade for better performance
                   />
                 </TouchableOpacity>
               ))}

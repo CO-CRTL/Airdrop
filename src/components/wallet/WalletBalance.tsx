@@ -7,6 +7,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../context/ThemeContext';
 
 interface WalletBalanceProps {
   coBalance: number;
@@ -21,6 +22,8 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
   onRefresh,
   refreshing,
 }) => {
+  const { theme } = useTheme();
+  
   const formatBalance = (balance: number): string => {
     if (balance >= 1000000) {
       return (balance / 1000000).toFixed(2) + 'M';
@@ -30,13 +33,23 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
     return balance.toFixed(2);
   };
 
+  // Theme-aware logo selection
+  const getLogoSource = () => {
+    if (theme === 'dark') {
+      return require('../../../../assets/BalanceDashboard/trueCOlogo-dark.png');
+    }
+    return require('../../../../assets/BalanceDashboard/trueCOlogo.png');
+  };
+
+  const styles = createStyles(theme);
+
   return (
     <View style={styles.balanceCard}>
       <View style={styles.balanceTextContainer}>
         <Text style={styles.balanceLabel}>Your CO Balance</Text>
         <View style={styles.balanceAmountContainer}>
           <Image 
-            source={require('../../assets/BalanceDashboard/trueCOlogo.png')}
+            source={getLogoSource()}
             style={styles.balanceIcon}
             resizeMode="contain"
           />
@@ -53,7 +66,7 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
           <Ionicons 
             name="refresh" 
             size={20} 
-            color={refreshing ? "#9CA3AF" : "#3154A5"} 
+            color={refreshing ? "#9CA3AF" : (theme === 'dark' ? "#60A5FA" : "#3154A5")} 
           />
         </TouchableOpacity>
       </View>
@@ -61,16 +74,16 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: 'bright' | 'dark') => StyleSheet.create({
   balanceCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme === 'dark' ? '#1F2937' : '#F9FAFB',
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme === 'dark' ? '#374151' : '#E5E7EB',
     marginBottom: 16,
   },
   balanceTextContainer: {
@@ -78,7 +91,7 @@ const styles = StyleSheet.create({
   },
   balanceLabel: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme === 'dark' ? '#9CA3AF' : '#6B7280',
     marginBottom: 8,
   },
   balanceAmountContainer: {
@@ -93,7 +106,7 @@ const styles = StyleSheet.create({
   balanceAmount: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333333',
+    color: theme === 'dark' ? '#FFFFFF' : '#333333',
   },
   balanceActions: {
     flexDirection: 'row',
@@ -102,9 +115,9 @@ const styles = StyleSheet.create({
   refreshButton: {
     padding: 8,
     borderRadius: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme === 'dark' ? '#374151' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme === 'dark' ? '#4B5563' : '#E5E7EB',
   },
 });
 

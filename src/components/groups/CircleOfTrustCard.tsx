@@ -37,10 +37,8 @@ const CircleOfTrustCard: React.FC<CircleOfTrustCardProps> = ({
   onViewAllMembers,
 }) => {
   const getCircleIcon = () => {
-    if (circleSize === 0) return 'people-outline';
-    if (circleSize < maxCircleSize / 2) return 'people';
-    if (circleSize < maxCircleSize) return 'people';
-    return 'people';
+    // Use Ikigai icon for Circle of Trust
+    return require('../../../../assets/CircleOfTrust/ikigai-icon.png');
   };
 
   const getCircleColor = () => {
@@ -56,10 +54,10 @@ const CircleOfTrustCard: React.FC<CircleOfTrustCardProps> = ({
         {/* Circle Status */}
         <View style={styles.statusContainer}>
           <View style={styles.circleIconContainer}>
-            <Ionicons 
-              name={getCircleIcon()} 
-              size={48} 
-              color={getCircleColor()} 
+            <Image 
+              source={getCircleIcon()} 
+              style={styles.circleIcon}
+              resizeMode="contain"
             />
           </View>
           <View style={styles.statusInfo}>
@@ -70,9 +68,10 @@ const CircleOfTrustCard: React.FC<CircleOfTrustCardProps> = ({
               Trust Score: {trustScore}%
             </Text>
             <ProgressBar
-              progress={trustScore / 100}
-              color={getCircleColor()}
-              height={8}
+              current={trustScore}
+              max={100}
+              progressColor={getCircleColor()}
+              label="Trust Score"
             />
           </View>
         </View>
@@ -170,6 +169,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
+  },
+  circleIcon: {
+    width: 48,
+    height: 48,
   },
   statusInfo: {
     flex: 1,

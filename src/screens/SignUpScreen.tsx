@@ -18,6 +18,7 @@ import { useAuth } from '../context/AWSAuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { BlurView } from 'expo-blur';
+import AuthHeader from '../components/AuthHeader';
 
 type SignUpScreenNavigationProp = StackNavigationProp<
   AuthStackParamList & RootStackParamList,
@@ -262,17 +263,11 @@ const SignUpScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={navigateToSignIn} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#374151" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Create Account</Text>
-          <BlurView intensity={appTheme === 'dark' ? 30 : 25} tint={appTheme === 'dark' ? 'dark' : 'light'} style={styles.blurBadge}>
-            <TouchableOpacity onPress={toggleTheme} style={styles.themeToggle}>
-              <Ionicons name={appTheme === 'dark' ? 'sunny' : 'moon'} size={18} color={appTheme === 'dark' ? '#F59E0B' : '#6B7280'} />
-            </TouchableOpacity>
-          </BlurView>
-        </View>
+        <AuthHeader 
+          title="Create Account"
+          showBackButton={true}
+          onBackPress={navigateToSignIn}
+        />
 
         <View style={styles.content}>
           <View style={styles.mainContent}>

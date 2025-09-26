@@ -45,19 +45,20 @@ const ClaimingProcess: React.FC<ClaimingProcessProps> = ({
 
   const getClaimableNativeAssets = (): CardanoNativeAsset[] => {
     return userNativeAssets.filter(asset => 
-      asset.quantity > 0 && 
-      !asset.name.includes('ADA') && 
-      !asset.name.includes('₳')
+      parseFloat(asset.quantity) > 0 && 
+      asset.unit !== 'lovelace' &&
+      (!asset.name || (!asset.name.includes('ADA') && !asset.name.includes('₳')))
     );
   };
 
-  const formatTokenAmount = (amount: number): string => {
-    if (amount >= 1000000) {
-      return (amount / 1000000).toFixed(2) + 'M';
-    } else if (amount >= 1000) {
-      return (amount / 1000).toFixed(2) + 'K';
+  const formatTokenAmount = (amount: string): string => {
+    const numAmount = parseFloat(amount);
+    if (numAmount >= 1000000) {
+      return (numAmount / 1000000).toFixed(2) + 'M';
+    } else if (numAmount >= 1000) {
+      return (numAmount / 1000).toFixed(2) + 'K';
     }
-    return amount.toString();
+    return numAmount.toString();
   };
 
   const handleProceedToPayment = () => {
@@ -103,32 +104,33 @@ const ClaimingProcess: React.FC<ClaimingProcessProps> = ({
                   {getClaimableNativeAssets().length > 0 ? (
                     getClaimableNativeAssets().map((token) => (
                       <TouchableOpacity
-                        key={token.id}
+                        key={token.unit}
                         style={styles.claimTokenRow}
-                        onPress={() => onTokenToggle(token.id)}
+                        onPress={() => onTokenToggle(token.unit)}
                       >
                         <View style={styles.claimTokenLeft}>
-                          <View style={[styles.claimTokenIcon, { backgroundColor: `${token.color}20` }]}>
-                            {token.icon.startsWith('http') ? (
+                          <View style={[styles.claimTokenIcon, { backgroundColor: '#3154A520' }]}>
+                            {token.image && token.image.startsWith('http') ? (
                               <Image 
-                                source={{ uri: token.icon }} 
+                                source={{ uri: token.image }} 
                                 style={styles.claimTokenIconImage}
-                                defaultSource={require('../../assets/icon.png')}
                               />
                             ) : (
-                              <Ionicons name={token.icon as any} size={24} color={token.color} />
+                              <Ionicons name="diamond-outline" size={24} color="#3154A5" />
                             )}
                           </View>
                           <View style={styles.claimTokenInfo}>
                             <Text style={styles.claimTokenAmount}>{formatTokenAmount(token.quantity)}</Text>
-                            <Text style={styles.claimTokenSymbol}>{token.symbol}</Text>
+                            <Text style={styles.claimTokenSymbol}>
+                              {token.metadata?.ticker || token.asset_name || token.name || 'Unknown'}
+                            </Text>
                           </View>
                         </View>
                         <View style={[
                           styles.claimTokenCheckbox, 
-                          selectedClaimTokens[token.id] && styles.claimTokenCheckboxSelected
+                          selectedClaimTokens[token.unit] && styles.claimTokenCheckboxSelected
                         ]}>
-                          {selectedClaimTokens[token.id] && (
+                          {selectedClaimTokens[token.unit] && (
                             <Ionicons name="checkmark" size={16} color="#FFFFFF" />
                           )}
                         </View>
@@ -178,11 +180,13 @@ const ClaimingProcess: React.FC<ClaimingProcessProps> = ({
             <Text style={styles.selectedTokensTitle}>Selected Tokens:</Text>
             {Object.entries(selectedClaimTokens)
               .filter(([_, selected]) => selected)
-              .map(([tokenId, _]) => {
-                const token = getClaimableNativeAssets().find(t => t.id === tokenId);
+              .map(([tokenUnit, _]) => {
+                const token = getClaimableNativeAssets().find(t => t.unit === tokenUnit);
                 return token ? (
-                  <View key={tokenId} style={styles.selectedTokenItem}>
-                    <Text style={styles.selectedTokenSymbol}>{token.symbol}</Text>
+                  <View key={tokenUnit} style={styles.selectedTokenItem}>
+                    <Text style={styles.selectedTokenSymbol}>
+                      {token.metadata?.ticker || token.asset_name || token.name || 'Unknown'}
+                    </Text>
                     <Text style={styles.selectedTokenAmount}>{formatTokenAmount(token.quantity)}</Text>
                   </View>
                 ) : null;
@@ -450,3 +454,5 @@ const styles = StyleSheet.create({
 });
 
 export default ClaimingProcess;
+
+

@@ -20,6 +20,7 @@ import { useTheme } from '../context/ThemeContext';
 import { BlurView } from 'expo-blur';
 import Button from '../components/Button';
 import LegalDocumentModal from '../components/LegalDocumentModal';
+import AuthHeader from '../components/AuthHeader';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE, DOCUMENT_TITLES } from '../constants/legalDocuments';
 
 type SignInScreenNavigationProp = StackNavigationProp<
@@ -316,15 +317,8 @@ const SignInScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
+        <AuthHeader />
         <View style={styles.content}>
-          <View style={styles.topBar}>
-            <View style={styles.topBarSpacer} />
-            <BlurView intensity={appTheme === 'dark' ? 30 : 25} tint={appTheme === 'dark' ? 'dark' : 'light'} style={styles.blurBadge}>
-              <TouchableOpacity style={styles.themeToggle} onPress={toggleTheme}>
-                <Ionicons name={appTheme === 'dark' ? 'sunny' : 'moon'} size={18} color={appTheme === 'dark' ? '#F59E0B' : '#6B7280'} />
-              </TouchableOpacity>
-            </BlurView>
-          </View>
           <View style={styles.mainContent}>
             <Text style={styles.title}>Welcome to Cardano Online</Text>
             
