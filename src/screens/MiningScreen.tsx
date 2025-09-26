@@ -205,14 +205,10 @@ const MiningScreen: React.FC = () => {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <MiningStats
-            stats={{
-              totalMined: 1250.75,
-              todayMined: 25.5,
-              streak: 7,
-              lastMined: new Date(),
-              averagePerDay: 35.2,
-              totalSessions: 45
-            }}
+            totalMined={1250.75}
+            dailyLimit={100}
+            streak={7}
+            onViewDetails={() => {}}
           />
         </View>
 

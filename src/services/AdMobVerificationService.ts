@@ -1,11 +1,11 @@
 import { Platform } from 'react-native';
-import { 
-  InterstitialAd, 
-  AdEventType, 
-  TestIds,
-  AdMobBanner,
-  AdMobInterstitial
-} from 'expo-ads-admob';
+// import { 
+//   InterstitialAd, 
+//   AdEventType, 
+//   TestIds,
+//   AdMobBanner,
+//   AdMobInterstitial
+// } from 'expo-ads-admob';
 
 export interface VerificationResult {
   success: boolean;
@@ -15,22 +15,22 @@ export interface VerificationResult {
 
 class AdMobVerificationService {
   private static instance: AdMobVerificationService;
-  private interstitialAd: InterstitialAd | null = null;
+  private interstitialAd: any | null = null;
   private isVerificationInProgress = false;
 
   // Test Ad IDs for development
   private readonly TEST_AD_IDS = {
     // Android Test IDs
     android: {
-      interstitial: TestIds.INTERSTITIAL,
-      rewarded: TestIds.REWARDED,
-      banner: TestIds.BANNER,
+      interstitial: 'ca-app-pub-3940256099942544/1033173712', // TestIds.INTERSTITIAL,
+      rewarded: 'ca-app-pub-3940256099942544/5224354917', // TestIds.REWARDED,
+      banner: 'ca-app-pub-3940256099942544/6300978111', // TestIds.BANNER,
     },
     // iOS Test IDs  
     ios: {
-      interstitial: TestIds.INTERSTITIAL,
-      rewarded: TestIds.REWARDED,
-      banner: TestIds.BANNER,
+      interstitial: 'ca-app-pub-3940256099942544/4411468910', // TestIds.INTERSTITIAL,
+      rewarded: 'ca-app-pub-3940256099942544/1712485313', // TestIds.REWARDED,
+      banner: 'ca-app-pub-3940256099942544/2934735716', // TestIds.BANNER,
     }
   };
 

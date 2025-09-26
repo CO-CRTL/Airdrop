@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ChatGroup, User } from '../../types/chat';
 import { RoleService } from '../../services/RoleService';
+import SubscriptionService from '../../services/SubscriptionService';
+import { SubscriptionPurchaseModal } from '../SubscriptionPurchaseModal';
 
 interface GroupManagementProps {
   groups: ChatGroup[];
@@ -39,11 +41,32 @@ const GroupManagement: React.FC<GroupManagementProps> = ({
 }) => {
   const [activeModal, setActiveModal] = useState<'createGroup' | 'createAnnouncement' | 'manageGroup' | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<ChatGroup | null>(null);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean>(false);
+  const [subscriptionLoading, setSubscriptionLoading] = useState<boolean>(true);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     isPrivate: false,
   });
+
+  // Check subscription status on component mount
+  useEffect(() => {
+    const checkSubscriptionStatus = async () => {
+      try {
+        setSubscriptionLoading(true);
+        const subscriptionService = SubscriptionService.getInstance();
+        const hasSubscription = await subscriptionService.hasActiveSubscription(currentUser.id);
+        setHasActiveSubscription(hasSubscription);
+      } catch (error) {
+        console.error('Error checking subscription status:', error);
+        setHasActiveSubscription(false);
+      } finally {
+        setSubscriptionLoading(false);
+      }
+    };
+
+    checkSubscriptionStatus();
+  }, [currentUser.id]);
 
   const resetForm = () => {
     setFormData({
@@ -76,7 +99,7 @@ const GroupManagement: React.FC<GroupManagementProps> = ({
     Alert.alert('Success', 'Group created successfully!');
   };
 
-  const handleCreateAnnouncement = () => {
+  const handleCreateAnnouncement = async () => {
     if (!formData.name.trim()) {
       Alert.alert('Error', 'Please enter an announcement name');
       return;
@@ -84,6 +107,25 @@ const GroupManagement: React.FC<GroupManagementProps> = ({
 
     if (currentUser.role !== 'core-co') {
       Alert.alert('Error', 'Only core-co members can create announcements');
+      return;
+    }
+
+    // Check if user has active subscription
+    const subscriptionService = SubscriptionService.getInstance();
+    const hasActiveSubscription = await subscriptionService.hasActiveSubscription(currentUser.id);
+    
+    if (!hasActiveSubscription) {
+      Alert.alert(
+        'Subscription Required', 
+        'You need an active subscription to create announcements. Please upgrade your account to continue.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => {
+            // Navigate to subscription page or show upgrade modal
+            console.log('Navigate to subscription upgrade');
+          }}
+        ]
+      );
       return;
     }
 
@@ -246,11 +288,39 @@ const GroupManagement: React.FC<GroupManagementProps> = ({
           
           {currentUser.role === 'core-co' && (
             <TouchableOpacity
-              style={styles.createButton}
-              onPress={() => setActiveModal('createAnnouncement')}
+              style={[
+                styles.createButton,
+                !hasActiveSubscription && styles.createButtonDisabled
+              ]}
+              onPress={() => {
+                if (!hasActiveSubscription) {
+                  Alert.alert(
+                    'Subscription Required',
+                    'You need an active subscription to create announcements. Please upgrade your account to continue.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Upgrade', onPress: () => {
+                        // Navigate to subscription page or show upgrade modal
+                        console.log('Navigate to subscription upgrade');
+                      }}
+                    ]
+                  );
+                } else {
+                  setActiveModal('createAnnouncement');
+                }
+              }}
+              disabled={subscriptionLoading}
             >
-              <Ionicons name="megaphone-outline" size={20} color="#FFFFFF" />
-              <Text style={styles.createButtonText}>Create Announcement</Text>
+              <Ionicons 
+                name={hasActiveSubscription ? "megaphone-outline" : "lock-closed-outline"} 
+                size={20} 
+                color="#FFFFFF" 
+              />
+              <Text style={styles.createButtonText}>
+                {subscriptionLoading ? 'Loading...' : 
+                 hasActiveSubscription ? 'Create Announcement' : 
+                 'Create Announcement (Subscription Required)'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -625,6 +695,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  createButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
+  createButtonTextDisabled: {
+    color: '#6B7280',
+  },
 });
 
 export default GroupManagement;
+
+

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button } from '@aws-amplify/ui-react';
+import { Button } from './ui/Button';
 import { useClickManager } from '../hooks/useClickManager';
 import { Platform } from 'react-native';
 

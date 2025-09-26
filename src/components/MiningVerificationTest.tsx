@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
-import { Button } from '@aws-amplify/ui-react';
+import { Button } from './ui/Button';
 import MiningVerificationService from '../services/MiningVerificationService';
 import AdService from '../services/AdService';
 
