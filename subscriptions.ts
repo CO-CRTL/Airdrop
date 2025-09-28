@@ -36,20 +36,44 @@ export const onCreateAirdropClaim = /* GraphQL */ `subscription OnCreateAirdropC
 ) {
   onCreateAirdropClaim(filter: $filter, owner: $owner) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedSubscription<
   APITypes.OnCreateAirdropClaimSubscriptionVariables,
   APITypes.OnCreateAirdropClaimSubscription
+>;
+export const onCreateAirdropPool = /* GraphQL */ `subscription OnCreateAirdropPool(
+  $filter: ModelSubscriptionAirdropPoolFilterInput
+  $owner: String
+) {
+  onCreateAirdropPool(filter: $filter, owner: $owner) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateAirdropPoolSubscriptionVariables,
+  APITypes.OnCreateAirdropPoolSubscription
 >;
 export const onCreateBond = /* GraphQL */ `subscription OnCreateBond(
   $filter: ModelSubscriptionBondFilterInput
@@ -343,11 +367,32 @@ export const onCreateReferralReward = /* GraphQL */ `subscription OnCreateReferr
   APITypes.OnCreateReferralRewardSubscriptionVariables,
   APITypes.OnCreateReferralRewardSubscription
 >;
+export const onCreateSettlementWindow = /* GraphQL */ `subscription OnCreateSettlementWindow(
+  $filter: ModelSubscriptionSettlementWindowFilterInput
+  $owner: String
+) {
+  onCreateSettlementWindow(filter: $filter, owner: $owner) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnCreateSettlementWindowSubscriptionVariables,
+  APITypes.OnCreateSettlementWindowSubscription
+>;
 export const onCreateUser = /* GraphQL */ `subscription OnCreateUser(
   $filter: ModelSubscriptionUserFilterInput
   $owner: String
 ) {
   onCreateUser(filter: $filter, owner: $owner) {
+    cotOnlineCount
     createdAt
     email
     id
@@ -416,20 +461,44 @@ export const onDeleteAirdropClaim = /* GraphQL */ `subscription OnDeleteAirdropC
 ) {
   onDeleteAirdropClaim(filter: $filter, owner: $owner) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedSubscription<
   APITypes.OnDeleteAirdropClaimSubscriptionVariables,
   APITypes.OnDeleteAirdropClaimSubscription
+>;
+export const onDeleteAirdropPool = /* GraphQL */ `subscription OnDeleteAirdropPool(
+  $filter: ModelSubscriptionAirdropPoolFilterInput
+  $owner: String
+) {
+  onDeleteAirdropPool(filter: $filter, owner: $owner) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteAirdropPoolSubscriptionVariables,
+  APITypes.OnDeleteAirdropPoolSubscription
 >;
 export const onDeleteBond = /* GraphQL */ `subscription OnDeleteBond(
   $filter: ModelSubscriptionBondFilterInput
@@ -723,11 +792,32 @@ export const onDeleteReferralReward = /* GraphQL */ `subscription OnDeleteReferr
   APITypes.OnDeleteReferralRewardSubscriptionVariables,
   APITypes.OnDeleteReferralRewardSubscription
 >;
+export const onDeleteSettlementWindow = /* GraphQL */ `subscription OnDeleteSettlementWindow(
+  $filter: ModelSubscriptionSettlementWindowFilterInput
+  $owner: String
+) {
+  onDeleteSettlementWindow(filter: $filter, owner: $owner) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnDeleteSettlementWindowSubscriptionVariables,
+  APITypes.OnDeleteSettlementWindowSubscription
+>;
 export const onDeleteUser = /* GraphQL */ `subscription OnDeleteUser(
   $filter: ModelSubscriptionUserFilterInput
   $owner: String
 ) {
   onDeleteUser(filter: $filter, owner: $owner) {
+    cotOnlineCount
     createdAt
     email
     id
@@ -796,20 +886,44 @@ export const onUpdateAirdropClaim = /* GraphQL */ `subscription OnUpdateAirdropC
 ) {
   onUpdateAirdropClaim(filter: $filter, owner: $owner) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedSubscription<
   APITypes.OnUpdateAirdropClaimSubscriptionVariables,
   APITypes.OnUpdateAirdropClaimSubscription
+>;
+export const onUpdateAirdropPool = /* GraphQL */ `subscription OnUpdateAirdropPool(
+  $filter: ModelSubscriptionAirdropPoolFilterInput
+  $owner: String
+) {
+  onUpdateAirdropPool(filter: $filter, owner: $owner) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateAirdropPoolSubscriptionVariables,
+  APITypes.OnUpdateAirdropPoolSubscription
 >;
 export const onUpdateBond = /* GraphQL */ `subscription OnUpdateBond(
   $filter: ModelSubscriptionBondFilterInput
@@ -1103,11 +1217,32 @@ export const onUpdateReferralReward = /* GraphQL */ `subscription OnUpdateReferr
   APITypes.OnUpdateReferralRewardSubscriptionVariables,
   APITypes.OnUpdateReferralRewardSubscription
 >;
+export const onUpdateSettlementWindow = /* GraphQL */ `subscription OnUpdateSettlementWindow(
+  $filter: ModelSubscriptionSettlementWindowFilterInput
+  $owner: String
+) {
+  onUpdateSettlementWindow(filter: $filter, owner: $owner) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedSubscription<
+  APITypes.OnUpdateSettlementWindowSubscriptionVariables,
+  APITypes.OnUpdateSettlementWindowSubscription
+>;
 export const onUpdateUser = /* GraphQL */ `subscription OnUpdateUser(
   $filter: ModelSubscriptionUserFilterInput
   $owner: String
 ) {
   onUpdateUser(filter: $filter, owner: $owner) {
+    cotOnlineCount
     createdAt
     email
     id

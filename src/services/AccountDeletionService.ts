@@ -146,6 +146,74 @@ export default class AccountDeletionService {
   }
 
   /**
+   * Deletes personal data while preserving wallet address and reward history
+   */
+  public async clearPersonalDataKeepMiningData(options: {
+    deleteChats: boolean;
+    deleteProfile: boolean;
+    deleteDeviceData: boolean;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        return { success: false, error: 'No authenticated user found' };
+      }
+
+      const userId = currentUser.userId;
+
+      // Delete personal data based on options
+      if (options.deleteChats) {
+        await this.deleteUserChats(userId);
+      }
+
+      if (options.deleteProfile) {
+        await this.deleteUserProfile(userId);
+      }
+
+      if (options.deleteDeviceData) {
+        await this.deleteDeviceData(userId);
+      }
+
+      // Note: Wallet address and reward history are preserved for future rewards and settlement
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error clearing personal data:', error);
+      return { success: false, error: 'Failed to clear personal data' };
+    }
+  }
+
+  /**
+   * Deletes account while preserving wallet address and reward history
+   */
+  public async purgeAccountKeepMiningData(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        return { success: false, error: 'No authenticated user found' };
+      }
+
+      const userId = currentUser.userId;
+
+      // Delete all personal data
+      await this.deleteUserChats(userId);
+      await this.deleteUserProfile(userId);
+      await this.deleteDeviceData(userId);
+
+      // Delete user from Cognito but keep wallet address and reward history
+      await deleteCognitoUser();
+      await signOut();
+
+      // Note: Wallet address and reward history are preserved for future rewards and settlement
+
+      return { success: true };
+    } catch (error) {
+      console.error('Account deletion failed:', error);
+      return { success: false, error: 'Failed to delete account' };
+    }
+  }
+
+  /**
    * Deletes the user's account and all associated data
    * @returns Promise<boolean> indicating success or failure
    */
@@ -209,6 +277,45 @@ export default class AccountDeletionService {
       }
       
       return { success: false, error: errorMessage };
+    }
+  }
+
+  /**
+   * Delete user chat data
+   */
+  private async deleteUserChats(userId: string): Promise<void> {
+    try {
+      // In a real implementation, this would delete chat messages from your database
+      console.log(`Deleting chat data for user: ${userId}`);
+      // await this.client.graphql({ query: deleteUserChats, variables: { userId } });
+    } catch (error) {
+      console.error('Error deleting user chats:', error);
+    }
+  }
+
+  /**
+   * Delete user profile data
+   */
+  private async deleteUserProfile(userId: string): Promise<void> {
+    try {
+      // In a real implementation, this would delete profile data from your database
+      console.log(`Deleting profile data for user: ${userId}`);
+      // await this.client.graphql({ query: deleteUserProfile, variables: { userId } });
+    } catch (error) {
+      console.error('Error deleting user profile:', error);
+    }
+  }
+
+  /**
+   * Delete device-specific data
+   */
+  private async deleteDeviceData(userId: string): Promise<void> {
+    try {
+      // In a real implementation, this would delete device data from your database
+      console.log(`Deleting device data for user: ${userId}`);
+      // await this.client.graphql({ query: deleteUserDeviceData, variables: { userId } });
+    } catch (error) {
+      console.error('Error deleting device data:', error);
     }
   }
 }

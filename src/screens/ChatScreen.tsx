@@ -30,6 +30,7 @@ import VoiceRecorder from '../components/chat/VoiceRecorder';
 import FileUpload from '../components/chat/FileUpload';
 import EnhancedEmojiPicker from '../components/chat/EnhancedEmojiPicker';
 import LanguageSelector from '../components/LanguageSelector';
+import ChatDeletionNotice from '../components/ChatDeletionNotice';
 
 // Import our new components
 import ChatHeader from '../components/chat/ChatHeader';
@@ -67,6 +68,7 @@ const ChatScreen = () => {
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
+  const [showChatDeletionNotice, setShowChatDeletionNotice] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState({
     direct: 0,
     groups: 0,
@@ -187,6 +189,12 @@ const ChatScreen = () => {
       webSocketService.disconnect();
     };
   }, [chatType, selectedChat]);
+
+  // Show chat deletion notice for new/empty chats
+  useEffect(() => {
+    const shouldShowNotice = selectedChat && messages.length === 0;
+    setShowChatDeletionNotice(shouldShowNotice);
+  }, [selectedChat, messages.length]);
 
   const initializeServices = async () => {
     try {
@@ -570,6 +578,15 @@ const ChatScreen = () => {
             </>
           ) : (
             <>
+              {showChatDeletionNotice && (
+                <ChatDeletionNotice
+                  onDismiss={() => setShowChatDeletionNotice(false)}
+                  onOpenSettings={() => {
+                    // Navigate to privacy settings
+                    console.log('Open privacy settings');
+                  }}
+                />
+              )}
               <MessageList
                 messages={messages}
                 currentUser={currentUser}

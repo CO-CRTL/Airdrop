@@ -13,8 +13,7 @@ import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
-import SignInScreen from '../screens/SignInScreen';
-import SignUpScreen from '../screens/SignUpScreen';
+import DispenserScreen from '../screens/DispenserScreen';
 import AccountDeletionScreen from '../screens/AccountDeletionScreen';
 
 // Create navigators
@@ -29,17 +28,16 @@ const ErrorScreen = ({ error }: { error: string }) => (
   </View>
 );
 
-// Auth navigator
-const AuthNavigator = () => {
+// Dispenser navigator (replaces auth flow)
+const DispenserNavigator = () => {
     return (
       <AuthStack.Navigator
         screenOptions={{
           headerShown: false,
         }}
-        initialRouteName="SignIn"
+        initialRouteName="Dispenser"
       >
-        <AuthStack.Screen name="SignIn" component={SignInScreen} />
-        <AuthStack.Screen name="SignUp" component={SignUpScreen} />
+        <AuthStack.Screen name="Dispenser" component={DispenserScreen} />
       </AuthStack.Navigator>
     );
 };
@@ -94,7 +92,7 @@ const AppNavigator = () => {
         }}
       >
         {!isAuthenticated ? (
-          <Stack.Screen name="AuthStack" component={AuthNavigator} />
+          <Stack.Screen name="AuthStack" component={DispenserNavigator} />
         ) : (
           <>
             <Stack.Screen name="Main" component={MainNavigator} />

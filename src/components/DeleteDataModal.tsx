@@ -15,7 +15,6 @@ const DeleteDataModal: React.FC<DeleteDataModalProps> = ({ visible, onClose, onC
   const [mode, setMode] = useState<'clear' | 'purge'>('clear');
   const [deleteChats, setDeleteChats] = useState(true);
   const [deleteProfile, setDeleteProfile] = useState(true);
-  const [deleteEmail, setDeleteEmail] = useState(true);
   const [deleteDeviceData, setDeleteDeviceData] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -25,10 +24,9 @@ const DeleteDataModal: React.FC<DeleteDataModalProps> = ({ visible, onClose, onC
   const handleClear = async () => {
     try {
       setBusy(true);
-      const result = await deletionService.clearPersonalDataKeepWallet({
+      const result = await deletionService.clearPersonalDataKeepMiningData({
         deleteChats,
         deleteProfile,
-        deleteEmail,
         deleteDeviceData
       });
       if (!result.success) {
@@ -45,7 +43,7 @@ const DeleteDataModal: React.FC<DeleteDataModalProps> = ({ visible, onClose, onC
   const handlePurge = async () => {
     Alert.alert(
       'Confirm Purge',
-      'This will lock rewards, delete your account, and sign you out. This action cannot be undone.',
+      'This will delete your account and all data except mining rewards (needed for settlement). You will be signed out. This action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -54,7 +52,7 @@ const DeleteDataModal: React.FC<DeleteDataModalProps> = ({ visible, onClose, onC
           onPress: async () => {
             try {
               setBusy(true);
-              const result = await deletionService.purgeAndDeleteAccount();
+              const result = await deletionService.purgeAccountKeepMiningData();
               if (!result.success) {
                 Alert.alert('Error', result.error || 'Failed to purge account');
                 return;
@@ -97,45 +95,51 @@ const DeleteDataModal: React.FC<DeleteDataModalProps> = ({ visible, onClose, onC
               style={[styles.tab, mode === 'clear' && styles.activeTab]}
               onPress={() => setMode('clear')}
             >
-              <Text style={[styles.tabText, mode === 'clear' && styles.activeTabText]}>Clear (Privacy)</Text>
+              <Text style={[styles.tabText, mode === 'clear' && styles.activeTabText]}>Delete Data</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.tab, mode === 'purge' && styles.activeTab]}
               onPress={() => setMode('purge')}
             >
-              <Text style={[styles.tabText, mode === 'purge' && styles.activeTabText]}>Purge (Full)</Text>
+              <Text style={[styles.tabText, mode === 'purge' && styles.activeTabText]}>Delete Account</Text>
             </TouchableOpacity>
           </View>
 
           {mode === 'clear' ? (
             <>
               <Text style={styles.description}>
-                Clear removes personal data while keeping your wallet and rewards. You remain signed in and continue using the app in wallet-only mode.
+                Delete personal data while keeping your wallet address and reward history. You remain signed in and continue earning rewards.
               </Text>
               {renderToggle('Delete Chats', deleteChats, setDeleteChats)}
               {renderToggle('Delete Profile', deleteProfile, setDeleteProfile)}
-              {renderToggle('Delete Email', deleteEmail, setDeleteEmail)}
               {renderToggle('Delete Device Data', deleteDeviceData, setDeleteDeviceData)}
+
+              <View style={styles.dataRetentionNotice}>
+                <Ionicons name="information-circle" size={20} color="#007AFF" />
+                <Text style={styles.dataRetentionText}>
+                  Wallet address and reward history are preserved for future rewards and settlement
+                </Text>
+              </View>
 
               <TouchableOpacity
                 style={[styles.primaryButton, busy && styles.disabledButton]}
                 onPress={handleClear}
                 disabled={busy}
               >
-                <Text style={styles.primaryButtonText}>{busy ? 'Clearing…' : 'Clear and Continue'}</Text>
+                <Text style={styles.primaryButtonText}>{busy ? 'Deleting…' : 'Delete Data'}</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
               <Text style={styles.warning}>
-                Purge will lock rewards, delete your account, and sign you out. On-chain settlements remain unchanged.
+                This will delete your account and all personal data. Your wallet address and reward history will be preserved for future rewards. You will be signed out.
               </Text>
               <TouchableOpacity
                 style={[styles.dangerButton, busy && styles.disabledButton]}
                 onPress={handlePurge}
                 disabled={busy}
               >
-                <Text style={styles.dangerButtonText}>{busy ? 'Purging…' : 'Purge Account'}</Text>
+                <Text style={styles.dangerButtonText}>{busy ? 'Deleting…' : 'Delete Account'}</Text>
               </TouchableOpacity>
             </>
           )}
@@ -164,7 +168,25 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#fff', fontWeight: '700' },
   dangerButton: { backgroundColor: '#EF4444', paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 12 },
   dangerButtonText: { color: '#fff', fontWeight: '700' },
-  disabledButton: { opacity: 0.6 }
+  disabledButton: { opacity: 0.6 },
+  dataRetentionNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#e3f2fd',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#bbdefb'
+  },
+  dataRetentionText: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#1565c0',
+    lineHeight: 20
+  }
 });
 
 export default DeleteDataModal;

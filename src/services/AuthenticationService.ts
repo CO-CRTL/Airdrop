@@ -50,6 +50,22 @@ export interface WalletSignInResult {
   requiresWalletGeneration: boolean;
 }
 
+export interface WalletConnectResult {
+  success: boolean;
+  message: string;
+  user?: AuthUser;
+  walletAddress?: string;
+  requiresAccountCreation: boolean;
+}
+
+export interface WalletCreateResult {
+  success: boolean;
+  message: string;
+  user?: AuthUser;
+  mnemonic?: string;
+  walletAddress?: string;
+}
+
 export default class AuthenticationService {
   private static instance: AuthenticationService;
   private emailVerificationService: EmailVerificationService;
@@ -544,5 +560,220 @@ export default class AuthenticationService {
         message: 'Failed to resend verification code'
       };
     }
+  }
+
+  /**
+   * Connect to an existing Cardano wallet
+   */
+  async connectWallet(walletId: string): Promise<WalletConnectResult> {
+    try {
+      console.log(`Connecting to wallet: ${walletId}`);
+      
+      // Import CardanoBlockchainService dynamically to avoid circular dependencies
+      const CardanoBlockchainService = require('./CardanoBlockchainService').default;
+      const blockchainService = CardanoBlockchainService.getInstance();
+      
+      // Connect to the wallet
+      const wallet = await blockchainService.connectWallet(walletId);
+      
+      if (!wallet) {
+        return {
+          success: false,
+          message: 'Failed to connect to wallet'
+        };
+      }
+
+      // Check if this wallet address is already registered
+      const existingUser = await this.getUserByWalletAddress(wallet.address);
+      
+      if (existingUser) {
+        // User exists, sign them in
+        return {
+          success: true,
+          message: 'Wallet connected successfully',
+          user: existingUser,
+          walletAddress: wallet.address,
+          requiresAccountCreation: false
+        };
+      } else {
+        // New wallet, requires account creation
+        return {
+          success: true,
+          message: 'Wallet connected. Please create an account.',
+          walletAddress: wallet.address,
+          requiresAccountCreation: true
+        };
+      }
+    } catch (error) {
+      console.error('Error connecting wallet:', error);
+      return {
+        success: false,
+        message: 'Failed to connect to wallet. Please try again.'
+      };
+    }
+  }
+
+  /**
+   * Create account with connected wallet (non-custodial only)
+   */
+  async createAccountWithWallet(
+    walletAddress: string, 
+    displayName: string
+  ): Promise<WalletCreateResult> {
+    try {
+      console.log(`Creating account for wallet: ${walletAddress}`);
+      
+      // Create a unique username based on wallet address
+      const username = `user_${walletAddress.slice(-8)}`;
+      
+      // Create Cognito user with wallet address as username
+      const { user } = await signUp({
+        username: walletAddress, // Use wallet address as username
+        password: this.generateSecurePassword(), // Generate a secure random password
+        options: {
+          userAttributes: {
+            email: `${username}@cardano.local`, // Use a local email format
+            preferred_username: displayName,
+          },
+        },
+      });
+
+      // Confirm the user (auto-confirm for wallet users)
+      await confirmSignUp({
+        username: walletAddress,
+        confirmationCode: '000000' // In production, you'd handle this differently
+      });
+
+      // Sign in the user
+      await signIn({
+        username: walletAddress,
+        password: this.generateSecurePassword()
+      });
+
+      // Create user object - always non-custodial
+      const authUser: AuthUser = {
+        userId: user.userId,
+        email: `${username}@cardano.local`,
+        username: displayName,
+        walletAddress: walletAddress,
+        isEmailVerified: true,
+        hasWallet: true,
+        authMethod: 'wallet',
+        walletManaged: false, // User always manages their own wallet
+        isNonCustodial: true
+      };
+
+      return {
+        success: true,
+        message: 'Account created successfully',
+        user: authUser,
+        walletAddress: walletAddress
+      };
+    } catch (error) {
+      console.error('Error creating account with wallet:', error);
+      return {
+        success: false,
+        message: 'Failed to create account. Please try again.'
+      };
+    }
+  }
+
+  /**
+   * Create a new non-custodial wallet
+   */
+  async createNewWallet(displayName: string): Promise<WalletCreateResult> {
+    try {
+      console.log('Creating new non-custodial wallet');
+      
+      // Generate a new wallet
+      const walletResult = await this.walletGenerationService.generateNonCustodialWallet(
+        `temp_${Date.now()}`, // Temporary user ID
+        'temp_passphrase' // Temporary passphrase
+      );
+
+      if (!walletResult.success) {
+        return {
+          success: false,
+          message: 'Failed to generate wallet'
+        };
+      }
+
+      // Create Cognito user with wallet address as username
+      const { user } = await signUp({
+        username: walletResult.publicAddress,
+        password: this.generateSecurePassword(),
+        options: {
+          userAttributes: {
+            email: `${displayName.toLowerCase().replace(/\s+/g, '')}@cardano.local`,
+            preferred_username: displayName,
+          },
+        },
+      });
+
+      // Confirm the user
+      await confirmSignUp({
+        username: walletResult.publicAddress,
+        confirmationCode: '000000'
+      });
+
+      // Sign in the user
+      await signIn({
+        username: walletResult.publicAddress,
+        password: this.generateSecurePassword()
+      });
+
+      // Create user object
+      const authUser: AuthUser = {
+        userId: user.userId,
+        email: `${displayName.toLowerCase().replace(/\s+/g, '')}@cardano.local`,
+        username: displayName,
+        walletAddress: walletResult.publicAddress,
+        isEmailVerified: true,
+        hasWallet: true,
+        authMethod: 'wallet',
+        walletManaged: false,
+        isNonCustodial: true
+      };
+
+      return {
+        success: true,
+        message: 'Wallet created successfully',
+        user: authUser,
+        mnemonic: walletResult.mnemonic,
+        walletAddress: walletResult.publicAddress
+      };
+    } catch (error) {
+      console.error('Error creating new wallet:', error);
+      return {
+        success: false,
+        message: 'Failed to create wallet. Please try again.'
+      };
+    }
+  }
+
+  /**
+   * Get user by wallet address
+   */
+  private async getUserByWalletAddress(walletAddress: string): Promise<AuthUser | null> {
+    try {
+      // In a real implementation, you'd query your database
+      // For now, we'll return null to indicate new user
+      return null;
+    } catch (error) {
+      console.error('Error getting user by wallet address:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Generate a secure random password for Cognito
+   */
+  private generateSecurePassword(): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+    let password = '';
+    for (let i = 0; i < 16; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
   }
 }

@@ -19,15 +19,25 @@ export type ActivityStats = {
 export type AirdropClaim = {
   __typename: "AirdropClaim",
   amount: number,
+  burnMode?: AirdropClaimBurnMode | null,
   claimedAt?: string | null,
+  coBurnAmount?: number | null,
   createdAt: string,
   id: string,
   owner?: string | null,
   status?: AirdropClaimStatus | null,
+  totalFeeAda?: number | null,
   transactionHash?: string | null,
   updatedAt: string,
   userId: string,
+  windowIds?: Array< string | null > | null,
 };
+
+export enum AirdropClaimBurnMode {
+  ASSETS_ONLY = "ASSETS_ONLY",
+  CO_AND_ASSETS = "CO_AND_ASSETS",
+}
+
 
 export enum AirdropClaimStatus {
   completed = "completed",
@@ -35,6 +45,18 @@ export enum AirdropClaimStatus {
   pending = "pending",
 }
 
+
+export type AirdropPool = {
+  __typename: "AirdropPool",
+  amountAda: number,
+  createdAt: string,
+  id: string,
+  owner?: string | null,
+  tokenName?: string | null,
+  tokenPolicyId?: string | null,
+  updatedAt: string,
+  windowId: string,
+};
 
 export type Bond = {
   __typename: "Bond",
@@ -257,8 +279,21 @@ export enum ReferralRewardStatus {
 }
 
 
+export type SettlementWindow = {
+  __typename: "SettlementWindow",
+  createdAt: string,
+  eligibleUserIds?: Array< string | null > | null,
+  id: string,
+  isSettled?: boolean | null,
+  owner?: string | null,
+  settledAt?: string | null,
+  totalPoolAda?: number | null,
+  updatedAt: string,
+};
+
 export type User = {
   __typename: "User",
+  cotOnlineCount?: number | null,
   createdAt: string,
   email: string,
   id: string,
@@ -391,16 +426,25 @@ export type ModelActivityStatsConnection = {
 export type ModelAirdropClaimFilterInput = {
   amount?: ModelFloatInput | null,
   and?: Array< ModelAirdropClaimFilterInput | null > | null,
+  burnMode?: ModelAirdropClaimBurnModeInput | null,
   claimedAt?: ModelStringInput | null,
+  coBurnAmount?: ModelFloatInput | null,
   createdAt?: ModelStringInput | null,
   id?: ModelIDInput | null,
   not?: ModelAirdropClaimFilterInput | null,
   or?: Array< ModelAirdropClaimFilterInput | null > | null,
   owner?: ModelStringInput | null,
   status?: ModelAirdropClaimStatusInput | null,
+  totalFeeAda?: ModelFloatInput | null,
   transactionHash?: ModelStringInput | null,
   updatedAt?: ModelStringInput | null,
   userId?: ModelStringInput | null,
+  windowIds?: ModelStringInput | null,
+};
+
+export type ModelAirdropClaimBurnModeInput = {
+  eq?: AirdropClaimBurnMode | null,
+  ne?: AirdropClaimBurnMode | null,
 };
 
 export type ModelAirdropClaimStatusInput = {
@@ -408,9 +452,35 @@ export type ModelAirdropClaimStatusInput = {
   ne?: AirdropClaimStatus | null,
 };
 
+export enum ModelSortDirection {
+  ASC = "ASC",
+  DESC = "DESC",
+}
+
+
 export type ModelAirdropClaimConnection = {
   __typename: "ModelAirdropClaimConnection",
   items:  Array<AirdropClaim | null >,
+  nextToken?: string | null,
+};
+
+export type ModelAirdropPoolFilterInput = {
+  amountAda?: ModelFloatInput | null,
+  and?: Array< ModelAirdropPoolFilterInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  id?: ModelIDInput | null,
+  not?: ModelAirdropPoolFilterInput | null,
+  or?: Array< ModelAirdropPoolFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  tokenName?: ModelStringInput | null,
+  tokenPolicyId?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  windowId?: ModelStringInput | null,
+};
+
+export type ModelAirdropPoolConnection = {
+  __typename: "ModelAirdropPoolConnection",
+  items:  Array<AirdropPool | null >,
   nextToken?: string | null,
 };
 
@@ -599,12 +669,6 @@ export type ModelGlobalStatsFilterInput = {
   updatedAt?: ModelStringInput | null,
 };
 
-export enum ModelSortDirection {
-  ASC = "ASC",
-  DESC = "DESC",
-}
-
-
 export type ModelGlobalStatsConnection = {
   __typename: "ModelGlobalStatsConnection",
   items:  Array<GlobalStats | null >,
@@ -742,8 +806,29 @@ export type ModelReferralRewardConnection = {
   nextToken?: string | null,
 };
 
+export type ModelSettlementWindowFilterInput = {
+  and?: Array< ModelSettlementWindowFilterInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  eligibleUserIds?: ModelStringInput | null,
+  id?: ModelStringInput | null,
+  isSettled?: ModelBooleanInput | null,
+  not?: ModelSettlementWindowFilterInput | null,
+  or?: Array< ModelSettlementWindowFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  settledAt?: ModelStringInput | null,
+  totalPoolAda?: ModelFloatInput | null,
+  updatedAt?: ModelStringInput | null,
+};
+
+export type ModelSettlementWindowConnection = {
+  __typename: "ModelSettlementWindowConnection",
+  items:  Array<SettlementWindow | null >,
+  nextToken?: string | null,
+};
+
 export type ModelUserFilterInput = {
   and?: Array< ModelUserFilterInput | null > | null,
+  cotOnlineCount?: ModelIntInput | null,
   createdAt?: ModelStringInput | null,
   email?: ModelStringInput | null,
   id?: ModelIDInput | null,
@@ -816,25 +901,56 @@ export type CreateActivityStatsInput = {
 export type ModelAirdropClaimConditionInput = {
   amount?: ModelFloatInput | null,
   and?: Array< ModelAirdropClaimConditionInput | null > | null,
+  burnMode?: ModelAirdropClaimBurnModeInput | null,
   claimedAt?: ModelStringInput | null,
+  coBurnAmount?: ModelFloatInput | null,
   createdAt?: ModelStringInput | null,
   not?: ModelAirdropClaimConditionInput | null,
   or?: Array< ModelAirdropClaimConditionInput | null > | null,
   owner?: ModelStringInput | null,
   status?: ModelAirdropClaimStatusInput | null,
+  totalFeeAda?: ModelFloatInput | null,
   transactionHash?: ModelStringInput | null,
   updatedAt?: ModelStringInput | null,
   userId?: ModelStringInput | null,
+  windowIds?: ModelStringInput | null,
 };
 
 export type CreateAirdropClaimInput = {
   amount: number,
+  burnMode?: AirdropClaimBurnMode | null,
   claimedAt?: string | null,
+  coBurnAmount?: number | null,
   id?: string | null,
   owner?: string | null,
   status?: AirdropClaimStatus | null,
+  totalFeeAda?: number | null,
   transactionHash?: string | null,
   userId: string,
+  windowIds?: Array< string | null > | null,
+};
+
+export type ModelAirdropPoolConditionInput = {
+  amountAda?: ModelFloatInput | null,
+  and?: Array< ModelAirdropPoolConditionInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  not?: ModelAirdropPoolConditionInput | null,
+  or?: Array< ModelAirdropPoolConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  tokenName?: ModelStringInput | null,
+  tokenPolicyId?: ModelStringInput | null,
+  updatedAt?: ModelStringInput | null,
+  windowId?: ModelStringInput | null,
+};
+
+export type CreateAirdropPoolInput = {
+  amountAda: number,
+  createdAt?: string | null,
+  id?: string | null,
+  owner?: string | null,
+  tokenName?: string | null,
+  tokenPolicyId?: string | null,
+  windowId: string,
 };
 
 export type ModelBondConditionInput = {
@@ -1195,8 +1311,30 @@ export type CreateReferralRewardInput = {
   status?: ReferralRewardStatus | null,
 };
 
+export type ModelSettlementWindowConditionInput = {
+  and?: Array< ModelSettlementWindowConditionInput | null > | null,
+  createdAt?: ModelStringInput | null,
+  eligibleUserIds?: ModelStringInput | null,
+  isSettled?: ModelBooleanInput | null,
+  not?: ModelSettlementWindowConditionInput | null,
+  or?: Array< ModelSettlementWindowConditionInput | null > | null,
+  owner?: ModelStringInput | null,
+  settledAt?: ModelStringInput | null,
+  totalPoolAda?: ModelFloatInput | null,
+  updatedAt?: ModelStringInput | null,
+};
+
+export type CreateSettlementWindowInput = {
+  eligibleUserIds?: Array< string | null > | null,
+  id?: string | null,
+  isSettled?: boolean | null,
+  settledAt?: string | null,
+  totalPoolAda?: number | null,
+};
+
 export type ModelUserConditionInput = {
   and?: Array< ModelUserConditionInput | null > | null,
+  cotOnlineCount?: ModelIntInput | null,
   createdAt?: ModelStringInput | null,
   email?: ModelStringInput | null,
   not?: ModelUserConditionInput | null,
@@ -1212,6 +1350,7 @@ export type ModelUserConditionInput = {
 };
 
 export type CreateUserInput = {
+  cotOnlineCount?: number | null,
   email: string,
   id?: string | null,
   onlineTime?: number | null,
@@ -1254,6 +1393,10 @@ export type DeleteActivityStatsInput = {
 };
 
 export type DeleteAirdropClaimInput = {
+  id: string,
+};
+
+export type DeleteAirdropPoolInput = {
   id: string,
 };
 
@@ -1309,6 +1452,10 @@ export type DeleteReferralRewardInput = {
   id: string,
 };
 
+export type DeleteSettlementWindowInput = {
+  id: string,
+};
+
 export type DeleteUserInput = {
   id: string,
 };
@@ -1330,12 +1477,26 @@ export type UpdateActivityStatsInput = {
 
 export type UpdateAirdropClaimInput = {
   amount?: number | null,
+  burnMode?: AirdropClaimBurnMode | null,
   claimedAt?: string | null,
+  coBurnAmount?: number | null,
   id: string,
   owner?: string | null,
   status?: AirdropClaimStatus | null,
+  totalFeeAda?: number | null,
   transactionHash?: string | null,
   userId?: string | null,
+  windowIds?: Array< string | null > | null,
+};
+
+export type UpdateAirdropPoolInput = {
+  amountAda?: number | null,
+  createdAt?: string | null,
+  id: string,
+  owner?: string | null,
+  tokenName?: string | null,
+  tokenPolicyId?: string | null,
+  windowId?: string | null,
 };
 
 export type UpdateBondInput = {
@@ -1492,7 +1653,16 @@ export type UpdateReferralRewardInput = {
   status?: ReferralRewardStatus | null,
 };
 
+export type UpdateSettlementWindowInput = {
+  eligibleUserIds?: Array< string | null > | null,
+  id: string,
+  isSettled?: boolean | null,
+  settledAt?: string | null,
+  totalPoolAda?: number | null,
+};
+
 export type UpdateUserInput = {
+  cotOnlineCount?: number | null,
   email?: string | null,
   id: string,
   onlineTime?: number | null,
@@ -1587,15 +1757,32 @@ export type ModelSubscriptionIDInput = {
 export type ModelSubscriptionAirdropClaimFilterInput = {
   amount?: ModelSubscriptionFloatInput | null,
   and?: Array< ModelSubscriptionAirdropClaimFilterInput | null > | null,
+  burnMode?: ModelSubscriptionStringInput | null,
   claimedAt?: ModelSubscriptionStringInput | null,
+  coBurnAmount?: ModelSubscriptionFloatInput | null,
   createdAt?: ModelSubscriptionStringInput | null,
   id?: ModelSubscriptionIDInput | null,
   or?: Array< ModelSubscriptionAirdropClaimFilterInput | null > | null,
   owner?: ModelStringInput | null,
   status?: ModelSubscriptionStringInput | null,
+  totalFeeAda?: ModelSubscriptionFloatInput | null,
   transactionHash?: ModelSubscriptionStringInput | null,
   updatedAt?: ModelSubscriptionStringInput | null,
   userId?: ModelSubscriptionStringInput | null,
+  windowIds?: ModelSubscriptionStringInput | null,
+};
+
+export type ModelSubscriptionAirdropPoolFilterInput = {
+  amountAda?: ModelSubscriptionFloatInput | null,
+  and?: Array< ModelSubscriptionAirdropPoolFilterInput | null > | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionIDInput | null,
+  or?: Array< ModelSubscriptionAirdropPoolFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  tokenName?: ModelSubscriptionStringInput | null,
+  tokenPolicyId?: ModelSubscriptionStringInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+  windowId?: ModelSubscriptionStringInput | null,
 };
 
 export type ModelSubscriptionBondFilterInput = {
@@ -1807,8 +1994,22 @@ export type ModelSubscriptionReferralRewardFilterInput = {
   updatedAt?: ModelSubscriptionStringInput | null,
 };
 
+export type ModelSubscriptionSettlementWindowFilterInput = {
+  and?: Array< ModelSubscriptionSettlementWindowFilterInput | null > | null,
+  createdAt?: ModelSubscriptionStringInput | null,
+  eligibleUserIds?: ModelSubscriptionStringInput | null,
+  id?: ModelSubscriptionStringInput | null,
+  isSettled?: ModelSubscriptionBooleanInput | null,
+  or?: Array< ModelSubscriptionSettlementWindowFilterInput | null > | null,
+  owner?: ModelStringInput | null,
+  settledAt?: ModelSubscriptionStringInput | null,
+  totalPoolAda?: ModelSubscriptionFloatInput | null,
+  updatedAt?: ModelSubscriptionStringInput | null,
+};
+
 export type ModelSubscriptionUserFilterInput = {
   and?: Array< ModelSubscriptionUserFilterInput | null > | null,
+  cotOnlineCount?: ModelSubscriptionIntInput | null,
   createdAt?: ModelSubscriptionStringInput | null,
   email?: ModelSubscriptionStringInput | null,
   id?: ModelSubscriptionIDInput | null,
@@ -1866,14 +2067,36 @@ export type GetAirdropClaimQuery = {
   getAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type GetAirdropPoolQueryVariables = {
+  id: string,
+};
+
+export type GetAirdropPoolQuery = {
+  getAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -2146,6 +2369,24 @@ export type GetReferralRewardQuery = {
   } | null,
 };
 
+export type GetSettlementWindowQueryVariables = {
+  id: string,
+};
+
+export type GetSettlementWindowQuery = {
+  getSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type GetUserQueryVariables = {
   id: string,
 };
@@ -2153,6 +2394,7 @@ export type GetUserQueryVariables = {
 export type GetUserQuery = {
   getUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -2213,6 +2455,37 @@ export type ListActivityStatsQuery = {
   } | null,
 };
 
+export type ListAirdropClaimByUserIdQueryVariables = {
+  filter?: ModelAirdropClaimFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+  sortDirection?: ModelSortDirection | null,
+  userId: string,
+};
+
+export type ListAirdropClaimByUserIdQuery = {
+  listAirdropClaimByUserId?:  {
+    __typename: "ModelAirdropClaimConnection",
+    items:  Array< {
+      __typename: "AirdropClaim",
+      amount: number,
+      burnMode?: AirdropClaimBurnMode | null,
+      claimedAt?: string | null,
+      coBurnAmount?: number | null,
+      createdAt: string,
+      id: string,
+      owner?: string | null,
+      status?: AirdropClaimStatus | null,
+      totalFeeAda?: number | null,
+      transactionHash?: string | null,
+      updatedAt: string,
+      userId: string,
+      windowIds?: Array< string | null > | null,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
 export type ListAirdropClaimsQueryVariables = {
   filter?: ModelAirdropClaimFilterInput | null,
   limit?: number | null,
@@ -2225,14 +2498,68 @@ export type ListAirdropClaimsQuery = {
     items:  Array< {
       __typename: "AirdropClaim",
       amount: number,
+      burnMode?: AirdropClaimBurnMode | null,
       claimedAt?: string | null,
+      coBurnAmount?: number | null,
       createdAt: string,
       id: string,
       owner?: string | null,
       status?: AirdropClaimStatus | null,
+      totalFeeAda?: number | null,
       transactionHash?: string | null,
       updatedAt: string,
       userId: string,
+      windowIds?: Array< string | null > | null,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListAirdropPoolByWindowIdQueryVariables = {
+  filter?: ModelAirdropPoolFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+  sortDirection?: ModelSortDirection | null,
+  windowId: string,
+};
+
+export type ListAirdropPoolByWindowIdQuery = {
+  listAirdropPoolByWindowId?:  {
+    __typename: "ModelAirdropPoolConnection",
+    items:  Array< {
+      __typename: "AirdropPool",
+      amountAda: number,
+      createdAt: string,
+      id: string,
+      owner?: string | null,
+      tokenName?: string | null,
+      tokenPolicyId?: string | null,
+      updatedAt: string,
+      windowId: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
+export type ListAirdropPoolsQueryVariables = {
+  filter?: ModelAirdropPoolFilterInput | null,
+  limit?: number | null,
+  nextToken?: string | null,
+};
+
+export type ListAirdropPoolsQuery = {
+  listAirdropPools?:  {
+    __typename: "ModelAirdropPoolConnection",
+    items:  Array< {
+      __typename: "AirdropPool",
+      amountAda: number,
+      createdAt: string,
+      id: string,
+      owner?: string | null,
+      tokenName?: string | null,
+      tokenPolicyId?: string | null,
+      updatedAt: string,
+      windowId: string,
     } | null >,
     nextToken?: string | null,
   } | null,
@@ -2587,6 +2914,32 @@ export type ListReferralRewardsQuery = {
   } | null,
 };
 
+export type ListSettlementWindowsQueryVariables = {
+  filter?: ModelSettlementWindowFilterInput | null,
+  id?: string | null,
+  limit?: number | null,
+  nextToken?: string | null,
+  sortDirection?: ModelSortDirection | null,
+};
+
+export type ListSettlementWindowsQuery = {
+  listSettlementWindows?:  {
+    __typename: "ModelSettlementWindowConnection",
+    items:  Array< {
+      __typename: "SettlementWindow",
+      createdAt: string,
+      eligibleUserIds?: Array< string | null > | null,
+      id: string,
+      isSettled?: boolean | null,
+      owner?: string | null,
+      settledAt?: string | null,
+      totalPoolAda?: number | null,
+      updatedAt: string,
+    } | null >,
+    nextToken?: string | null,
+  } | null,
+};
+
 export type ListUsersQueryVariables = {
   filter?: ModelUserFilterInput | null,
   limit?: number | null,
@@ -2598,6 +2951,7 @@ export type ListUsersQuery = {
     __typename: "ModelUserConnection",
     items:  Array< {
       __typename: "User",
+      cotOnlineCount?: number | null,
       createdAt: string,
       email: string,
       id: string,
@@ -2670,14 +3024,37 @@ export type CreateAirdropClaimMutation = {
   createAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type CreateAirdropPoolMutationVariables = {
+  condition?: ModelAirdropPoolConditionInput | null,
+  input: CreateAirdropPoolInput,
+};
+
+export type CreateAirdropPoolMutation = {
+  createAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -2963,6 +3340,25 @@ export type CreateReferralRewardMutation = {
   } | null,
 };
 
+export type CreateSettlementWindowMutationVariables = {
+  condition?: ModelSettlementWindowConditionInput | null,
+  input: CreateSettlementWindowInput,
+};
+
+export type CreateSettlementWindowMutation = {
+  createSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type CreateUserMutationVariables = {
   condition?: ModelUserConditionInput | null,
   input: CreateUserInput,
@@ -2971,6 +3367,7 @@ export type CreateUserMutationVariables = {
 export type CreateUserMutation = {
   createUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -3036,14 +3433,37 @@ export type DeleteAirdropClaimMutation = {
   deleteAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type DeleteAirdropPoolMutationVariables = {
+  condition?: ModelAirdropPoolConditionInput | null,
+  input: DeleteAirdropPoolInput,
+};
+
+export type DeleteAirdropPoolMutation = {
+  deleteAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -3329,6 +3749,25 @@ export type DeleteReferralRewardMutation = {
   } | null,
 };
 
+export type DeleteSettlementWindowMutationVariables = {
+  condition?: ModelSettlementWindowConditionInput | null,
+  input: DeleteSettlementWindowInput,
+};
+
+export type DeleteSettlementWindowMutation = {
+  deleteSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type DeleteUserMutationVariables = {
   condition?: ModelUserConditionInput | null,
   input: DeleteUserInput,
@@ -3337,6 +3776,7 @@ export type DeleteUserMutationVariables = {
 export type DeleteUserMutation = {
   deleteUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -3402,14 +3842,37 @@ export type UpdateAirdropClaimMutation = {
   updateAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type UpdateAirdropPoolMutationVariables = {
+  condition?: ModelAirdropPoolConditionInput | null,
+  input: UpdateAirdropPoolInput,
+};
+
+export type UpdateAirdropPoolMutation = {
+  updateAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -3695,6 +4158,25 @@ export type UpdateReferralRewardMutation = {
   } | null,
 };
 
+export type UpdateSettlementWindowMutationVariables = {
+  condition?: ModelSettlementWindowConditionInput | null,
+  input: UpdateSettlementWindowInput,
+};
+
+export type UpdateSettlementWindowMutation = {
+  updateSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type UpdateUserMutationVariables = {
   condition?: ModelUserConditionInput | null,
   input: UpdateUserInput,
@@ -3703,6 +4185,7 @@ export type UpdateUserMutationVariables = {
 export type UpdateUserMutation = {
   updateUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -3768,14 +4251,37 @@ export type OnCreateAirdropClaimSubscription = {
   onCreateAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type OnCreateAirdropPoolSubscriptionVariables = {
+  filter?: ModelSubscriptionAirdropPoolFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateAirdropPoolSubscription = {
+  onCreateAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -4058,6 +4564,25 @@ export type OnCreateReferralRewardSubscription = {
   } | null,
 };
 
+export type OnCreateSettlementWindowSubscriptionVariables = {
+  filter?: ModelSubscriptionSettlementWindowFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnCreateSettlementWindowSubscription = {
+  onCreateSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type OnCreateUserSubscriptionVariables = {
   filter?: ModelSubscriptionUserFilterInput | null,
   owner?: string | null,
@@ -4066,6 +4591,7 @@ export type OnCreateUserSubscriptionVariables = {
 export type OnCreateUserSubscription = {
   onCreateUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -4131,14 +4657,37 @@ export type OnDeleteAirdropClaimSubscription = {
   onDeleteAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type OnDeleteAirdropPoolSubscriptionVariables = {
+  filter?: ModelSubscriptionAirdropPoolFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteAirdropPoolSubscription = {
+  onDeleteAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -4421,6 +4970,25 @@ export type OnDeleteReferralRewardSubscription = {
   } | null,
 };
 
+export type OnDeleteSettlementWindowSubscriptionVariables = {
+  filter?: ModelSubscriptionSettlementWindowFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnDeleteSettlementWindowSubscription = {
+  onDeleteSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type OnDeleteUserSubscriptionVariables = {
   filter?: ModelSubscriptionUserFilterInput | null,
   owner?: string | null,
@@ -4429,6 +4997,7 @@ export type OnDeleteUserSubscriptionVariables = {
 export type OnDeleteUserSubscription = {
   onDeleteUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,
@@ -4494,14 +5063,37 @@ export type OnUpdateAirdropClaimSubscription = {
   onUpdateAirdropClaim?:  {
     __typename: "AirdropClaim",
     amount: number,
+    burnMode?: AirdropClaimBurnMode | null,
     claimedAt?: string | null,
+    coBurnAmount?: number | null,
     createdAt: string,
     id: string,
     owner?: string | null,
     status?: AirdropClaimStatus | null,
+    totalFeeAda?: number | null,
     transactionHash?: string | null,
     updatedAt: string,
     userId: string,
+    windowIds?: Array< string | null > | null,
+  } | null,
+};
+
+export type OnUpdateAirdropPoolSubscriptionVariables = {
+  filter?: ModelSubscriptionAirdropPoolFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateAirdropPoolSubscription = {
+  onUpdateAirdropPool?:  {
+    __typename: "AirdropPool",
+    amountAda: number,
+    createdAt: string,
+    id: string,
+    owner?: string | null,
+    tokenName?: string | null,
+    tokenPolicyId?: string | null,
+    updatedAt: string,
+    windowId: string,
   } | null,
 };
 
@@ -4784,6 +5376,25 @@ export type OnUpdateReferralRewardSubscription = {
   } | null,
 };
 
+export type OnUpdateSettlementWindowSubscriptionVariables = {
+  filter?: ModelSubscriptionSettlementWindowFilterInput | null,
+  owner?: string | null,
+};
+
+export type OnUpdateSettlementWindowSubscription = {
+  onUpdateSettlementWindow?:  {
+    __typename: "SettlementWindow",
+    createdAt: string,
+    eligibleUserIds?: Array< string | null > | null,
+    id: string,
+    isSettled?: boolean | null,
+    owner?: string | null,
+    settledAt?: string | null,
+    totalPoolAda?: number | null,
+    updatedAt: string,
+  } | null,
+};
+
 export type OnUpdateUserSubscriptionVariables = {
   filter?: ModelSubscriptionUserFilterInput | null,
   owner?: string | null,
@@ -4792,6 +5403,7 @@ export type OnUpdateUserSubscriptionVariables = {
 export type OnUpdateUserSubscription = {
   onUpdateUser?:  {
     __typename: "User",
+    cotOnlineCount?: number | null,
     createdAt: string,
     email: string,
     id: string,

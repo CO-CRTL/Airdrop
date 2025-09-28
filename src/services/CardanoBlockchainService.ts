@@ -96,28 +96,38 @@ class CardanoBlockchainService {
   /**
    * Get available Cardano wallets
    */
-  public getAvailableWallets(): Array<{id: string, name: string, icon: string, isAvailable: boolean}> {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
-      return [];
-    }
-
-    const cardano = (window as any).cardano;
-    if (!cardano) {
-      return [];
-    }
-
+  public getAvailableWallets(): Array<{id: string, name: string, icon: string, isAvailable: boolean, platform: 'mobile' | 'web' | 'both'}> {
     const wallets = [
-      { id: 'nami', name: 'Nami', icon: 'wallet-outline', isAvailable: !!cardano.nami },
-      { id: 'eternl', name: 'Eternl', icon: 'wallet-outline', isAvailable: !!cardano.eternl },
-      { id: 'flint', name: 'Flint', icon: 'wallet-outline', isAvailable: !!cardano.flint },
-      { id: 'gero', name: 'Gero', icon: 'wallet-outline', isAvailable: !!cardano.gero },
-      { id: 'typhon', name: 'Typhon', icon: 'wallet-outline', isAvailable: !!cardano.typhon },
-      { id: 'yoroi', name: 'Yoroi', icon: 'wallet-outline', isAvailable: !!cardano.yoroi },
-      { id: 'vespr', name: 'Vespr', icon: 'wallet-outline', isAvailable: !!cardano.vespr },
-      { id: 'lace', name: 'Lace', icon: 'wallet-outline', isAvailable: !!cardano.lace },
-      { id: 'nufi', name: 'NuFi', icon: 'wallet-outline', isAvailable: !!cardano.nufi },
-      { id: 'begin', name: 'Begin', icon: 'wallet-outline', isAvailable: !!cardano.begin },
+      { id: 'vespr', name: 'Vespr', icon: '🟣', isAvailable: false, platform: 'mobile' as const },
+      { id: 'begin', name: 'Begin', icon: '🟢', isAvailable: false, platform: 'mobile' as const },
+      { id: 'eternl', name: 'Eternl', icon: '🔶', isAvailable: false, platform: 'both' as const },
+      { id: 'lace', name: 'Lace', icon: '💎', isAvailable: false, platform: 'web' as const },
+      { id: 'nami', name: 'Nami', icon: '🔷', isAvailable: false, platform: 'web' as const },
+      { id: 'flint', name: 'Flint', icon: '🔥', isAvailable: false, platform: 'web' as const },
+      { id: 'gero', name: 'Gero', icon: '🟡', isAvailable: false, platform: 'web' as const },
+      { id: 'typhon', name: 'Typhon', icon: '🌪️', isAvailable: false, platform: 'web' as const },
+      { id: 'yoroi', name: 'Yoroi', icon: '🟠', isAvailable: false, platform: 'web' as const },
+      { id: 'nufi', name: 'NuFi', icon: '🔵', isAvailable: false, platform: 'web' as const },
     ];
+
+    // Check availability based on platform
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const cardano = (window as any).cardano;
+      if (cardano) {
+        wallets.forEach(wallet => {
+          if (wallet.platform === 'web' || wallet.platform === 'both') {
+            wallet.isAvailable = !!cardano[wallet.id];
+          }
+        });
+      }
+    } else if (Platform.OS === 'ios' || Platform.OS === 'android') {
+      // For mobile platforms, assume mobile-compatible wallets are available
+      wallets.forEach(wallet => {
+        if (wallet.platform === 'mobile' || wallet.platform === 'both') {
+          wallet.isAvailable = true; // In a real app, you'd check for deep link support
+        }
+      });
+    }
 
     return wallets.filter(wallet => wallet.isAvailable);
   }

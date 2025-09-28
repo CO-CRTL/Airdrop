@@ -13,12 +13,7 @@ export type RootStackParamList = {
 };
 
 export type AuthStackParamList = {
-  SignIn: undefined;
-  SignUp: undefined;
-  ForgotPassword: undefined;
-  ConfirmForgotPassword: {
-    email: string;
-  };
+  Dispenser: undefined;
 };
 
 export type MainTabParamList = {

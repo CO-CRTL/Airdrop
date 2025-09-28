@@ -44,6 +44,10 @@ interface AuthContextType {
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
   resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
+  // Wallet authentication methods
+  connectWallet: (walletId: string) => Promise<{ success: boolean; error?: string }>;
+  createWallet: (displayName: string) => Promise<{ success: boolean; error?: string }>;
+  createAccountWithWallet: (walletAddress: string, displayName: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -342,6 +346,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Wallet authentication methods
+  const connectWallet = async (walletId: string) => {
+    try {
+      const AuthenticationService = require('../services/AuthenticationService').default;
+      const authService = AuthenticationService.getInstance();
+      const result = await authService.connectWallet(walletId);
+      
+      if (result.success && result.user) {
+        // Convert AuthUser to CognitoUser format
+        const cognitoUser: CognitoUser = {
+          userId: result.user.userId,
+          username: result.user.username || result.user.walletAddress || '',
+          signInDetails: {
+            loginId: result.user.email || result.user.walletAddress
+          }
+        };
+        setUser(cognitoUser);
+        return { success: true };
+      } else {
+        return { success: false, error: result.message };
+      }
+    } catch (error) {
+      console.error('Error connecting wallet:', error);
+      return { success: false, error: 'Failed to connect wallet' };
+    }
+  };
+
+  const createWallet = async (displayName: string) => {
+    try {
+      const AuthenticationService = require('../services/AuthenticationService').default;
+      const authService = AuthenticationService.getInstance();
+      const result = await authService.createNewWallet(displayName);
+      
+      if (result.success && result.user) {
+        // Convert AuthUser to CognitoUser format
+        const cognitoUser: CognitoUser = {
+          userId: result.user.userId,
+          username: result.user.username || result.user.walletAddress || '',
+          signInDetails: {
+            loginId: result.user.email || result.user.walletAddress
+          }
+        };
+        setUser(cognitoUser);
+        return { success: true };
+      } else {
+        return { success: false, error: result.message };
+      }
+    } catch (error) {
+      console.error('Error creating wallet:', error);
+      return { success: false, error: 'Failed to create wallet' };
+    }
+  };
+
+  const createAccountWithWallet = async (walletAddress: string, displayName: string) => {
+    try {
+      const AuthenticationService = require('../services/AuthenticationService').default;
+      const authService = AuthenticationService.getInstance();
+      const result = await authService.createAccountWithWallet(walletAddress, displayName);
+      
+      if (result.success && result.user) {
+        // Convert AuthUser to CognitoUser format
+        const cognitoUser: CognitoUser = {
+          userId: result.user.userId,
+          username: result.user.username || result.user.walletAddress || '',
+          signInDetails: {
+            loginId: result.user.email || result.user.walletAddress
+          }
+        };
+        setUser(cognitoUser);
+        return { success: true };
+      } else {
+        return { success: false, error: result.message };
+      }
+    } catch (error) {
+      console.error('Error creating account with wallet:', error);
+      return { success: false, error: 'Failed to create account' };
+    }
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -353,6 +436,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     forgotPassword,
     confirmForgotPassword,
     resendSignUp,
+    connectWallet,
+    createWallet,
+    createAccountWithWallet,
   };
 
   return (

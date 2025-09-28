@@ -36,20 +36,44 @@ export const createAirdropClaim = /* GraphQL */ `mutation CreateAirdropClaim(
 ) {
   createAirdropClaim(condition: $condition, input: $input) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedMutation<
   APITypes.CreateAirdropClaimMutationVariables,
   APITypes.CreateAirdropClaimMutation
+>;
+export const createAirdropPool = /* GraphQL */ `mutation CreateAirdropPool(
+  $condition: ModelAirdropPoolConditionInput
+  $input: CreateAirdropPoolInput!
+) {
+  createAirdropPool(condition: $condition, input: $input) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateAirdropPoolMutationVariables,
+  APITypes.CreateAirdropPoolMutation
 >;
 export const createBond = /* GraphQL */ `mutation CreateBond(
   $condition: ModelBondConditionInput
@@ -346,11 +370,32 @@ export const createReferralReward = /* GraphQL */ `mutation CreateReferralReward
   APITypes.CreateReferralRewardMutationVariables,
   APITypes.CreateReferralRewardMutation
 >;
+export const createSettlementWindow = /* GraphQL */ `mutation CreateSettlementWindow(
+  $condition: ModelSettlementWindowConditionInput
+  $input: CreateSettlementWindowInput!
+) {
+  createSettlementWindow(condition: $condition, input: $input) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.CreateSettlementWindowMutationVariables,
+  APITypes.CreateSettlementWindowMutation
+>;
 export const createUser = /* GraphQL */ `mutation CreateUser(
   $condition: ModelUserConditionInput
   $input: CreateUserInput!
 ) {
   createUser(condition: $condition, input: $input) {
+    cotOnlineCount
     createdAt
     email
     id
@@ -419,20 +464,44 @@ export const deleteAirdropClaim = /* GraphQL */ `mutation DeleteAirdropClaim(
 ) {
   deleteAirdropClaim(condition: $condition, input: $input) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedMutation<
   APITypes.DeleteAirdropClaimMutationVariables,
   APITypes.DeleteAirdropClaimMutation
+>;
+export const deleteAirdropPool = /* GraphQL */ `mutation DeleteAirdropPool(
+  $condition: ModelAirdropPoolConditionInput
+  $input: DeleteAirdropPoolInput!
+) {
+  deleteAirdropPool(condition: $condition, input: $input) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteAirdropPoolMutationVariables,
+  APITypes.DeleteAirdropPoolMutation
 >;
 export const deleteBond = /* GraphQL */ `mutation DeleteBond(
   $condition: ModelBondConditionInput
@@ -729,11 +798,32 @@ export const deleteReferralReward = /* GraphQL */ `mutation DeleteReferralReward
   APITypes.DeleteReferralRewardMutationVariables,
   APITypes.DeleteReferralRewardMutation
 >;
+export const deleteSettlementWindow = /* GraphQL */ `mutation DeleteSettlementWindow(
+  $condition: ModelSettlementWindowConditionInput
+  $input: DeleteSettlementWindowInput!
+) {
+  deleteSettlementWindow(condition: $condition, input: $input) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.DeleteSettlementWindowMutationVariables,
+  APITypes.DeleteSettlementWindowMutation
+>;
 export const deleteUser = /* GraphQL */ `mutation DeleteUser(
   $condition: ModelUserConditionInput
   $input: DeleteUserInput!
 ) {
   deleteUser(condition: $condition, input: $input) {
+    cotOnlineCount
     createdAt
     email
     id
@@ -802,20 +892,44 @@ export const updateAirdropClaim = /* GraphQL */ `mutation UpdateAirdropClaim(
 ) {
   updateAirdropClaim(condition: $condition, input: $input) {
     amount
+    burnMode
     claimedAt
+    coBurnAmount
     createdAt
     id
     owner
     status
+    totalFeeAda
     transactionHash
     updatedAt
     userId
+    windowIds
     __typename
   }
 }
 ` as GeneratedMutation<
   APITypes.UpdateAirdropClaimMutationVariables,
   APITypes.UpdateAirdropClaimMutation
+>;
+export const updateAirdropPool = /* GraphQL */ `mutation UpdateAirdropPool(
+  $condition: ModelAirdropPoolConditionInput
+  $input: UpdateAirdropPoolInput!
+) {
+  updateAirdropPool(condition: $condition, input: $input) {
+    amountAda
+    createdAt
+    id
+    owner
+    tokenName
+    tokenPolicyId
+    updatedAt
+    windowId
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.UpdateAirdropPoolMutationVariables,
+  APITypes.UpdateAirdropPoolMutation
 >;
 export const updateBond = /* GraphQL */ `mutation UpdateBond(
   $condition: ModelBondConditionInput
@@ -1112,11 +1226,32 @@ export const updateReferralReward = /* GraphQL */ `mutation UpdateReferralReward
   APITypes.UpdateReferralRewardMutationVariables,
   APITypes.UpdateReferralRewardMutation
 >;
+export const updateSettlementWindow = /* GraphQL */ `mutation UpdateSettlementWindow(
+  $condition: ModelSettlementWindowConditionInput
+  $input: UpdateSettlementWindowInput!
+) {
+  updateSettlementWindow(condition: $condition, input: $input) {
+    createdAt
+    eligibleUserIds
+    id
+    isSettled
+    owner
+    settledAt
+    totalPoolAda
+    updatedAt
+    __typename
+  }
+}
+` as GeneratedMutation<
+  APITypes.UpdateSettlementWindowMutationVariables,
+  APITypes.UpdateSettlementWindowMutation
+>;
 export const updateUser = /* GraphQL */ `mutation UpdateUser(
   $condition: ModelUserConditionInput
   $input: UpdateUserInput!
 ) {
   updateUser(condition: $condition, input: $input) {
+    cotOnlineCount
     createdAt
     email
     id

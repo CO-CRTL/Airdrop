@@ -30,6 +30,7 @@ import SubscriptionSection from '../components/profile/SubscriptionSection';
 import WalletSection from '../components/profile/WalletSection';
 import SettingsSection from '../components/profile/SettingsSection';
 import BondsSection from '../components/profile/BondsSection';
+import PrivacySettingsSection from '../components/profile/PrivacySettingsSection';
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -351,6 +352,10 @@ const ProfileScreen: React.FC = () => {
           onRemoveBond={handleRemoveBond}
           onToggleCircleOfTrust={handleToggleCircleOfTrust}
           onViewBond={handleViewBond}
+        />
+
+        <PrivacySettingsSection
+          onOpenDataDeletion={handleDeleteAccount}
         />
 
         <SettingsSection
