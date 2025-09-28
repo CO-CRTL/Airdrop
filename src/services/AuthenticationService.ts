@@ -579,7 +579,8 @@ export default class AuthenticationService {
       if (!wallet) {
         return {
           success: false,
-          message: 'Failed to connect to wallet'
+          message: 'Failed to connect to wallet',
+          requiresAccountCreation: false
         };
       }
 
@@ -608,7 +609,8 @@ export default class AuthenticationService {
       console.error('Error connecting wallet:', error);
       return {
         success: false,
-        message: 'Failed to connect to wallet. Please try again.'
+        message: 'Failed to connect to wallet. Please try again.',
+        requiresAccountCreation: false
       };
     }
   }
@@ -627,7 +629,7 @@ export default class AuthenticationService {
       const username = `user_${walletAddress.slice(-8)}`;
       
       // Create Cognito user with wallet address as username
-      const { user } = await signUp({
+      const signUpResult = await signUp({
         username: walletAddress, // Use wallet address as username
         password: this.generateSecurePassword(), // Generate a secure random password
         options: {
@@ -652,7 +654,7 @@ export default class AuthenticationService {
 
       // Create user object - always non-custodial
       const authUser: AuthUser = {
-        userId: user.userId,
+        userId: signUpResult.userId,
         email: `${username}@cardano.local`,
         username: displayName,
         walletAddress: walletAddress,
@@ -691,7 +693,7 @@ export default class AuthenticationService {
         'temp_passphrase' // Temporary passphrase
       );
 
-      if (!walletResult.success) {
+      if (!walletResult) {
         return {
           success: false,
           message: 'Failed to generate wallet'
@@ -699,7 +701,7 @@ export default class AuthenticationService {
       }
 
       // Create Cognito user with wallet address as username
-      const { user } = await signUp({
+      const signUpResult = await signUp({
         username: walletResult.publicAddress,
         password: this.generateSecurePassword(),
         options: {
@@ -724,7 +726,7 @@ export default class AuthenticationService {
 
       // Create user object
       const authUser: AuthUser = {
-        userId: user.userId,
+        userId: signUpResult.userId,
         email: `${displayName.toLowerCase().replace(/\s+/g, '')}@cardano.local`,
         username: displayName,
         walletAddress: walletResult.publicAddress,
@@ -739,7 +741,7 @@ export default class AuthenticationService {
         success: true,
         message: 'Wallet created successfully',
         user: authUser,
-        mnemonic: walletResult.mnemonic,
+        mnemonic: '', // Mnemonic is not available in NonCustodialWalletResult
         walletAddress: walletResult.publicAddress
       };
     } catch (error) {

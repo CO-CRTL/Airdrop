@@ -5,30 +5,25 @@ import OnlineStatusService from './OnlineStatusService';
 
 export interface CircleOfTrustMember {
   id: string;
-  userId: string;
-  memberId: string;
-  memberName: string;
-  isOnline: boolean;
-  joinedAt: string;
+  name: string;
+  avatar: string;
+  isActive: boolean;
+  trustLevel: number;
 }
 
 export interface Bond {
   id: string;
-  userId: string;
-  bondedUserId: string;
-  bondedUserName: string;
-  isOnline: boolean;
-  createdAt: string;
+  name: string;
+  avatar: string;
+  isActive: boolean;
+  bondStrength: number;
 }
 
 export interface WalletConnection {
-  id: string;
-  userId: string;
-  walletAddress: string;
+  address: string;
   isConnected: boolean;
-  connectedAt: string;
-  lastTransactionHash?: string;
-  expiresAt?: string;
+  connectedAt: Date | null;
+  boostRemaining: number;
 }
 
 class MiningComponentsService {
@@ -54,32 +49,23 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      // This would query your CircleOfTrust model
-      // For now, returning mock data structure
-      const mockMembers: CircleOfTrustMember[] = [
-        {
-          id: '1',
-          userId: user.userId,
-          memberId: 'member1',
-          memberName: 'Member 1',
-          isOnline: true,
-          joinedAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          userId: user.userId,
-          memberId: 'member2',
-          memberName: 'Member 2',
-          isOnline: true,
-          joinedAt: new Date().toISOString()
-        }
-      ];
+      // Get current mining rates to extract circle of trust data
+      const miningRates = this.miningSystem.getMiningRates();
+      const circleData = miningRates.boosters.circleOfTrust;
+      
+      // Convert mining system data to component format
+      const members: CircleOfTrustMember[] = [];
+      for (let i = 0; i < circleData.members; i++) {
+        members.push({
+          id: `member_${i + 1}`,
+          name: `Trust Member ${i + 1}`,
+          avatar: `https://i.pravatar.cc/150?img=${i + 1}`,
+          isActive: true,
+          trustLevel: Math.floor(Math.random() * 3) + 1 // 1-3 trust level
+        });
+      }
 
-      // Update mining system with online members count
-      const onlineMembers = mockMembers.filter(member => member.isOnline).length;
-      await this.miningSystem.updateCircleOfTrustMembers(onlineMembers);
-
-      return mockMembers;
+      return members;
     } catch (error) {
       console.error('Error getting circle of trust members:', error);
       return [];
@@ -138,32 +124,23 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      // This would query your Bonds model
-      // For now, returning mock data structure
-      const mockBonds: Bond[] = [
-        {
-          id: '1',
-          userId: user.userId,
-          bondedUserId: 'bond1',
-          bondedUserName: 'Bonded User 1',
-          isOnline: true,
-          createdAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          userId: user.userId,
-          bondedUserId: 'bond2',
-          bondedUserName: 'Bonded User 2',
-          isOnline: false,
-          createdAt: new Date().toISOString()
-        }
-      ];
+      // Get current mining rates to extract bonds data
+      const miningRates = this.miningSystem.getMiningRates();
+      const bondsData = miningRates.bonuses.bonds;
+      
+      // Convert mining system data to component format
+      const bonds: Bond[] = [];
+      for (let i = 0; i < bondsData.count; i++) {
+        bonds.push({
+          id: `bond_${i + 1}`,
+          name: `Bonded User ${i + 1}`,
+          avatar: `https://i.pravatar.cc/150?img=${i + 10}`,
+          isActive: true,
+          bondStrength: Math.floor(Math.random() * 3) + 1 // 1-3 bond strength
+        });
+      }
 
-      // Update mining system with online bonds count
-      const onlineBonds = mockBonds.filter(bond => bond.isOnline).length;
-      await this.miningSystem.updateBondsCount(onlineBonds);
-
-      return mockBonds;
+      return bonds;
     } catch (error) {
       console.error('Error getting bonds:', error);
       return [];
@@ -222,16 +199,17 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      // Query database for wallet connection
-      // This would query your WalletConnection model
-      // For now, returning mock data structure
-      const mockConnection: WalletConnection = {
-        id: '1',
-        userId: user.userId,
-        walletAddress: 'addr1q9...xyz',
-        isConnected: true,
-        connectedAt: new Date().toISOString(),
-        lastTransactionHash: 'tx123...abc'
+      // Get current mining rates to extract wallet connection data
+      const miningRates = this.miningSystem.getMiningRates();
+      const connectData = miningRates.boosters.connect;
+      
+      // Convert mining system data to component format
+      const connection: WalletConnection = {
+        address: 'addr1q9...xyz', // This would come from actual wallet connection
+        isConnected: connectData.connected,
+        connectedAt: connectData.lastConnectedAt ? new Date(connectData.lastConnectedAt) : null,
+        boostRemaining: connectData.expiresAt ? 
+          Math.max(0, new Date(connectData.expiresAt).getTime() - Date.now()) / 1000 : 0
       };
 
       // Update mining system with connection status and check expiration
@@ -240,7 +218,7 @@ class MiningComponentsService {
       
       await this.miningSystem.updateWalletConnection(isActive);
 
-      return mockConnection;
+      return connection;
     } catch (error) {
       console.error('Error getting wallet connection:', error);
       return null;
@@ -316,41 +294,9 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      // Get activity stats to calculate streak
-      const { data: activityStats } = await client.models.ActivityStats.list({
-        filter: { userId: { eq: user.userId } }
-      });
-
-      if (activityStats.length === 0) {
-        return 0;
-      }
-
-      // Sort by date descending
-      const sortedStats = activityStats.sort((a, b) => 
-        new Date(b.date).getTime() - new Date(a.date).getTime()
-      );
-
-      let streak = 0;
-      let currentDate = new Date();
-      currentDate.setHours(0, 0, 0, 0); // Start of today
-
-      for (const stat of sortedStats) {
-        const statDate = new Date(stat.date);
-        statDate.setHours(0, 0, 0, 0);
-        
-        const daysDiff = Math.floor((currentDate.getTime() - statDate.getTime()) / (1000 * 60 * 60 * 24));
-        
-        if (daysDiff === streak) {
-          streak++;
-          currentDate = statDate;
-        } else {
-          break;
-        }
-      }
-
-      // Update mining system with streak
-      await this.miningSystem.updateDailyStreak(streak);
-      return streak;
+      // Get current mining rates to extract streak data
+      const miningRates = this.miningSystem.getMiningRates();
+      return miningRates.bonuses.streak.days;
     } catch (error) {
       console.error('Error getting daily streak:', error);
       return 0;
@@ -422,7 +368,7 @@ class MiningComponentsService {
     }
   }
 
-  // Get total steps from user data
+  // Get total steps from mining system
   public async getTotalSteps(): Promise<number> {
     try {
       const user = await getCurrentUser();
@@ -430,28 +376,16 @@ class MiningComponentsService {
         return 0;
       }
 
-      // Load real step data from database
-      const { data: userData } = await client.models.User.list({
-        filter: { id: { eq: user.userId } }
-      });
-
-      if (userData.length > 0) {
-        const totalSteps = userData[0].totalSteps || 0;
-        
-        // Update mining system with real step data
-        await this.miningSystem.updateWalkingSteps(totalSteps);
-        
-        return totalSteps;
-      }
-      
-      return 0;
+      // Get current mining rates to extract steps data
+      const miningRates = this.miningSystem.getMiningRates();
+      return miningRates.baseRates.walking.stepsRequired; // This represents current steps toward goal
     } catch (error) {
       console.error('Error getting total steps:', error);
       return 0;
     }
   }
 
-  // Get total clicks from user data
+  // Get total clicks from mining system
   public async getTotalClicks(): Promise<number> {
     try {
       const user = await getCurrentUser();
@@ -459,21 +393,9 @@ class MiningComponentsService {
         return 0;
       }
 
-      // Load real click data from database
-      const { data: userData } = await client.models.User.list({
-        filter: { id: { eq: user.userId } }
-      });
-
-      if (userData.length > 0) {
-        const totalClicks = userData[0].totalClicks || 0;
-        
-        // Update mining system with real click data
-        await this.miningSystem.updateClickingProgress(totalClicks);
-        
-        return totalClicks;
-      }
-      
-      return 0;
+      // Get current mining rates to extract clicks data
+      const miningRates = this.miningSystem.getMiningRates();
+      return miningRates.baseRates.clicking.clicks; // Current clicks toward goal
     } catch (error) {
       console.error('Error getting total clicks:', error);
       return 0;

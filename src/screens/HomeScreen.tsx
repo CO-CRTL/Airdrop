@@ -1,36 +1,118 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  SafeAreaView, 
   ScrollView,
-  TouchableOpacity,
   Alert,
-  Image
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AWSAuthContext';
-import { MiningButton } from '../components/MiningButton';
-import TrueCOLogo from '../../assets/BalanceDashboard/trueCOlogo.png';
+import { Ionicons } from '@expo/vector-icons';
+const { useFocusEffect } = require('@react-navigation/native');
 
-export const HomeScreen: React.FC = () => {
-  const navigation = useNavigation();
-  const { isAuthenticated } = useAuth();
+// Import services
+import MiningSystemService from '../services/MiningSystemService';
+import PlatformStatsService, { type TimePeriod } from '../services/PlatformStatsService';
+import DispenserTokensService from '../services/DispenserTokensService';
+import type { OnChainStats, OnlineStats } from '../services/PlatformStatsService';
+import type { DispenserToken } from '../services/DispenserTokensService';
+
+// Import components
+import HomeHeader from '../components/HomeHeader';
+import { MiningButton } from '../components/MiningButton';
+import TopDispenserTokensCard from '../components/stats/TopDispenserTokensCard';
+import PlatformStatsCard from '../components/stats/PlatformStatsCard';
+
+const HomeScreen: React.FC = () => {
+  const { isAuthenticated, user, signOut } = useAuth();
+  
+  // Mining state
   const [isMining, setIsMining] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
   const [totalClicks, setTotalClicks] = useState(0);
+  const [miningRate, setMiningRate] = useState(0);
+  
+  // Stats state
+  const [onChainStats, setOnChainStats] = useState<OnChainStats | null>(null);
+  const [onlineStats, setOnlineStats] = useState<OnlineStats | null>(null);
+  const [isOnlineMode, setIsOnlineMode] = useState(false);
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>('1D');
+  const [dispenserTokens, setDispenserTokens] = useState<DispenserToken[]>([]);
+  
+  // Loading states
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const [isLoadingTokens, setIsLoadingTokens] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Load data on component mount and when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadAllData();
+    }, [timePeriod])
+  );
+
+  const loadAllData = async () => {
+    await Promise.all([
+      loadMiningData(),
+      loadPlatformStats(),
+      loadDispenserTokens(),
+    ]);
+  };
+
+  const loadMiningData = async () => {
+    try {
+      if (isAuthenticated) {
+        // Load user's mining data
+        await MiningSystemService.loadUserMiningData();
+        const totalRate = MiningSystemService.calculateTotalMiningRate();
+        setMiningRate(totalRate);
+        
+        // Check if user is verified (simplified for now)
+        setIsVerified(true);
+      }
+    } catch (error) {
+      console.error('Error loading mining data:', error);
+    }
+  };
+
+  const loadPlatformStats = async () => {
+    try {
+      setIsLoadingStats(true);
+      const stats = await PlatformStatsService.getPlatformStats(timePeriod);
+      setOnChainStats(stats.onChain);
+      setOnlineStats(stats.online);
+    } catch (error) {
+      console.error('Error loading platform stats:', error);
+    } finally {
+      setIsLoadingStats(false);
+    }
+  };
+
+  const loadDispenserTokens = async () => {
+    try {
+      setIsLoadingTokens(true);
+      const tokensData = await DispenserTokensService.getTopDispenserTokens(timePeriod);
+      setDispenserTokens(tokensData.tokens);
+    } catch (error) {
+      console.error('Error loading dispenser tokens:', error);
+    } finally {
+      setIsLoadingTokens(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await loadAllData();
+    setIsRefreshing(false);
+  };
 
   const handleMiningClick = (clickCount: number) => {
     if (!isAuthenticated) {
       Alert.alert(
-        'Wallet Required',
-        'Please connect your wallet to start mining CO tokens.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Connect Wallet', onPress: () => navigation.navigate('AuthStack' as never) }
-        ]
+        'Login Required',
+        'Please connect your wallet to start mining and access all features.',
+        [{ text: 'OK' }]
       );
       return;
     }
@@ -40,19 +122,17 @@ export const HomeScreen: React.FC = () => {
     // Send to server every 1000 clicks
     if (clickCount % 1000 === 0) {
       console.log(`Sending ${clickCount} clicks to server for reward processing`);
-      // TODO: Call your Lambda function here
+      // Update mining data
+      loadMiningData();
     }
   };
 
   const handleStartMining = () => {
     if (!isAuthenticated) {
       Alert.alert(
-        'Wallet Required',
-        'Please connect your wallet to start mining CO tokens.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Connect Wallet', onPress: () => navigation.navigate('AuthStack' as never) }
-        ]
+        'Login Required',
+        'Please connect your wallet to start mining and access all features.',
+        [{ text: 'OK' }]
       );
       return;
     }
@@ -66,12 +146,9 @@ export const HomeScreen: React.FC = () => {
   const handleVerification = () => {
     if (!isAuthenticated) {
       Alert.alert(
-        'Wallet Required',
-        'Please connect your wallet to verify your account.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Connect Wallet', onPress: () => navigation.navigate('AuthStack' as never) }
-        ]
+        'Login Required',
+        'Please connect your wallet to start mining and access all features.',
+        [{ text: 'OK' }]
       );
       return;
     }
@@ -80,131 +157,124 @@ export const HomeScreen: React.FC = () => {
     console.log('User verified with ad');
   };
 
-  const handleConnectWallet = () => {
-    navigation.navigate('AuthStack' as never);
+  const handleLoginPress = async () => {
+    if (isAuthenticated) {
+      // Show user menu or sign out
+      Alert.alert(
+        'Account',
+        `Welcome, ${user?.username || 'User'}!`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Sign Out', 
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await signOut();
+              } catch (error) {
+                console.error('Sign out error:', error);
+              }
+            }
+          }
+        ]
+      );
+    }
+  };
+
+  const handleTimePeriodChange = (period: TimePeriod) => {
+    setTimePeriod(period);
+  };
+
+  const handleToggleMode = () => {
+    setIsOnlineMode(!isOnlineMode);
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        <View style={styles.header}>
-          <Image
-            source={TrueCOLogo}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <Text style={styles.title}>CO Mining Dashboard</Text>
-        </View>
-
-        {/* Wallet Connection Prompt */}
-        {!isAuthenticated && (
-          <View style={styles.walletPrompt}>
-            <Ionicons name="wallet-outline" size={48} color="#007AFF" />
-            <Text style={styles.walletPromptTitle}>Connect Your Wallet</Text>
-            <Text style={styles.walletPromptDescription}>
-              Connect your Cardano wallet to start mining CO tokens and earning rewards
-            </Text>
-            <TouchableOpacity
-              style={styles.connectWalletButton}
-              onPress={handleConnectWallet}
-            >
-              <Ionicons name="wallet" size={20} color="#fff" />
-              <Text style={styles.connectWalletButtonText}>Connect Wallet</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Verification Section */}
-        {isAuthenticated && !isVerified && (
-          <View style={styles.verificationSection}>
-            <Ionicons name="warning" size={24} color="#856404" />
-            <Text style={styles.verificationTitle}>Verification Required</Text>
-            <Text style={styles.verificationDescription}>
-              Please watch an ad to verify your account and start mining CO
-            </Text>
-            <TouchableOpacity
-              style={styles.verifyButton}
-              onPress={handleVerification}
-            >
-              <Text style={styles.verifyButtonText}>Watch Ad & Verify</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
+      <HomeHeader
+        onLoginPress={handleLoginPress}
+        isAuthenticated={isAuthenticated}
+        userDisplayName={user?.username}
+        userCOBalance={miningRate} // Using mining rate as CO balance for now
+        onInfoPress={() => {}} // Info button handled in HomeHeader
+      />
+      
+      <ScrollView 
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Mining Section */}
-        {isAuthenticated && isVerified && (
-          <View style={styles.miningSection}>
-            <MiningButton
-              onMiningClick={handleMiningClick}
-              isVerified={isVerified}
-              isMining={isMining}
-              onStartMining={handleStartMining}
-              onStopMining={handleStopMining}
-            />
-
-            {/* Quick Stats */}
-            <View style={styles.statsContainer}>
-              <View style={styles.statCard}>
-                <Text style={styles.statLabel}>Total Clicks</Text>
-                <Text style={styles.statValue}>{totalClicks}</Text>
-              </View>
-              
-              <View style={styles.statCard}>
-                <Text style={styles.statLabel}>Total Rewards</Text>
-                <Text style={styles.statValue}>
-                  {(totalClicks / 1000 * 0.1).toFixed(1)} CO
-                </Text>
-              </View>
-              
-              <View style={styles.statCard}>
-                <Text style={styles.statLabel}>Status</Text>
-                <Text style={[
-                  styles.statValue,
-                  { color: isMining ? '#28a745' : '#6c757d' }
-                ]}>
-                  {isMining ? 'Mining Active' : 'Mining Inactive'}
+        <View style={styles.miningSection}>
+          {!isAuthenticated ? (
+            <View style={styles.welcomePrompt}>
+              <Ionicons name="diamond-outline" size={64} color="#3154A5" />
+              <Text style={styles.welcomeTitle}>Welcome to CO Mining!</Text>
+              <Text style={styles.welcomeText}>
+                Click the "I" button above for instructions on how to get started.
+              </Text>
+            </View>
+          ) : !isVerified ? (
+            <View style={styles.verificationPrompt}>
+              <Ionicons name="shield-checkmark-outline" size={48} color="#F59E0B" />
+              <Text style={styles.verificationTitle}>Verification Required</Text>
+              <Text style={styles.verificationText}>
+                  Please watch an ad to verify your account and start mining CO
+              </Text>
+              <View style={styles.verificationButton}>
+                <Text style={styles.verificationButtonText} onPress={handleVerification}>
+                  Watch Ad & Verify
                 </Text>
               </View>
             </View>
-          </View>
+          ) : (
+            <View style={styles.miningContainer}>
+                <MiningButton
+                  onMiningClick={handleMiningClick}
+                  isVerified={isVerified}
+                  isMining={isMining}
+                  onStartMining={handleStartMining}
+                  onStopMining={handleStopMining}
+                />
+
+              {/* Mining Stats */}
+              <View style={styles.miningStats}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{totalClicks.toLocaleString()}</Text>
+                  <Text style={styles.statLabel}>Total Clicks</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{(totalClicks / 1000 * 0.1).toFixed(1)} CO</Text>
+                  <Text style={styles.statLabel}>Total Rewards</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{miningRate.toFixed(1)} CO/h</Text>
+                  <Text style={styles.statLabel}>Mining Rate</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Top Dispenser Tokens */}
+        <TopDispenserTokensCard
+          tokens={dispenserTokens}
+          timePeriod={timePeriod}
+          onTimePeriodChange={handleTimePeriodChange}
+          isLoading={isLoadingTokens}
+        />
+
+        {/* Platform Stats */}
+        {onChainStats && onlineStats && (
+          <PlatformStatsCard
+            onChainStats={onChainStats}
+            onlineStats={onlineStats}
+            isOnlineMode={isOnlineMode}
+            onToggleMode={handleToggleMode}
+            timePeriod={timePeriod}
+            isLoading={isLoadingStats}
+          />
         )}
 
-        {/* Instructions */}
-        <View style={styles.instructionsContainer}>
-          <Text style={styles.instructionsTitle}>How to Mine CO</Text>
-          <View style={styles.instructionSteps}>
-            <View style={styles.instructionStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>1</Text>
-              </View>
-              <Text style={styles.stepText}>Connect your Cardano wallet</Text>
-            </View>
-            <View style={styles.instructionStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>2</Text>
-              </View>
-              <Text style={styles.stepText}>Watch an ad to verify your account</Text>
-            </View>
-            <View style={styles.instructionStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>3</Text>
-              </View>
-              <Text style={styles.stepText}>Click "Start Mining" to begin</Text>
-            </View>
-            <View style={styles.instructionStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>4</Text>
-              </View>
-              <Text style={styles.stepText}>Click the mining area to earn CO (1 click per second max)</Text>
-            </View>
-            <View style={styles.instructionStep}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>5</Text>
-              </View>
-              <Text style={styles.stepText}>Earn 0.1 CO for every 1000 clicks</Text>
-            </View>
-          </View>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,163 +283,106 @@ export const HomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa'
+    backgroundColor: '#F9FAFB',
   },
-  scrollContainer: {
-    padding: 16
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 32
-  },
-  logo: {
-    width: 80,
-    height: 80,
-    marginBottom: 16
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center'
-  },
-  walletPrompt: {
-    backgroundColor: '#fff',
-    padding: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: '#e9ecef'
-  },
-  walletPromptTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#333',
-    marginTop: 16,
-    marginBottom: 8
-  },
-  walletPromptDescription: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 22
-  },
-  connectWalletButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-    gap: 8
-  },
-  connectWalletButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600'
-  },
-  verificationSection: {
-    backgroundColor: '#fff3cd',
-    borderWidth: 1,
-    borderColor: '#ffeaa7',
-    borderRadius: 8,
+  scrollView: {
+    flex: 1,
     padding: 16,
-    marginBottom: 24,
-    alignItems: 'center'
-  },
-  verificationTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#856404',
-    marginTop: 8,
-    marginBottom: 8
-  },
-  verificationDescription: {
-    fontSize: 16,
-    color: '#856404',
-    textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 22
-  },
-  verifyButton: {
-    backgroundColor: '#ffc107',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 6
-  },
-  verifyButtonText: {
-    color: '#212529',
-    fontSize: 16,
-    fontWeight: 'bold'
   },
   miningSection: {
-    marginBottom: 24
+    marginBottom: 24,
   },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 8,
+  welcomePrompt: {
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F0F9FF',
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e9ecef',
-    alignItems: 'center'
+    borderColor: '#0EA5E9',
   },
-  statLabel: {
-    fontSize: 14,
-    color: '#007bff',
-    marginBottom: 8,
-    fontWeight: '600'
-  },
-  statValue: {
+  welcomeTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333'
+    color: '#0C4A6E',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
   },
-  instructionsContainer: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e9ecef'
-  },
-  instructionsTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 16
-  },
-  instructionSteps: {
-    gap: 12
-  },
-  instructionStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12
-  },
-  stepNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#007bff',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  stepNumberText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: 'bold'
-  },
-  stepText: {
-    flex: 1,
+  welcomeText: {
     fontSize: 16,
-    color: '#333',
-    lineHeight: 22
-  }
+    color: '#0C4A6E',
+    textAlign: 'center',
+    lineHeight: 24,
+  },
+  verificationPrompt: {
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+  },
+  verificationTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#92400E',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  verificationText: {
+    fontSize: 16,
+    color: '#92400E',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 16,
+  },
+  verificationButton: {
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  verificationButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  miningContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  miningStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: 24,
+    paddingTop: 24,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
 });
+
+export default HomeScreen;

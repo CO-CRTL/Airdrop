@@ -4,9 +4,7 @@ import type { Schema } from '../../amplify/data/resource';
 
 export interface OnlineStatus {
   isOnline: boolean;
-  isVerified: boolean;
-  lastMinedAt?: string;
-  onlineCount: number;
+  lastSeen: Date | null;
   canAccessMiningRates: boolean;
 }
 
@@ -70,9 +68,7 @@ class OnlineStatusService {
 
       const status: OnlineStatus = {
         isOnline,
-        isVerified,
-        lastMinedAt,
-        onlineCount,
+        lastSeen: lastMinedAt ? new Date(lastMinedAt) : null,
         canAccessMiningRates: isVerified // Only verified users can access mining rates
       };
 
@@ -116,8 +112,7 @@ class OnlineStatusService {
   private getDefaultOfflineStatus(): OnlineStatus {
     return {
       isOnline: false,
-      isVerified: false,
-      onlineCount: 0,
+      lastSeen: null,
       canAccessMiningRates: false
     };
   }

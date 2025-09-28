@@ -7,6 +7,7 @@ import {
   Alert,
   Text,
 } from 'react-native';
+import { useAuth } from '../context/AWSAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 const { useFocusEffect } = require('@react-navigation/native');
 import * as RN from 'react-native';
@@ -22,6 +23,7 @@ import MiningRateHeader from '../components/mining-rate/MiningRateHeader';
 import RateBreakdownCard from '../components/mining-rate/RateBreakdownCard';
 import MiningComponentsCard from '../components/mining-rate/MiningComponentsCard';
 import BoostersCard from '../components/mining-rate/BoostersCard';
+import MiningWindowTimer from '../components/mining-rate/MiningWindowTimer';
 
 // Import shared components
 import AddMemberModal from '../components/shared/AddMemberModal';
@@ -35,6 +37,7 @@ import type { CircleOfTrustMember, Bond, WalletConnection } from '../services/Mi
 import type { OnlineStatus } from '../services/OnlineStatusService';
 
 const MiningRateScreen: React.FC = () => {
+  const { isAuthenticated } = useAuth();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
   const [miningRates, setMiningRates] = useState<MiningRates | null>(null);
@@ -287,6 +290,38 @@ const MiningRateScreen: React.FC = () => {
     );
   }
 
+  // Show welcome message for non-authenticated users
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.welcomePrompt}>
+          <Text style={styles.welcomeTitle}>Mining Rate Dashboard</Text>
+          <Text style={styles.welcomeText}>
+            Sign in to view your personalized mining rates, track your performance, and optimize your CO earnings.
+          </Text>
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="flash" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Real-time mining rates</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="trending-up" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Performance analytics</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="people" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Circle of Trust bonuses</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="trophy" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Mining boosters</Text>
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -351,6 +386,9 @@ const MiningRateScreen: React.FC = () => {
             </View>
           </View>
         </Card>
+
+        {/* Mining Window Timer */}
+        <MiningWindowTimer />
       </ScrollView>
 
       {/* Modals */}
@@ -428,6 +466,42 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginLeft: 12,
     flex: 1,
+  },
+  welcomePrompt: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F3F4F6',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+  featureText: {
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#374151',
   },
 });
 

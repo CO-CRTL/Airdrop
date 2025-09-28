@@ -1,14 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-  Platform
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Button } from './ui/Button';
 import { useClickManager } from '../hooks/useClickManager';
+import { Platform } from 'react-native';
 
 interface MiningButtonProps {
   onMiningClick: (clickCount: number) => void;
@@ -67,15 +60,11 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
           setPeriodicAdAvailable(true);
         };
         
-        if (typeof window !== 'undefined') {
-          window.addEventListener('periodicAdAvailable', handleAdAvailable);
-        }
+        window.addEventListener('periodicAdAvailable', handleAdAvailable);
         
         return () => {
           clearInterval(interval);
-          if (typeof window !== 'undefined') {
-            window.removeEventListener('periodicAdAvailable', handleAdAvailable);
-          }
+          window.removeEventListener('periodicAdAvailable', handleAdAvailable);
         };
       } catch (error) {
         console.error('Error initializing periodic ads:', error);
@@ -87,7 +76,11 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
 
   const handleMiningClick = () => {
     if (!isVerified) {
-      Alert.alert('Verification Required', 'Please verify with ad first!');
+      // Only show this warning once
+      if (!localStorage.getItem('verification-warning-shown')) {
+        alert('Please verify with ad first!');
+        localStorage.setItem('verification-warning-shown', 'true');
+      }
       return;
     }
 
@@ -125,301 +118,259 @@ export const MiningButton: React.FC<MiningButtonProps> = ({
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
 
+  const getButtonStyle = () => {
+    if (!isVerified) return { opacity: 0.6 };
+    if (isRateLimited) return { 
+      transform: 'scale(0.95)', 
+      transition: 'transform 0.1s ease',
+      backgroundColor: '#ff6b6b' 
+    };
+    if (!canClick) return { opacity: 0.8 };
+    return {};
+  };
+
   if (!isMining) {
-    return (
-      <View style={styles.container}>
-        <TouchableOpacity
-          style={[
-            styles.startButton,
-            !isVerified && styles.disabledButton
-          ]}
-          onPress={handleStartMining}
+  return (
+      <div className="mining-button-container">
+        <Button
+          onClick={handleStartMining}
           disabled={!isVerified}
+          className="mining-button start-button"
         >
-          <Text style={[
-            styles.startButtonText,
-            !isVerified && styles.disabledButtonText
-          ]}>
-            {getButtonText()}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          {getButtonText()}
+        </Button>
+      </div>
     );
   }
 
   return (
-    <View style={styles.miningContainer}>
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+    alignItems: 'center',
+      gap: '1rem',
+      padding: '1rem',
+      backgroundColor: '#f8f9fa',
+      borderRadius: '12px',
+      border: '1px solid #e9ecef'
+    }}>
       {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBar}>
-          <View 
-            style={[
-              styles.progressFill,
-              { width: `${progressToNextReward}%` }
-            ]}
+      <div style={{
+        width: '100%',
+        maxWidth: '300px'
+      }}>
+        <div style={{
+          width: '100%',
+          height: '20px',
+          backgroundColor: '#e9ecef',
+          borderRadius: '10px',
+          overflow: 'hidden',
+          marginBottom: '8px'
+        }}>
+          <div 
+            style={{ 
+              width: `${progressToNextReward}%`,
+              height: '100%',
+              backgroundColor: '#28a745',
+              transition: 'width 0.3s ease',
+              borderRadius: '10px'
+            }}
           />
-        </View>
-        <Text style={styles.progressText}>
+        </div>
+        <div style={{
+          textAlign: 'center',
+          fontSize: '0.9rem',
+          color: '#6c757d',
+          fontWeight: '500'
+        }}>
           {clicksToNextReward} clicks to next 0.1 CO
-        </Text>
-      </View>
+        </div>
+      </div>
 
       {/* Mining Area */}
-      <TouchableOpacity
-        style={[
-          styles.miningArea,
-          isRateLimited && styles.rateLimitedArea,
-          !canClick && styles.disabledMiningArea
-        ]}
-        onPress={handleMiningClick}
-        disabled={!canClick}
+      <div 
+        style={{
+          width: '200px',
+          height: '200px',
+          backgroundColor: isRateLimited ? '#ff6b6b' : '#007bff',
+          borderRadius: '50%',
+          display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+          cursor: canClick ? 'pointer' : 'not-allowed',
+          transition: 'all 0.2s ease',
+          transform: isRateLimited ? 'scale(0.95)' : 'scale(1)',
+          opacity: canClick ? 1 : 0.8,
+          boxShadow: '0 4px 15px rgba(0, 123, 255, 0.3)'
+        }}
+        onClick={handleMiningClick}
       >
-        <View style={styles.miningContent}>
-          <Text style={styles.miningIcon}>⛏️</Text>
-          <Text style={styles.miningButtonText}>{getButtonText()}</Text>
+        <div style={{
+          textAlign: 'center',
+          color: 'white'
+        }}>
+          <div style={{
+            fontSize: '3rem',
+            marginBottom: '0.5rem'
+          }}>⛏️</div>
+          <div style={{
+            fontSize: '1.1rem',
+            fontWeight: 'bold',
+            marginBottom: '0.25rem'
+          }}>{getButtonText()}</div>
           {isRateLimited && (
-            <Text style={styles.rateLimitText}>⏱️ Too fast!</Text>
+            <div style={{
+              fontSize: '0.8rem',
+              opacity: 0.8,
+              animation: 'pulse 0.5s ease-in-out'
+            }}>⏱️ Too fast!</div>
           )}
-        </View>
-      </TouchableOpacity>
+        </div>
+      </div>
 
       {/* Stats */}
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Clicks</Text>
-          <Text style={styles.statValue}>{clickCount}</Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Rewards</Text>
-          <Text style={styles.statValue}>{currentReward.toFixed(1)} CO</Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Progress</Text>
-          <Text style={styles.statValue}>{progressToNextReward.toFixed(1)}%</Text>
-        </View>
-      </View>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: '1rem',
+        width: '100%',
+        maxWidth: '300px'
+      }}>
+        <div style={{
+          textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Clicks</div>
+          <div style={{
+            fontSize: '1.2rem',
+            fontWeight: 'bold',
+            color: '#007bff'
+          }}>{clickCount}</div>
+        </div>
+        <div style={{
+          textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Rewards</div>
+          <div style={{
+            fontSize: '1.2rem',
+    fontWeight: 'bold',
+            color: '#28a745'
+          }}>{currentReward.toFixed(1)} CO</div>
+        </div>
+        <div style={{
+    textAlign: 'center',
+          padding: '0.5rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.8rem',
+            color: '#6c757d',
+            marginBottom: '0.25rem'
+          }}>Progress</div>
+          <div style={{
+            fontSize: '1.2rem',
+            fontWeight: 'bold',
+            color: '#ffc107'
+          }}>{progressToNextReward.toFixed(1)}%</div>
+        </div>
+      </div>
 
       {/* Periodic Ad Container (Web only) */}
       {Platform.OS === 'web' && (
-        <View style={styles.adContainer}>
-          <Text style={styles.adTitle}>Periodic Ad (Every 10-30 mins)</Text>
+        <div style={{
+          width: '100%',
+          maxWidth: '400px',
+          marginTop: '1rem',
+          padding: '1rem',
+          backgroundColor: 'white',
+          borderRadius: '8px',
+          border: '1px solid #e9ecef'
+        }}>
+          <div style={{
+            fontSize: '0.9rem',
+            fontWeight: 'bold',
+            color: '#495057',
+            marginBottom: '0.5rem',
+            textAlign: 'center'
+          }}>
+            Periodic Ad (Every 10-30 mins)
+          </div>
           
           {periodicAdAvailable ? (
-            <View style={styles.adAvailable}>
-              <Text style={styles.adAvailableText}>
-                ✅ Ad Available! Click to earn extra rewards
-              </Text>
-            </View>
+            <div style={{
+              textAlign: 'center',
+              padding: '0.5rem',
+              backgroundColor: '#d4edda',
+              color: '#155724',
+              borderRadius: '4px',
+              marginBottom: '0.5rem'
+            }}>
+              ✅ Ad Available! Click to earn extra rewards
+            </div>
           ) : (
-            <View style={styles.adUnavailable}>
-              <Text style={styles.adUnavailableText}>
-                ⏰ Next ad in: {formatTimeUntilNextAd(timeUntilNextAd)}
-              </Text>
-            </View>
+            <div style={{
+              textAlign: 'center',
+              padding: '0.5rem',
+              backgroundColor: '#f8d7da',
+              color: '#721c24',
+              borderRadius: '4px',
+              marginBottom: '0.5rem'
+            }}>
+              ⏰ Next ad in: {formatTimeUntilNextAd(timeUntilNextAd)}
+            </div>
           )}
           
-          <View style={styles.adPlaceholder}>
-            <Text style={styles.adPlaceholderText}>
-              {periodicAdAvailable ? 'Ad will appear here when clicked' : 'Ad not available yet'}
-            </Text>
-          </View>
-        </View>
+          <div id="periodic-ad-container" style={{
+            width: '100%',
+            minHeight: '250px',
+            backgroundColor: '#f8f9fa',
+            borderRadius: '4px',
+            border: '2px dashed #dee2e6',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#6c757d',
+            fontSize: '0.9rem'
+          }}>
+            {periodicAdAvailable ? 'Ad will appear here when clicked' : 'Ad not available yet'}
+          </div>
+        </div>
       )}
 
       {/* Stop Button */}
-      <TouchableOpacity
-        style={styles.stopButton}
-        onPress={handleStopMining}
+      <Button
+        onClick={handleStopMining}
+        size="small"
+        style={{
+          backgroundColor: '#dc3545',
+          borderColor: '#dc3545',
+          color: 'white',
+          padding: '0.5rem 1rem',
+          borderRadius: '6px',
+          border: 'none',
+          cursor: 'pointer',
+          fontSize: '0.9rem'
+        }}
       >
-        <Text style={styles.stopButtonText}>Stop Mining</Text>
-      </TouchableOpacity>
-    </View>
+        Stop Mining
+      </Button>
+    </div>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center'
-  },
-  startButton: {
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 12,
-    minWidth: 200
-  },
-  startButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center'
-  },
-  disabledButton: {
-    backgroundColor: '#ccc',
-    opacity: 0.6
-  },
-  disabledButtonText: {
-    color: '#999'
-  },
-  miningContainer: {
-    alignItems: 'center',
-    gap: 16,
-    padding: 16,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e9ecef'
-  },
-  progressContainer: {
-    width: '100%',
-    maxWidth: 300
-  },
-  progressBar: {
-    width: '100%',
-    height: 20,
-    backgroundColor: '#e9ecef',
-    borderRadius: 10,
-    overflow: 'hidden',
-    marginBottom: 8
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#28a745',
-    borderRadius: 10
-  },
-  progressText: {
-    textAlign: 'center',
-    fontSize: 14,
-    color: '#6c757d',
-    fontWeight: '500'
-  },
-  miningArea: {
-    width: 200,
-    height: 200,
-    backgroundColor: '#007AFF',
-    borderRadius: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-    elevation: 8
-  },
-  rateLimitedArea: {
-    backgroundColor: '#ff6b6b',
-    transform: [{ scale: 0.95 }]
-  },
-  disabledMiningArea: {
-    opacity: 0.8
-  },
-  miningContent: {
-    alignItems: 'center'
-  },
-  miningIcon: {
-    fontSize: 48,
-    marginBottom: 8
-  },
-  miningButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 4
-  },
-  rateLimitText: {
-    color: '#fff',
-    fontSize: 12,
-    opacity: 0.8
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-    maxWidth: 300
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    padding: 8,
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e9ecef'
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6c757d',
-    marginBottom: 4
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#007AFF'
-  },
-  adContainer: {
-    width: '100%',
-    maxWidth: 400,
-    marginTop: 16,
-    padding: 16,
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e9ecef'
-  },
-  adTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#495057',
-    marginBottom: 8,
-    textAlign: 'center'
-  },
-  adAvailable: {
-    padding: 8,
-    backgroundColor: '#d4edda',
-    borderRadius: 4,
-    marginBottom: 8
-  },
-  adAvailableText: {
-    color: '#155724',
-    textAlign: 'center',
-    fontSize: 14
-  },
-  adUnavailable: {
-    padding: 8,
-    backgroundColor: '#f8d7da',
-    borderRadius: 4,
-    marginBottom: 8
-  },
-  adUnavailableText: {
-    color: '#721c24',
-    textAlign: 'center',
-    fontSize: 14
-  },
-  adPlaceholder: {
-    width: '100%',
-    minHeight: 100,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 4,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#dee2e6',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  adPlaceholderText: {
-    color: '#6c757d',
-    fontSize: 14
-  },
-  stopButton: {
-    backgroundColor: '#dc3545',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 6
-  },
-  stopButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600'
-  }
-});

@@ -7,13 +7,14 @@ import { useAuth } from '../context/AWSAuthContext';
 import type { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
 
 // Import screens directly
-import { HomeScreen } from '../screens/HomeScreen';
+import HomeScreen from '../screens/HomeScreen';
 import ChatScreen from '../screens/ChatScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
-import DispenserScreen from '../screens/DispenserScreen';
+import SignInScreen from '../screens/SignInScreen';
+import SignUpScreen from '../screens/SignUpScreen';
 import AccountDeletionScreen from '../screens/AccountDeletionScreen';
 
 // Create navigators
@@ -28,16 +29,17 @@ const ErrorScreen = ({ error }: { error: string }) => (
   </View>
 );
 
-// Dispenser navigator (replaces auth flow)
-const DispenserNavigator = () => {
+// Auth navigator
+const AuthNavigator = () => {
     return (
       <AuthStack.Navigator
         screenOptions={{
           headerShown: false,
         }}
-        initialRouteName="Dispenser"
+        initialRouteName="SignIn"
       >
-        <AuthStack.Screen name="Dispenser" component={DispenserScreen} />
+        <AuthStack.Screen name="SignIn" component={SignInScreen} />
+        <AuthStack.Screen name="SignUp" component={SignUpScreen} />
       </AuthStack.Navigator>
     );
 };
@@ -91,16 +93,20 @@ const AppNavigator = () => {
           headerShown: false,
         }}
       >
-        {!isAuthenticated ? (
-          <Stack.Screen name="AuthStack" component={DispenserNavigator} />
-        ) : (
+        {/* Always show main navigator - users can browse without authentication */}
+        <Stack.Screen name="Main" component={MainNavigator} />
+        
+        {/* Additional screens for authenticated users */}
+        {isAuthenticated && (
           <>
-            <Stack.Screen name="Main" component={MainNavigator} />
             <Stack.Screen name="Mining" component={MiningScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
             <Stack.Screen name="AccountDeletion" component={AccountDeletionScreen} />
           </>
         )}
+        
+        {/* Auth screens for when users want to sign in */}
+        <Stack.Screen name="AuthStack" component={AuthNavigator} />
       </Stack.Navigator>
     );
 };

@@ -8,6 +8,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
+import { useAuth } from '../context/AWSAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
@@ -32,6 +33,7 @@ type TabType = 'portfolio' | 'dispenser' | 'claim';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
+  const { isAuthenticated } = useAuth();
   
   // Language state
   const [selectedLanguage, setSelectedLanguage] = useState<'en' | 'es' | 'fr' | 'de' | 'it' | 'pt' | 'ru'>('en');
@@ -238,6 +240,38 @@ const WalletScreen: React.FC = () => {
     }
   };
 
+  // Show welcome message for non-authenticated users
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.welcomePrompt}>
+          <Text style={styles.welcomeTitle}>CO Wallet</Text>
+          <Text style={styles.welcomeText}>
+            Sign in to access your wallet, manage your CO tokens, and track your mining rewards.
+          </Text>
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="wallet" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Manage your CO tokens</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="trending-up" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Track mining rewards</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="swap-horizontal" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Transfer and trade</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="shield-checkmark" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Secure wallet management</Text>
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
@@ -339,6 +373,73 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
+  },
+  welcomePrompt: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F3F4F6',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+  featureText: {
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#374151',
+  },
+  welcomePrompt: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F3F4F6',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
   },
 });
 

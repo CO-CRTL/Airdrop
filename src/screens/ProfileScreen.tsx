@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   Text,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../context/AWSAuthContext';
 import AuthenticationService, { AuthUser } from '../services/AuthenticationService';
 import AccountDeletionService from '../services/AccountDeletionService';
 import WalletGenerationService from '../services/WalletGenerationService';
@@ -34,6 +36,7 @@ import PrivacySettingsSection from '../components/profile/PrivacySettingsSection
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
+  const { isAuthenticated } = useAuth();
   const authService = AuthenticationService.getInstance();
   const deletionService = AccountDeletionService.getInstance();
   const walletService = WalletGenerationService.getInstance();
@@ -297,6 +300,38 @@ const ProfileScreen: React.FC = () => {
     );
   }
 
+  // Show welcome message for non-authenticated users
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.welcomePrompt}>
+          <Text style={styles.welcomeTitle}>Your CO Profile</Text>
+          <Text style={styles.welcomeText}>
+            Sign in to access your profile, manage your account settings, and view your mining statistics.
+          </Text>
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="person" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Customize your profile</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="settings" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Manage account settings</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="stats-chart" size={20} color="#10B981" />
+              <Text style={styles.featureText}>View mining statistics</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="wallet" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Manage your wallet</Text>
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -453,6 +488,42 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#EF4444',
+  },
+  welcomePrompt: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F3F4F6',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+  featureText: {
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#374151',
   },
 });
 

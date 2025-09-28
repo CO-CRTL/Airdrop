@@ -12,6 +12,7 @@ import {
   Alert,
   ScrollView
 } from 'react-native';
+import { useAuth } from '../context/AWSAuthContext';
 // Import components that might not be available in all React Native versions
 const FlatList = (require('react-native') as any).FlatList;
 const Keyboard = (require('react-native') as any).Keyboard;
@@ -51,6 +52,7 @@ import { PerformanceService } from '../services/PerformanceService';
 import { AccessibilityService } from '../services/AccessibilityService';
 
 const ChatScreen = () => {
+  const { isAuthenticated } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
   const [hasMoreMessagesToLoad, setHasMoreMessagesToLoad] = useState(true);
@@ -496,13 +498,40 @@ const ChatScreen = () => {
             onLanguageChange={handleLanguageChange}
           />
       
-      {!showBonds && !selectedChat && (
-        <ChatTabs
-          activeTab={chatType}
-          onTabChange={setChatType}
-          unreadCounts={unreadCounts}
-        />
+      {/* Show welcome message for non-authenticated users */}
+      {!isAuthenticated && (
+        <View style={styles.welcomePrompt}>
+          <Text style={styles.welcomeTitle}>Welcome to CO Community Chat!</Text>
+          <Text style={styles.welcomeText}>
+            Join the conversation and connect with other CO miners. Sign in to start chatting and building bonds with the community.
+          </Text>
+          <View style={styles.featureList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="chatbubbles" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Real-time group chats</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="people" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Build bonds with other miners</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="trophy" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Share mining strategies</Text>
+            </View>
+          </View>
+        </View>
       )}
+      
+      {/* Only show chat content if authenticated */}
+      {isAuthenticated && (
+        <>
+          {!showBonds && !selectedChat && (
+            <ChatTabs
+              activeTab={chatType}
+              onTabChange={setChatType}
+              unreadCounts={unreadCounts}
+            />
+          )}
       
       <Animated.View 
         style={[
@@ -680,12 +709,14 @@ const ChatScreen = () => {
         performanceService={performanceService}
       />
 
-      <EnhancedEmojiPicker
-        isVisible={showEmojiPicker}
-        onEmojiSelect={handleEmojiSelect}
-        onClose={() => setShowEmojiPicker(false)}
-        recentEmojis={recentEmojis}
-      />
+          <EnhancedEmojiPicker
+            isVisible={showEmojiPicker}
+            onEmojiSelect={handleEmojiSelect}
+            onClose={() => setShowEmojiPicker(false)}
+            recentEmojis={recentEmojis}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 };
@@ -729,6 +760,66 @@ const styles = StyleSheet.create({
     padding: 4,
     position: 'absolute',
     right: 8,
+  },
+  welcomePrompt: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: '#F3F4F6',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+  featureText: {
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#374151',
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  featureList: {
+    width: '100%',
+    maxWidth: 300,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingHorizontal: 16,
   },
 });
 

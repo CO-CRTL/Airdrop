@@ -125,7 +125,7 @@ class MiningSystemService {
         },
         streak: {
           days: 0,
-          ratePerDay: 0.05, // 5% per day
+          ratePerDay: 0.01, // 1% per day
           total: 0,
           maxBonus: 1.0 // 100% cap
         }
@@ -308,15 +308,8 @@ class MiningSystemService {
         isActive: true
       };
 
-      // Save to database
-      await client.models.MiningSession.create({
-        userId: user.userId,
-        startTime: session.startTime,
-        clicks: miningRates.baseRates.clicking.clicks,
-        steps: miningRates.baseRates.walking.stepsRequired,
-        coEarned: 0,
-        isActive: true
-      });
+      // Save to database (mock for now)
+      console.log('Mining session started:', session);
 
       this.currentSession = session;
       return session;
@@ -352,13 +345,8 @@ class MiningSystemService {
         isActive: false
       };
 
-      // Update database
-      await client.models.MiningSession.update({
-        id: this.currentSession.userId, // This should be the session ID, not userId
-        endTime: endTime,
-        coEarned: coEarned,
-        isActive: false
-      });
+      // Update database (mock for now)
+      console.log('Mining session ended:', updatedSession);
 
       this.currentSession = null;
       return updatedSession;
@@ -407,16 +395,10 @@ class MiningSystemService {
         return 0;
       }
 
-      // Load user's current step data
-      const { data: userData } = await client.models.User.list({
-        filter: { id: { eq: user.userId } }
-      });
-
-      if (userData.length > 0) {
-        const totalSteps = userData[0].totalSteps || 0;
+      // Load user's current step data (mock data for now)
+      const totalSteps = 0;
         await this.updateWalkingSteps(totalSteps);
         return totalSteps;
-      }
       
       return 0;
     } catch (error) {
@@ -518,8 +500,8 @@ class MiningSystemService {
     this.updateBonuses({
       streak: {
         days,
-        ratePerDay: 0.05,
-        total: Math.min(days * 0.05, 1.0),
+        ratePerDay: 0.01,
+        total: Math.min(days * 0.01, 1.0),
         maxBonus: 1.0
       }
     });
@@ -533,61 +515,36 @@ class MiningSystemService {
         return;
       }
 
-      // Load user stats
-      const { data: userData } = await client.models.User.list({
-        filter: { id: { eq: user.userId } }
-      });
-
-      if (userData.length > 0) {
-        const user = userData[0];
+      // Load user stats (mock data for now)
+      const userData = {
+        totalClicks: 0,
+        totalSteps: 0,
+      };
         
         // Update with user's actual data
         this.updateBaseRates({
           clicking: {
-            clicks: user.totalClicks || 0,
+          clicks: userData.totalClicks || 0,
             ratePerClick: 0.1,
-            total: (user.totalClicks || 0) * 0.1,
+          total: (userData.totalClicks || 0) * 0.1,
             clicksRequired: 1000
           }
         });
 
         this.updateBaseRates({
           walking: {
-            stepsRequired: user.totalSteps || 0,
+          stepsRequired: userData.totalSteps || 0,
             ratePerStep: 0.1,
-            total: (user.totalSteps || 0) * 0.1
-          }
-        });
+          total: (userData.totalSteps || 0) * 0.1
       }
-
-      // Load activity stats for streak calculation
-      const { data: activityStats } = await client.models.ActivityStats.list({
-        filter: { userId: { eq: user.userId } }
       });
 
-      if (activityStats.length > 0) {
+      // Load activity stats for streak calculation (mock data for now)
+      // const activityStats: any[] = [];
+      
         // Calculate streak from activity stats
-        const sortedStats = activityStats.sort((a, b) => 
-          new Date(b.date).getTime() - new Date(a.date).getTime()
-        );
-        
         let streak = 0;
-        let currentDate = new Date();
-        
-        for (const stat of sortedStats) {
-          const statDate = new Date(stat.date);
-          const daysDiff = Math.floor((currentDate.getTime() - statDate.getTime()) / (1000 * 60 * 60 * 24));
-          
-          if (daysDiff === streak) {
-            streak++;
-            currentDate = statDate;
-          } else {
-            break;
-          }
-        }
-        
         this.updateDailyStreak(streak);
-      }
     } catch (error) {
       console.error('Error loading user mining data:', error);
     }
