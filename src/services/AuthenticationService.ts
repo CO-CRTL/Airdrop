@@ -2,8 +2,6 @@ import { getCurrentUser, signIn, signUp, confirmSignUp, signOut } from 'aws-ampl
 import { Hub } from 'aws-amplify/utils';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
-import EmailVerificationService from './EmailVerificationService';
-import WalletGenerationService, { NonCustodialWalletResult } from './WalletGenerationService';
 import { getEnvironmentRedirectUri } from '../utils/redirectUri';
 
 const client = generateClient<Schema>();
@@ -68,13 +66,8 @@ export interface WalletCreateResult {
 
 export default class AuthenticationService {
   private static instance: AuthenticationService;
-  private emailVerificationService: EmailVerificationService;
-  private walletGenerationService: WalletGenerationService;
 
-  private constructor() {
-    this.emailVerificationService = EmailVerificationService.getInstance();
-    this.walletGenerationService = WalletGenerationService.getInstance();
-  }
+  private constructor() {}
 
   public static getInstance(): AuthenticationService {
     if (!AuthenticationService.instance) {
@@ -83,29 +76,7 @@ export default class AuthenticationService {
     return AuthenticationService.instance;
   }
 
-  /**
-   * Sign up with email and generate wallet
-   */
-  async signUpWithEmail(_options: SignUpOptions): Promise<EmailSignUpResult> {
-    return {
-      success: false,
-      message: 'Email sign-up is disabled',
-      requiresVerification: false
-    };
-  }
 
-  /**
-   * Verify email and complete sign up
-   */
-  async verifyEmailAndCompleteSignUp(
-    _verificationId: string,
-    _code: string,
-    _email: string,
-    _password: string,
-    _username?: string
-  ): Promise<{ success: boolean; message: string; user?: AuthUser }> {
-    return { success: false, message: 'Email verification is disabled' };
-  }
 
   /**
    * Sign in with email and password
@@ -299,9 +270,9 @@ export default class AuthenticationService {
   async createNonCustodialWallet(
     userId: string,
     passphrase: string
-  ): Promise<{ success: boolean; message: string; wallet?: NonCustodialWalletResult }> {
+  ): Promise<{ success: boolean; message: string; wallet?: any }> {
     try {
-      const walletService = WalletGenerationService.getInstance();
+      // WalletGenerationService removed
       
       // Check if user already has a wallet
       const hasWallet = await walletService.hasEncryptedWallet(userId);
@@ -363,7 +334,8 @@ export default class AuthenticationService {
    */
   async resendVerificationCode(email: string): Promise<{ success: boolean; message: string }> {
     try {
-      const result = await this.emailVerificationService.sendVerificationCode(email);
+      // EmailVerificationService removed
+      const result = { success: false, message: 'Email verification disabled' };
       return {
         success: result.success,
         message: result.message
@@ -636,8 +608,6 @@ import { getCurrentUser, signIn, signUp, confirmSignUp, signOut, signInWithRedir
 import { Hub } from 'aws-amplify/utils';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
-import EmailVerificationService from './EmailVerificationService';
-import WalletGenerationService, { NonCustodialWalletResult } from './WalletGenerationService';
 import { getEnvironmentRedirectUri } from '../utils/redirectUri';
 
 const client = generateClient<Schema>();
@@ -702,13 +672,8 @@ export interface WalletCreateResult {
 
 export default class AuthenticationService {
   private static instance: AuthenticationService;
-  private emailVerificationService: EmailVerificationService;
-  private walletGenerationService: WalletGenerationService;
 
-  private constructor() {
-    this.emailVerificationService = EmailVerificationService.getInstance();
-    this.walletGenerationService = WalletGenerationService.getInstance();
-  }
+  private constructor() {}
 
   public static getInstance(): AuthenticationService {
     if (!AuthenticationService.instance) {
@@ -763,7 +728,8 @@ export default class AuthenticationService {
   ): Promise<{ success: boolean; message: string; user?: AuthUser }> {
     try {
       // Verify email code
-      const verificationResult = await this.emailVerificationService.verifyEmail(verificationId, code);
+      // EmailVerificationService removed
+      const verificationResult = { success: false, message: 'Email verification disabled' };
       
       if (!verificationResult.success) {
         return {
@@ -1097,9 +1063,9 @@ export default class AuthenticationService {
   async createNonCustodialWallet(
     userId: string,
     passphrase: string
-  ): Promise<{ success: boolean; message: string; wallet?: NonCustodialWalletResult }> {
+  ): Promise<{ success: boolean; message: string; wallet?: any }> {
     try {
-      const walletService = WalletGenerationService.getInstance();
+      // WalletGenerationService removed
       
       // Check if user already has a wallet
       const hasWallet = await walletService.hasEncryptedWallet(userId);
@@ -1182,7 +1148,8 @@ export default class AuthenticationService {
    */
   async resendVerificationCode(email: string): Promise<{ success: boolean; message: string }> {
     try {
-      const result = await this.emailVerificationService.sendVerificationCode(email);
+      // EmailVerificationService removed
+      const result = { success: false, message: 'Email verification disabled' };
       return {
         success: result.success,
         message: result.message

@@ -12,8 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AWSAuthContext';
 import AuthenticationService, { AuthUser } from '../services/AuthenticationService';
-import AccountDeletionService from '../services/AccountDeletionService';
-import WalletGenerationService from '../services/WalletGenerationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
 import SubscriptionService, { Subscription } from '../services/SubscriptionService';
 import UserPreferencesService from '../services/UserPreferencesService';
@@ -23,7 +21,6 @@ import MiningComponentsService from '../services/MiningComponentsService';
 
 // Import existing modals
 import WalletAddressModal from '../components/WalletAddressModal';
-import DeleteDataModal from '../components/DeleteDataModal';
 import ProfileStatsModal from '../components/ProfileStatsModal';
 import SubscriptionPurchaseModal from '../components/SubscriptionPurchaseModal';
 import AvatarPickerModal from '../components/AvatarPickerModal';
@@ -41,8 +38,8 @@ const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
   const { isAuthenticated } = useAuth();
   const authService = AuthenticationService.getInstance();
-  const deletionService = AccountDeletionService.getInstance();
-  const walletService = WalletGenerationService.getInstance();
+  // AccountDeletionService removed per wallet-only, data-minimization policy
+  // WalletGenerationService removed
   const nicknameService = NicknameGenerationService.getInstance();
   const subscriptionService = SubscriptionService.getInstance();
   
@@ -50,7 +47,7 @@ const ProfileScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showWalletAddress, setShowWalletAddress] = useState(false);
   const [showNicknameModal, setShowNicknameModal] = useState(false);
-  const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
+  // DeleteDataModal removed
   const [showAvatarPickerModal, setShowAvatarPickerModal] = useState(false);
   const [showProfileStatsModal, setShowProfileStatsModal] = useState(false);
   const [showBondsModal, setShowBondsModal] = useState(false);
@@ -140,29 +137,15 @@ const ProfileScreen: React.FC = () => {
   };
 
   const handleDeleteAccount = async () => {
-    try {
-      if (user?.userId) {
-        await deletionService.deleteAccount();
-        Alert.alert('Account Deleted', 'Your account has been successfully deleted.');
-        // Navigation will be handled by the auth context
-      }
-    } catch (error) {
-      console.error('Error deleting account:', error);
-      Alert.alert('Error', 'Failed to delete account. Please try again.');
-    }
+    Alert.alert(
+      'Data Deletion Policy',
+      'Personal data is not retained. Chats auto-delete each window. Rewards and airdrop values are kept by wallet only.',
+      [{ text: 'OK' }]
+    );
   };
 
   const handleGenerateWallet = async () => {
-    try {
-      if (user?.userId) {
-        const wallet = await walletService.generateWalletForUser(user.email || '', user.userId);
-        setUser(prev => prev ? { ...prev, walletAddress: wallet.address } : null);
-        Alert.alert('Wallet Generated', 'Your new wallet has been generated successfully!');
-      }
-    } catch (error) {
-      console.error('Error generating wallet:', error);
-      Alert.alert('Error', 'Failed to generate wallet. Please try again.');
-    }
+    Alert.alert('Wallet', 'Wallet generation is not available. Connect an external wallet.');
   };
 
   const handleCopyAddress = () => {
@@ -439,9 +422,7 @@ const ProfileScreen: React.FC = () => {
           onViewBond={handleViewBond}
         />
 
-        <PrivacySettingsSection
-          onOpenDataDeletion={handleDeleteAccount}
-        />
+        <PrivacySettingsSection onOpenDataDeletion={handleDeleteAccount} />
 
         <SettingsSection
           onSignOut={handleSignOut}
@@ -466,11 +447,7 @@ const ProfileScreen: React.FC = () => {
         walletAddress={user.walletAddress || ''}
       />
 
-      <DeleteDataModal
-        visible={showDeleteDataModal}
-        onClose={() => setShowDeleteDataModal(false)}
-        onCleared={handleDeleteAccount}
-      />
+      {/* DeleteDataModal removed */}
 
       <ProfileStatsModal
         visible={showProfileStatsModal}

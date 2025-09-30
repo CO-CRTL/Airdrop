@@ -52,8 +52,7 @@ const MiningRateScreen: React.FC = () => {
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [walletConnection, setWalletConnection] = useState<WalletConnection | null>(null);
   const [dailyStreak, setDailyStreak] = useState<number>(0);
-  const [totalSteps, setTotalSteps] = useState<number>(0);
-  const [totalClicks, setTotalClicks] = useState<number>(0);
+  // Legacy inputs removed: clicks/steps not used in crypto-first system
   const [onlineStatus, setOnlineStatus] = useState<OnlineStatus | null>(null);
   const [canAccessMiningRates, setCanAccessMiningRates] = useState<boolean>(false);
   
@@ -104,21 +103,17 @@ const MiningRateScreen: React.FC = () => {
       setBreakdown(summary.breakdown);
       
       // Load component data
-      const [members, bondsData, wallet, streak, steps, clicks] = await Promise.all([
+      const [members, bondsData, wallet, streak] = await Promise.all([
         MiningComponentsService.getCircleOfTrustMembers(),
         MiningComponentsService.getBonds(),
         MiningComponentsService.getWalletConnection(),
         MiningComponentsService.getDailyStreak(),
-        MiningComponentsService.getTotalSteps(),
-        MiningComponentsService.getTotalClicks(),
       ]);
       
       setCircleOfTrustMembers(members);
       setBonds(bondsData);
       setWalletConnection(wallet);
       setDailyStreak(streak);
-      setTotalSteps(steps);
-      setTotalClicks(clicks);
     } catch (error) {
       console.error('Error loading mining data:', error);
       Alert.alert('Error', 'Failed to load mining data. Please try again.');
@@ -216,13 +211,7 @@ const MiningRateScreen: React.FC = () => {
     }
   };
 
-  const handleViewSteps = () => {
-    Alert.alert('Steps Details', 'View detailed steps information');
-  };
-
-  const handleViewClicks = () => {
-    Alert.alert('Clicks Details', 'View detailed clicks information');
-  };
+  // Legacy handlers removed (steps/clicks)
 
   const handleAddCircleMember = (username: string) => {
     // Add member to circle
@@ -405,14 +394,10 @@ const MiningRateScreen: React.FC = () => {
           bonds={bonds}
           walletConnection={walletConnection}
           dailyStreak={dailyStreak}
-          totalSteps={totalSteps}
-          totalClicks={totalClicks}
           onlineStatus={onlineStatus}
           onManageCircle={handleManageCircle}
           onManageBonds={handleManageBonds}
           onConnectWallet={handleConnectWallet}
-          onViewSteps={handleViewSteps}
-          onViewClicks={handleViewClicks}
         />
 
         {/* Boosters */}
@@ -421,6 +406,31 @@ const MiningRateScreen: React.FC = () => {
           onActivateBooster={handleActivateBooster}
           onViewBoosterDetails={handleViewBoosterDetails}
         />
+
+        {/* Calculation Breakdown */}
+        <Card title="Calculation">
+          <View style={{ padding: 8 }}>
+            {(() => {
+              const calc = MiningSystemService.getCalculationBreakdown();
+              return (
+                <>
+                  <Text style={{ fontSize: 14, color: '#374151', marginBottom: 4 }}>
+                    Base (Online + Connect): {calc.baseTotal}
+                  </Text>
+                  <Text style={{ fontSize: 14, color: '#374151', marginBottom: 4 }}>
+                    Booster (1 + Circle + Connect): {calc.boosterMultiplier}
+                  </Text>
+                  <Text style={{ fontSize: 14, color: '#374151', marginBottom: 8 }}>
+                    Bonuses (1 + Bonds + Chain): {calc.bonusMultiplier}
+                  </Text>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: '#111827' }}>
+                    Total CO this window: {calc.total}
+                  </Text>
+                </>
+              );
+            })()}
+          </View>
+        </Card>
 
         {/* Additional Info */}
         <Card title="Mining Tips">

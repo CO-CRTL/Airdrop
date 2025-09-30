@@ -58,7 +58,7 @@ const TopDispenserTokensCard: React.FC<TopDispenserTokensCardProps> = ({
 
   if (isLoading) {
     return (
-      <Card title="Top Dispenser Tokens">
+      <Card title="Dispenser airdrops">
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Loading dispenser tokens...</Text>
         </View>
@@ -67,7 +67,7 @@ const TopDispenserTokensCard: React.FC<TopDispenserTokensCardProps> = ({
   }
 
   return (
-    <Card title="Top Dispenser Tokens">
+    <Card title="Dispenser airdrops">
       <View style={styles.container}>
         {/* Time period selector */}
         <View style={styles.timePeriodSelector}>

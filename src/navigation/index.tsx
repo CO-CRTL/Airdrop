@@ -13,7 +13,7 @@ import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
-import AccountDeletionScreen from '../screens/AccountDeletionScreen';
+// AccountDeletionScreen removed
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -85,7 +85,6 @@ const AppNavigator = () => {
           <>
             <Stack.Screen name="Mining" component={MiningScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
-            <Stack.Screen name="AccountDeletion" component={AccountDeletionScreen} />
           </>
         )}
         

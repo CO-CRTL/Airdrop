@@ -50,6 +50,7 @@ import { MessageSearchService } from '../services/MessageSearchService';
 import { ModerationService } from '../services/ModerationService';
 import { PerformanceService } from '../services/PerformanceService';
 import { AccessibilityService } from '../services/AccessibilityService';
+import BlockfrostService from '../services/BlockfrostService';
 
 const ChatScreen = () => {
   const { isAuthenticated } = useAuth();
@@ -191,6 +192,38 @@ const ChatScreen = () => {
       webSocketService.disconnect();
     };
   }, [chatType, selectedChat]);
+
+  // Auto-delete chats at each epoch end (no persistence of personal chat data)
+  useEffect(() => {
+    let timer: any;
+    const setupEpochWatcher = async () => {
+      try {
+        const bf: any = (BlockfrostService as any).getInstance ? (BlockfrostService as any).getInstance() : new (BlockfrostService as any)();
+        const latest = await bf.getLatestEpoch();
+        if (!latest) return;
+        const endMs = latest.end_time * 1000;
+        const schedule = () => {
+          const now = Date.now();
+          const delay = Math.max(0, endMs - now) + 1000; // small buffer
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            // purge in-memory chats at epoch boundary
+            setMessages([]);
+            setDirectChats([]);
+            setGroups(prev => prev.map(g => ({ ...g })));
+            setAnnouncements(prev => prev.map(a => ({ ...a })));
+            // fetch next epoch and reschedule
+            await setupEpochWatcher();
+          }, delay);
+        };
+        schedule();
+      } catch (e) {
+        // fail-quietly
+      }
+    };
+    setupEpochWatcher();
+    return () => clearTimeout(timer);
+  }, []);
 
   // Show chat deletion notice for new/empty chats
   useEffect(() => {
