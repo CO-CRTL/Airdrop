@@ -11,8 +11,6 @@ interface MiningVerificationData {
   isVerified: boolean;
   adWatched: boolean;
   verificationTime: string;
-  stepsCount: number;
-  clicksCount: number;
   coEarned: number;
   settlementStatus: string;
 }
@@ -21,8 +19,6 @@ interface SettlementData {
   date: string;
   totalUsers: number;
   totalCOEarned: number;
-  totalSteps: number;
-  totalClicks: number;
   verifiedUsers: MiningVerificationData[];
   settlementStatus: string;
   processedAt: string;
@@ -65,24 +61,18 @@ export const handler: Handler = async (event) => {
     // Calculate settlement totals
     const totalUsers = verifiedMiningData.length;
     const totalCOEarned = verifiedMiningData.reduce((sum, data) => sum + (data.coEarned || 0), 0);
-    const totalSteps = verifiedMiningData.reduce((sum, data) => sum + (data.stepsCount || 0), 0);
-    const totalClicks = verifiedMiningData.reduce((sum, data) => sum + (data.clicksCount || 0), 0);
 
-    // Prepare settlement data
+    // Prepare settlement data (steps/clicks removed - crypto-only mining)
     const settlementData: SettlementData = {
       date: yesterday,
       totalUsers,
       totalCOEarned,
-      totalSteps,
-      totalClicks,
       verifiedUsers: verifiedMiningData.map(data => ({
         userId: data.userId,
         date: data.date,
         isVerified: data.isVerified,
         adWatched: data.adWatched,
         verificationTime: data.verificationTime || '',
-        stepsCount: data.stepsCount || 0,
-        clicksCount: data.clicksCount || 0,
         coEarned: data.coEarned || 0,
         settlementStatus: data.settlementStatus || 'pending'
       })),
@@ -106,13 +96,11 @@ export const handler: Handler = async (event) => {
       }
     });
 
-    // Create daily settlement record
+    // Create daily settlement record (steps/clicks removed)
     await client.models.DailySettlement.create({
       date: yesterday,
       totalUsers,
       totalCOEarned,
-      totalSteps,
-      totalClicks,
       settlementStatus: 'processing',
       s3Bucket: 'mining-data-storage',
       s3Key,

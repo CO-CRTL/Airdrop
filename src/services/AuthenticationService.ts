@@ -183,7 +183,7 @@ export default class AuthenticationService {
    * Sign out
    */
   async signOut(): Promise<void> {
-    await signOut();
+      await signOut();
   }
 
   /**

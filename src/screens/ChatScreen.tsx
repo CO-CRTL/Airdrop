@@ -25,7 +25,6 @@ import MessageInput from '../components/chat/MessageInput';
 import MessageList from '../components/chat/MessageList';
 import ChatList from '../components/chat/ChatList';
 import ChatTabs from '../components/chat/ChatTabs';
-import GroupManagement from '../components/chat/GroupManagement';
 import MessageSearch from '../components/chat/MessageSearch';
 import VoiceRecorder from '../components/chat/VoiceRecorder';
 import FileUpload from '../components/chat/FileUpload';
@@ -34,12 +33,9 @@ import LanguageSelector from '../components/LanguageSelector';
 import ChatDeletionNotice from '../components/ChatDeletionNotice';
 
 // Import our new components
-import ChatHeader from '../components/chat/ChatHeader';
+import AppHeader from '../components/AppHeader';
 import ChatSettings from '../components/chat/ChatSettings';
-import OnlineIndicator from '../components/chat/OnlineIndicator';
 import AttachmentOptions from '../components/chat/AttachmentOptions';
-import AddBondModal from '../components/chat/AddBondModal';
-import GroupInfoModal from '../components/chat/GroupInfoModal';
 
 // Import types and services
 import { Message, ChatGroup, User, ChatType, UserRole } from '../types/chat';
@@ -59,9 +55,8 @@ const ChatScreen = () => {
   const [hasMoreMessagesToLoad, setHasMoreMessagesToLoad] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [chatType, setChatType] = useState<ChatType>('groups');
+  const [chatType, setChatType] = useState<ChatType>('direct');
   const [selectedChat, setSelectedChat] = useState<ChatGroup | null>(null);
-  const [showBonds, setShowBonds] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
@@ -74,9 +69,7 @@ const ChatScreen = () => {
   const [showChatDeletionNotice, setShowChatDeletionNotice] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState({
     direct: 0,
-    groups: 0,
-    announcements: 0,
-    bonds: 0
+    announcements: 0
   });
   
   // Services
@@ -105,24 +98,14 @@ const ChatScreen = () => {
     isOnline: true,
   });
   
-  const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [announcements, setAnnouncements] = useState<ChatGroup[]>([]);
   const [directChats, setDirectChats] = useState<ChatGroup[]>([]);
-  const [bonds, setBonds] = useState<User[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   
   // Modal states
-  const [activeModal, setActiveModal] = useState<'addBond' | 'createGroup' | 'groupInfo' | 'profile' | 'settings' | null>(null);
-  const [newBondUsername, setNewBondUsername] = useState('');
+  const [activeModal, setActiveModal] = useState<'profile' | 'settings' | null>(null);
   const [selectedUserProfile, setSelectedUserProfile] = useState<any | null>(null);
 
-  const filteredBonds = bonds.filter(bond => 
-    bond.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    bond.id.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const onlineBondsCount = bonds.filter(bond => bond.isOnline).length;
-  const totalBondsCount = bonds.length;
 
   useEffect(() => {
     // Initialize services
@@ -134,9 +117,7 @@ const ChatScreen = () => {
     // Set initial unread counts
     setUnreadCounts({
       direct: 0,
-      groups: 0,
-      announcements: 2, // Only CO and Snek announcements have unread messages
-      bonds: 0
+      announcements: 2 // Only CO and Snek announcements have unread messages
     });
     
     // Start pulse animation for online indicator
@@ -210,7 +191,6 @@ const ChatScreen = () => {
             // purge in-memory chats at epoch boundary
             setMessages([]);
             setDirectChats([]);
-            setGroups(prev => prev.map(g => ({ ...g })));
             setAnnouncements(prev => prev.map(a => ({ ...a })));
             // fetch next epoch and reschedule
             await setupEpochWatcher();
@@ -265,42 +245,8 @@ const ChatScreen = () => {
   };
 
   const loadSampleMessages = () => {
-    const sampleMessages: Message[] = 
-      chatType === 'groups' && selectedChat ? [
-        {
-          id: '1',
-          text: 'Welcome to the group!',
-          timestamp: new Date(Date.now() - 3600000 * 2),
-          sender: {
-            id: 'admin',
-            username: 'Admin',
-            avatar: 'https://i.pravatar.cc/150?img=1',
-            role: 'core-co',
-            isOnline: true,
-          },
-          type: 'text',
-          reactions: {},
-          isEdited: false,
-          replyTo: null,
-        },
-        {
-          id: '2',
-          text: 'This is a sample message in the group chat.',
-          timestamp: new Date(Date.now() - 3600000 * 1),
-          sender: {
-            id: 'user1',
-            username: 'Alice',
-            avatar: 'https://i.pravatar.cc/150?img=2',
-            role: 'user',
-            isOnline: true,
-          },
-          type: 'text',
-          reactions: { '👍': ['user1', 'user2'] },
-          isEdited: false,
-          replyTo: null,
-        },
-      ] : [];
-    
+    // Load messages based on selected chat
+    const sampleMessages: Message[] = [];
     setMessages(sampleMessages);
   };
 
@@ -325,16 +271,35 @@ const ChatScreen = () => {
   const handleReactionUpdate = (data: { messageId: string; reaction: string; userId: string; isAdding: boolean }) => {
     setMessages(prev => prev.map(msg => {
       if (msg.id === data.messageId) {
-        const newReactions = { ...msg.reactions };
+        const reactions = msg.reactions || [];
+        const existingReaction = reactions.find(r => r.emoji === data.reaction);
+        
         if (data.isAdding) {
-          newReactions[data.reaction] = [...(newReactions[data.reaction] || []), data.userId];
+          if (existingReaction) {
+            return {
+              ...msg,
+              reactions: reactions.map(r =>
+                r.emoji === data.reaction
+                  ? { ...r, count: r.count + 1, userReacted: r.userReacted || data.userId === currentUser.id }
+                  : r
+              )
+            };
         } else {
-          newReactions[data.reaction] = (newReactions[data.reaction] || []).filter(id => id !== data.userId);
-          if (newReactions[data.reaction].length === 0) {
-            delete newReactions[data.reaction];
+            return {
+              ...msg,
+              reactions: [...reactions, { emoji: data.reaction, count: 1, userReacted: data.userId === currentUser.id }]
+            };
           }
+        } else {
+          return {
+            ...msg,
+            reactions: reactions.map(r =>
+              r.emoji === data.reaction
+                ? { ...r, count: Math.max(0, r.count - 1), userReacted: false }
+                : r
+            ).filter(r => r.count > 0)
+          };
         }
-        return { ...msg, reactions: newReactions };
       }
       return msg;
     }));
@@ -346,27 +311,49 @@ const ChatScreen = () => {
       text,
       timestamp: new Date(),
       sender: currentUser,
-      type,
-      reactions: {},
-      isEdited: false,
-      replyTo: replyingTo,
+      messageType: type,
+      reactions: [],
+      isDelivered: true,
+      isRead: false,
+      replyTo: replyingTo ? {
+        id: replyingTo.id,
+        username: replyingTo.sender.username,
+        message: replyingTo.text
+      } : undefined,
       attachmentUrl,
     };
 
     setMessages(prev => [...prev, newMessage]);
     setReplyingTo(null);
     
-    // Simulate sending via WebSocket
-    webSocketService.send('new_message', newMessage);
+    // Send via WebSocket (commented out since send method is private)
+    // webSocketService.send('new_message', newMessage);
   };
 
   const handleReaction = (messageId: string, reaction: string) => {
-    webSocketService.send('reaction_update', {
-      messageId,
-      reaction,
-      userId: currentUser.id,
-      isAdding: true,
-    });
+    // Handle reaction locally since WebSocket send is private
+    setMessages(prev => prev.map(msg => {
+      if (msg.id === messageId) {
+        const reactions = msg.reactions || [];
+        const existingReaction = reactions.find(r => r.emoji === reaction);
+        if (existingReaction) {
+          return {
+            ...msg,
+            reactions: reactions.map(r =>
+              r.emoji === reaction
+                ? { ...r, count: r.count + 1, userReacted: true }
+                : r
+            )
+          };
+        } else {
+          return {
+            ...msg,
+            reactions: [...reactions, { emoji: reaction, count: 1, userReacted: true }]
+          };
+        }
+      }
+      return msg;
+    }));
   };
 
   const handleReply = (message: Message) => {
@@ -377,8 +364,8 @@ const ChatScreen = () => {
     setReplyingTo(null);
   };
 
-  const handleUserProfilePress = (user: User) => {
-    setSelectedUserProfile(user);
+  const handleUserProfilePress = (username: string, avatar?: string) => {
+    setSelectedUserProfile({ username, avatar });
     setActiveModal('profile');
   };
 
@@ -432,80 +419,11 @@ const ChatScreen = () => {
     setShowMessageSearch(false);
   };
 
-  // Group management handlers
-  const handleCreateGroup = (groupData: Partial<ChatGroup>) => {
-    const newGroup: ChatGroup = {
-      id: Date.now().toString(),
-      name: groupData.name || 'New Group',
-      description: groupData.description || '',
-      memberCount: 1,
-      createdBy: currentUser.id,
-      createdAt: new Date(),
-      coreCoIds: [currentUser.id],
-      ...groupData,
-    };
-    setGroups(prev => [...prev, newGroup]);
-  };
-
-  const handleCreateAnnouncement = (announcementData: Partial<ChatGroup>) => {
-    const newAnnouncement: ChatGroup = {
-      id: Date.now().toString(),
-      name: announcementData.name || 'New Announcement',
-      description: announcementData.description || '',
-      memberCount: 0,
-      isAnnouncement: true,
-      createdBy: currentUser.id,
-      createdAt: new Date(),
-      coreCoIds: [currentUser.id],
-      ...announcementData,
-    };
-    setAnnouncements(prev => [...prev, newAnnouncement]);
-  };
-
-  const handleEditGroup = (group: ChatGroup) => {
-    // Implement edit group logic
-    console.log('Edit group:', group);
-  };
-
-  const handleDeleteGroup = (groupId: string) => {
-    setGroups(prev => prev.filter(g => g.id !== groupId));
-    setAnnouncements(prev => prev.filter(a => a.id !== groupId));
-  };
-
-  const handleAssignCoreCo = (groupId: string, userId: string) => {
-    // Implement assign core co logic
-    console.log('Assign core co:', groupId, userId);
-  };
-
-  const handleRemoveCoreCo = (groupId: string, userId: string) => {
-    // Implement remove core co logic
-    console.log('Remove core co:', groupId, userId);
-  };
-
-  // Bond management handlers
-  const handleAddBondSubmit = (username: string) => {
-    const newBond: User = {
-      id: username.toLowerCase(),
-        username,
-      avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 10)}`,
-      role: 'user',
-      isOnline: Math.random() > 0.5,
-    };
-    setBonds(prev => [...prev, newBond]);
-    setNewBondUsername('');
-  };
-
-  const handleAddBondCancel = () => {
-    setActiveModal(null);
-    setNewBondUsername('');
-  };
 
   const getCurrentData = () => {
     switch (chatType) {
       case 'direct':
         return directChats;
-      case 'groups':
-        return groups;
       case 'announcements':
         return announcements;
       default:
@@ -513,22 +431,15 @@ const ChatScreen = () => {
     }
   };
 
+  // Mock user CO balance
+  const userCOBalance = 1250.75;
+
   return (
     <SafeAreaView style={styles.container}>
-      <ChatHeader
-        selectedChat={selectedChat}
-        onBackToList={handleBackToList}
-        onGroupInfo={() => setActiveModal('groupInfo')}
-        onSearch={() => setShowMessageSearch(true)}
-        onBondsToggle={() => setShowBonds(!showBonds)}
-        onSettings={() => setActiveModal('settings')}
-        showBonds={showBonds}
-        onlineBondsCount={onlineBondsCount}
-        totalBondsCount={totalBondsCount}
-        onlineCount={onlineCount}
-        pulseAnimation={pulseAnimation}
-            selectedLanguage={selectedLanguage}
-            onLanguageChange={handleLanguageChange}
+      <AppHeader 
+        userCOBalance={userCOBalance}
+        showBackButton={!!selectedChat}
+        title={selectedChat ? selectedChat.name : undefined}
           />
       
       {/* Show welcome message for non-authenticated users */}
@@ -536,20 +447,20 @@ const ChatScreen = () => {
         <View style={styles.welcomePrompt}>
           <Text style={styles.welcomeTitle}>Welcome to CO Community Chat!</Text>
           <Text style={styles.welcomeText}>
-            Join the conversation and connect with other CO miners. Sign in to start chatting and building bonds with the community.
+            Join the conversation and connect with other CO miners. Sign in to start chatting. Access coin-specific groups by claiming coins from the dispenser!
           </Text>
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
+              <Ionicons name="chatbubble" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Direct messaging</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="megaphone" size={20} color="#10B981" />
+              <Text style={styles.featureText}>Important announcements</Text>
+            </View>
+            <View style={styles.featureItem}>
               <Ionicons name="chatbubbles" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Real-time group chats</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="people" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Build bonds with other miners</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="trophy" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Share mining strategies</Text>
+              <Text style={styles.featureText}>Coin-specific group chats</Text>
             </View>
           </View>
         </View>
@@ -558,7 +469,7 @@ const ChatScreen = () => {
       {/* Only show chat content if authenticated */}
       {isAuthenticated && (
         <>
-          {!showBonds && !selectedChat && (
+          {!selectedChat && (
             <ChatTabs
               activeTab={chatType}
               onTabChange={setChatType}
@@ -586,19 +497,7 @@ const ChatScreen = () => {
             resizeMode="cover"
           />
           
-          {showBonds ? (
-            <GroupManagement
-              groups={groups}
-              announcements={announcements}
-              currentUser={currentUser}
-              onCreateGroup={handleCreateGroup}
-              onCreateAnnouncement={handleCreateAnnouncement}
-              onEditGroup={handleEditGroup}
-              onDeleteGroup={handleDeleteGroup}
-              onAssignCoreCo={handleAssignCoreCo}
-              onRemoveCoreCo={handleRemoveCoreCo}
-            />
-          ) : !selectedChat ? (
+          {!selectedChat ? (
             <>
               {/* Search Bar for Direct, Groups, and Announcements */}
               <View style={styles.searchContainer}>
@@ -694,23 +593,6 @@ const ChatScreen = () => {
       </Animated.View>
 
       {/* Modals */}
-      <AddBondModal
-        visible={activeModal === 'addBond'}
-        onClose={handleAddBondCancel}
-        onSubmit={handleAddBondSubmit}
-      />
-
-      <GroupInfoModal
-        visible={activeModal === 'groupInfo'}
-        onClose={() => setActiveModal(null)}
-        group={selectedChat}
-        members={[]} // Would be populated from actual data
-        currentUser={currentUser}
-        onEditGroup={handleEditGroup}
-        onDeleteGroup={handleDeleteGroup}
-        onAssignCoreCo={handleAssignCoreCo}
-        onRemoveCoreCo={handleRemoveCoreCo}
-      />
 
       <ChatSettings
         visible={activeModal === 'settings'}
@@ -829,30 +711,6 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 16,
     color: '#374151',
-  },
-  welcomeTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  welcomeText: {
-    fontSize: 16,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  featureList: {
-    width: '100%',
-    maxWidth: 300,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingHorizontal: 16,
   },
 });
 

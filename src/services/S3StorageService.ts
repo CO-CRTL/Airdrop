@@ -230,8 +230,6 @@ export default class S3StorageService {
   // Mining-specific methods
   async uploadMiningData(userId: string, miningData: {
     date: string;
-    stepsCount: number;
-    clicksCount: number;
     coEarned: number;
     isVerified: boolean;
     adWatched: boolean;
@@ -255,15 +253,13 @@ export default class S3StorageService {
         }
       });
 
-      // Create mining verification record
+      // Create mining verification record (steps/clicks removed - crypto-only mining)
       await client.models.MiningVerification.create({
         userId,
-        date: new Date(miningData.date), // Convert string to Date object
+        date: new Date(miningData.date),
         isVerified: miningData.isVerified,
         adWatched: miningData.adWatched,
         verificationTime: new Date().toISOString(),
-        stepsCount: miningData.stepsCount,
-        clicksCount: miningData.clicksCount,
         coEarned: miningData.coEarned,
         settlementStatus: 'pending',
         s3Key: key
@@ -272,7 +268,7 @@ export default class S3StorageService {
       return {
         success: true,
         key,
-        url: key // Use the key directly since result.result.key doesn't exist
+        url: key
       };
     } catch (error) {
       console.error('Error uploading mining data:', error);

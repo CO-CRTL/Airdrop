@@ -209,14 +209,17 @@ class MiningComponentsService {
         isConnected: connectData.connected,
         connectedAt: connectData.lastConnectedAt ? new Date(connectData.lastConnectedAt) : null,
         boostRemaining: connectData.expiresAt ? 
-          Math.max(0, new Date(connectData.expiresAt).getTime() - Date.now()) / 1000 : 0
+          Math.max(0, (new Date(connectData.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)) : 0 // hours
       };
 
       // Update mining system with connection status and check expiration
       const timeRemaining = this.miningSystem.getConnectBoostTimeRemaining();
       const isActive = timeRemaining.isActive;
       
-      await this.miningSystem.updateWalletConnection(isActive);
+      // If boost expired, update the state
+      if (connectData.connected && !isActive) {
+        await this.miningSystem.updateWalletConnection(false);
+      }
 
       return connection;
     } catch (error) {
@@ -232,6 +235,16 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
+      // Get current Cardano epoch
+      const CardanoBlockchainService = require('./CardanoBlockchainService').default;
+      const currentEpoch = await CardanoBlockchainService.getCurrentEpoch();
+
+      // Check if user can activate boost this epoch
+      if (!this.miningSystem.canActivateBoostThisEpoch(currentEpoch)) {
+        console.log('Boost already activated this epoch - cannot activate again');
+        return false;
+      }
+
       // Check if already connected and boost is still active
       if (this.miningSystem.getMiningRates().boosters.connect.connected && 
           this.miningSystem.getConnectBoostTimeRemaining().isActive) {
@@ -239,19 +252,20 @@ class MiningComponentsService {
         return true;
       }
 
-      // This would create/update a WalletConnection record with 7-day expiration
+      // This would create/update a WalletConnection record with 5-day expiration
       // await client.models.WalletConnection.create({
       //   userId: user.userId,
       //   walletAddress,
       //   isConnected: true,
       //   connectedAt: new Date().toISOString(),
       //   lastTransactionHash: transactionHash,
-      //   expiresAt: new Date(Date.now() + (7 * 24 * 60 * 60 * 1000)).toISOString() // 7 days
+      //   activatedEpoch: currentEpoch,
+      //   expiresAt: new Date(Date.now() + (5 * 24 * 60 * 60 * 1000)).toISOString() // 5 days
       // });
 
-      // Update mining system with 7-day expiration
-      await this.miningSystem.updateWalletConnection(true, transactionHash);
-      console.log('Wallet connected - 100% boost activated for 7 days');
+      // Update mining system with 5-day expiration
+      await this.miningSystem.updateWalletConnection(true, transactionHash, currentEpoch);
+      console.log(`Wallet connected - 100% boost activated for 5 days (Epoch ${currentEpoch})`);
       return true;
     } catch (error) {
       console.error('Error connecting wallet:', error);
@@ -310,29 +324,8 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
-
-      // Check if user has activity for today
-      const { data: todayStats } = await client.models.ActivityStats.list({
-        filter: { 
-          userId: { eq: user.userId },
-          date: { eq: today }
-        }
-      });
-
-      if (todayStats.length === 0) {
-        // Create today's activity stats
-        await client.models.ActivityStats.create({
-          userId: user.userId,
-          date: new Date(today),
-          dailyClicks: 0,
-          dailySteps: 0,
-          dailyCOEarned: 0,
-          onlineTime: 0
-        });
-      }
-
-      // Recalculate streak
+      // TODO: Implement streak tracking in database
+      // For now, return current streak from mining rates
       return await this.getDailyStreak();
     } catch (error) {
       console.error('Error updating daily streak:', error);
@@ -368,39 +361,6 @@ class MiningComponentsService {
     }
   }
 
-  // Get total steps from mining system
-  public async getTotalSteps(): Promise<number> {
-    try {
-      const user = await getCurrentUser();
-      if (!user) {
-        return 0;
-      }
-
-      // Get current mining rates to extract steps data
-      const miningRates = this.miningSystem.getMiningRates();
-      return miningRates.baseRates.walking.stepsRequired; // This represents current steps toward goal
-    } catch (error) {
-      console.error('Error getting total steps:', error);
-      return 0;
-    }
-  }
-
-  // Get total clicks from mining system
-  public async getTotalClicks(): Promise<number> {
-    try {
-      const user = await getCurrentUser();
-      if (!user) {
-        return 0;
-      }
-
-      // Get current mining rates to extract clicks data
-      const miningRates = this.miningSystem.getMiningRates();
-      return miningRates.baseRates.clicking.clicks; // Current clicks toward goal
-    } catch (error) {
-      console.error('Error getting total clicks:', error);
-      return 0;
-    }
-  }
 
   // Get mining summary
   public async getMiningSummary() {

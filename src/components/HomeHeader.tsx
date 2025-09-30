@@ -66,16 +66,16 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({
       <View style={styles.left}>
         <Text style={styles.adaPrice}>₳${adaPrice.toFixed(2)}</Text>
         {isAuthenticated && <Text style={styles.coBalance}>{userCOBalance.toFixed(2)} CO</Text>}
-      </View>
+        </View>
 
       <TouchableOpacity onPress={() => setShowLoginModal(true)} style={styles.button}>
         <Text style={styles.buttonText}>{isAuthenticated ? `Epoch ${epochNumber ?? '-'}` : 'Login'}</Text>
         {isAuthenticated && (
           <View style={styles.progressBar}>
             <View style={[styles.progressFill, { width: `${(1 - epochProgress) * 100}%` }]} />
-          </View>
-        )}
-      </TouchableOpacity>
+            </View>
+          )}
+          </TouchableOpacity>
 
       <Modal visible={showLoginModal} transparent animationType="fade" onRequestClose={() => setShowLoginModal(false)}>
         <View style={styles.modalOverlay}>

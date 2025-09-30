@@ -493,6 +493,137 @@ class CardanoBlockchainService {
   }
 
   /**
+   * Get current Cardano epoch number from Blockfrost
+   */
+  public async getCurrentEpoch(): Promise<number> {
+    if (!this.BLOCKFROST_API_KEY) {
+      console.warn('Blockfrost API key not configured, using estimated epoch');
+      // Fallback: estimate epoch based on mainnet start time
+      // Mainnet epoch 208 started on 2020-07-29, each epoch is ~5 days
+      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
+      const now = Date.now();
+      const msPerEpoch = 5 * 24 * 60 * 60 * 1000; // 5 days in ms
+      return Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
+    }
+
+    try {
+      const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest`, {
+        headers: {
+          'project_id': this.BLOCKFROST_API_KEY
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Blockfrost API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.epoch;
+    } catch (error) {
+      console.error('Error fetching current epoch from Blockfrost:', error);
+      // Fallback calculation
+      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
+      const now = Date.now();
+      const msPerEpoch = 5 * 24 * 60 * 60 * 1000;
+      return Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
+    }
+  }
+
+  /**
+   * Get epoch countdown information
+   * Returns time remaining until next epoch
+   */
+  public async getEpochCountdown(): Promise<{
+    currentEpoch: number;
+    timeRemaining: {
+      days: number;
+      hours: number;
+      minutes: number;
+      seconds: number;
+    };
+    progress: number; // 0-100 percentage through current epoch
+    nextEpochStartsAt: Date;
+  }> {
+    if (!this.BLOCKFROST_API_KEY) {
+      // Fallback calculation
+      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
+      const now = Date.now();
+      const msPerEpoch = 5 * 24 * 60 * 60 * 1000; // 5 days
+      
+      const currentEpoch = Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
+      const currentEpochStart = mainnetEpoch208Start + ((currentEpoch - 208) * msPerEpoch);
+      const nextEpochStart = currentEpochStart + msPerEpoch;
+      const remaining = nextEpochStart - now;
+      
+      return {
+        currentEpoch,
+        timeRemaining: {
+          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
+          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
+          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
+          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
+        },
+        progress: ((now - currentEpochStart) / msPerEpoch) * 100,
+        nextEpochStartsAt: new Date(nextEpochStart)
+      };
+    }
+
+    try {
+      const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest`, {
+        headers: {
+          'project_id': this.BLOCKFROST_API_KEY
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Blockfrost API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const now = Date.now();
+      const endTime = data.end_time * 1000; // Convert Unix timestamp to ms
+      const startTime = data.start_time * 1000;
+      const remaining = endTime - now;
+      const epochDuration = endTime - startTime;
+      
+      return {
+        currentEpoch: data.epoch,
+        timeRemaining: {
+          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
+          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
+          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
+          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
+        },
+        progress: ((now - startTime) / epochDuration) * 100,
+        nextEpochStartsAt: new Date(endTime)
+      };
+    } catch (error) {
+      console.error('Error fetching epoch countdown:', error);
+      // Fallback
+      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
+      const now = Date.now();
+      const msPerEpoch = 5 * 24 * 60 * 60 * 1000;
+      
+      const currentEpoch = Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
+      const currentEpochStart = mainnetEpoch208Start + ((currentEpoch - 208) * msPerEpoch);
+      const nextEpochStart = currentEpochStart + msPerEpoch;
+      const remaining = nextEpochStart - now;
+      
+      return {
+        currentEpoch,
+        timeRemaining: {
+          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
+          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
+          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
+          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
+        },
+        progress: ((now - currentEpochStart) / msPerEpoch) * 100,
+        nextEpochStartsAt: new Date(nextEpochStart)
+      };
+    }
+  }
+
+  /**
    * Fetch fees from Blockfrost API
    */
   private async fetchFeesFromBlockfrost(): Promise<CardanoNetworkFees> {

@@ -23,10 +23,10 @@ import MiningInfo from '../components/mining/MiningInfo';
 
 // Import services
 import AdService from '../services/AdService';
-import RewardCalculationService from '../services/RewardCalculationService';
-import ClickService from '../services/ClickService';
 import MiningVerificationService from '../services/MiningVerificationService';
-import ActivityDataService from '../services/ActivityDataService';
+import MiningSystemService from '../services/MiningSystemService';
+import MiningComponentsService from '../services/MiningComponentsService';
+import S3StorageService from '../services/S3StorageService';
 import UserPreferencesService from '../services/UserPreferencesService';
 
 enum MiningState {
@@ -125,19 +125,32 @@ const MiningScreen: React.FC = () => {
     try {
       setMiningState(MiningState.LOADING);
       
-      // Calculate reward
-      const rewardService = RewardCalculationService.getInstance();
-      const calculatedReward = await rewardService.calculateMiningReward(currentUserId);
+      // Get current user
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+      
+      // Calculate reward using MiningSystem (Base × Boosters × Bonuses)
+      const miningSystem = MiningSystemService;
+      const miningRates = miningSystem.getMiningRates();
+      const calculatedReward = miningSystem.calculateTotalMiningRate();
       setReward(calculatedReward);
       
       // Update last mined time
       setLastMined(new Date());
       
-      // Save mining data
-      const activityService = ActivityDataService.getInstance();
-      await activityService.recordMiningActivity(currentUserId, calculatedReward);
+      // Save mining data to S3 and create MiningVerification record
+      const s3Service = S3StorageService.getInstance();
+      const today = new Date().toISOString().split('T')[0];
+      await s3Service.uploadMiningData(user.userId, {
+        date: today,
+        coEarned: calculatedReward,
+        isVerified: true,
+        adWatched: true
+      });
       
-        setMiningState(MiningState.COMPLETED);
+      setMiningState(MiningState.COMPLETED);
       
       // Show success message
       Alert.alert(

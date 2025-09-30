@@ -13,7 +13,6 @@ interface ChatTabsProps {
   onTabChange: (tab: ChatType) => void;
   unreadCounts: {
     direct: number;
-    groups: number;
     announcements: number;
   };
 }
@@ -29,12 +28,6 @@ const ChatTabs: React.FC<ChatTabsProps> = ({
       icon: 'chatbubble-outline' as keyof typeof Ionicons.glyphMap,
       label: 'Direct',
       unreadCount: unreadCounts.direct,
-    },
-    {
-      type: 'groups' as ChatType,
-      icon: 'chatbubbles-outline' as keyof typeof Ionicons.glyphMap,
-      label: 'Groups',
-      unreadCount: unreadCounts.groups,
     },
     {
       type: 'announcements' as ChatType,

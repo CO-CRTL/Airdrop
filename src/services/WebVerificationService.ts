@@ -6,11 +6,17 @@ export interface WebVerificationResult {
   error?: string;
   transactionHash?: string;
   feePaid?: number;
+  breakdown?: {
+    baseFee: number;        // 1 ADA (split with SNEK)
+    networkFee: number;     // Dynamic on-chain fee
+    totalFee: number;       // Total paid
+  };
 }
 
 class WebVerificationService {
   private static instance: WebVerificationService;
-  private readonly MIN_VERIFICATION_FEE = 0.1; // ADA
+  private readonly BASE_FEE = 1.0; // Fixed 1 ADA per epoch activation (split 50:50 with SNEK)
+  private readonly MIN_VERIFICATION_FEE = 1.0; // ADA
   private cardanoService: typeof CardanoBlockchainService;
 
   private constructor() {
@@ -38,9 +44,10 @@ class WebVerificationService {
     try {
       // Get real-time network fees
       const networkFees = await this.cardanoService.fetchNetworkFees();
+      const networkFeeADA = networkFees.averageFee / 1000000; // Convert lovelace to ADA
       
-      // Calculate total verification fee (only on-chain network fee, no service fee)
-      const totalFee = networkFees.averageFee / 1000000; // Convert lovelace to ADA
+      // Calculate total: 1 ADA (split with SNEK) + dynamic network fee
+      const totalFee = this.BASE_FEE + networkFeeADA;
       
       // Check if wallet is connected
       const wallet = await this.getConnectedWallet();
@@ -55,11 +62,11 @@ class WebVerificationService {
       if (wallet.balance < totalFee) {
         return {
           success: false,
-          error: `Insufficient balance. Required: ${totalFee.toFixed(2)} ADA, Available: ${wallet.balance.toFixed(2)} ADA`
+          error: `Insufficient balance. Required: ${totalFee.toFixed(3)} ADA (${this.BASE_FEE} ADA + ${networkFeeADA.toFixed(3)} ADA network fee), Available: ${wallet.balance.toFixed(2)} ADA`
         };
       }
 
-      // Create verification transaction
+      // Create verification transaction with breakdown
       const transaction = await this.createVerificationTransaction(totalFee);
       
       // Sign and submit transaction
@@ -69,7 +76,12 @@ class WebVerificationService {
         return {
           success: true,
           transactionHash: result.transactionHash,
-          feePaid: totalFee
+          feePaid: totalFee,
+          breakdown: {
+            baseFee: this.BASE_FEE,
+            networkFee: networkFeeADA,
+            totalFee: totalFee
+          }
         };
       } else {
         return {
@@ -134,15 +146,48 @@ class WebVerificationService {
   }
 
   /**
-   * Get current verification fee (only on-chain fees)
+   * Get current verification fee (1 ADA + dynamic network fee)
+   * Returns breakdown of base fee and network fee
    */
   public async getVerificationFee(): Promise<number> {
     try {
       const networkFees = await this.cardanoService.fetchNetworkFees();
-      return networkFees.averageFee / 1000000; // Convert lovelace to ADA
+      const networkFeeADA = networkFees.averageFee / 1000000;
+      return this.BASE_FEE + networkFeeADA;
     } catch (error) {
       console.error('Error getting verification fee:', error);
-      return 0.3; // Fallback fee
+      return this.BASE_FEE + 0.2; // Fallback: 1 ADA + 0.2 ADA estimated network fee
+    }
+  }
+
+  /**
+   * Get fee breakdown for display
+   */
+  public async getVerificationFeeBreakdown(): Promise<{
+    baseFee: number;
+    snekShare: number;
+    networkFee: number;
+    totalFee: number;
+  }> {
+    try {
+      const networkFees = await this.cardanoService.fetchNetworkFees();
+      const networkFeeADA = networkFees.averageFee / 1000000;
+      const snekShare = this.BASE_FEE * 0.5; // 50% of 1 ADA goes to SNEK
+      
+      return {
+        baseFee: this.BASE_FEE,
+        snekShare: snekShare,
+        networkFee: networkFeeADA,
+        totalFee: this.BASE_FEE + networkFeeADA
+      };
+    } catch (error) {
+      console.error('Error getting fee breakdown:', error);
+      return {
+        baseFee: this.BASE_FEE,
+        snekShare: 0.5,
+        networkFee: 0.2,
+        totalFee: this.BASE_FEE + 0.2
+      };
     }
   }
 }

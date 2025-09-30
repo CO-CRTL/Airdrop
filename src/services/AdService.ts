@@ -16,15 +16,15 @@ let AdEventType: any = null;
 
 const { extra } = Constants.expoConfig || {};
 
-// Test Ad IDs only (no real AdSense IDs to avoid policy issues)
+// Get ad IDs from environment variables (with test fallbacks for development)
 const AD_IDS = {
-  ios: 'ca-app-pub-3940256099942544/1712485313',      // Test iOS rewarded ad
-  android: 'ca-app-pub-3940256099942544/5224354917',  // Test Android rewarded ad
-  web: 'ca-app-pub-3940256099942544/6300978111'       // Test AdSense slot
+  ios: process.env.ADMOB_REWARDED_AD_UNIT_IOS || extra?.admobRewardedAdUnitIOS || 'ca-app-pub-3940256099942544/1712485313',
+  android: process.env.ADMOB_REWARDED_AD_UNIT_ANDROID || extra?.admobRewardedAdUnitAndroid || 'ca-app-pub-3940256099942544/5224354917',
+  web: process.env.ADSDISPLAY_AD_UNIT_ID || extra?.adsDisplayAdUnitId || 'ca-app-pub-3940256099942544/6300978111'
 };
 
-// Test AdSense client ID
-const ADSENSE_CLIENT_ID = 'ca-pub-3940256099942544';
+// Get AdSense client ID from environment variables (with test fallback for development)
+const ADSCLIENT_ID = process.env.ADSCLIENT_ID || extra?.adsClientId || 'ca-pub-3940256099942544';
 
 const REWARDED_AD_UNIT_ID = Platform.select({
   ios: AD_IDS.ios,
@@ -262,7 +262,7 @@ class AdService {
       console.log('Creating new AdSense script element...');
       const script = document.createElement('script');
       script.async = true;
-      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`;
+      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSCLIENT_ID}`;
       script.crossOrigin = 'anonymous';
       
       console.log('AdSense script URL:', script.src);
@@ -404,7 +404,7 @@ class AdService {
               if (typeof adsbygoogle === 'undefined') {
                 const script = document.createElement('script');
                 script.async = true;
-                script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}';
+                script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSCLIENT_ID}';
                 document.head.appendChild(script);
                 
                 script.onload = function() {
@@ -425,7 +425,7 @@ class AdService {
                   adElement.style.display = 'block';
                   adElement.style.width = '100%';
                   adElement.style.minHeight = '250px';
-                  adElement.setAttribute('data-ad-client', '${ADSENSE_CLIENT_ID}');
+                  adElement.setAttribute('data-ad-client', '${ADSCLIENT_ID}');
                   adElement.setAttribute('data-ad-slot', '${AD_IDS.web}');
                   adElement.setAttribute('data-ad-format', 'auto');
                   adElement.setAttribute('data-full-width-responsive', 'true');

@@ -21,6 +21,7 @@ import Card from '../components/Card';
 import LanguageSelector from '../components/LanguageSelector';
 import Button from '../components/Button';
 import TransactionItem from '../components/TransactionItem';
+import AppHeader from '../components/AppHeader';
 
 // Import our new components
 import WalletConnectionModal from '../components/wallet/WalletConnectionModal';
@@ -240,10 +241,14 @@ const WalletScreen: React.FC = () => {
     }
   };
 
+  // Mock user CO balance
+  const userCOBalance = 1250.75;
+
   // Show welcome message for non-authenticated users
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.container}>
+        <AppHeader userCOBalance={userCOBalance} title="Wallet" />
         <View style={styles.welcomePrompt}>
           <Text style={styles.welcomeTitle}>CO Wallet</Text>
           <Text style={styles.welcomeText}>
@@ -274,14 +279,8 @@ const WalletScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      <AppHeader userCOBalance={userCOBalance} title="Wallet" />
       <ScrollView style={styles.scrollView}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Wallet</Text>
-          <LanguageSelector
-            selectedLanguage={selectedLanguage}
-            onLanguageChange={handleLanguageChange}
-          />
-        </View>
 
         <View style={styles.content}>
           <Card>
@@ -409,37 +408,6 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 16,
     color: '#374151',
-  },
-  welcomePrompt: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-    backgroundColor: '#F3F4F6',
-  },
-  welcomeTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  welcomeText: {
-    fontSize: 16,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  featureList: {
-    width: '100%',
-    maxWidth: 300,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingHorizontal: 16,
   },
 });
 

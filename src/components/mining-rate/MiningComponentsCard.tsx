@@ -44,14 +44,10 @@ interface MiningComponentsCardProps {
   bonds: Bond[];
   walletConnection: WalletConnection | null;
   dailyStreak: number;
-  totalSteps: number;
-  totalClicks: number;
   onlineStatus: OnlineStatus | null;
   onManageCircle: () => void;
   onManageBonds: () => void;
   onConnectWallet: () => void;
-  onViewSteps: () => void;
-  onViewClicks: () => void;
 }
 
 const MiningComponentsCard: React.FC<MiningComponentsCardProps> = ({
@@ -59,14 +55,10 @@ const MiningComponentsCard: React.FC<MiningComponentsCardProps> = ({
   bonds,
   walletConnection,
   dailyStreak,
-  totalSteps,
-  totalClicks,
   onlineStatus,
   onManageCircle,
   onManageBonds,
   onConnectWallet,
-  onViewSteps,
-  onViewClicks,
 }) => {
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
@@ -185,48 +177,6 @@ const MiningComponentsCard: React.FC<MiningComponentsCardProps> = ({
             </Text>
           </View>
         </View>
-
-        {/* Steps */}
-        <TouchableOpacity style={styles.componentItem} onPress={onViewSteps}>
-          <View style={styles.componentInfo}>
-            <View style={styles.componentIcon}>
-              <Ionicons name="walk" size={20} color="#8B5CF6" />
-            </View>
-            <View style={styles.componentDetails}>
-              <Text style={styles.componentName}>Steps</Text>
-              <Text style={styles.componentSubtext}>
-                {formatNumber(totalSteps)} total steps
-              </Text>
-            </View>
-          </View>
-          <View style={styles.componentAction}>
-            <Text style={styles.componentValue}>
-              +{Math.min(Math.floor(totalSteps / 10000), 50)} CO/h
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color="#6B7280" />
-          </View>
-        </TouchableOpacity>
-
-        {/* Clicks */}
-        <TouchableOpacity style={styles.componentItem} onPress={onViewClicks}>
-          <View style={styles.componentInfo}>
-            <View style={styles.componentIcon}>
-              <Ionicons name="hand-left" size={20} color="#F59E0B" />
-            </View>
-            <View style={styles.componentDetails}>
-              <Text style={styles.componentName}>Clicks</Text>
-              <Text style={styles.componentSubtext}>
-                {formatNumber(totalClicks)} total clicks
-              </Text>
-            </View>
-          </View>
-          <View style={styles.componentAction}>
-            <Text style={styles.componentValue}>
-              +{Math.min(Math.floor(totalClicks / 1000), 25)} CO/h
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color="#6B7280" />
-          </View>
-        </TouchableOpacity>
 
         {/* Online Status */}
         <View style={styles.componentItem}>

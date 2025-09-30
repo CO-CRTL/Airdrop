@@ -18,6 +18,7 @@ const Platform = (RN as any).Platform;
 import LanguageSelector from '../components/LanguageSelector';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
+import AppHeader from '../components/AppHeader';
 
 // Import new components
 import MiningRateHeader from '../components/mining-rate/MiningRateHeader';
@@ -64,8 +65,17 @@ const MiningRateScreen: React.FC = () => {
   const [newBondName, setNewBondName] = useState<string>('');
   const [walletAddress, setWalletAddress] = useState<string>('');
   
+  // Epoch countdown state
+  const [epochCountdown, setEpochCountdown] = useState<{
+    currentEpoch: number;
+    timeRemaining: { days: number; hours: number; minutes: number; seconds: number };
+    progress: number;
+  } | null>(null);
+  const [epochEndTime, setEpochEndTime] = useState<number | null>(null);
+  
   useEffect(() => {
     loadMiningData();
+    loadEpochData(); // Fetch epoch data from API once
     
     // Check for expired connections every minute
     const expirationCheckInterval = setInterval(() => {
@@ -75,8 +85,34 @@ const MiningRateScreen: React.FC = () => {
       }
     }, 60000); // Check every minute
 
-    return () => clearInterval(expirationCheckInterval);
+    // Refresh epoch data from API every 5 minutes (cost-effective)
+    const epochRefreshInterval = setInterval(() => {
+      loadEpochData();
+    }, 5 * 60 * 1000); // 5 minutes
+
+    return () => {
+      clearInterval(expirationCheckInterval);
+      clearInterval(epochRefreshInterval);
+    };
   }, [miningRates?.boosters.connect.connected]);
+
+  // Client-side countdown that updates every second (no API calls)
+  useEffect(() => {
+    if (!epochEndTime) return;
+
+    const updateCountdown = () => {
+      const countdown = calculateCountdownFromEndTime(epochEndTime);
+      setEpochCountdown(countdown);
+    };
+
+    // Update immediately
+    updateCountdown();
+
+    // Update every second
+    const countdownInterval = setInterval(updateCountdown, 1000);
+
+    return () => clearInterval(countdownInterval);
+  }, [epochEndTime]);
 
   // Refresh data when screen comes into focus (e.g., after mining verification)
   useFocusEffect(
@@ -118,6 +154,49 @@ const MiningRateScreen: React.FC = () => {
       console.error('Error loading mining data:', error);
       Alert.alert('Error', 'Failed to load mining data. Please try again.');
     }
+  };
+
+  // Fetch epoch data from API (only called periodically)
+  const loadEpochData = async () => {
+    try {
+      const countdown = await CardanoBlockchainService.getEpochCountdown();
+      setEpochEndTime(countdown.nextEpochStartsAt.getTime());
+      setEpochCountdown(countdown);
+    } catch (error) {
+      console.error('Error loading epoch data:', error);
+    }
+  };
+
+  // Calculate countdown client-side without API calls
+  const calculateCountdownFromEndTime = (endTime: number) => {
+    const now = Date.now();
+    const remaining = endTime - now;
+    
+    if (remaining <= 0) {
+      // Epoch ended, refresh data from API
+      loadEpochData();
+      return {
+        currentEpoch: epochCountdown?.currentEpoch || 0,
+        timeRemaining: { days: 0, hours: 0, minutes: 0, seconds: 0 },
+        progress: 100
+      };
+    }
+
+    const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    const minutes = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000));
+    const seconds = Math.floor((remaining % (60 * 1000)) / 1000);
+
+    // Calculate progress (assuming 5-day epoch)
+    const epochDuration = 5 * 24 * 60 * 60 * 1000; // 5 days
+    const elapsed = epochDuration - remaining;
+    const progress = (elapsed / epochDuration) * 100;
+
+    return {
+      currentEpoch: epochCountdown?.currentEpoch || 0,
+      timeRemaining: { days, hours, minutes, seconds },
+      progress: Math.min(Math.max(progress, 0), 100)
+    };
   };
 
   const handleShare = async () => {
@@ -387,6 +466,44 @@ const MiningRateScreen: React.FC = () => {
           breakdown={breakdown}
           onViewDetails={handleViewDetails}
         />
+
+        {/* Epoch Progress Card */}
+        {epochCountdown && (
+          <Card title={`Epoch ${epochCountdown.currentEpoch} Progress`}>
+            <View style={{ padding: 8 }}>
+              <View style={{ marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <Text style={{ fontSize: 14, color: '#6B7280' }}>
+                    Time until next epoch
+                  </Text>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827' }}>
+                    {epochCountdown.timeRemaining.days}d {epochCountdown.timeRemaining.hours}h {epochCountdown.timeRemaining.minutes}m {epochCountdown.timeRemaining.seconds}s
+                  </Text>
+                </View>
+                <ProgressBar 
+                  current={epochCountdown.progress} 
+                  max={100} 
+                  showPercentage={false}
+                  progressColor="#3154A5"
+                />
+                <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4, textAlign: 'center' }}>
+                  {epochCountdown.progress.toFixed(1)}% complete
+                </Text>
+              </View>
+              <View style={{ 
+                padding: 12, 
+                backgroundColor: '#F3F4F6', 
+                borderRadius: 8,
+                borderLeftWidth: 3,
+                borderLeftColor: '#3154A5'
+              }}>
+                <Text style={{ fontSize: 12, color: '#374151', lineHeight: 18 }}>
+                  💡 <Text style={{ fontWeight: '600' }}>Connect Boost:</Text> Pay 1 ADA (split 50:50 with SNEK) + network fee to activate 5-day mining boost. Once per epoch.
+                </Text>
+              </View>
+            </View>
+          </Card>
+        )}
 
         {/* Mining Components */}
         <MiningComponentsCard

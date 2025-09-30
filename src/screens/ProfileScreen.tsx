@@ -26,6 +26,7 @@ import SubscriptionPurchaseModal from '../components/SubscriptionPurchaseModal';
 import AvatarPickerModal from '../components/AvatarPickerModal';
 
 // Import our new components
+import AppHeader from '../components/AppHeader';
 import ProfileHeader from '../components/profile/ProfileHeader';
 import ProfileStats from '../components/profile/ProfileStats';
 import SubscriptionSection from '../components/profile/SubscriptionSection';
@@ -364,8 +365,12 @@ const ProfileScreen: React.FC = () => {
     );
   }
 
+  // Mock user CO balance
+  const userCOBalance = 1250.75;
+
   return (
     <SafeAreaView style={styles.container}>
+      <AppHeader userCOBalance={userCOBalance} title="Profile" />
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <ProfileHeader
           user={{

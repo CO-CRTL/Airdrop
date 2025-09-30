@@ -12,13 +12,8 @@ import LanguageSelector from '../LanguageSelector';
 interface ChatHeaderProps {
   selectedChat?: any;
   onBackToList: () => void;
-  onGroupInfo: () => void;
   onSearch: () => void;
-  onBondsToggle: () => void;
   onSettings: () => void;
-  showBonds: boolean;
-  onlineBondsCount: number;
-  totalBondsCount: number;
   onlineCount: number;
   pulseAnimation: any;
   selectedLanguage: string;
@@ -28,13 +23,8 @@ interface ChatHeaderProps {
 const ChatHeader: React.FC<ChatHeaderProps> = ({
   selectedChat,
   onBackToList,
-  onGroupInfo,
   onSearch,
-  onBondsToggle,
   onSettings,
-  showBonds,
-  onlineBondsCount,
-  totalBondsCount,
   onlineCount,
   pulseAnimation,
   selectedLanguage,
@@ -49,44 +39,19 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
               <Ionicons name="arrow-back" size={24} color="#333333" />
             </TouchableOpacity>
             <Text style={styles.title}>{selectedChat.name}</Text>
-            <TouchableOpacity 
-              style={styles.groupInfoButton}
-              onPress={onGroupInfo}
-            >
-              <Ionicons name="information-circle-outline" size={24} color="#333333" />
-            </TouchableOpacity>
           </View>
         ) : (
-          <OnlineIndicator
-            showBonds={showBonds}
-            onlineBondsCount={onlineBondsCount}
-            totalBondsCount={totalBondsCount}
-            onlineCount={onlineCount}
-            pulseAnimation={pulseAnimation}
-          />
+          <Text style={styles.mainTitle}>Chat</Text>
         )}
         
         <View style={styles.actions}>
           {!selectedChat && (
-            <>
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={onSearch}
-              >
-                <Ionicons name="search" size={24} color="#6B7280" />
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={onBondsToggle}
-              >
-                <Ionicons 
-                  name={showBonds ? "git-merge" : "git-merge-outline"} 
-                  size={36} 
-                  color={showBonds ? '#3154A5' : '#6B7280'}
-                />
-              </TouchableOpacity>
-            </>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={onSearch}
+            >
+              <Ionicons name="search" size={24} color="#6B7280" />
+            </TouchableOpacity>
           )}
           
           <LanguageSelector
@@ -134,9 +99,10 @@ const styles = StyleSheet.create({
     color: '#333333',
     flex: 1,
   },
-  groupInfoButton: {
-    padding: 4,
-    marginLeft: 16,
+  mainTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111827',
   },
   actions: {
     flexDirection: 'row',

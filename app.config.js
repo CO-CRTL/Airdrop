@@ -40,9 +40,6 @@ export default {
         "UIBackgroundModes": [
           "fetch"
         ],
-        "NSMotionUsageDescription": "This app needs to access motion data to count your steps and track your physical activity.",
-        "NSHealthShareUsageDescription": "This app needs access to your health data to track your steps and physical activity.",
-        "NSHealthUpdateUsageDescription": "This app needs permission to save your physical activity data.",
         "ITSAppUsesNonExemptEncryption": false
       },
       podfileProperties: {
@@ -59,8 +56,6 @@ export default {
       permissions: [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "ACTIVITY_RECOGNITION",
-        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.FOREGROUND_SERVICE"
       ],
     },

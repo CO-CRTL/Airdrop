@@ -65,7 +65,7 @@ export interface GroupMember {
   isOnline: boolean;
 }
 
-export type ChatType = 'direct' | 'announcements' | 'groups';
+export type ChatType = 'direct' | 'announcements';
 
 export interface ChatPermissions {
   canPost: boolean;
