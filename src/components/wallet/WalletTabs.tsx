@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-type TabType = 'portfolio' | 'dispenser' | 'claim';
+type TabType = 'portfolio' | 'airdrop' | 'claim';
 
 interface WalletTabsProps {
   activeTab: TabType;
@@ -25,8 +25,8 @@ const WalletTabs: React.FC<WalletTabsProps> = ({
       icon: 'wallet-outline',
     },
     {
-      id: 'dispenser' as TabType,
-      label: 'Dispenser',
+      id: 'airdrop' as TabType,
+      label: 'Airdrop',
       icon: 'gift-outline',
     },
     {

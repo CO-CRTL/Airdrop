@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 const { useFocusEffect } = require('@react-navigation/native');
 import * as RN from 'react-native';
 const Share = (RN as any).Share;
+const Platform = (RN as any).Platform;
 
 // Import existing components
 import LanguageSelector from '../components/LanguageSelector';
@@ -31,6 +32,8 @@ import AddMemberModal from '../components/shared/AddMemberModal';
 // Import services
 import MiningSystemService from '../services/MiningSystemService';
 import MiningComponentsService from '../services/MiningComponentsService';
+import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import WebVerificationService from '../services/WebVerificationService';
 import OnlineStatusService from '../services/OnlineStatusService';
 import type { MiningRates } from '../services/MiningSystemService';
 import type { CircleOfTrustMember, Bond, WalletConnection } from '../services/MiningComponentsService';
@@ -160,8 +163,57 @@ const MiningRateScreen: React.FC = () => {
     setShowBondsModal(true);
   };
 
-  const handleConnectWallet = () => {
+  const handleConnectWallet = async () => {
+    try {
+      if (!isAuthenticated) {
+        Alert.alert('Login Required', 'Please sign in and add a wallet first.');
+        return;
+      }
+      if (Platform.OS === 'web') {
+        // Web flow: connect and pay via wallet extension
+        const connected = await CardanoBlockchainService.connectWallet();
+        if (!connected || !connected.address) {
+          Alert.alert('Wallet Error', 'Failed to connect to a Cardano wallet.');
+          return;
+        }
+
+        const webVerify = WebVerificationService.getInstance();
+        const feeAda = await webVerify.getVerificationFee();
+        const proceed = await new Promise<boolean>((resolve) => {
+          Alert.alert(
+            'Confirm On-Chain Fee',
+            `Pay approximately ${feeAda.toFixed(3)} ADA network fee to activate the Connect boost for this epoch?`,
+            [
+              { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+              { text: 'Pay & Connect', onPress: () => resolve(true) },
+            ]
+          );
+        });
+        if (!proceed) return;
+        const result = await webVerify.verifyMiningWithTransaction();
+        if (!result.success || !result.transactionHash) {
+          Alert.alert('Transaction Failed', result.error || 'Could not complete transaction.');
+          return;
+        }
+        const activated = await MiningComponentsService.connectWallet(connected.address, result.transactionHash);
+        if (!activated) {
+          Alert.alert('Activation Failed', 'Could not activate Connect boost.');
+          return;
+        }
+        Alert.alert('Connected', 'Connect boost activated.');
+        await loadMiningData();
+      } else {
+        // Native flow: prompt user to paste transaction hash after paying network fee in their mobile wallet
+        if (!walletConnection?.address) {
+          Alert.alert('Wallet Required', 'Add a wallet address in your profile before connecting.');
+          return;
+        }
     setShowConnectModal(true);
+      }
+    } catch (error) {
+      console.error('Connect flow error:', error);
+      Alert.alert('Error', 'Something went wrong while activating Connect boost.');
+    }
   };
 
   const handleViewSteps = () => {
@@ -206,35 +258,41 @@ const MiningRateScreen: React.FC = () => {
     loadMiningData();
   };
 
-  const handleConnectWalletSubmit = (address: string) => {
-    // Connect wallet
-    const newWalletConnection: WalletConnection = {
-      address,
-      isConnected: true,
-      connectedAt: new Date(),
-      boostRemaining: 24 * 60 * 60, // 24 hours in seconds
-    };
-    
-    setWalletConnection(newWalletConnection);
+  const handleConnectWalletSubmit = async (input: string) => {
     setShowConnectModal(false);
-    
-    // Reload mining data to update rates
-    loadMiningData();
+    if (Platform.OS === 'web') {
+      await handleConnectWallet();
+      return;
+    }
+    // Native: treat input as transaction hash
+    try {
+      if (!walletConnection?.address) {
+        Alert.alert('Wallet Required', 'Add a wallet address in your profile before connecting.');
+        return;
+      }
+      if (!input || input.length < 10) {
+        Alert.alert('Invalid Hash', 'Please paste a valid transaction hash.');
+        return;
+      }
+      const activated = await MiningComponentsService.connectWallet(walletConnection.address, input.trim());
+      if (!activated) {
+        Alert.alert('Activation Failed', 'Could not activate Connect boost.');
+        return;
+      }
+      Alert.alert('Connected', 'Connect boost activated.');
+      await loadMiningData();
+    } catch (error) {
+      console.error('Native connect submit error:', error);
+      Alert.alert('Error', 'Failed to process the transaction hash.');
+    }
   };
 
-  const handleActivateBooster = (boosterName: string) => {
-    Alert.alert(
-      'Activate Booster',
-      `Activate ${boosterName} booster?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Activate', onPress: () => {
-          // Activate booster logic
-          console.log(`Activating ${boosterName} booster`);
-          loadMiningData(); // Reload to update rates
-        }}
-      ]
-    );
+  const handleActivateBooster = async (boosterName: string) => {
+    if (boosterName.toLowerCase().includes('connect')) {
+      await handleConnectWallet();
+      return;
+    }
+    Alert.alert('Booster', `${boosterName} can be managed from its dedicated section.`);
   };
 
   const handleViewBoosterDetails = (boosterName: string) => {
@@ -246,12 +304,13 @@ const MiningRateScreen: React.FC = () => {
   };
 
   // Prepare boosters data
+  const connectTime = MiningSystemService.getConnectBoostTimeRemaining();
   const boosters = miningRates ? [
     {
       name: 'Connect Boost',
       description: 'Connect your wallet to get a 2x mining rate boost',
       isActive: miningRates.boosters.connect.connected,
-      timeRemaining: miningRates.boosters.connect.timeRemaining,
+      timeRemaining: connectTime.isActive ? (connectTime.days * 86400 + connectTime.hours * 3600 + connectTime.minutes * 60) : undefined,
       boostAmount: 50,
       icon: 'wallet',
       color: '#3154A5',
@@ -259,8 +318,8 @@ const MiningRateScreen: React.FC = () => {
     {
       name: 'Circle Boost',
       description: 'Complete your Circle of Trust for additional rewards',
-      isActive: miningRates.boosters.circle.active,
-      timeRemaining: miningRates.boosters.circle.timeRemaining,
+      isActive: miningRates.boosters.circleOfTrust.total > 0,
+      timeRemaining: undefined,
       boostAmount: 25,
       icon: 'people',
       color: '#10B981',
@@ -268,8 +327,8 @@ const MiningRateScreen: React.FC = () => {
     {
       name: 'Streak Boost',
       description: 'Maintain your daily streak for continuous bonuses',
-      isActive: miningRates.boosters.streak.active,
-      timeRemaining: miningRates.boosters.streak.timeRemaining,
+      isActive: miningRates.bonuses.streak.days > 0,
+      timeRemaining: undefined,
       boostAmount: 15,
       icon: 'flame',
       color: '#F59E0B',
@@ -416,10 +475,12 @@ const MiningRateScreen: React.FC = () => {
         visible={showConnectModal}
         onClose={() => setShowConnectModal(false)}
         onSubmit={handleConnectWalletSubmit}
-        title="Connect Wallet"
-        description="Enter your Cardano wallet address to connect and boost your mining rate."
-                  placeholder="Enter wallet address"
-        submitText="Connect"
+        title={Platform.OS === 'web' ? 'Connect Wallet' : 'Enter Transaction Hash'}
+        description={Platform.OS === 'web' 
+          ? 'Connect your Cardano wallet and pay the on-chain fee to activate the Connect boost.' 
+          : 'After sending the small network fee from your mobile wallet, paste the transaction hash here to activate the Connect boost.'}
+        placeholder={Platform.OS === 'web' ? '(Not required on web wallets)' : 'Paste transaction hash'}
+        submitText={Platform.OS === 'web' ? 'Continue' : 'Activate'}
       />
     </SafeAreaView>
   );

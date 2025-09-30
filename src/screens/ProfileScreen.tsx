@@ -17,6 +17,9 @@ import WalletGenerationService from '../services/WalletGenerationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
 import SubscriptionService, { Subscription } from '../services/SubscriptionService';
 import UserPreferencesService from '../services/UserPreferencesService';
+import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import WebVerificationService from '../services/WebVerificationService';
+import MiningComponentsService from '../services/MiningComponentsService';
 
 // Import existing modals
 import WalletAddressModal from '../components/WalletAddressModal';
@@ -173,6 +176,52 @@ const ProfileScreen: React.FC = () => {
     if (user?.walletAddress) {
       // In a real app, you would use Share from react-native
       Alert.alert('Share', 'Share functionality would be implemented here');
+    }
+  };
+
+  const handleConnect = async () => {
+    try {
+      if ((require('react-native') as any).Platform.OS === 'web') {
+        const connected = await CardanoBlockchainService.connectWallet();
+        if (!connected || !connected.address) {
+          Alert.alert('Wallet Error', 'Failed to connect to a Cardano wallet.');
+          return;
+        }
+        const webVerify = WebVerificationService.getInstance();
+        const feeAda = await webVerify.getVerificationFee();
+        const proceed = await new Promise<boolean>((resolve) => {
+          Alert.alert(
+            'Confirm On-Chain Fee',
+            `Pay approximately ${feeAda.toFixed(3)} ADA network fee to activate the Connect boost for this epoch?`,
+            [
+              { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+              { text: 'Pay & Connect', onPress: () => resolve(true) },
+            ]
+          );
+        });
+        if (!proceed) return;
+        const result = await webVerify.verifyMiningWithTransaction();
+        if (!result.success || !result.transactionHash) {
+          Alert.alert('Transaction Failed', result.error || 'Could not complete transaction.');
+          return;
+        }
+        const activated = await MiningComponentsService.connectWallet(connected.address, result.transactionHash);
+        if (!activated) {
+          Alert.alert('Activation Failed', 'Could not activate Connect boost.');
+          return;
+        }
+        Alert.alert('Connected', 'Connect boost activated.');
+      } else {
+        // Native: guide user and accept pasted transaction hash via prompt-like modal
+        Alert.alert(
+          'Mobile Connect',
+          'Send the small network fee from your mobile wallet, then paste the transaction hash into the Mining Rate Connect dialog to activate the boost.',
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (error) {
+      console.error('Profile connect error:', error);
+      Alert.alert('Error', 'Something went wrong while activating Connect boost.');
     }
   };
 
@@ -378,6 +427,7 @@ const ProfileScreen: React.FC = () => {
           onGenerateWallet={handleGenerateWallet}
           onCopyAddress={handleCopyAddress}
           onShareAddress={handleShareAddress}
+          onConnect={handleConnect}
         />
 
         <BondsSection

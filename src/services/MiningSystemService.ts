@@ -192,10 +192,9 @@ class MiningSystemService {
         ...this.miningRates!.boosters.circleOfTrust,
         ...updates.circleOfTrust
       };
-      // Recalculate circle of trust total
-      this.miningRates!.boosters.circleOfTrust.total = 
-        this.miningRates!.boosters.circleOfTrust.members * 
-        this.miningRates!.boosters.circleOfTrust.ratePerMember;
+      // Recalculate circle of trust total - activates only at 7/7 online
+      const members = this.miningRates!.boosters.circleOfTrust.members;
+      this.miningRates!.boosters.circleOfTrust.total = members >= 7 ? 1 : 0;
     }
     
     if (updates.connect) {
@@ -253,14 +252,15 @@ class MiningSystemService {
 
     const { baseRates, boosters, bonuses } = this.miningRates!;
     
-    // Base total = Online + Walking + Clicking
-    const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
+    // Base total = Online + Connect(1 if connected)
+    const baseConnect = boosters.connect.total > 0 ? 1 : 0;
+    const baseTotal = baseRates.online + baseConnect;
     
-    // Booster multiplier = Online + Circle of Trust + Connect
-    const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.connect.total;
+    // Booster multiplier = 1 + Circle of Trust + Connect
+    const boosterMultiplier = 1 + (boosters.circleOfTrust.total || 0) + (boosters.connect.total || 0);
     
-    // Bonus multiplier = Online + Bonds + Streak
-    const bonusMultiplier = bonuses.online + bonuses.bonds.total + bonuses.streak.total;
+    // Bonus multiplier = 1 + Bonds + Chain
+    const bonusMultiplier = 1 + (bonuses.bonds.total || 0) + (bonuses.streak.total || 0);
     
     // Total = Base × Boosters × Bonuses
     return baseTotal * boosterMultiplier * bonusMultiplier;
@@ -273,15 +273,16 @@ class MiningSystemService {
     }
 
     const { baseRates, boosters, bonuses } = this.miningRates!;
-    const baseTotal = baseRates.online + baseRates.walking.total + baseRates.clicking.total;
-    const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.connect.total;
-    const bonusMultiplier = bonuses.online + bonuses.bonds.total + bonuses.streak.total;
+    const baseConnect = boosters.connect.total > 0 ? 1 : 0;
+    const baseTotal = baseRates.online + baseConnect;
+    const boosterMultiplier = 1 + (boosters.circleOfTrust.total || 0) + (boosters.connect.total || 0);
+    const bonusMultiplier = 1 + (bonuses.bonds.total || 0) + (bonuses.streak.total || 0);
     const total = baseTotal * boosterMultiplier * bonusMultiplier;
     
     return {
       baseTotal: baseTotal.toFixed(2),
       boosterMultiplier: boosterMultiplier.toFixed(2),
-      bonusMultiplier: (bonusMultiplier * 100).toFixed(1) + '%',
+      bonusMultiplier: bonusMultiplier.toFixed(2),
       total: total.toFixed(2)
     };
   }

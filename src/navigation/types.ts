@@ -2,7 +2,6 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { StackScreenProps } from '@react-navigation/stack';
 
 export type RootStackParamList = {
-  AuthStack: undefined;
   Main: {
     screen?: keyof MainTabParamList;
     params?: any;
@@ -12,21 +11,14 @@ export type RootStackParamList = {
   AccountDeletion: undefined;
 };
 
-export type AuthStackParamList = {
-  SignIn: undefined;
-  SignUp: undefined;
-  ForgotPassword: undefined;
-  ConfirmForgotPassword: {
-    email: string;
-  };
-};
+// Legacy auth stack removed in favor of header popup
 
 export type MainTabParamList = {
   Home: undefined;
   Chat: undefined;
   'Mining Rate': undefined;
-  Connect: {
-    activeTab?: 'wallet' | 'dispenser' | 'claim';
+  Dispenser: {
+    activeTab?: 'wallet' | 'airdrop' | 'claim';
     selectedToken?: string;
     timeRange?: string;
   } | undefined;
@@ -36,8 +28,7 @@ export type MainTabParamList = {
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 
   StackScreenProps<RootStackParamList, T>;
 
-export type AuthStackScreenProps<T extends keyof AuthStackParamList> = 
-  StackScreenProps<AuthStackParamList, T>;
+// Legacy type removed
 
 export type MainTabScreenProps<T extends keyof MainTabParamList> = 
   BottomTabScreenProps<MainTabParamList, T>; 

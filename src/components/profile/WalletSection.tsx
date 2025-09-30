@@ -14,6 +14,7 @@ interface WalletSectionProps {
   onGenerateWallet: () => void;
   onCopyAddress: () => void;
   onShareAddress: () => void;
+  onConnect?: () => void;
 }
 
 const WalletSection: React.FC<WalletSectionProps> = ({
@@ -22,6 +23,7 @@ const WalletSection: React.FC<WalletSectionProps> = ({
   onGenerateWallet,
   onCopyAddress,
   onShareAddress,
+  onConnect,
 }) => {
   const formatWalletAddress = (address: string) => {
     if (address.length <= 20) return address;
@@ -57,6 +59,13 @@ const WalletSection: React.FC<WalletSectionProps> = ({
               <Ionicons name="share-outline" size={20} color="#3154A5" />
               <Text style={styles.actionText}>Share Address</Text>
             </TouchableOpacity>
+
+            {onConnect && (
+              <TouchableOpacity style={styles.generateButton} onPress={onConnect}>
+                <Ionicons name="link-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.generateButtonText}>Connect</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       ) : (

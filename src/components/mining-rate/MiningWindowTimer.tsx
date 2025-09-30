@@ -6,67 +6,81 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../Card';
+import ProgressBar from '../ProgressBar';
+import BlockfrostService from '../../services/BlockfrostService';
 
 const MiningWindowTimer: React.FC = () => {
-  const [timeUntilReset, setTimeUntilReset] = useState<string>('');
+  const [epochNumber, setEpochNumber] = useState<number | null>(null);
+  const [timeUntilEnd, setTimeUntilEnd] = useState<string>('');
+  const [progress, setProgress] = useState<number>(0); // 1 -> start of epoch, 0 -> end
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    const updateTimer = () => {
-      const now = new Date();
-      const utcNow = new Date(now.getTime() + (now.getTimezoneOffset() * 60000));
-      
-      // Next reset at 02:00 UTC
-      const nextReset = new Date(utcNow);
-      nextReset.setUTCHours(2, 0, 0, 0);
-      
-      // If it's already past 02:00 UTC today, set to tomorrow
-      if (utcNow.getUTCHours() >= 2) {
-        nextReset.setUTCDate(nextReset.getUTCDate() + 1);
-      }
-      
-      const timeDiff = nextReset.getTime() - utcNow.getTime();
-      
-      if (timeDiff > 0) {
-        const hours = Math.floor(timeDiff / (1000 * 60 * 60));
-        const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
-        
-        setTimeUntilReset(`${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
-      } else {
-        setTimeUntilReset('00:00:00');
+    let interval: any;
+    const loadEpoch = async () => {
+      try {
+        setLoading(true);
+        const bf = (BlockfrostService as any).getInstance ? (BlockfrostService as any).getInstance() : new (BlockfrostService as any)();
+        const latest = await bf.getLatestEpoch();
+        if (latest) {
+          setEpochNumber(latest.epoch);
+          const startMs = latest.start_time * 1000;
+          const endMs = latest.end_time * 1000;
+          const total = endMs - startMs;
+          const update = () => {
+            const now = Date.now();
+            const remaining = Math.max(0, endMs - now);
+            const hours = Math.floor(remaining / (1000 * 60 * 60));
+            const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((remaining % (1000 * 60)) / 1000);
+            setTimeUntilEnd(`${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
+            setProgress(total > 0 ? remaining / total : 0);
+            if (remaining === 0) {
+              // epoch ended - reload next epoch
+              loadEpoch();
+            }
+          };
+          update();
+          clearInterval(interval);
+          interval = setInterval(update, 1000);
+        }
+      } finally {
+        setLoading(false);
       }
     };
-
-    // Update immediately
-    updateTimer();
-    
-    // Update every second
-    const interval = setInterval(updateTimer, 1000);
-    
+    loadEpoch();
     return () => clearInterval(interval);
   }, []);
 
-  return (
-    <Card>
-      <View style={styles.container}>
-        <View style={styles.timerContent}>
-          <Ionicons name="time-outline" size={20} color="#6B7280" />
-          <Text style={styles.timerText}>
-            {timeUntilReset} until next window
-          </Text>
-        </View>
-        <Text style={styles.resetText}>
-          (Resetting at 02:00 UTC)
-        </Text>
-      </View>
-    </Card>
-  );
+  return null;
 };
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     paddingVertical: 8,
+  },
+  topRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    paddingHorizontal: 8,
+  },
+  epochBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  epochText: {
+    marginLeft: 6,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F2937',
   },
   timerContent: {
     flexDirection: 'row',
@@ -79,9 +93,9 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     marginLeft: 8,
   },
-  resetText: {
-    fontSize: 12,
-    color: '#6B7280',
+  progressWrapper: {
+    width: '100%',
+    paddingHorizontal: 8,
   },
 });
 

@@ -29,7 +29,7 @@ import ClaimingProcess from '../components/wallet/ClaimingProcess';
 import WalletBalance from '../components/wallet/WalletBalance';
 import WalletTabs from '../components/wallet/WalletTabs';
 
-type TabType = 'portfolio' | 'dispenser' | 'claim';
+type TabType = 'portfolio' | 'airdrop' | 'claim';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -182,7 +182,7 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  const renderDispenserTab = () => (
+  const renderAirdropTab = () => (
     <View style={styles.tabContent}>
       <ClaimAirdropPanel 
         userId={currentUserId || ''} 
@@ -231,8 +231,8 @@ const WalletScreen: React.FC = () => {
     switch (activeTab) {
       case 'portfolio':
         return renderPortfolioTab();
-      case 'dispenser':
-        return renderDispenserTab();
+      case 'airdrop':
+        return renderAirdropTab();
       case 'claim':
         return renderClaimTab();
       default:

@@ -33,12 +33,13 @@ const BoostersCard: React.FC<BoostersCardProps> = ({
   onViewBoosterDetails,
 }) => {
   const formatTimeRemaining = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
+    if (!seconds || seconds <= 0) return '';
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
     return `${minutes}m`;
   };
 
@@ -114,9 +115,10 @@ const BoostersCard: React.FC<BoostersCardProps> = ({
               {booster.isActive && booster.timeRemaining && (
                 <View style={styles.progressContainer}>
                   <ProgressBar
-                    progress={1 - (booster.timeRemaining / 3600)} // Assuming 1 hour duration
-                    color={booster.color}
-                    height={4}
+                    current={Math.max(0, Math.min(3600, 3600 - booster.timeRemaining))}
+                    max={3600}
+                    showPercentage={false}
+                    progressColor={booster.color}
                   />
                 </View>
               )}

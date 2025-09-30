@@ -4,7 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AWSAuthContext';
-import type { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
+import type { RootStackParamList, MainTabParamList } from './types';
 
 // Import screens directly
 import HomeScreen from '../screens/HomeScreen';
@@ -13,13 +13,10 @@ import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
-import SignInScreen from '../screens/SignInScreen';
-import SignUpScreen from '../screens/SignUpScreen';
 import AccountDeletionScreen from '../screens/AccountDeletionScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
-const AuthStack = createStackNavigator<AuthStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 // Error component
@@ -29,20 +26,7 @@ const ErrorScreen = ({ error }: { error: string }) => (
   </View>
 );
 
-// Auth navigator
-const AuthNavigator = () => {
-    return (
-      <AuthStack.Navigator
-        screenOptions={{
-          headerShown: false,
-        }}
-        initialRouteName="SignIn"
-      >
-        <AuthStack.Screen name="SignIn" component={SignInScreen} />
-        <AuthStack.Screen name="SignUp" component={SignUpScreen} />
-      </AuthStack.Navigator>
-    );
-};
+// Removed legacy Auth navigator
 
 // Main tab navigator
 const MainNavigator = () => {
@@ -59,8 +43,8 @@ const MainNavigator = () => {
                 iconName = focused ? 'chatbubble' : 'chatbubble-outline';
               } else if (route.name === 'Mining Rate') {
                 iconName = focused ? 'flash' : 'flash-outline';
-              } else if (route.name === 'Connect') {
-                iconName = focused ? 'link' : 'link-outline';
+              } else if (route.name === 'Dispenser') {
+                iconName = focused ? 'gift' : 'gift-outline';
               } else if (route.name === 'Wallet') {
                 iconName = focused ? 'wallet' : 'wallet-outline';
               }
@@ -77,7 +61,7 @@ const MainNavigator = () => {
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Chat" component={ChatScreen} />
         <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
-        <Tab.Screen name="Connect" component={WalletScreen} />
+        <Tab.Screen name="Dispenser" component={WalletScreen} />
         <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>
     );
@@ -105,8 +89,7 @@ const AppNavigator = () => {
           </>
         )}
         
-        {/* Auth screens for when users want to sign in */}
-        <Stack.Screen name="AuthStack" component={AuthNavigator} />
+        {/* Auth screens removed; login handled via popup in header */}
       </Stack.Navigator>
     );
 };
