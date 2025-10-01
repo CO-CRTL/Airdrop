@@ -9,6 +9,10 @@ export type RootStackParamList = {
   Mining: undefined;
   Wallet: undefined;
   AccountDeletion: undefined;
+  CoinDetail: {
+    coinId: string;
+    coinData?: any;
+  };
 };
 
 // Legacy auth stack removed in favor of header popup

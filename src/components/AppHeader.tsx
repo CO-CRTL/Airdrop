@@ -32,6 +32,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
   const [newBondUsername, setNewBondUsername] = useState('');
+  const [skipAdsEnabled, setSkipAdsEnabled] = useState(false);
 
   useEffect(() => {
     let interval: any;
@@ -682,6 +683,34 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
+
+            <View style={styles.settingsSection}>
+              <Text style={styles.settingsLabel}>Subscription</Text>
+              <View style={styles.settingsOptions}>
+                <TouchableOpacity 
+                  style={[styles.settingOption, skipAdsEnabled && styles.settingOptionActive]}
+                  onPress={() => setSkipAdsEnabled(!skipAdsEnabled)}
+                >
+                  <Ionicons 
+                    name={skipAdsEnabled ? "close-circle" : "close-circle-outline"} 
+                    size={24} 
+                    color={skipAdsEnabled ? "#3154A5" : "#6B7280"} 
+                  />
+                  <Text style={[
+                    styles.settingOptionText, 
+                    !skipAdsEnabled && styles.settingOptionTextInactive
+                  ]}>
+                    Skip Ads
+                  </Text>
+                  {skipAdsEnabled && (
+                    <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                  )}
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.settingHint}>
+                Enable ad-free experience with a subscription
+              </Text>
+            </View>
             </ScrollView>
 
             <TouchableOpacity 
@@ -908,7 +937,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
     borderRadius: 8,
     borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  settingOptionActive: {
     borderColor: '#3154A5',
+    backgroundColor: '#EEF2FF',
   },
   settingOptionInactive: {
     borderColor: '#E5E7EB',
@@ -929,6 +962,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
+  },
+  settingHint: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 8,
+    lineHeight: 16,
   },
   scrollableContent: {
     maxHeight: 400,

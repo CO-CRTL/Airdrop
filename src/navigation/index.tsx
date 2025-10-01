@@ -13,7 +13,7 @@ import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
 import MiningRateScreen from '../screens/MiningRateScreen';
-// AccountDeletionScreen removed
+import CoinDetailScreen from '../screens/CoinDetailScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -79,6 +79,15 @@ const AppNavigator = () => {
       >
         {/* Always show main navigator - users can browse without authentication */}
         <Stack.Screen name="Main" component={MainNavigator} />
+        
+        {/* Coin Detail Screen - accessible to all */}
+        <Stack.Screen 
+          name="CoinDetail" 
+          component={CoinDetailScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
         
         {/* Additional screens for authenticated users */}
         {isAuthenticated && (
