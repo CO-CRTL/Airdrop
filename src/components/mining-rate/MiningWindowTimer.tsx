@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,95 +7,80 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../Card';
 import ProgressBar from '../ProgressBar';
-import BlockfrostService from '../../services/BlockfrostService';
+import { useEpoch } from '../../context/EpochContext';
 
 const MiningWindowTimer: React.FC = () => {
-  const [epochNumber, setEpochNumber] = useState<number | null>(null);
-  const [timeUntilEnd, setTimeUntilEnd] = useState<string>('');
-  const [progress, setProgress] = useState<number>(0); // 1 -> start of epoch, 0 -> end
-  const [loading, setLoading] = useState<boolean>(true);
+  const { epochData, timeRemaining, progress, loading } = useEpoch();
+  
+  // Format time remaining
+  const formatTime = () => {
+    if (!timeRemaining) return '00:00:00';
+    const { days, hours, minutes, seconds } = timeRemaining;
+    const totalHours = (days * 24) + hours;
+    return `${totalHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  };
 
-  useEffect(() => {
-    let interval: any;
-    const loadEpoch = async () => {
-      try {
-        setLoading(true);
-        const bf = (BlockfrostService as any).getInstance ? (BlockfrostService as any).getInstance() : new (BlockfrostService as any)();
-        const latest = await bf.getLatestEpoch();
-        if (latest) {
-          setEpochNumber(latest.epoch);
-          const startMs = latest.start_time * 1000;
-          const endMs = latest.end_time * 1000;
-          const total = endMs - startMs;
-          const update = () => {
-            const now = Date.now();
-            const remaining = Math.max(0, endMs - now);
-            const hours = Math.floor(remaining / (1000 * 60 * 60));
-            const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((remaining % (1000 * 60)) / 1000);
-            setTimeUntilEnd(`${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
-            setProgress(total > 0 ? remaining / total : 0);
-            if (remaining === 0) {
-              // epoch ended - reload next epoch
-              loadEpoch();
-            }
-          };
-          update();
-          clearInterval(interval);
-          interval = setInterval(update, 1000);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadEpoch();
-    return () => clearInterval(interval);
-  }, []);
+  return (
+    <Card title="Mining Window">
+      {loading ? (
+        <Text>Loading...</Text>
+      ) : (
+        <>
+          <View style={styles.timerSection}>
+            <Ionicons name="time-outline" size={24} color="#3154A5" />
+            <View style={styles.timerInfo}>
+              <Text style={styles.timerLabel}>Current Epoch</Text>
+              <Text style={styles.timerValue}>{epochData?.epoch ?? '-'}</Text>
+            </View>
+          </View>
+          
+          <View style={styles.timerSection}>
+            <Ionicons name="hourglass-outline" size={24} color="#F59E0B" />
+            <View style={styles.timerInfo}>
+              <Text style={styles.timerLabel}>Time Until End</Text>
+              <Text style={styles.timerValue}>{formatTime()}</Text>
+            </View>
+          </View>
 
-  return null;
+          <View style={styles.progressSection}>
+            <Text style={styles.progressLabel}>Epoch Progress</Text>
+            <ProgressBar current={progress * 100} max={100} progressColor="#3154A5" />
+          </View>
+        </>
+      )}
+    </Card>
+  );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  topRow: {
-    width: '100%',
+  timerSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 16,
     paddingHorizontal: 8,
   },
-  epochBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#E5E7EB',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+  timerInfo: {
+    marginLeft: 12,
   },
-  epochText: {
-    marginLeft: 6,
+  timerLabel: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  timerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    fontWeight: '500',
+    color: '#6B7280',
     marginBottom: 4,
   },
-  timerText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginLeft: 8,
+  timerValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
   },
-  progressWrapper: {
-    width: '100%',
-    paddingHorizontal: 8,
+  progressSection: {
+    marginTop: 8,
+  },
+  progressLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginBottom: 8,
   },
 });
 

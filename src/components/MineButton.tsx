@@ -8,6 +8,7 @@ import { useAuth } from '../context/AWSAuthContext';
 import WebVerificationService from '../services/WebVerificationService';
 import MiningSystemService from '../services/MiningSystemService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import EpochCacheService from '../services/EpochCacheService';
 import AdService from '../services/AdService';
 
 interface MiningStatus {
@@ -204,6 +205,22 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
   // SECOND MINE CLICK: On-chain transaction
   const handleOnChainTransaction = async () => {
     try {
+      // Get current Cardano epoch (from cache)
+      const epochService = EpochCacheService.getInstance();
+      const currentEpoch = await epochService.getCurrentEpoch();
+      
+      // Check if user can activate Active this epoch
+      if (!MiningSystemService.canActivateActiveThisEpoch(currentEpoch)) {
+        Alert.alert(
+          'Already Activated',
+          `You've already activated Active status for Epoch ${currentEpoch}.\n\n` +
+          `You can activate again in the next epoch (approximately ${Math.floor((5 * 24 * 60) / 60 / 24)} days).`,
+          [{ text: 'OK' }]
+        );
+        setLoading(false);
+        return;
+      }
+      
       if (Platform.OS === 'web') {
         // Web: Prompt for on-chain transaction
         const webVerify = WebVerificationService.getInstance();
@@ -213,11 +230,12 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           Alert.alert(
             'Activate Active Status',
             `Sign an on-chain transaction?\n\n` +
-            `Cost: 0.2 ADA + network fee (~${approxFee.toFixed(3)} ADA)\n\n` +
+            `Cost: 1 ADA + network fee (~${approxFee.toFixed(3)} ADA)\n\n` +
             `Unlocks:\n` +
             `• Base: +10 CO (total 20 CO)\n` +
             `• Booster: +1x (total up to 3x)\n` +
-            `• Dispenser airdrops eligibility`,
+            `• Dispenser airdrops eligibility\n\n` +
+            `Valid for Epoch ${currentEpoch} (~5 days)`,
             [
               { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
               { text: 'Sign Transaction', onPress: () => resolve(true) },
@@ -238,12 +256,12 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           return;
         }
 
-        // Update Active base + booster (+10 CO + 1x)
-        await MiningSystemService.updateActive(true, tx.transactionHash);
+        // Update Active base + booster (+10 CO + 1x) with epoch tracking
+        await MiningSystemService.updateActive(true, tx.transactionHash, currentEpoch);
 
         Alert.alert(
           '✓ Mining Fully Activated',
-          `Active status confirmed!\n\n` +
+          `Active status confirmed for Epoch ${currentEpoch}!\n\n` +
           `Base: 20 CO (Connect + Active)\n` +
           `Boosters: Up to 3x (Connect + Active + CoT)\n` +
           `Dispenser: Enabled\n\n` +
@@ -261,7 +279,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           'Activate Active Status',
           `To complete activation:\n\n` +
           `1. Open your Cardano wallet app\n` +
-          `2. Send 0.2 ADA + fee to verification address\n` +
+          `2. Send 1 ADA + fee to verification address\n` +
           `3. Copy the transaction hash\n` +
           `4. Submit it here\n\n` +
           `Unlocks:\n` +
@@ -306,7 +324,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       return `Active until window end • Base: 20 CO`;
     }
     if (miningStatus.isConnected) {
-      return 'Sign on-chain transaction (0.2 ADA + fee)';
+      return 'Sign on-chain transaction (1 ADA + fee)';
     }
     return 'Watch ad → Sign message → Earn +10 CO';
   };
@@ -567,18 +585,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8 as any,
-    backgroundColor: '#3154A5',
+    backgroundColor: '#3154A5', // Cardano Blue (default - after login, before Connect)
     borderRadius: 8,
     paddingVertical: 14,
   },
   buttonLogin: {
-    backgroundColor: '#6B7280',
+    backgroundColor: '#6B7280', // Gray (not authenticated)
   },
   buttonConnected: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#3B82F6', // Baby Blue (after Connect - ad + sign proof)
   },
   buttonActive: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#10B981', // Green (after Active - on-chain transaction)
   },
   buttonText: {
     color: '#FFFFFF',

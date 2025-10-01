@@ -77,9 +77,21 @@ const MiningRateScreen: React.FC = () => {
     loadMiningData();
     loadEpochData(); // Fetch epoch data from API once
     
-    // Check for expired connections every minute
+    // Check for expired boosts every minute
     const expirationCheckInterval = setInterval(() => {
+      let needsReload = false;
+      
+      // Check if Connect boost has expired
       if (miningRates?.boosters.connect.connected && !MiningSystemService.getConnectBoostTimeRemaining().isActive) {
+        needsReload = true;
+      }
+      
+      // Check if Active boost has expired
+      if (miningRates?.boosters.active.hasTransaction && !MiningSystemService.getActiveBoostTimeRemaining().isActive) {
+        needsReload = true;
+      }
+      
+      if (needsReload) {
         // Boost has expired, reload data to update UI
         loadMiningData();
       }
@@ -94,7 +106,7 @@ const MiningRateScreen: React.FC = () => {
       clearInterval(expirationCheckInterval);
       clearInterval(epochRefreshInterval);
     };
-  }, [miningRates?.boosters.connect.connected]);
+  }, [miningRates?.boosters.connect.connected, miningRates?.boosters.active.hasTransaction]);
 
   // Client-side countdown that updates every second (no API calls)
   useEffect(() => {

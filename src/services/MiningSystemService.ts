@@ -28,6 +28,8 @@ export interface Boosters {
     rate: number;             // 1x if active
     total: number;
     lastTransactionAt?: string;
+    expiresAt?: string;  // 5-day expiration (one per epoch)
+    activatedEpoch?: number;  // Epoch when active was activated
     transactionHash?: string;
   };
 }
@@ -74,6 +76,13 @@ class MiningSystemService {
   private static instance: MiningSystemService;
   private currentSession: MiningSession | null = null;
   private miningRates: MiningRates | null = null;
+  
+  // Memoization cache for calculations
+  private cachedCalculation: { 
+    ratesSnapshot: string; 
+    total: number; 
+    breakdown: any 
+  } | null = null;
 
   private constructor() {}
 
@@ -111,6 +120,8 @@ class MiningSystemService {
           rate: 1.0,    // 1x when active
           total: 0,
           lastTransactionAt: undefined,
+          expiresAt: undefined,
+          activatedEpoch: undefined,
           transactionHash: undefined
         }
       },
@@ -245,11 +256,19 @@ class MiningSystemService {
     }
   }
 
-  // Calculate total mining rate
+  // Calculate total mining rate (with memoization)
   // Formula: Base × Boosters × Bonuses
   public calculateTotalMiningRate(): number {
     if (!this.miningRates) {
       this.initializeMiningRates();
+    }
+
+    // Create a snapshot of current rates for cache comparison
+    const ratesSnapshot = JSON.stringify(this.miningRates);
+
+    // Return cached result if rates haven't changed
+    if (this.cachedCalculation && this.cachedCalculation.ratesSnapshot === ratesSnapshot) {
+      return this.cachedCalculation.total;
     }
 
     const { baseRates, boosters, bonuses } = this.miningRates!;
@@ -270,15 +289,60 @@ class MiningSystemService {
     
     // Total = Base × Boosters × Bonuses
     // Max: 20 × 3 × 3 = 180 CO per window
-    return baseTotal * boosterMultiplier * bonusMultiplier;
+    const total = baseTotal * boosterMultiplier * bonusMultiplier;
+
+    // Cache the result
+    this.cachedCalculation = {
+      ratesSnapshot,
+      total,
+      breakdown: { baseTotal, boosterMultiplier, bonusMultiplier }
+    };
+
+    return total;
   }
 
-  // Get calculation breakdown
+  // Get calculation breakdown (uses cached calculation when available)
   public getCalculationBreakdown() {
     if (!this.miningRates) {
       this.initializeMiningRates();
     }
 
+    // Calculate total (will use cache if available)
+    const total = this.calculateTotalMiningRate();
+
+    // Use cached breakdown if available
+    if (this.cachedCalculation && this.cachedCalculation.breakdown) {
+      const { baseTotal, boosterMultiplier, bonusMultiplier } = this.cachedCalculation.breakdown;
+      const { baseRates, boosters, bonuses } = this.miningRates!;
+      const connectBoost = boosters.connect.connected ? boosters.connect.rate : 0;
+
+      return {
+        baseTotal,
+        boosterMultiplier,
+        bonusMultiplier,
+        total,
+        base: {
+          connect: baseRates.connect,
+          active: baseRates.active,
+          total: baseTotal
+        },
+        boosters: {
+          connect: connectBoost,
+          circleOfTrust: boosters.circleOfTrust.total || 0,
+          active: boosters.active.total || 0,
+          total: boosterMultiplier
+        },
+        bonuses: {
+          connect: bonuses.connect,
+          bonds: bonuses.bonds.total || 0,
+          chain: bonuses.chain.total || 0,
+          total: bonusMultiplier
+        },
+        totalRate: total.toFixed(2)
+      };
+    }
+
+    // Fallback to recalculation (shouldn't happen often)
     const { baseRates, boosters, bonuses } = this.miningRates!;
     const baseTotal = baseRates.connect + baseRates.active;
     const connectBoost = boosters.connect.connected ? boosters.connect.rate : 0;
@@ -288,7 +352,6 @@ class MiningSystemService {
     const bonusMultiplier = bonuses.connect + 
                            (bonuses.bonds.total || 0) + 
                            (bonuses.chain.total || 0);
-    const total = baseTotal * boosterMultiplier * bonusMultiplier;
     
     return {
       baseTotal,
@@ -429,7 +492,7 @@ class MiningSystemService {
     await this.updateConnect(connected);
   }
 
-  // Check if user can activate boost this epoch
+  // Check if user can activate Connect boost this epoch
   public canActivateBoostThisEpoch(currentEpoch: number): boolean {
     if (!this.miningRates) {
       this.initializeMiningRates();
@@ -444,6 +507,23 @@ class MiningSystemService {
 
     // Can only activate if current epoch is different from activation epoch
     return currentEpoch !== connect.activatedEpoch;
+  }
+
+  // Check if user can activate Active boost this epoch
+  public canActivateActiveThisEpoch(currentEpoch: number): boolean {
+    if (!this.miningRates) {
+      this.initializeMiningRates();
+    }
+
+    const { active } = this.miningRates!.boosters;
+    
+    // If no previous activation, can activate
+    if (!active.activatedEpoch) {
+      return true;
+    }
+
+    // Can only activate if current epoch is different from activation epoch
+    return currentEpoch !== active.activatedEpoch;
   }
 
   // Get remaining time for connect boost (5-day expiration)
@@ -480,8 +560,49 @@ class MiningSystemService {
     return { isActive: true, days, hours, minutes };
   }
 
-  // Update Active base and booster - on-chain transaction
-  public async updateActive(hasTransaction: boolean, transactionHash?: string): Promise<void> {
+  // Get remaining time for active boost (5-day expiration)
+  public getActiveBoostTimeRemaining(): { isActive: boolean; days: number; hours: number; minutes: number } {
+    if (!this.miningRates) {
+      this.initializeMiningRates();
+    }
+
+    const { active } = this.miningRates!.boosters;
+    
+    if (!active.hasTransaction || !active.expiresAt) {
+      return { isActive: false, days: 0, hours: 0, minutes: 0 };
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(active.expiresAt);
+    const diffMs = expiresAt.getTime() - now.getTime();
+
+    if (diffMs <= 0) {
+      // Boost has expired, update state
+      this.updateBoosters({
+        active: {
+          ...active,
+          hasTransaction: false
+        }
+      });
+      // Also update base rate
+      this.updateBaseRates({
+        active: 0
+      });
+      return { isActive: false, days: 0, hours: 0, minutes: 0 };
+    }
+
+    const days = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((diffMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    const minutes = Math.floor((diffMs % (60 * 60 * 1000)) / (60 * 1000));
+
+    return { isActive: true, days, hours, minutes };
+  }
+
+  // Update Active base and booster - on-chain transaction (one per epoch)
+  public async updateActive(hasTransaction: boolean, transactionHash?: string, currentEpoch?: number): Promise<void> {
+    const now = new Date();
+    const expiresAt = hasTransaction ? new Date(now.getTime() + (5 * 24 * 60 * 60 * 1000)) : undefined; // 5 days
+    
     // Update base (10 CO)
     this.updateBaseRates({
       active: hasTransaction ? 10 : 0
@@ -493,7 +614,9 @@ class MiningSystemService {
         hasTransaction,
         rate: 1.0,
         total: hasTransaction ? 1.0 : 0,
-        lastTransactionAt: hasTransaction ? new Date().toISOString() : this.miningRates?.boosters.active.lastTransactionAt,
+        lastTransactionAt: hasTransaction ? now.toISOString() : this.miningRates?.boosters.active.lastTransactionAt,
+        expiresAt: expiresAt?.toISOString(),
+        activatedEpoch: hasTransaction && currentEpoch !== undefined ? currentEpoch : this.miningRates?.boosters.active.activatedEpoch,
         transactionHash: transactionHash || this.miningRates?.boosters.active.transactionHash
       }
     });

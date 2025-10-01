@@ -1,7 +1,9 @@
 import { getCurrentUser } from 'aws-amplify/auth';
 import { client } from '../aws-config';
+import type { Schema } from '../../amplify/data/resource';
 import MiningSystemService from './MiningSystemService';
 import OnlineStatusService from './OnlineStatusService';
+import MiningDataCacheService from './MiningDataCacheService';
 
 export interface CircleOfTrustMember {
   id: string;
@@ -29,9 +31,11 @@ export interface WalletConnection {
 class MiningComponentsService {
   private static instance: MiningComponentsService;
   private miningSystem: typeof MiningSystemService;
+  private cacheService: MiningDataCacheService;
 
   private constructor() {
     this.miningSystem = MiningSystemService;
+    this.cacheService = MiningDataCacheService.getInstance();
   }
 
   public static getInstance(): MiningComponentsService {
@@ -235,9 +239,10 @@ class MiningComponentsService {
         throw new Error('User not authenticated');
       }
 
-      // Get current Cardano epoch
-      const CardanoBlockchainService = require('./CardanoBlockchainService').default;
-      const currentEpoch = await CardanoBlockchainService.getCurrentEpoch();
+      // Get current Cardano epoch (from cache)
+      const EpochCacheService = require('./EpochCacheService').default;
+      const epochService = EpochCacheService.getInstance();
+      const currentEpoch = await epochService.getCurrentEpoch();
 
       // Check if user can activate boost this epoch
       if (!this.miningSystem.canActivateBoostThisEpoch(currentEpoch)) {
@@ -333,29 +338,22 @@ class MiningComponentsService {
     }
   }
 
-  // Initialize all mining components (optimized for wallet connections)
+  // Initialize all mining components (using batch cache for max performance)
   public async initializeMiningComponents(): Promise<void> {
     try {
-      // First check if user is online/verified
-      const onlineStatus = await OnlineStatusService.checkOnlineStatus();
-      if (!onlineStatus.canAccessMiningRates) {
+      // Use batch loading from cache service - ONE call instead of 5!
+      const miningData = await this.cacheService.batchLoadMiningData();
+
+      // Check if user can access mining rates
+      if (!miningData.onlineStatus.canAccessMiningRates) {
         console.log('User not online/verified - cannot initialize mining components');
         return;
       }
 
-      // Check wallet connection
-      const walletConnection = await this.getWalletConnection();
-
-      // Load other mining component data in parallel
-      await Promise.all([
-        this.getCircleOfTrustMembers(),
-        this.getBonds(),
-        walletConnection ? Promise.resolve(walletConnection) : Promise.resolve(null),
-        this.getDailyStreak()
-      ]);
-
-      // Load user mining data
+      // Load user mining data (doesn't require await as it's mostly in-memory)
       await this.miningSystem.loadUserMiningData();
+
+      console.log('[MiningComponents] All data loaded from cache');
     } catch (error) {
       console.error('Error initializing mining components:', error);
     }

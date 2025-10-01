@@ -58,9 +58,19 @@ credentials.json
 amplify/
 env.example
 
+# Amplify files
+API.ts
+mutations.ts
+queries.ts
+subscriptions.ts
+amplify_outputs.json
+ui-components/
+
+# Documentation folder (contains guides and summaries)
+docs/
+
 # Markdown files
 *.md
 
-# Deployment guides (contain sensitive information)
-deployment-guide.md
-google-play-credentials-guide.md
+# Keep README.md visible
+!README.md

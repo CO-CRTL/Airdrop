@@ -2,6 +2,9 @@ import { getCurrentUser } from 'aws-amplify/auth';
 import { client } from '../aws-config';
 import type { Schema } from '../../amplify/data/resource';
 
+// Helper type for Amplify client models
+type AmplifyClient = typeof client;
+
 export interface OnlineStatus {
   isOnline: boolean;
   lastSeen: Date | null;
@@ -12,7 +15,9 @@ class OnlineStatusService {
   private static instance: OnlineStatusService;
   private onlineStatus: OnlineStatus | null = null;
   private statusCache: { [userId: string]: { status: OnlineStatus; timestamp: number } } = {};
-  private CACHE_DURATION = 2 * 60 * 1000; // 2 minutes cache
+  private CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache (optimized from 2 min)
+  private globalStatsCache: { data: any; timestamp: number } | null = null;
+  private GLOBAL_STATS_CACHE_DURATION = 10 * 60 * 1000; // 10 minutes for global stats
 
   private constructor() {}
 
@@ -41,7 +46,7 @@ class OnlineStatusService {
 
       // Check if user has completed mining verification today
       const today = new Date().toISOString().split('T')[0];
-      const { data: miningVerifications } = await client.models.MiningVerification.list({
+      const { data: miningVerifications } = await (client.models as any).MiningVerification.list({
         filter: {
           userId: { eq: user.userId },
           date: { eq: today },
@@ -60,10 +65,8 @@ class OnlineStatusService {
         isOnline = timeSinceLastMined < (5 * 60 * 1000); // 5 minutes
       }
 
-      // Get online count from global stats
-      const { data: globalStats } = await client.models.GlobalStats.list({
-        limit: 1
-      });
+      // Get online count from global stats (with caching)
+      const globalStats = await this.getGlobalStatsWithCache();
       const onlineCount = globalStats.length > 0 ? globalStats[0].totalNewUsers || 0 : 0;
 
       const status: OnlineStatus = {
@@ -121,6 +124,32 @@ class OnlineStatusService {
   public clearCache(): void {
     this.statusCache = {};
     this.onlineStatus = null;
+    this.globalStatsCache = null;
+  }
+
+  // Get global stats with caching (10-minute cache)
+  private async getGlobalStatsWithCache(): Promise<any[]> {
+    const now = Date.now();
+    
+    // Return cached data if valid
+    if (this.globalStatsCache && 
+        (now - this.globalStatsCache.timestamp) < this.GLOBAL_STATS_CACHE_DURATION) {
+      return this.globalStatsCache.data;
+    }
+
+    // Fetch fresh data
+    const globalStats = await ((client as any).models.GlobalStats.list({
+      limit: 1
+    })).then((result: any) => result.data);
+
+    // Cache the result
+    this.globalStatsCache = {
+      data: globalStats,
+      timestamp: now
+    };
+
+    console.log('[OnlineStatus] GlobalStats cached for 10 minutes');
+    return globalStats;
   }
 }
 

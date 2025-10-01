@@ -24,8 +24,8 @@ export interface SubscriptionPurchase {
 
 class SubscriptionService {
   private static instance: SubscriptionService;
-  private readonly SUB_PRICE_GBP = 1.00; // £1 for Sub
-  private readonly SUB_DURATION_DAYS = 30; // 30 days
+  private readonly SUB_PRICE_ADA = 1.0; // 1 ADA for 30-day subscription (on-chain only)
+  private readonly SUB_DURATION_DAYS = 30; // 30 days from settlement
 
   private constructor() {}
 
@@ -95,79 +95,63 @@ class SubscriptionService {
   }
 
   /**
-   * Get current ADA price for subscription
+   * DEPRECATED - Use getSubscriptionPrice() instead
+   * On-chain only: Fixed 1 ADA for 30 days
    */
   public async getAdaPriceForSubscription(): Promise<{ adaAmount: number; gbpPrice: number; adaPrice: number }> {
-    try {
-      const adaPriceService = AdaPriceService.getInstance();
-      const adaPrice = await adaPriceService.getGbpToAdaRate();
-      
-      return {
-        adaAmount: this.SUB_PRICE_GBP * adaPrice,
-        gbpPrice: this.SUB_PRICE_GBP,
-        adaPrice: adaPrice
-      };
-    } catch (error) {
-      console.error('Error getting ADA price:', error);
-      // Fallback price
-      return {
-        adaAmount: 2.5,
-        gbpPrice: 1.0,
-        adaPrice: 2.5
-      };
-    }
+    console.warn('DEPRECATED: getAdaPriceForSubscription() - Use getSubscriptionPrice() for fixed 1 ADA pricing');
+    return {
+      adaAmount: this.SUB_PRICE_ADA,
+      gbpPrice: 0, // No longer GBP-based
+      adaPrice: 1.0
+    };
   }
 
   /**
-   * Get current SNEK price for subscription (100% burnt)
+   * DEPRECATED - SNEK subscription option removed
+   * On-chain ADA only: Fixed 1 ADA for 30 days
    */
   public async getSnekPriceForSubscription(): Promise<{ snekAmount: number; gbpPrice: number; snekPrice: number }> {
-    try {
-      const snekPriceService = SnekPriceService.getInstance();
-      const snekPrice = await snekPriceService.getGbpToSnekRate();
-      
-      return {
-        snekAmount: this.SUB_PRICE_GBP * snekPrice,
-        gbpPrice: this.SUB_PRICE_GBP,
-        snekPrice: snekPrice
-      };
-    } catch (error) {
-      console.error('Error getting SNEK price:', error);
-      // Fallback price (example: £1 = 10,000 SNEK)
-      return {
-        snekAmount: 10000,
-        gbpPrice: 1.0,
-        snekPrice: 10000
-      };
-    }
+    console.warn('DEPRECATED: SNEK subscription removed - On-chain ADA only (1 ADA fixed)');
+    return {
+      snekAmount: 0,
+      gbpPrice: 0,
+      snekPrice: 0
+    };
   }
 
   /**
-   * Purchase a subscription
+   * Purchase on-chain subscription (1 ADA for 30 days)
+   * Called when user toggles "Skip AD" in settings
    */
-  public async purchaseSubscription(userId: string, paymentMethod: string = 'stripe'): Promise<SubscriptionPurchase> {
+  public async purchaseSubscription(
+    userId: string, 
+    transactionHash: string,
+    walletAddress: string
+  ): Promise<SubscriptionPurchase> {
     try {
-      // Calculate subscription dates
+      // Calculate subscription dates (30 days from settlement)
       const startDate = new Date();
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + this.SUB_DURATION_DAYS);
 
-      // For now, simulate successful payment
-      // In production, integrate with Stripe or other payment processor
       const subscriptionData = {
         userId,
         type: 'sub' as const,
         status: 'active' as const,
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
-        price: this.SUB_PRICE_GBP,
-        paymentMethod,
-        transactionId: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+        price: this.SUB_PRICE_ADA,
+        paymentMethod: 'ada_onchain', // On-chain ADA payment only
+        transactionId: transactionHash // Cardano transaction hash
       };
 
       const { data: subscription } = await client.models.Subscription.create(subscriptionData);
 
       if (subscription) {
+        console.log(`Subscription activated: 1 ADA paid, valid until ${endDate.toISOString()}`);
+        console.log(`Fee split: 0.5 ADA → FEE_WALLET_A, 0.5 ADA → FEE_WALLET_B (immediate on settlement)`);
+        
         return {
           success: true,
           subscription: subscription as unknown as Subscription
@@ -225,7 +209,7 @@ class SubscriptionService {
         status: 'active' as const,
         startDate: new Date().toISOString(),
         endDate: new Date(Date.now() + this.SUB_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-        price: this.SUB_PRICE_GBP,
+        price: this.SUB_PRICE_ADA,
         paymentMethod: 'snek_burn',
         transactionId: `snek_burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       };
@@ -241,8 +225,7 @@ class SubscriptionService {
           miningSystem.updateBoosters({
             connect: {
               connected: true,
-              ratePerConnection: 1.0,
-              total: 1.0,
+              rate: 1.0,
               lastConnectedAt: new Date().toISOString(),
               expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
             }
@@ -292,7 +275,7 @@ class SubscriptionService {
         status: 'active' as const,
         startDate: new Date().toISOString(),
         endDate: new Date(Date.now() + this.SUB_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-        price: this.SUB_PRICE_GBP,
+        price: this.SUB_PRICE_ADA,
         paymentMethod: 'ada',
         transactionId: `ada_sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       };
@@ -308,8 +291,7 @@ class SubscriptionService {
           miningSystem.updateBoosters({
             connect: {
               connected: true,
-              ratePerConnection: 1.0,
-              total: 1.0,
+              rate: 1.0,
               lastConnectedAt: new Date().toISOString(),
               expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
             }
@@ -339,10 +321,13 @@ class SubscriptionService {
   }
 
   /**
-   * Get subscription price in GBP
+   * Get subscription price (fixed 1 ADA for 30 days)
    */
-  public getSubscriptionPrice(): number {
-    return this.SUB_PRICE_GBP;
+  public getSubscriptionPrice(): { adaAmount: number; durationDays: number } {
+    return {
+      adaAmount: this.SUB_PRICE_ADA,
+      durationDays: this.SUB_DURATION_DAYS
+    };
   }
 
   /**

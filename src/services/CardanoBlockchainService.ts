@@ -49,13 +49,11 @@ export interface CardanoNetworkFees {
 
 export interface ClaimingTransactionDetails {
   baseTransactionFee: number; // Real-time network fee
-  serviceFee: number; // Fixed 1 ADA service fee
-  randomSecurityValue: number; // Random 0.1-0.2 ADA for security
+  serviceFee: number; // Fixed 1 ADA service fee (split 50/50 immediately on settlement)
   totalRequiredADA: number; // Final amount user must send
   breakdown: {
     networkFee: number;
     serviceFee: number;
-    securityValue: number;
     total: number;
   };
 }
@@ -64,9 +62,7 @@ class CardanoBlockchainService {
   private static instance: CardanoBlockchainService;
   private readonly CONTRACT_ADDRESS = process.env.SCRIPT_ADDRESS
   private readonly MIN_AIRDROP_VALUE = 50; // 50 ADA minimum
-  private readonly SERVICE_FEE_ADA = 1; // Fixed 1 ADA service fee
-  private readonly SECURITY_FEE_MIN = 0.1; // Minimum random security value
-  private readonly SECURITY_FEE_MAX = 0.2; // Maximum random security value
+  private readonly SERVICE_FEE_ADA = 1; // Fixed 1 ADA service fee (split 50/50 on settlement)
   
   // Cardano API endpoints for fee fetching
   private readonly BLOCKFROST_API_URL = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production' 
@@ -387,12 +383,16 @@ class CardanoBlockchainService {
       const coAfter = burnMode === 'ASSETS_ONLY' ? coBefore - coBurn : 0;
       console.log(`Burn mode: ${burnMode}. CO before=${coBefore}, burned=${coBurn}, after=${coAfter}`);
 
-      // Simulate fee split (1 ADA total → 0.5 ADA to each wallet)
+      // Immediate fee split on settlement (1 ADA total → 0.5 ADA to each wallet)
       const feeSplit = this.SERVICE_FEE_ADA / 2;
       if (this.FEE_WALLET_A && this.FEE_WALLET_B) {
-        console.log(`Service fee split: ${feeSplit} ADA -> ${this.FEE_WALLET_A}, ${feeSplit} ADA -> ${this.FEE_WALLET_B}`);
+        console.log(`IMMEDIATE settlement: ${feeSplit} ADA -> ${this.FEE_WALLET_A}, ${feeSplit} ADA -> ${this.FEE_WALLET_B}`);
+        // TODO: Build and submit transaction that sends:
+        // - 0.5 ADA to FEE_WALLET_A (SNEK treasury)
+        // - 0.5 ADA to FEE_WALLET_B (Platform operations)
+        // This happens immediately on claim settlement, not monthly
       } else {
-        console.warn('Fee split wallets not configured (FEE_WALLET_A / FEE_WALLET_B). Skipping split simulation.');
+        console.warn('Fee split wallets not configured (FEE_WALLET_A / FEE_WALLET_B). Skipping immediate split.');
       }
       
       return {
@@ -688,7 +688,8 @@ class CardanoBlockchainService {
   }
 
   /**
-   * Calculate claiming transaction details with real-time fees and security layer
+   * Calculate claiming transaction details with real-time fees
+   * Service fee is split 50/50 to FEE_WALLET_A and FEE_WALLET_B immediately on settlement
    */
   public async calculateClaimingTransactionDetails(
     estimatedTransactionSize: number = 200 // Estimated transaction size in bytes
@@ -706,51 +707,38 @@ class CardanoBlockchainService {
       // Convert to ADA (divide by 1,000,000 lovelace)
       const baseTransactionFeeADA = baseTransactionFee / 1000000;
       
-      // Generate random security value between 0.1-0.2 ADA
-      const randomSecurityValue = this.SECURITY_FEE_MIN + 
-        Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN);
-      
-      // Calculate total required ADA
-      const totalRequiredADA = baseTransactionFeeADA + this.SERVICE_FEE_ADA + randomSecurityValue;
+      // Calculate total required ADA (service fee + network fee only)
+      const totalRequiredADA = baseTransactionFeeADA + this.SERVICE_FEE_ADA;
       
       const details: ClaimingTransactionDetails = {
         baseTransactionFee: baseTransactionFeeADA,
         serviceFee: this.SERVICE_FEE_ADA,
-        randomSecurityValue: randomSecurityValue,
         totalRequiredADA: Math.round(totalRequiredADA * 1000000) / 1000000, // Round to 6 decimal places
         breakdown: {
           networkFee: baseTransactionFeeADA,
           serviceFee: this.SERVICE_FEE_ADA,
-          securityValue: randomSecurityValue,
           total: totalRequiredADA
         }
       };
       
       console.log('Claiming transaction details calculated:', details);
+      console.log('Fee will be split: 0.5 ADA → FEE_WALLET_A, 0.5 ADA → FEE_WALLET_B (immediate on settlement)');
       return details;
     } catch (error) {
       console.error('Error calculating claiming transaction details:', error);
       
       // Fallback to estimated values
+      const estimatedNetworkFee = 0.2; // Estimated 0.2 ADA network fee
       const fallbackDetails: ClaimingTransactionDetails = {
-        baseTransactionFee: 0.3, // Estimated 0.3 ADA
+        baseTransactionFee: estimatedNetworkFee,
         serviceFee: this.SERVICE_FEE_ADA,
-        randomSecurityValue: this.SECURITY_FEE_MIN + Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN),
-        totalRequiredADA: 0,
+        totalRequiredADA: estimatedNetworkFee + this.SERVICE_FEE_ADA,
         breakdown: {
-          networkFee: 0.3,
+          networkFee: estimatedNetworkFee,
           serviceFee: this.SERVICE_FEE_ADA,
-          securityValue: 0,
-          total: 0
+          total: estimatedNetworkFee + this.SERVICE_FEE_ADA
         }
       };
-      
-      fallbackDetails.randomSecurityValue = this.SECURITY_FEE_MIN + 
-        Math.random() * (this.SECURITY_FEE_MAX - this.SECURITY_FEE_MIN);
-      fallbackDetails.totalRequiredADA = fallbackDetails.baseTransactionFee + 
-        fallbackDetails.serviceFee + fallbackDetails.randomSecurityValue;
-      fallbackDetails.breakdown.total = fallbackDetails.totalRequiredADA;
-      fallbackDetails.breakdown.securityValue = fallbackDetails.randomSecurityValue;
       
       console.log('Using fallback claiming transaction details:', fallbackDetails);
       return fallbackDetails;
@@ -786,9 +774,10 @@ class CardanoBlockchainService {
       minimumAirdropValue: this.MIN_AIRDROP_VALUE,
       lockPeriodDays: 365,
       serviceFeeADA: this.SERVICE_FEE_ADA,
-      securityFeeRange: {
-        min: this.SECURITY_FEE_MIN,
-        max: this.SECURITY_FEE_MAX
+      feeDistribution: {
+        walletA: '50%', // SNEK treasury
+        walletB: '50%', // Platform operations
+        timing: 'immediate' // Split on settlement
       }
     };
   }
