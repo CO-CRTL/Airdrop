@@ -13,13 +13,6 @@ Parameters:
 
 Resources:
   # Log Groups with optimized retention policies
-  ClickVerificationLogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-click-verification'
-      RetentionInDays: !If [IsProduction, 7, 30]
-      KmsKeyId: !Ref LogEncryptionKey
-
   DailySchedulerLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:

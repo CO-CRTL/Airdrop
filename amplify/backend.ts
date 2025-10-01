@@ -9,7 +9,6 @@ import { rewardCalculation } from './functions/reward-calculation/resource.js';
 import { miningRateCalculator } from './functions/mining-rate-calculator/resource.js';
 import { miningComponentsManager } from './functions/mining-components-manager/resource.js';
 import { onlineStatusManager } from './functions/online-status-manager/resource.js';
-import { clickVerification } from './functions/click-verification/resource.js';
 
 /**
  * @see https://docs.amplify.aws/react/build-a-backend/ to add storage, functions, and more
@@ -25,5 +24,4 @@ export const backend = defineBackend({
   miningRateCalculator,
   miningComponentsManager,
   onlineStatusManager,
-  clickVerification,
 });

@@ -6,8 +6,6 @@ const client = generateClient<Schema>();
 
 interface MiningRateCalculationRequest {
   userId: string;
-  stepsCount: number;
-  clicksCount: number;
   circleOfTrustMembers: number;
   bondsCount: number;
   streakDays: number;
@@ -69,34 +67,28 @@ export const handler: Handler = async (event) => {
     const request: MiningRateCalculationRequest = JSON.parse(event.body || '{}');
     const {
       userId,
-      stepsCount,
-      clicksCount,
       circleOfTrustMembers,
       bondsCount,
       streakDays,
       walletConnected
     } = request;
 
-    // Apply CPS (Clicks Per Second) limit to prevent abuse
-    const maxClicksAllowed = Math.min(clicksCount, 1 * 86400); // 1 CPS * 24 hours
-    const effectiveClicks = maxClicksAllowed;
-
-    // Calculate base according to new specification
-    const walkingTotal = Math.min(Math.floor(stepsCount / 1000) * 0.1, 10); // MAX 10 CO
-    const clickingTotal = Math.min(Math.floor(effectiveClicks / 1000) * 0.1, 10); // MAX 10 CO
+    // Calculate base according to new specification (removed steps/click tracking)
+    const walkingTotal = 0; // No longer tracking steps
+    const clickingTotal = 0; // No longer tracking clicks
     
     const base = {
       online: 10, // Fixed rate at 10 CO for being online and verified
       walking: {
-        stepsRequired: Math.floor(stepsCount / 1000),
+        stepsRequired: 0, // No longer tracking steps
         ratePerStep: 0.1,
-        total: walkingTotal // 0.1 CO per 1000 steps, MAX 10 CO
+        total: walkingTotal // 0 CO (tracking removed)
       },
       clicking: {
         ratePerClick: 0.1,
-        clicks: Math.floor(effectiveClicks / 1000),
-        total: clickingTotal, // 0.1 CO per 1000 clicks, MAX 10 CO
-        clicksRequired: 1000
+        clicks: 0, // No longer tracking clicks
+        total: clickingTotal, // 0 CO (tracking removed)
+        clicksRequired: 0
       }
     };
 
@@ -162,8 +154,6 @@ export const handler: Handler = async (event) => {
       boosterMultiplier,
       bonusMultiplier,
       finalReward: totalRate,
-      stepsCount,
-      clicksCount,
       circleOfTrustMembers,
       bondsCount,
       streakDays,

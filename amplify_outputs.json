@@ -82,20 +82,6 @@
               "isRequired": false,
               "attributes": []
             },
-            "totalClicks": {
-              "name": "totalClicks",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "totalSteps": {
-              "name": "totalSteps",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
             "onlineTime": {
               "name": "onlineTime",
               "isArray": false,
@@ -189,20 +175,6 @@
               "isArray": false,
               "type": "AWSDate",
               "isRequired": true,
-              "attributes": []
-            },
-            "dailyClicks": {
-              "name": "dailyClicks",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "dailySteps": {
-              "name": "dailySteps",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
               "attributes": []
             },
             "dailyCOEarned": {
@@ -304,20 +276,6 @@
               "name": "endTime",
               "isArray": false,
               "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": []
-            },
-            "clicks": {
-              "name": "clicks",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "steps": {
-              "name": "steps",
-              "isArray": false,
-              "type": "Int",
               "isRequired": false,
               "attributes": []
             },
@@ -733,226 +691,6 @@
             "sortKeyFieldNames": []
           }
         },
-        "ClickData": {
-          "name": "ClickData",
-          "fields": {
-            "id": {
-              "name": "id",
-              "isArray": false,
-              "type": "ID",
-              "isRequired": true,
-              "attributes": []
-            },
-            "owner": {
-              "name": "owner",
-              "isArray": false,
-              "type": "String",
-              "isRequired": false,
-              "attributes": []
-            },
-            "userId": {
-              "name": "userId",
-              "isArray": false,
-              "type": "String",
-              "isRequired": true,
-              "attributes": []
-            },
-            "type": {
-              "name": "type",
-              "isArray": false,
-              "type": {
-                "enum": "ClickDataType"
-              },
-              "isRequired": false,
-              "attributes": []
-            },
-            "timestamp": {
-              "name": "timestamp",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": true,
-              "attributes": []
-            },
-            "metadata": {
-              "name": "metadata",
-              "isArray": false,
-              "type": "AWSJSON",
-              "isRequired": false,
-              "attributes": []
-            },
-            "createdAt": {
-              "name": "createdAt",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": [],
-              "isReadOnly": true
-            },
-            "updatedAt": {
-              "name": "updatedAt",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": [],
-              "isReadOnly": true
-            }
-          },
-          "syncable": true,
-          "pluralName": "ClickData",
-          "attributes": [
-            {
-              "type": "model",
-              "properties": {}
-            },
-            {
-              "type": "auth",
-              "properties": {
-                "rules": [
-                  {
-                    "provider": "userPools",
-                    "ownerField": "owner",
-                    "allow": "owner",
-                    "identityClaim": "cognito:username",
-                    "operations": [
-                      "create",
-                      "update",
-                      "delete",
-                      "read"
-                    ]
-                  }
-                ]
-              }
-            }
-          ],
-          "primaryKeyInfo": {
-            "isCustomPrimaryKey": false,
-            "primaryKeyFieldName": "id",
-            "sortKeyFieldNames": []
-          }
-        },
-        "ClickBatch": {
-          "name": "ClickBatch",
-          "fields": {
-            "id": {
-              "name": "id",
-              "isArray": false,
-              "type": "ID",
-              "isRequired": true,
-              "attributes": []
-            },
-            "owner": {
-              "name": "owner",
-              "isArray": false,
-              "type": "String",
-              "isRequired": false,
-              "attributes": []
-            },
-            "userId": {
-              "name": "userId",
-              "isArray": false,
-              "type": "String",
-              "isRequired": true,
-              "attributes": []
-            },
-            "batchId": {
-              "name": "batchId",
-              "isArray": false,
-              "type": "String",
-              "isRequired": true,
-              "attributes": []
-            },
-            "clickCount": {
-              "name": "clickCount",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": true,
-              "attributes": []
-            },
-            "startTime": {
-              "name": "startTime",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": true,
-              "attributes": []
-            },
-            "endTime": {
-              "name": "endTime",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": true,
-              "attributes": []
-            },
-            "isVerified": {
-              "name": "isVerified",
-              "isArray": false,
-              "type": "Boolean",
-              "isRequired": false,
-              "attributes": []
-            },
-            "verificationTime": {
-              "name": "verificationTime",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": []
-            },
-            "coEarned": {
-              "name": "coEarned",
-              "isArray": false,
-              "type": "Float",
-              "isRequired": false,
-              "attributes": []
-            },
-            "createdAt": {
-              "name": "createdAt",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": [],
-              "isReadOnly": true
-            },
-            "updatedAt": {
-              "name": "updatedAt",
-              "isArray": false,
-              "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": [],
-              "isReadOnly": true
-            }
-          },
-          "syncable": true,
-          "pluralName": "ClickBatches",
-          "attributes": [
-            {
-              "type": "model",
-              "properties": {}
-            },
-            {
-              "type": "auth",
-              "properties": {
-                "rules": [
-                  {
-                    "provider": "userPools",
-                    "ownerField": "owner",
-                    "allow": "owner",
-                    "identityClaim": "cognito:username",
-                    "operations": [
-                      "create",
-                      "update",
-                      "delete",
-                      "read"
-                    ]
-                  }
-                ]
-              }
-            }
-          ],
-          "primaryKeyInfo": {
-            "isCustomPrimaryKey": false,
-            "primaryKeyFieldName": "id",
-            "sortKeyFieldNames": []
-          }
-        },
         "MiningVerification": {
           "name": "MiningVerification",
           "fields": {
@@ -1002,20 +740,6 @@
               "name": "verificationTime",
               "isArray": false,
               "type": "AWSDateTime",
-              "isRequired": false,
-              "attributes": []
-            },
-            "stepsCount": {
-              "name": "stepsCount",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "clicksCount": {
-              "name": "clicksCount",
-              "isArray": false,
-              "type": "Int",
               "isRequired": false,
               "attributes": []
             },
@@ -1127,20 +851,6 @@
               "name": "totalCOEarned",
               "isArray": false,
               "type": "Float",
-              "isRequired": false,
-              "attributes": []
-            },
-            "totalSteps": {
-              "name": "totalSteps",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "totalClicks": {
-              "name": "totalClicks",
-              "isArray": false,
-              "type": "Int",
               "isRequired": false,
               "attributes": []
             },
@@ -1261,13 +971,6 @@
               "name": "totalPlatformCO",
               "isArray": false,
               "type": "Float",
-              "isRequired": true,
-              "attributes": []
-            },
-            "dailyPlatformClicks": {
-              "name": "dailyPlatformClicks",
-              "isArray": false,
-              "type": "Int",
               "isRequired": true,
               "attributes": []
             },
@@ -2104,20 +1807,6 @@
               "isRequired": true,
               "attributes": []
             },
-            "stepsCount": {
-              "name": "stepsCount",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
-            "clicksCount": {
-              "name": "clicksCount",
-              "isArray": false,
-              "type": "Int",
-              "isRequired": false,
-              "attributes": []
-            },
             "circleOfTrustMembers": {
               "name": "circleOfTrustMembers",
               "isArray": false,
@@ -2350,14 +2039,6 @@
             "pending",
             "completed",
             "failed"
-          ]
-        },
-        "ClickDataType": {
-          "name": "ClickDataType",
-          "values": [
-            "ad",
-            "mining",
-            "claim"
           ]
         },
         "MiningVerificationSettlementStatus": {

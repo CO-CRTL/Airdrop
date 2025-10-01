@@ -36,3 +36,5 @@ export { default as MiningRateCreateForm } from "./MiningRateCreateForm";
 export { default as MiningRateUpdateForm } from "./MiningRateUpdateForm";
 export { default as MiningRewardCreateForm } from "./MiningRewardCreateForm";
 export { default as MiningRewardUpdateForm } from "./MiningRewardUpdateForm";
+export { default as UserSubscriptionCreateForm } from "./UserSubscriptionCreateForm";
+export { default as UserSubscriptionUpdateForm } from "./UserSubscriptionUpdateForm";

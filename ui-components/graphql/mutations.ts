@@ -372,6 +372,28 @@ export const createUser = /* GraphQL */ `
     }
   }
 `;
+export const createUserSubscription = /* GraphQL */ `
+  mutation CreateUserSubscription(
+    $condition: ModelUserSubscriptionConditionInput
+    $input: CreateUserSubscriptionInput!
+  ) {
+    createUserSubscription(condition: $condition, input: $input) {
+      createdAt
+      endDate
+      id
+      owner
+      paymentMethod
+      price
+      startDate
+      status
+      transactionId
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createWalletConnection = /* GraphQL */ `
   mutation CreateWalletConnection(
     $condition: ModelWalletConnectionConditionInput
@@ -762,6 +784,28 @@ export const deleteUser = /* GraphQL */ `
     }
   }
 `;
+export const deleteUserSubscription = /* GraphQL */ `
+  mutation DeleteUserSubscription(
+    $condition: ModelUserSubscriptionConditionInput
+    $input: DeleteUserSubscriptionInput!
+  ) {
+    deleteUserSubscription(condition: $condition, input: $input) {
+      createdAt
+      endDate
+      id
+      owner
+      paymentMethod
+      price
+      startDate
+      status
+      transactionId
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const deleteWalletConnection = /* GraphQL */ `
   mutation DeleteWalletConnection(
     $condition: ModelWalletConnectionConditionInput
@@ -1148,6 +1192,28 @@ export const updateUser = /* GraphQL */ `
       totalSteps
       updatedAt
       username
+      __typename
+    }
+  }
+`;
+export const updateUserSubscription = /* GraphQL */ `
+  mutation UpdateUserSubscription(
+    $condition: ModelUserSubscriptionConditionInput
+    $input: UpdateUserSubscriptionInput!
+  ) {
+    updateUserSubscription(condition: $condition, input: $input) {
+      createdAt
+      endDate
+      id
+      owner
+      paymentMethod
+      price
+      startDate
+      status
+      transactionId
+      type
+      updatedAt
+      userId
       __typename
     }
   }

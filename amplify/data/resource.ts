@@ -8,8 +8,6 @@ const schema = a.schema({
       username: a.string(),
       profilePicture: a.string(),
       totalCOEarned: a.float(),
-      totalClicks: a.integer(),
-      totalSteps: a.integer(),
       onlineTime: a.integer(),
       cotOnlineCount: a.integer().default(0),
     })
@@ -20,8 +18,6 @@ const schema = a.schema({
       owner: a.string(),
       userId: a.string().required(),
       date: a.date().required(),
-      dailyClicks: a.integer(),
-      dailySteps: a.integer(),
       dailyCOEarned: a.float(),
       onlineTime: a.integer(),
     })
@@ -33,8 +29,6 @@ const schema = a.schema({
       userId: a.string().required(),
       startTime: a.datetime().required(),
       endTime: a.datetime(),
-      clicks: a.integer(),
-      steps: a.integer(),
       coEarned: a.float(),
       isActive: a.boolean(),
     })
@@ -82,29 +76,6 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.owner()]),
 
-  ClickData: a
-    .model({
-      owner: a.string(),
-      userId: a.string().required(),
-      type: a.enum(['ad', 'mining', 'claim']),
-      timestamp: a.datetime().required(),
-      metadata: a.json(),
-    })
-    .authorization((allow) => [allow.owner()]),
-
-  ClickBatch: a
-    .model({
-      owner: a.string(),
-      userId: a.string().required(),
-      batchId: a.string().required(),
-      clickCount: a.integer().required(),
-      startTime: a.datetime().required(),
-      endTime: a.datetime().required(),
-      isVerified: a.boolean().default(false),
-      verificationTime: a.datetime(),
-      coEarned: a.float(),
-    })
-    .authorization((allow) => [allow.owner()]),
 
   MiningVerification: a
     .model({
@@ -114,8 +85,6 @@ const schema = a.schema({
       isVerified: a.boolean().required(),
       adWatched: a.boolean().required(),
       verificationTime: a.datetime(),
-      stepsCount: a.integer(),
-      clicksCount: a.integer(),
       coEarned: a.float(),
       settlementStatus: a.enum(['pending', 'uploaded', 'settled', 'failed']),
       s3Key: a.string(),
@@ -128,8 +97,6 @@ const schema = a.schema({
       date: a.date().required(),
       totalUsers: a.integer(),
       totalCOEarned: a.float(),
-      totalSteps: a.integer(),
-      totalClicks: a.integer(),
       settlementStatus: a.enum(['pending', 'processing', 'completed', 'failed']),
       s3Bucket: a.string(),
       s3Key: a.string(),
@@ -147,7 +114,6 @@ const schema = a.schema({
       coDispensed: a.integer().required(),
       totalNewUsers: a.integer().required(),
       totalPlatformCO: a.float().required(),
-      dailyPlatformClicks: a.integer().required(),
       lastUpdated: a.datetime().required(),
     })
     .authorization((allow) => [
@@ -249,8 +215,6 @@ const schema = a.schema({
       boosterMultiplier: a.float().required(),
       bonusMultiplier: a.float().required(),
       finalReward: a.float().required(),
-      stepsCount: a.integer(),
-      clicksCount: a.integer(),
       circleOfTrustMembers: a.integer(),
       bondsCount: a.integer(),
       streakDays: a.integer(),

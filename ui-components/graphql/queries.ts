@@ -318,6 +318,25 @@ export const getUser = /* GraphQL */ `
     }
   }
 `;
+export const getUserSubscription = /* GraphQL */ `
+  query GetUserSubscription($id: ID!) {
+    getUserSubscription(id: $id) {
+      createdAt
+      endDate
+      id
+      owner
+      paymentMethod
+      price
+      startDate
+      status
+      transactionId
+      type
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const getWalletConnection = /* GraphQL */ `
   query GetWalletConnection($id: ID!) {
     getWalletConnection(id: $id) {
@@ -856,6 +875,37 @@ export const listSettlementWindows = /* GraphQL */ `
         settledAt
         totalPoolAda
         updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listUserSubscriptions = /* GraphQL */ `
+  query ListUserSubscriptions(
+    $filter: ModelUserSubscriptionFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listUserSubscriptions(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        createdAt
+        endDate
+        id
+        owner
+        paymentMethod
+        price
+        startDate
+        status
+        transactionId
+        type
+        updatedAt
+        userId
         __typename
       }
       nextToken

@@ -9,16 +9,12 @@ interface SettlementData {
   date: string;
   totalUsers: number;
   totalCOEarned: number;
-  totalSteps: number;
-  totalClicks: number;
   verifiedUsers: Array<{
     userId: string;
     date: string;
     isVerified: boolean;
     adWatched: boolean;
     verificationTime: string;
-    stepsCount: number;
-    clicksCount: number;
     coEarned: number;
     settlementStatus: string;
   }>;

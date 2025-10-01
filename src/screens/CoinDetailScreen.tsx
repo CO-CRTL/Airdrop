@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -105,36 +105,49 @@ const CoinDetailScreen: React.FC = () => {
             )}
           </View>
 
-          {/* Swap button */}
-          <TouchableOpacity style={styles.swapButton} onPress={() => setShowSwap(!showSwap)}>
-            <Ionicons name="repeat" size={16} color="#fff" />
-            <Text style={styles.swapText}>{showSwap ? 'Hide Swap' : 'Swap'}</Text>
-          </TouchableOpacity>
+          {/* Swap functionality - Web only for App Store compliance */}
+          {Platform.OS === 'web' ? (
+            <>
+              {/* Swap button */}
+              <TouchableOpacity style={styles.swapButton} onPress={() => setShowSwap(!showSwap)}>
+                <Ionicons name="repeat" size={16} color="#fff" />
+                <Text style={styles.swapText}>{showSwap ? 'Hide Swap' : 'Swap'}</Text>
+              </TouchableOpacity>
 
-          {/* DexHunter Swap Widget */}
-          {showSwap && (
-            <View style={styles.swapContainer}>
-              <Text style={styles.swapTitle}>Swap {coinData?.symbol || 'Token'}</Text>
-              <View style={styles.swapWidget}>
-                {/* DexHunter Swap Widget - WebView */}
-                <WebView
-                  source={{
-                    uri: `https://swap.dexhunter.io/?partnerCode=${process.env.X_Partner_Id || 'YOUR_X_PARTNER_ID'}&defaultToken=279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b&theme=light&width=100%&height=500`
-                  }}
-                  style={styles.webView}
-                  javaScriptEnabled={true}
-                  domStorageEnabled={true}
-                  startInLoadingState={true}
-                  renderLoading={() => (
-                    <View style={styles.loadingContainer}>
-                      <ActivityIndicator size="large" color="#3154A5" />
-                      <Text style={styles.loadingText}>Loading swap interface...</Text>
+              {/* DexHunter Swap Widget */}
+              {showSwap && (
+                <View style={styles.swapContainer}>
+                  <Text style={styles.swapTitle}>Swap {coinData?.symbol || 'Token'}</Text>
+                  <View style={styles.swapWidget}>
+                    {/* DexHunter Swap Widget - WebView */}
+                    <WebView
+                      source={{
+                        uri: `https://swap.dexhunter.io/?partnerCode=${process.env.X_Partner_Id || 'YOUR_X_PARTNER_ID'}&defaultToken=279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b&theme=light&width=100%&height=500`
+                      }}
+                      style={styles.webView}
+                      javaScriptEnabled={true}
+                      domStorageEnabled={true}
+                      startInLoadingState={true}
+                      renderLoading={() => (
+                        <View style={styles.loadingContainer}>
+                          <ActivityIndicator size="large" color="#3154A5" />
+                          <Text style={styles.loadingText}>Loading swap interface...</Text>
+                        </View>
+                      )}
+                    />
+                  </View>
                 </View>
-                  )}
-                />
+              )}
+            </>
+          ) : (
+            /* Mobile: Show message about web-only swap */
+            <View style={styles.mobileSwapMessage}>
+              <Ionicons name="globe-outline" size={20} color="#6B7280" />
+              <Text style={styles.mobileSwapText}>
+                Swap functionality available on web version
+              </Text>
             </View>
-          </View>
-        )}
+          )}
       </ScrollView>
       )}
     </View>
@@ -174,6 +187,21 @@ const styles = StyleSheet.create({
   webView: { flex: 1, borderRadius: 8 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 40 },
   loadingText: { marginTop: 8, fontSize: 14, color: '#6B7280' },
+  mobileSwapMessage: { 
+    marginTop: 16, 
+    backgroundColor: '#F3F4F6', 
+    borderRadius: 12, 
+    padding: 16, 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    gap: 8 
+  },
+  mobileSwapText: { 
+    fontSize: 14, 
+    color: '#6B7280', 
+    textAlign: 'center' 
+  },
 });
 
 export default CoinDetailScreen;

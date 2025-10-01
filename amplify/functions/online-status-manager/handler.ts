@@ -151,7 +151,6 @@ async function getGlobalStats() {
       coDispensed: 0,
       totalNewUsers: 0,
       totalPlatformCO: 0,
-      dailyPlatformClicks: 0,
       lastUpdated: new Date().toISOString()
     });
     return defaultStats;
