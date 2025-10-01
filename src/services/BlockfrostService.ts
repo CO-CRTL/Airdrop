@@ -29,11 +29,14 @@ class BlockfrostService {
   private baseUrl: string;
 
   private constructor() {
-    // Use environment variable for URL, fallback to testnet for development
-    this.baseUrl = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production' 
-      ? 'https://cardano-mainnet.blockfrost.io/api/v0'
-      : 'https://cardano-testnet.blockfrost.io/api/v0');
-    this.apiKey = process.env.BLOCKFROST_API_KEY || '';
+    // Read from multiple env injection points (Amplify web runtime, window globals)
+    const env: any = (typeof process !== 'undefined' ? (process as any).env : undefined) || (globalThis as any)?.ENV || {};
+    const globalApiKey = (globalThis as any)?.BLOCKFROST_API_KEY;
+    const globalUrl = (globalThis as any)?.BLOCKFROST_URL;
+    const isProd = (env.NODE_ENV || 'development') === 'production';
+    const defaultUrl = isProd ? 'https://cardano-mainnet.blockfrost.io/api/v0' : 'https://cardano-testnet.blockfrost.io/api/v0';
+    this.baseUrl = env.BLOCKFROST_URL || globalUrl || defaultUrl;
+    this.apiKey = env.BLOCKFROST_API_KEY || globalApiKey || '';
   }
 
   // Epoch helpers
@@ -75,6 +78,9 @@ class BlockfrostService {
 
   private async makeRequest(endpoint: string): Promise<any> {
     try {
+      if (!this.apiKey) {
+        throw new Error('Blockfrost API key missing');
+      }
       const response = await fetch(`${this.baseUrl}${endpoint}`, {
         headers: {
           'project_id': this.apiKey,

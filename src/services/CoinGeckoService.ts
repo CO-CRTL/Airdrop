@@ -85,6 +85,33 @@ class CoinGeckoService {
   }
 
   /**
+   * Get top global coins across multiple pages (no category filter)
+   * This aggregates the first N pages of the /coins/markets endpoint.
+   */
+  async getGlobalCoinsAcrossPages(pages: number = 10, perPage: number = 100): Promise<CoinGeckoAsset[]> {
+    const all: CoinGeckoAsset[] = [];
+    const safePages = Math.max(1, Math.min(pages, 10));
+    const safePerPage = Math.max(1, Math.min(perPage, 250));
+    for (let page = 1; page <= safePages; page++) {
+      try {
+        const coins = await this.request('/coins/markets', {
+          vs_currency: 'usd',
+          order: 'market_cap_desc',
+          per_page: String(safePerPage),
+          page: String(page),
+          sparkline: 'false',
+          price_change_percentage: '7d'
+        });
+        all.push(...coins);
+      } catch (error) {
+        console.error('Error fetching global coins page', page, error);
+        break;
+      }
+    }
+    return all as CoinGeckoAsset[];
+  }
+
+  /**
    * Get detailed coin data
    */
   async getCoinDetails(coinId: string): Promise<any> {

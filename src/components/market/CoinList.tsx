@@ -12,14 +12,15 @@ interface CoinListProps {
   currentTab?: 'all' | 'cnas' | 'co';
 }
 
-const CoinList: React.FC<CoinListProps> = ({ 
-  assets, 
-  onPressCoin, 
-  favorites = new Set(),
-  onToggleFavorite,
-  showCOStats = false,
-  currentTab = 'all'
-}) => {
+const CoinList: React.FC<CoinListProps> = (props: CoinListProps) => {
+  const {
+    assets,
+    onPressCoin,
+    favorites = new Set<string>(),
+    onToggleFavorite,
+    showCOStats = false,
+    currentTab = 'all' as const,
+  } = props;
   return (
     <View>
       <CoinListHeader />

@@ -18,7 +18,9 @@ class TapToolsService {
   private readonly baseUrl = 'https://openapi.taptools.io/api/v1';
   // In client apps, do NOT expose secrets. Prefer backend proxy. Here we attempt to read from env,
   // and if not present we expect callers to use a server-side proxy.
-  private readonly apiKey: string | undefined = (process as any).env?.TAPTOOLS_API_KEY || (global as any)?.TAPTOOLS_API_KEY;
+  private readonly apiKey: string | undefined = (process as any).env?.TAPTOOLS_API_KEY || (global as any)?.TAPTOOLS_API_KEY || (globalThis as any)?.TAPTOOLS_API_KEY || (globalThis as any)?.ENV?.TAPTOOLS_API_KEY;
+  private cache: Map<string, { data: any; ts: number }> = new Map();
+  private readonly CACHE_DURATION = 2 * 60 * 1000; // 2 minutes
 
   static getInstance(): TapToolsService {
     if (!TapToolsService.instance) {
@@ -34,9 +36,19 @@ class TapToolsService {
     }
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (this.apiKey) headers['x-api-key'] = this.apiKey;
+    if (!this.apiKey) {
+      throw new Error('TapTools API key missing');
+    }
+    const cacheKey = `${url.toString()}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < this.CACHE_DURATION) {
+      return cached.data;
+    }
     const res = await fetch(url.toString(), { headers });
     if (!res.ok) throw new Error(`TapTools API error: ${res.status}`);
-    return await res.json();
+    const json = await res.json();
+    this.cache.set(cacheKey, { data: json, ts: Date.now() });
+    return json;
   }
 
   // Fetch top Cardano ecosystem assets by market cap or movers

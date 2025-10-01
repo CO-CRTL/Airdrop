@@ -38,9 +38,9 @@ const MarketSection: React.FC = () => {
   const loadMarketData = async () => {
     setLoading(true);
     try {
-      // Load ALL coins from CoinGecko (Cardano ecosystem with chat support)
+      // Load ALL coins: first 10 pages of global CoinGecko markets
       const coinGeckoService = CoinGeckoService.getInstance();
-      const geckoCoins = await coinGeckoService.getCardanoCoins(200);
+      const geckoCoins = await coinGeckoService.getGlobalCoinsAcrossPages(10, 100);
       const formattedGeckoCoins = geckoCoins.map((coin, index) => ({
         id: coin.id,
         name: coin.name,
@@ -79,21 +79,36 @@ const MarketSection: React.FC = () => {
         priceChange24h: token.change24h || 0,
         priceChange7d: token.change7d || (Math.random() * 20 - 10),
         priceChangeWindow: token.change24h || 0, // Window change
-        marketCap: token.adaValue * token.totalDispensed, // Market cap based on total value
-        volume24h: token.totalDispensed,
+        // CO leaderboard uses ADA values:
+        // MarketCap => ADA value airdropped; Volume => ADA value claimed
+        // Until claimed data is provided per token, estimate claimed as 65% of airdropped
+        adaValueAirdrop: token.adaValue, // per-token ADA value unit basis
+        adaValueClaimed: undefined as any, // will compute below
+        marketCap: 0, // will set below from ADA values
+        volume24h: 0, // will set below from ADA values
         rank: index + 1,
         // CO-specific stats
         holdersDispensed: Math.floor(Math.random() * 1000) + 100, // Mock - replace with real
-        adaValueAirdrop: token.adaValue * token.totalDispensed,
-        adaValueClaimed: (token.adaValue * token.totalDispensed) * 0.65, // Mock - 65% claimed
-        isBeingDispensed: Math.random() > 0.5, // Mock - some being dispensed now
+        isBeingDispensed: token.lastDispensed && (new Date().getTime() - new Date(token.lastDispensed).getTime()) < (60 * 60 * 1000),
         hasBeenAirdropped: true, // All in list have been airdropped
         chatUnlocked: true, // Unlocked after airdrop
       }));
-      setCOTokens(coAssets);
+      // Set ADA totals-derived fields
+      const coAssetsWithAda = coAssets.map((asset: any) => {
+        const adaAirdrop = (asset.adaValueAirdrop || 0) * (dispenserData.totalTokensDispensed || 0);
+        const adaClaim = adaAirdrop * 0.65; // placeholder until real claimed stats integrated
+        return {
+          ...asset,
+          adaValueAirdrop: adaAirdrop,
+          adaValueClaimed: adaClaim,
+          marketCap: adaAirdrop,
+          volume24h: adaClaim,
+        };
+      });
+      setCOTokens(coAssetsWithAda);
 
       // Calculate total market value
-      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssets);
+      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda);
     } catch (error) {
       console.error('Error loading market data:', error);
     } finally {
@@ -108,9 +123,9 @@ const MarketSection: React.FC = () => {
     
     switch (activeTab) {
       case 'all':
-        // Sum from CoinGecko
-        marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || 0), 0);
-        volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || 0), 0);
+        // Sum from CoinGecko (global)
+        marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
+        volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
         break;
       case 'cnas':
         // Sum from TapTools
@@ -118,9 +133,9 @@ const MarketSection: React.FC = () => {
         volume = cnas.reduce((sum, coin) => sum + (coin.volume24h || 0), 0);
         break;
       case 'co':
-        // Sum from CO system
-        marketCap = coTokens.reduce((sum, token) => sum + (token.marketCap || 0), 0);
-        volume = coTokens.reduce((sum, token) => sum + (token.volume24h || 0), 0);
+        // Sum from CO system: ADA airdropped (market cap) and ADA claimed (volume)
+        marketCap = coTokens.reduce((sum, token) => sum + (token.adaValueAirdrop || token.marketCap || 0), 0);
+        volume = coTokens.reduce((sum, token) => sum + (token.adaValueClaimed || token.volume24h || 0), 0);
         break;
     }
     
@@ -132,6 +147,7 @@ const MarketSection: React.FC = () => {
     navigation.navigate('CoinDetail', {
       coinId: asset.id,
       coinData: asset,
+      sourceTab: activeTab,
     });
   };
 
@@ -201,8 +217,9 @@ const MarketSection: React.FC = () => {
   };
 
   const getDescription = () => {
-    const formattedMarketCap = formatLargeNumber(totalMarketCap);
-    const formattedVolume = formatLargeNumber(totalVolume);
+    const isCO = activeTab === 'co';
+    const formattedMarketCap = isCO ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap);
+    const formattedVolume = isCO ? formatAda(totalVolume) : formatCurrency(totalVolume);
     
     switch (activeTab) {
       case 'all':
@@ -235,12 +252,20 @@ const MarketSection: React.FC = () => {
     }
   };
 
-  const formatLargeNumber = (value: number) => {
+  const formatCurrency = (value: number) => {
     if (value >= 1e12) return `$${(value / 1e12).toFixed(2)}T`;
     if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
     if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
     if (value >= 1e3) return `$${(value / 1e3).toFixed(2)}K`;
     return `$${value.toFixed(2)}`;
+  };
+
+  const formatAda = (value: number) => {
+    if (value >= 1e12) return `${(value / 1e12).toFixed(2)}T ADA`;
+    if (value >= 1e9) return `${(value / 1e9).toFixed(2)}B ADA`;
+    if (value >= 1e6) return `${(value / 1e6).toFixed(2)}M ADA`;
+    if (value >= 1e3) return `${(value / 1e3).toFixed(2)}K ADA`;
+    return `${value.toFixed(2)} ADA`;
   };
 
   const handleTabChange = (tab: MarketTab) => {
@@ -264,7 +289,7 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowMarketCapTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                Market cap: <Text style={styles.boldText}>{formatLargeNumber(totalMarketCap)}</Text>
+                Market cap: <Text style={styles.boldText}>{activeTab === 'co' ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap)}</Text>
               </Text>
             </TouchableOpacity>
             <Text style={styles.descriptionText}> | </Text>
@@ -274,7 +299,7 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowVolumeTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                Volume: <Text style={styles.boldText}>{formatLargeNumber(totalVolume)}</Text>
+                Volume: <Text style={styles.boldText}>{activeTab === 'co' ? formatAda(totalVolume) : formatCurrency(totalVolume)}</Text>
               </Text>
             </TouchableOpacity>
             <Text style={styles.descriptionText}> (Today)</Text>

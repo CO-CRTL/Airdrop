@@ -89,10 +89,14 @@ class DispenserTokensService {
         totalTokensDispensed
       };
     } catch (error) {
-      // Fallback unauth: use Blockfrost popular assets as a stand-in
+      // Fallback unauth: use Blockfrost popular assets as a stand-in IF configured
       try {
         const BlockfrostService = require('./BlockfrostService').default;
         const bf = BlockfrostService.getInstance ? BlockfrostService.getInstance() : BlockfrostService;
+        const hasKey = !!((globalThis as any)?.BLOCKFROST_API_KEY || (globalThis as any)?.ENV?.BLOCKFROST_API_KEY || (typeof process !== 'undefined' && (process as any).env?.BLOCKFROST_API_KEY));
+        if (!hasKey) {
+          return this.getEmptyTokens(timePeriod);
+        }
         const assets = await bf.getTopDispensedTokens(10);
         const tokens = assets.map((a: any, idx: number) => ({
           id: a.unit || String(idx),
