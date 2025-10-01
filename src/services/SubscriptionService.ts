@@ -41,7 +41,7 @@ class SubscriptionService {
    */
   public async hasActiveSubscription(userId: string): Promise<boolean> {
     try {
-      const { data: subscriptions } = await client.models.Subscription.list({
+      const { data: subscriptions } = await client.models.UserSubscription.list({
         filter: {
           userId: { eq: userId },
           status: { eq: 'active' }
@@ -71,7 +71,7 @@ class SubscriptionService {
    */
   public async getUserSubscription(userId: string): Promise<Subscription | null> {
     try {
-      const { data: subscriptions } = await client.models.Subscription.list({
+      const { data: subscriptions } = await client.models.UserSubscription.list({
         filter: {
           userId: { eq: userId },
           status: { eq: 'active' }
@@ -135,10 +135,10 @@ class SubscriptionService {
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + this.SUB_DURATION_DAYS);
 
-      const subscriptionData = {
+      const subscriptionData: any = {
         userId,
-        type: 'sub' as const,
-        status: 'active' as const,
+        type: 'sub',
+        status: 'active',
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
         price: this.SUB_PRICE_ADA,
@@ -146,7 +146,7 @@ class SubscriptionService {
         transactionId: transactionHash // Cardano transaction hash
       };
 
-      const { data: subscription } = await client.models.Subscription.create(subscriptionData);
+      const { data: subscription } = await client.models.UserSubscription.create(subscriptionData);
 
       if (subscription) {
         console.log(`Subscription activated: 1 ADA paid, valid until ${endDate.toISOString()}`);
@@ -176,7 +176,7 @@ class SubscriptionService {
    */
   public async cancelSubscription(subscriptionId: string): Promise<boolean> {
     try {
-      await client.models.Subscription.update({
+      await (client.models.UserSubscription.update as any)({
         id: subscriptionId,
         status: 'cancelled'
       });
@@ -203,10 +203,10 @@ class SubscriptionService {
       // 4. Create subscription record
       
       // For now, simulate successful SNEK burn payment
-      const subscriptionData = {
+      const subscriptionData: any = {
         userId,
-        type: 'sub' as const,
-        status: 'active' as const,
+        type: 'sub',
+        status: 'active',
         startDate: new Date().toISOString(),
         endDate: new Date(Date.now() + this.SUB_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
         price: this.SUB_PRICE_ADA,
@@ -214,7 +214,7 @@ class SubscriptionService {
         transactionId: `snek_burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       };
 
-      const { data: subscription } = await client.models.Subscription.create(subscriptionData);
+      const { data: subscription } = await client.models.UserSubscription.create(subscriptionData);
 
       if (subscription) {
         // Trigger Connect booster for SNEK subscription (on-chain transaction)
@@ -269,10 +269,10 @@ class SubscriptionService {
       // 4. Create subscription record
       
       // For now, simulate successful ADA payment
-      const subscriptionData = {
+      const subscriptionData: any = {
         userId,
-        type: 'sub' as const,
-        status: 'active' as const,
+        type: 'sub',
+        status: 'active',
         startDate: new Date().toISOString(),
         endDate: new Date(Date.now() + this.SUB_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
         price: this.SUB_PRICE_ADA,
@@ -280,7 +280,7 @@ class SubscriptionService {
         transactionId: `ada_sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       };
 
-      const { data: subscription } = await client.models.Subscription.create(subscriptionData);
+      const { data: subscription } = await (client.models.UserSubscription.create as any)(subscriptionData);
 
       if (subscription) {
         // Trigger Connect booster for ADA subscription (on-chain transaction)

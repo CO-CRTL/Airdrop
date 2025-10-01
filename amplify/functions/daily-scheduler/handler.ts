@@ -180,8 +180,6 @@ export const handler: Handler = async (event) => {
         date: yesterday,
         totalUsers,
         totalCOEarned,
-        totalSteps,
-        totalClicks,
         s3Key
       })
     };

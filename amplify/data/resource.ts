@@ -260,6 +260,20 @@ const schema = a.schema({
     .authorization((allow) => [
       allow.owner().to(['read'])
     ]),
+
+  UserSubscription: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      type: a.enum(['sub', 'premium']),
+      status: a.enum(['active', 'cancelled', 'expired']),
+      startDate: a.datetime().required(),
+      endDate: a.datetime().required(),
+      price: a.float().required(),
+      paymentMethod: a.string(),
+      transactionId: a.string(),
+    })
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
