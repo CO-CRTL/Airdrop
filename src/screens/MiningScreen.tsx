@@ -15,7 +15,8 @@ import Button from '../components/Button';
 import SubscriptionRenewalModal from '../components/SubscriptionRenewalModal';
 
 // Import our new components
-import MiningButton from '../components/mining/MiningButton';
+import RainbowMineButton from '../components/RainbowMineButton';
+import SignProofModal from '../components/SignProofModal';
 import MiningStats from '../components/mining/MiningStats';
 import MiningProgress from '../components/mining/MiningProgress';
 import MiningRewards from '../components/mining/MiningRewards';
@@ -28,6 +29,7 @@ import MiningSystemService from '../services/MiningSystemService';
 import MiningComponentsService from '../services/MiningComponentsService';
 import S3StorageService from '../services/S3StorageService';
 import UserPreferencesService from '../services/UserPreferencesService';
+import CardanoBlockchainService from '../services/CardanoBlockchainService';
 
 enum MiningState {
   READY,
@@ -40,7 +42,7 @@ enum MiningState {
 
 const MiningScreen: React.FC = () => {
   const navigation = useNavigation();
-  const [miningState, setMiningState] = useState<MiningState>(MiningState.MINING);
+  const [miningState, setMiningState] = useState<MiningState>(MiningState.READY);
   const [lastMined, setLastMined] = useState<Date | null>(null);
   const [reward, setReward] = useState<number>(0);
   const [countdown, setCountdown] = useState<number>(5);
@@ -48,6 +50,12 @@ const MiningScreen: React.FC = () => {
   const [adStatus, setAdStatus] = useState<string>('Ready');
   const [showRenewalModal, setShowRenewalModal] = useState<boolean>(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
+  
+  // Two-step mining state
+  const [isSecondClick, setIsSecondClick] = useState<boolean>(false);
+  const [showSignProofModal, setShowSignProofModal] = useState<boolean>(false);
+  const [walletAddress, setWalletAddress] = useState<string>('');
+  const [hasProofOfOwnership, setHasProofOfOwnership] = useState<boolean>(false);
   const [miningVerificationMethod, setMiningVerificationMethod] = useState<'online' | 'onchain'>('online');
 
   useEffect(() => {
@@ -69,6 +77,19 @@ const MiningScreen: React.FC = () => {
   const initializeMining = async () => {
     try {
       setMiningState(MiningState.LOADING);
+      
+      // Get wallet address from authentication context
+      // For now, we'll use a mock wallet address
+      // In a real implementation, this would come from the authentication context
+      const mockWalletAddress = `addr1${Math.random().toString(36).substr(2, 50)}`;
+      setWalletAddress(mockWalletAddress);
+      
+      // Check if user already has proof of ownership
+      const proof = await CardanoBlockchainService.getProofOfOwnership(mockWalletAddress);
+      if (proof) {
+        setHasProofOfOwnership(true);
+        setIsSecondClick(true);
+      }
       
       // Check if user has already mined today
       const hasMinedToday = await checkLastMined();
@@ -169,23 +190,69 @@ const MiningScreen: React.FC = () => {
     try {
       setMiningState(MiningState.LOADING);
       
-      // Use MiningVerificationService with selected verification method
-      const verificationService = MiningVerificationService.getInstance();
-      const verificationResult = await verificationService.verifyMining(miningVerificationMethod);
-      
-      if (verificationResult.success) {
-        setAdStatus(verificationResult.platform === 'mobile' ? 'Ad completed' : 'Transaction completed');
-        setMiningState(MiningState.MINING);
-        setCountdown(5); // 5 second mining process
+      if (!isSecondClick) {
+        // First click: Show sign proof modal
+        setShowSignProofModal(true);
+        setMiningState(MiningState.READY);
       } else {
-        setAdStatus(verificationResult.platform === 'mobile' ? 'Ad failed' : 'Transaction failed');
-        setMiningState(MiningState.ERROR);
-        setError(verificationResult.error || 'Verification failed. Please try again.');
+        // Second click: Sign transaction
+        await handleSignTransaction();
       }
     } catch (error) {
       console.error('Error starting mining:', error);
       setMiningState(MiningState.ERROR);
       setError('Failed to start mining. Please try again.');
+    }
+  };
+
+  const handleSignProofSuccess = async () => {
+    try {
+      setShowSignProofModal(false);
+      setHasProofOfOwnership(true);
+      setIsSecondClick(true);
+      setMiningState(MiningState.READY);
+      
+      // Calculate Connect phase reward (10 CO)
+      const connectReward = 10;
+      setReward(connectReward);
+      
+      Alert.alert(
+        'Proof Signed!',
+        `You earned ${connectReward} CO for proving wallet ownership. Click Mine again to sign the transaction for another 10 CO!`,
+        [{ text: 'Continue' }]
+      );
+    } catch (error) {
+      console.error('Error handling sign proof success:', error);
+    }
+  };
+
+  const handleSignTransaction = async () => {
+    try {
+      setMiningState(MiningState.LOADING);
+      
+      // Sign the mining transaction (1 ADA + fee)
+      const txHash = await CardanoBlockchainService.signMiningTransaction(walletAddress, 1);
+      
+      if (txHash) {
+        setMiningState(MiningState.MINING);
+        setCountdown(5); // 5 second mining process
+        
+        // Calculate total reward (Connect + Active = 20 CO base)
+        const totalReward = 20; // 10 for Connect + 10 for Active
+        setReward(totalReward);
+        
+        // Complete mining after countdown
+        setTimeout(() => {
+          setMiningState(MiningState.COMPLETED);
+          setLastMined(new Date());
+        }, 5000);
+      } else {
+        throw new Error('Failed to sign transaction');
+      }
+    } catch (error) {
+      console.error('Error signing transaction:', error);
+      setMiningState(MiningState.ERROR);
+      setError('Failed to sign transaction. Please try again.');
     }
   };
 
@@ -242,10 +309,14 @@ const MiningScreen: React.FC = () => {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <MiningStats
-            totalMined={1250.75}
-            dailyLimit={100}
-            streak={7}
-            onViewDetails={() => {}}
+            stats={{
+              totalMined: 1250.75,
+              todayMined: reward,
+              streak: 7,
+              lastMined: lastMined,
+              averagePerDay: 50.25,
+              totalSessions: 25
+            }}
           />
         </View>
 
@@ -257,11 +328,15 @@ const MiningScreen: React.FC = () => {
             adStatus={adStatus}
           />
 
-          <MiningButton
+          <RainbowMineButton
             state={MiningState[miningState] as any}
             onPress={handleStartMining}
             verificationMethod={miningVerificationMethod}
             onToggleVerification={handleToggleVerification}
+            isSecondClick={isSecondClick}
+            reward={reward}
+            countdown={countdown}
+            error={error}
           />
         </Card>
 
@@ -280,9 +355,17 @@ const MiningScreen: React.FC = () => {
       </ScrollView>
       
       <SubscriptionRenewalModal
-        visible={showRenewalModal}
+        isOpen={showRenewalModal}
         onClose={() => setShowRenewalModal(false)}
         onRenew={handleSubscriptionRenewed}
+        userId={currentUserId}
+      />
+      
+      <SignProofModal
+        visible={showSignProofModal}
+        onClose={() => setShowSignProofModal(false)}
+        onSuccess={handleSignProofSuccess}
+        walletAddress={walletAddress}
       />
     </SafeAreaView>
   );

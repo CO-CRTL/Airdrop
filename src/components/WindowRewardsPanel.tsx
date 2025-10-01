@@ -16,8 +16,8 @@ type PoolRow = {
   amountAda: number;
 };
 
-type WindowRow = {
-  id: string; // windowId YYYY-MM-DD
+type RewardRow = {
+  id: string; // rewardId YYYY-MM-DD
   isSettled: boolean;
   totalPoolAda: number;
   eligible: boolean;
@@ -28,7 +28,7 @@ type WindowRow = {
 export const WindowRewardsPanel: React.FC<Props> = ({ userId, readOnly, onSelectWindow }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rows, setRows] = useState<WindowRow[]>([]);
+  const [rows, setRows] = useState<RewardRow[]>([]);
 
   const load = async () => {
     try {
@@ -44,7 +44,7 @@ export const WindowRewardsPanel: React.FC<Props> = ({ userId, readOnly, onSelect
 
       const windows = (windowsRes.data || []).sort((a, b) => (a.id! < b.id! ? 1 : -1));
 
-      const rowsBuilt: WindowRow[] = [];
+      const rowsBuilt: RewardRow[] = [];
       for (const w of windows) {
         const windowId = w.id!;
         const isSettled = !!w.isSettled;
@@ -75,7 +75,7 @@ export const WindowRewardsPanel: React.FC<Props> = ({ userId, readOnly, onSelect
 
       setRows(rowsBuilt);
     } catch (e: any) {
-      setError(e?.message || 'Failed to load window rewards');
+      setError(e?.message || 'Failed to load rewards');
     } finally {
       setLoading(false);
     }
@@ -108,12 +108,12 @@ export const WindowRewardsPanel: React.FC<Props> = ({ userId, readOnly, onSelect
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <h3 style={{ margin: 0 }}>Window Rewards</h3>
+      <h3 style={{ margin: 0 }}>Rewards</h3>
       {error && <div style={{ color: '#b00020' }}>{error}</div>}
       {loading ? (
         <div>Loading…</div>
       ) : rows.length === 0 ? (
-        <div style={{ color: '#6b7280' }}>No windows yet.</div>
+        <div style={{ color: '#6b7280' }}>No rewards yet.</div>
       ) : (
         rows.map((w) => (
           <div key={w.id} style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12 }}>

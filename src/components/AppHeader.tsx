@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import MiningComponentsService, { Bond } from '../services/MiningComponentsService';
+import WalletConnectionModal from './WalletConnectionModal';
 
 interface AppHeaderProps {
   userCOBalance?: number;
@@ -21,6 +22,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const navigation = useNavigation();
   const { isAuthenticated } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
   const [showBondsModal, setShowBondsModal] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -61,35 +63,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     return () => clearInterval(interval);
   }, [isAuthenticated]);
 
-  const handleWalletSelect = async (walletId: string) => {
-    // Show Terms agreement first
-    setPendingWalletId(walletId);
+  const handleWalletConnectionSuccess = () => {
+    setShowWalletConnectionModal(false);
     setShowLoginModal(false);
-    setShowTermsModal(true);
-  };
-
-  const handleAcceptTerms = async () => {
-    if (!pendingWalletId) return;
-    
-    try {
-      const authService = AuthenticationService.getInstance();
-      const CardanoBlockchainService = require('../services/CardanoBlockchainService').default;
-      const connected = await CardanoBlockchainService.connectWallet(pendingWalletId);
-      if (connected?.address) {
-        await authService.connectWallet(connected.address);
-        setShowTermsModal(false);
-        setPendingWalletId(null);
-      }
-    } catch (e) {
-      console.error('Wallet connect error:', e);
-      setShowTermsModal(false);
-      setPendingWalletId(null);
-    }
+    // The authentication context will automatically update
+    // and the user will be able to access mining features
   };
 
   const handleDeclineTerms = () => {
     setShowTermsModal(false);
-    setPendingWalletId(null);
+  };
+
+  const handleAcceptTerms = () => {
+    setShowTermsModal(false);
+    setShowWalletConnectionModal(true);
   };
 
   const handleAirdropPress = () => {
@@ -108,7 +95,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     if (!isAuthenticated) return;
     setBondsLoading(true);
     try {
-      const miningService = MiningComponentsService.getInstance();
+      const miningService = MiningComponentsService;
       const userBonds = await miningService.getBonds();
       setBonds(userBonds);
     } catch (error) {
@@ -122,7 +109,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     if (!newBondUsername.trim()) return;
     
     try {
-      const miningService = MiningComponentsService.getInstance();
+      const miningService = MiningComponentsService;
       await miningService.addBond(newBondUsername.toLowerCase(), newBondUsername);
       setNewBondUsername('');
       setShowAddBondModal(false);
@@ -134,7 +121,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
   const handleRemoveBond = async (bondId: string) => {
     try {
-      const miningService = MiningComponentsService.getInstance();
+      const miningService = MiningComponentsService;
       await miningService.removeBond(bondId);
       await loadBonds();
     } catch (error) {
@@ -177,7 +164,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           )}
 
           <TouchableOpacity 
-            onPress={() => isAuthenticated ? setShowSettingsModal(true) : setShowLoginModal(true)} 
+            onPress={() => isAuthenticated ? setShowSettingsModal(true) : setShowWalletConnectionModal(true)} 
             style={[styles.loginButton, isAuthenticated && styles.connectedButton]}
           >
             <Text style={styles.loginButtonText}>
@@ -227,16 +214,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               </>
             ) : (
               <>
-                {['eternl', 'nami', 'vespr', 'yoroi', 'flint'].map(w => (
-                  <TouchableOpacity 
-                    key={w} 
-                    style={styles.walletOption} 
-                    onPress={() => handleWalletSelect(w)}
-                  >
-                    <Ionicons name="wallet-outline" size={20} color="#3154A5" />
-                    <Text style={styles.walletText}>{w.charAt(0).toUpperCase() + w.slice(1)}</Text>
-                  </TouchableOpacity>
-                ))}
+                <Text style={styles.modalTitle}>Connect Your Wallet</Text>
+                <Text style={styles.modalDescription}>
+                  Choose your Cardano wallet to start mining CO tokens
+                </Text>
+                <TouchableOpacity 
+                  style={styles.walletConnectButton}
+                  onPress={() => {
+                    setShowLoginModal(false);
+                    setShowWalletConnectionModal(true);
+                  }}
+                >
+                  <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
+                  <Text style={styles.walletConnectButtonText}>Select Wallet</Text>
+                </TouchableOpacity>
                 <TouchableOpacity 
                   onPress={() => setShowLoginModal(false)} 
                   style={styles.closeButton}
@@ -294,14 +285,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
                  <View style={styles.rewardsBanner}>
                    <Ionicons name="trophy" size={24} color="#F59E0B" />
-                   <View style={styles.rewardsBannerContent}>
-                     <Text style={styles.rewardsBannerText}>
-                       Unlock more rewards in the Mining Rate screen!
-                     </Text>
-                     <Text style={styles.rewardsBannerSubtext}>
-                       💡 Active status required for Dispenser airdrops
-                     </Text>
-                   </View>
+                    <View style={styles.rewardsBannerText}>
+                      <Text style={styles.rewardsBannerText}>
+                        Unlock more rewards in the Mining Rate screen!
+                      </Text>
+                      <Text style={styles.rewardsBannerText}>
+                        💡 Active status required for Dispenser airdrops
+                      </Text>
+                    </View>
                  </View>
 
                 <View style={styles.divider} />
@@ -333,7 +324,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.miningBold}>Circle of Trust:</Text> 7 × 0.143 = 1x
                   </Text>
                   <Text style={styles.miningSubtext}>
-                    Must have exactly 7 members online each window (Snek's magic number!)
+                    Must have exactly 7 members online each day (Snek's magic number!)
                   </Text>
                   <Text style={styles.miningItem}>
                     <Text style={styles.miningBold}>Active:</Text> 1 × 1 = 1x
@@ -358,7 +349,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.miningBold}>Chain:</Text> 100 × 1% = 100%
                   </Text>
                   <Text style={styles.miningSubtext}>
-                    Consecutive windows online - chain breaks if you miss a window
+                    Consecutive days online - chain breaks if you miss a day
                   </Text>
                 </View>
 
@@ -374,7 +365,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     Bonuses: 1 + 1 (Bonds) + 1 (Chain) = 3x
                   </Text>
                   <Text style={styles.exampleResult}>
-                    Total: 20 × 3 × 3 = 180 CO per window
+                    Total: 20 × 3 × 3 = 180 CO per day
                   </Text>
                 </View>
 
@@ -407,13 +398,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   <Text style={styles.allocationTitle}>How It Works</Text>
                   <View style={styles.allocationSteps}>
                     <Text style={styles.allocationStep}>
-                      1️⃣ <Text style={styles.allocationBold}>Earn CO</Text> - Current window CO counts toward your share
+                      1️⃣ <Text style={styles.allocationBold}>Earn CO</Text> - Current day CO counts toward your share
                     </Text>
                     <Text style={styles.allocationStep}>
-                      2️⃣ <Text style={styles.allocationBold}>Window Ends</Text> - CO settles, allocation calculated
+                      2️⃣ <Text style={styles.allocationBold}>Day Ends</Text> - CO settles, allocation calculated
                     </Text>
                     <Text style={styles.allocationStep}>
-                      3️⃣ <Text style={styles.allocationBold}>Claim Next Window</Text> - Your airdrop rewards are ready!
+                      3️⃣ <Text style={styles.allocationBold}>Claim Next Day</Text> - Your airdrop rewards are ready!
                     </Text>
                   </View>
                   <View style={styles.formulaBox}>
@@ -424,7 +415,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   <View style={styles.newUserBanner}>
                     <Ionicons name="star" size={20} color="#10B981" />
                     <Text style={styles.newUserText}>
-                      New users can claim on their first window! If you earn CO and are Active, your rewards will be available next window.
+                      New users can claim on their first day! If you earn CO and are Active, your rewards will be available next day.
                     </Text>
                   </View>
                 </View>
@@ -722,6 +713,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           </View>
         </View>
       </Modal>
+
+      {/* Wallet Connection Modal */}
+      <WalletConnectionModal
+        visible={showWalletConnectionModal}
+        onClose={() => setShowWalletConnectionModal(false)}
+        onSuccess={handleWalletConnectionSuccess}
+      />
     </View>
   );
 };
@@ -1395,6 +1393,29 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+  modalDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  walletConnectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#3B82F6',
+    marginBottom: 16,
+    gap: 8,
+  },
+  walletConnectButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });
 

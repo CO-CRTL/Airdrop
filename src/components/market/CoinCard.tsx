@@ -22,7 +22,7 @@ const CoinCard: React.FC<CoinCardProps> = ({
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
   const change7d = typeof asset.priceChange7d === 'number' ? asset.priceChange7d : 0;
-  const changeWindow = typeof asset.priceChangeWindow === 'number' ? asset.priceChangeWindow : change24h;
+  const change1D = typeof asset.priceChange1D === 'number' ? asset.priceChange1D : change24h;
 
   const getChangeColor = (val: number) => val > 0 ? '#10B981' : val < 0 ? '#EF4444' : '#6B7280';
 
@@ -84,8 +84,8 @@ const CoinCard: React.FC<CoinCardProps> = ({
       </View>
 
       <View style={styles.changeSection}>
-        <Text style={[styles.changeText, { color: getChangeColor(changeWindow) }]}>
-          {formatChangeWithIcon(changeWindow)}
+        <Text style={[styles.changeText, { color: getChangeColor(change1D) }]}>
+          {formatChangeWithIcon(change1D)}
         </Text>
       </View>
 

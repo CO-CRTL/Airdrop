@@ -10,7 +10,15 @@ export default {
     extra: {
       eas: {
         projectId: "e2812b61-d573-426c-8909-1aebd3b13d83"
-      }
+      },
+      // OAuth Configuration
+      WEB_CLIENT_ID: process.env.WEB_CLIENT_ID,
+      WEB_CLIENT_SECRET: process.env.WEB_CLIENT_SECRET,
+      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+      IOS_CLIENT_ID: process.env.IOS_CLIENT_ID,
+      EXPO_APPLE_ID: process.env.EXPO_APPLE_ID,
+      EXPO_ASC_APP_ID: process.env.EXPO_ASC_APP_ID,
+      EXPO_APPLE_TEAM_ID: process.env.EXPO_APPLE_TEAM_ID
     },
     developmentClient: {
       silentLaunch: false
@@ -79,7 +87,14 @@ export default {
             buildReactNativeFromSource: true
           }
         }
-      ]
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          iosUrlScheme: "co.mining.app"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     owner: "cnftharvey",
     platforms: ["ios", "android", "web"]

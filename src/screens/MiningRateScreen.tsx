@@ -19,6 +19,7 @@ import LanguageSelector from '../components/LanguageSelector';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import AppHeader from '../components/AppHeader';
+import FailedStatePopup from '../components/FailedStatePopup';
 
 // Import new components
 import MiningRateHeader from '../components/mining-rate/MiningRateHeader';
@@ -26,6 +27,7 @@ import RateBreakdownCard from '../components/mining-rate/RateBreakdownCard';
 import MiningComponentsCard from '../components/mining-rate/MiningComponentsCard';
 import BoostersCard from '../components/mining-rate/BoostersCard';
 import MiningWindowTimer from '../components/mining-rate/MiningWindowTimer';
+import LiveMiningRateDisplay from '../components/mining-rate/LiveMiningRateDisplay';
 
 // Import shared components
 import AddMemberModal from '../components/shared/AddMemberModal';
@@ -36,9 +38,11 @@ import MiningComponentsService from '../services/MiningComponentsService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
 import WebVerificationService from '../services/WebVerificationService';
 import OnlineStatusService from '../services/OnlineStatusService';
+import OfflineStateService from '../services/OfflineStateService';
 import type { MiningRates } from '../services/MiningSystemService';
 import type { CircleOfTrustMember, Bond, WalletConnection } from '../services/MiningComponentsService';
 import type { OnlineStatus } from '../services/OnlineStatusService';
+import type { OfflineState, FailedState } from '../services/OfflineStateService';
 
 const MiningRateScreen: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -55,7 +59,22 @@ const MiningRateScreen: React.FC = () => {
   const [dailyStreak, setDailyStreak] = useState<number>(0);
   // Legacy inputs removed: clicks/steps not used in crypto-first system
   const [onlineStatus, setOnlineStatus] = useState<OnlineStatus | null>(null);
-  const [canAccessMiningRates, setCanAccessMiningRates] = useState<boolean>(false);
+  
+  // Offline state management
+  const [offlineState, setOfflineState] = useState<OfflineState>({
+    isOffline: false,
+    lastSyncTime: null,
+    cachedMiningData: null,
+    cachedUserData: null,
+    hasCachedData: false
+  });
+  const [failedState, setFailedState] = useState<FailedState>({
+    hasFailed: false,
+    errorMessage: '',
+    retryCount: 0,
+    lastRetryTime: null
+  });
+  const [showFailedPopup, setShowFailedPopup] = useState<boolean>(false);
   
   // Modal states
   const [showCircleModal, setShowCircleModal] = useState<boolean>(false);
@@ -74,6 +93,7 @@ const MiningRateScreen: React.FC = () => {
   const [epochEndTime, setEpochEndTime] = useState<number | null>(null);
   
   useEffect(() => {
+    initializeOfflineState();
     loadMiningData();
     loadEpochData(); // Fetch epoch data from API once
     
@@ -133,12 +153,62 @@ const MiningRateScreen: React.FC = () => {
     }, [])
   );
 
+  const initializeOfflineState = async () => {
+    try {
+      const offlineState = await OfflineStateService.checkOfflineState();
+      setOfflineState(offlineState);
+      
+      const failedState = OfflineStateService.getFailedState();
+      setFailedState(failedState);
+      
+      if (failedState.hasFailed) {
+        setShowFailedPopup(true);
+      }
+    } catch (error) {
+      console.error('Error initializing offline state:', error);
+    }
+  };
+
   const loadMiningData = async () => {
     try {
-      // First check online status
+      // Check offline state first
+      const currentOfflineState = await OfflineStateService.checkOfflineState();
+      setOfflineState(currentOfflineState);
+      
+      const currentFailedState = OfflineStateService.getFailedState();
+      setFailedState(currentFailedState);
+      
+      if (currentFailedState.hasFailed) {
+        setShowFailedPopup(true);
+        
+        // Try to load cached data if available
+        if (OfflineStateService.hasValidCachedData()) {
+          const cachedData = OfflineStateService.getCachedMiningData();
+          if (cachedData) {
+            setMiningRates(cachedData.miningRates);
+            setTotalRate(cachedData.miningSummary.totalRate);
+            setBreakdown(cachedData.miningSummary.breakdown);
+            
+            // Load cached component data
+            const [members, bondsData, wallet, streak] = await Promise.all([
+              MiningComponentsService.getCircleOfTrustMembers(),
+              MiningComponentsService.getBonds(),
+              MiningComponentsService.getWalletConnection(),
+              MiningComponentsService.getDailyStreak(),
+            ]);
+            
+            setCircleOfTrustMembers(members);
+            setBonds(bondsData);
+            setWalletConnection(wallet);
+            setDailyStreak(streak);
+          }
+        }
+        return;
+      }
+
+      // We're online, proceed with normal loading
       const onlineStatus = await OnlineStatusService.checkOnlineStatus();
       setOnlineStatus(onlineStatus);
-      setCanAccessMiningRates(onlineStatus.canAccessMiningRates);
 
       // Initialize mining components
       await MiningComponentsService.initializeMiningComponents();
@@ -162,9 +232,31 @@ const MiningRateScreen: React.FC = () => {
       setBonds(bondsData);
       setWalletConnection(wallet);
       setDailyStreak(streak);
+      
+      // Clear failed state on successful load
+      OfflineStateService.clearFailedState();
+      setShowFailedPopup(false);
     } catch (error) {
       console.error('Error loading mining data:', error);
-      Alert.alert('Error', 'Failed to load mining data. Please try again.');
+      
+      // Set failed state
+      setFailedState({
+        hasFailed: true,
+        errorMessage: 'Failed to load mining data',
+        retryCount: 0,
+        lastRetryTime: new Date()
+      });
+      setShowFailedPopup(true);
+      
+      // Try to load cached data
+      if (OfflineStateService.hasValidCachedData()) {
+        const cachedData = OfflineStateService.getCachedMiningData();
+        if (cachedData) {
+          setMiningRates(cachedData.miningRates);
+          setTotalRate(cachedData.miningSummary.totalRate);
+          setBreakdown(cachedData.miningSummary.breakdown);
+        }
+      }
     }
   };
 
@@ -209,6 +301,16 @@ const MiningRateScreen: React.FC = () => {
       timeRemaining: { days, hours, minutes, seconds },
       progress: Math.min(Math.max(progress, 0), 100)
     };
+  };
+
+  const handleRetryConnection = async () => {
+    setShowFailedPopup(false);
+    await loadMiningData();
+  };
+
+  const handleDismissFailedPopup = () => {
+    setShowFailedPopup(false);
+    OfflineStateService.clearFailedState();
   };
 
   const handleShare = async () => {
@@ -415,20 +517,6 @@ const MiningRateScreen: React.FC = () => {
     },
   ] : [];
 
-  if (!canAccessMiningRates) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.errorContainer}>
-          <Ionicons name="wifi-outline" size={64} color="#6B7280" />
-          <Text style={styles.errorTitle}>Offline</Text>
-          <Text style={styles.errorDescription}>
-            You need to be online to access mining rates. Please check your connection and try again.
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   // Show welcome message for non-authenticated users
   if (!isAuthenticated) {
     return (
@@ -471,6 +559,13 @@ const MiningRateScreen: React.FC = () => {
           onShare={handleShare}
           isSharePressed={isSharePressed}
           totalRate={totalRate}
+        />
+
+        {/* Live Mining Rate Display */}
+        <LiveMiningRateDisplay
+          miningRates={miningRates}
+          totalRate={totalRate}
+          breakdown={breakdown}
         />
 
         {/* Rate Breakdown */}
@@ -620,6 +715,14 @@ const MiningRateScreen: React.FC = () => {
           : 'After sending the small network fee from your mobile wallet, paste the transaction hash here to activate the Connect boost.'}
         placeholder={Platform.OS === 'web' ? '(Not required on web wallets)' : 'Paste transaction hash'}
         submitText={Platform.OS === 'web' ? 'Continue' : 'Activate'}
+      />
+
+      {/* Failed State Popup */}
+      <FailedStatePopup
+        visible={showFailedPopup}
+        onRetry={handleRetryConnection}
+        onDismiss={handleDismissFailedPopup}
+        errorMessage={failedState.errorMessage}
       />
     </SafeAreaView>
   );

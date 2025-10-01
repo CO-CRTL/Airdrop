@@ -1,0 +1,295 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import AuthenticationService from '../services/AuthenticationService';
+
+// Platform-specific imports for AWS Amplify v6
+let authModule: any;
+
+if (Platform.OS === 'web') {
+  authModule = require('aws-amplify/auth');
+} else {
+  authModule = require('aws-amplify/auth');
+}
+
+const {
+  signUp: cognitoSignUp,
+  signIn: cognitoSignIn,
+  signOut: cognitoSignOut,
+  confirmSignUp: cognitoConfirmSignUp,
+  resetPassword: cognitoResetPassword,
+  confirmResetPassword: cognitoConfirmResetPassword,
+  resendSignUpCode: cognitoResendSignUpCode,
+  getCurrentUser: cognitoGetCurrentUser
+} = authModule;
+
+interface CognitoUser {
+  username: string;
+  userId: string;
+  signInDetails: {
+    loginId?: string;
+  };
+}
+
+export interface AuthUser {
+  userId: string;
+  email: string;
+  username?: string;
+  walletAddress?: string;
+  isEmailVerified: boolean;
+  hasWallet: boolean;
+  authMethod: 'cognito' | 'wallet';
+}
+
+interface AuthContextType {
+  user: AuthUser | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signOut: () => Promise<void>;
+  confirmSignUp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
+  forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
+  connectWallet: (walletAddress: string) => Promise<{ success: boolean; error?: string; user?: AuthUser }>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    console.log('UnifiedAuthProvider: Component mounted');
+    initializeAuth();
+    return () => {
+      console.log('UnifiedAuthProvider: Component unmounted');
+    };
+  }, []);
+
+  const initializeAuth = async () => {
+    try {
+      console.log('Auth: Starting authentication initialization');
+      
+      // Check if user is already authenticated via Cognito
+      try {
+        const currentUser = await cognitoGetCurrentUser();
+        console.log('Auth: Current Cognito user:', currentUser);
+        
+        if (currentUser) {
+          const authUser: AuthUser = {
+            userId: currentUser.userId,
+            email: currentUser.signInDetails?.loginId || '',
+            username: currentUser.username,
+            isEmailVerified: true,
+            hasWallet: false,
+            authMethod: 'cognito'
+          };
+          setUser(authUser);
+        }
+      } catch (error) {
+        console.log('Auth: No Cognito user found');
+      }
+
+      // Check for wallet authentication
+      try {
+        const storedWallet = await AsyncStorage.getItem('wallet_address');
+        if (storedWallet && !user) {
+          const authUser: AuthUser = {
+            userId: `wallet_${storedWallet.slice(-8)}`,
+            email: `user_${storedWallet.slice(-8)}@wallet.cardano.local`,
+            username: `user_${storedWallet.slice(-8)}`,
+            walletAddress: storedWallet,
+            isEmailVerified: true,
+            hasWallet: true,
+            authMethod: 'wallet'
+          };
+          setUser(authUser);
+        }
+      } catch (error) {
+        console.log('Auth: No wallet authentication found');
+      }
+    } catch (error) {
+      console.log('Auth: Error during initialization:', error);
+    } finally {
+      console.log('Auth: Finishing authentication initialization');
+      setIsLoading(false);
+    }
+  };
+
+  const signIn = async (email: string, password: string) => {
+    try {
+      console.log('Auth: Attempting Cognito sign-in');
+      
+      const cognitoUser = await cognitoSignIn({ username: email, password });
+      console.log('Auth: Sign-in successful:', cognitoUser);
+      
+      const authUser: AuthUser = {
+        userId: cognitoUser.userId,
+        email: cognitoUser.signInDetails?.loginId || email,
+        username: cognitoUser.username,
+        isEmailVerified: true,
+        hasWallet: false,
+        authMethod: 'cognito'
+      };
+      
+      setUser(authUser);
+      return { success: true };
+    } catch (error: any) {
+      console.error('Auth: Sign-in failed:', error);
+      return { 
+        success: false, 
+        error: error.message || 'Sign-in failed' 
+      };
+    }
+  };
+
+  const signUp = async (email: string, username: string, password: string) => {
+    try {
+      console.log('Auth: Attempting Cognito sign-up');
+      
+      await cognitoSignUp({
+        username: email,
+        password,
+        options: {
+          userAttributes: {
+            email,
+            preferred_username: username
+          }
+        }
+      });
+      
+      return { success: true };
+    } catch (error: any) {
+      console.error('Auth: Sign-up failed:', error);
+      return { 
+        success: false, 
+        error: error.message || 'Sign-up failed' 
+      };
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      console.log('Auth: Signing out');
+      
+      // Sign out from Cognito if authenticated
+      if (user?.authMethod === 'cognito') {
+        await cognitoSignOut();
+      }
+      
+      // Clear wallet authentication
+      await AsyncStorage.removeItem('wallet_address');
+      
+      setUser(null);
+    } catch (error) {
+      console.error('Auth: Sign-out failed:', error);
+    }
+  };
+
+  const confirmSignUp = async (email: string, code: string) => {
+    try {
+      await cognitoConfirmSignUp({ username: email, confirmationCode: code });
+      return { success: true };
+    } catch (error: any) {
+      return { 
+        success: false, 
+        error: error.message || 'Confirmation failed' 
+      };
+    }
+  };
+
+  const forgotPassword = async (email: string) => {
+    try {
+      await cognitoResetPassword({ username: email });
+      return { success: true };
+    } catch (error: any) {
+      return { 
+        success: false, 
+        error: error.message || 'Password reset failed' 
+      };
+    }
+  };
+
+  const confirmForgotPassword = async (email: string, code: string, newPassword: string) => {
+    try {
+      await cognitoConfirmResetPassword({ username: email, confirmationCode: code, newPassword });
+      return { success: true };
+    } catch (error: any) {
+      return { 
+        success: false, 
+        error: error.message || 'Password reset confirmation failed' 
+      };
+    }
+  };
+
+  const resendSignUp = async (email: string) => {
+    try {
+      await cognitoResendSignUpCode({ username: email });
+      return { success: true };
+    } catch (error: any) {
+      return { 
+        success: false, 
+        error: error.message || 'Resend failed' 
+      };
+    }
+  };
+
+  const connectWallet = async (walletAddress: string) => {
+    try {
+      console.log('Auth: Connecting wallet:', walletAddress);
+      
+      // Store wallet address for persistence
+      await AsyncStorage.setItem('wallet_address', walletAddress);
+      
+      const authUser: AuthUser = {
+        userId: `wallet_${walletAddress.slice(-8)}`,
+        email: `user_${walletAddress.slice(-8)}@wallet.cardano.local`,
+        username: `user_${walletAddress.slice(-8)}`,
+        walletAddress,
+        isEmailVerified: true,
+        hasWallet: true,
+        authMethod: 'wallet'
+      };
+      
+      setUser(authUser);
+      return { success: true, user: authUser };
+    } catch (error: any) {
+      console.error('Auth: Wallet connection failed:', error);
+      return { 
+        success: false, 
+        error: error.message || 'Wallet connection failed' 
+      };
+    }
+  };
+
+  const value: AuthContextType = {
+    user,
+    isLoading,
+    isAuthenticated: !!user,
+    signIn,
+    signUp,
+    signOut,
+    confirmSignUp,
+    forgotPassword,
+    confirmForgotPassword,
+    resendSignUp,
+    connectWallet
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+}

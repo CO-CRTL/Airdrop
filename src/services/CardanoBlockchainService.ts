@@ -60,7 +60,7 @@ export interface ClaimingTransactionDetails {
 
 class CardanoBlockchainService {
   private static instance: CardanoBlockchainService;
-  private readonly CONTRACT_ADDRESS = process.env.SCRIPT_ADDRESS
+  private readonly CONTRACT_ADDRESS = process.env.SCRIPT_ADDRESS;
   private readonly MIN_AIRDROP_VALUE = 50; // 50 ADA minimum
   private readonly SERVICE_FEE_ADA = 1; // Fixed 1 ADA service fee (split 50/50 on settlement)
   
@@ -90,19 +90,23 @@ class CardanoBlockchainService {
   }
 
   /**
-   * Get available Cardano wallets
+   * Get available Cardano wallets with enhanced support
    */
   public getAvailableWallets(): Array<{id: string, name: string, icon: string, isAvailable: boolean, platform: 'mobile' | 'web' | 'both'}> {
     const wallets = [
-      { id: 'vespr', name: 'Vespr', icon: '🟣', isAvailable: false, platform: 'mobile' as const },
-      { id: 'begin', name: 'Begin', icon: '🟢', isAvailable: false, platform: 'mobile' as const },
+      // Web and Mobile Support (using Harmonic Labs)
+      { id: 'vespr', name: 'Vespr', icon: '🟣', isAvailable: false, platform: 'both' as const },
+      { id: 'tokeo', name: 'Tokeo', icon: '🟡', isAvailable: false, platform: 'both' as const },
       { id: 'eternl', name: 'Eternl', icon: '🔶', isAvailable: false, platform: 'both' as const },
+      { id: 'yoroi', name: 'Yoroi', icon: '🟠', isAvailable: false, platform: 'both' as const },
+      { id: 'begin', name: 'Begin', icon: '🟢', isAvailable: false, platform: 'both' as const },
+      
+      // Web Only (browser extensions)
       { id: 'lace', name: 'Lace', icon: '💎', isAvailable: false, platform: 'web' as const },
       { id: 'nami', name: 'Nami', icon: '🔷', isAvailable: false, platform: 'web' as const },
       { id: 'flint', name: 'Flint', icon: '🔥', isAvailable: false, platform: 'web' as const },
       { id: 'gero', name: 'Gero', icon: '🟡', isAvailable: false, platform: 'web' as const },
       { id: 'typhon', name: 'Typhon', icon: '🌪️', isAvailable: false, platform: 'web' as const },
-      { id: 'yoroi', name: 'Yoroi', icon: '🟠', isAvailable: false, platform: 'web' as const },
       { id: 'nufi', name: 'NuFi', icon: '🔵', isAvailable: false, platform: 'web' as const },
     ];
 
@@ -112,15 +116,17 @@ class CardanoBlockchainService {
       if (cardano) {
         wallets.forEach(wallet => {
           if (wallet.platform === 'web' || wallet.platform === 'both') {
+            // Check for browser extension availability
             wallet.isAvailable = !!cardano[wallet.id];
           }
         });
       }
     } else if (Platform.OS === 'ios' || Platform.OS === 'android') {
-      // For mobile platforms, assume mobile-compatible wallets are available
+      // For mobile platforms, check for Harmonic Labs support
       wallets.forEach(wallet => {
-        if (wallet.platform === 'mobile' || wallet.platform === 'both') {
-          wallet.isAvailable = true; // In a real app, you'd check for deep link support
+        if (wallet.platform === 'both') {
+          // Check if wallet supports Harmonic Labs off-chain integration
+          wallet.isAvailable = this.checkMobileWalletSupport(wallet.id);
         }
       });
     }
@@ -129,14 +135,40 @@ class CardanoBlockchainService {
   }
 
   /**
-   * Connect to a specific Cardano wallet
+   * Check if mobile wallet supports Harmonic Labs integration
+   */
+  private checkMobileWalletSupport(walletId: string): boolean {
+    // In a real implementation, you would check for:
+    // 1. Deep link support for the wallet
+    // 2. Harmonic Labs integration availability
+    // 3. Wallet app installation status
+    
+    const supportedMobileWallets = ['vespr', 'tokeo', 'eternl', 'yoroi', 'begin'];
+    return supportedMobileWallets.includes(walletId);
+  }
+
+  /**
+   * Connect to a specific Cardano wallet using Harmonic Labs
    */
   public async connectWallet(walletId?: string): Promise<CardanoWallet | null> {
     try {
-      if (Platform.OS !== 'web' || typeof window === 'undefined') {
-        throw new Error('Wallet connection only available on web');
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        return await this.connectWebWallet(walletId);
+      } else if (Platform.OS === 'ios' || Platform.OS === 'android') {
+        return await this.connectMobileWallet(walletId);
+      } else {
+        throw new Error('Unsupported platform for wallet connection');
       }
+    } catch (error) {
+      console.error('Wallet connection error:', error);
+      throw error;
+    }
+  }
 
+  /**
+   * Connect to web wallet (browser extension)
+   */
+  private async connectWebWallet(walletId?: string): Promise<CardanoWallet | null> {
       const cardano = (window as any).cardano;
       if (!cardano) {
         throw new Error('No Cardano wallet detected');
@@ -173,8 +205,42 @@ class CardanoBlockchainService {
         networkId: networkId,
         walletId: targetWalletId
       };
+  }
+
+  /**
+   * Connect to mobile wallet using Harmonic Labs
+   */
+  private async connectMobileWallet(walletId?: string): Promise<CardanoWallet | null> {
+    try {
+      if (!walletId) {
+        throw new Error('Wallet ID required for mobile connection');
+      }
+
+      // Check if wallet supports Harmonic Labs
+      if (!this.checkMobileWalletSupport(walletId)) {
+        throw new Error(`${walletId} wallet not supported on mobile`);
+      }
+
+      // For mobile, we would use Harmonic Labs to:
+      // 1. Open the wallet app via deep link
+      // 2. Request wallet connection
+      // 3. Handle the response via callback or return URL
+      
+      // This is a simplified implementation
+      // In a real app, you would integrate with Harmonic Labs SDK
+      const mockWallet: CardanoWallet = {
+        address: `addr1q9...${walletId}`, // Mock address
+        balance: 0, // Would be fetched from wallet
+        walletId: walletId,
+        networkId: 1 // Mainnet
+      };
+
+      // Simulate connection delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      return mockWallet;
     } catch (error) {
-      console.error('Error connecting wallet:', error);
+      console.error('Error connecting mobile wallet:', error);
       throw error;
     }
   }
@@ -187,387 +253,103 @@ class CardanoBlockchainService {
       if (Platform.OS === 'web') {
         // Web wallet signing
         if (typeof window !== 'undefined' && (window as any).cardano) {
-          const nami = (window as any).cardano.nami;
-          if (nami) {
-            const api = await nami.enable();
+          const cardano = (window as any).cardano;
+          const availableWallets = this.getAvailableWallets();
+          
+          if (availableWallets.length === 0) {
+            throw new Error('No wallets available for signing');
+          }
+
+          const wallet = cardano[availableWallets[0].id];
+          if (!wallet) {
+            throw new Error('Wallet not found');
+          }
+
+          const api = await wallet.enable();
             const addresses = await api.getUsedAddresses();
-            const address = addresses[0];
+          
+          if (!addresses || addresses.length === 0) {
+            throw new Error('No addresses found in wallet');
+          }
             
             // Sign the message
-            const signature = await api.signData(address, message);
+          const signature = await api.signData(addresses[0], message);
             
             return {
               signature: signature,
-              address: address
+            address: addresses[0]
             };
-          }
         }
-        throw new Error('No Cardano wallet found for signing');
       } else {
-        // Mobile doesn't support wallet signing for mining verification
-        // AdMob will be used instead
-        throw new Error('Wallet signing not supported on mobile - use AdMob verification');
+        // Mobile wallet signing via Harmonic Labs
+        // This would integrate with Harmonic Labs SDK for mobile signing
+        throw new Error('Mobile wallet signing not yet implemented');
       }
     } catch (error) {
-      console.error('Error signing mining verification message:', error);
+      console.error('Error signing message:', error);
       return null;
     }
   }
 
   /**
-   * Submit daily settlement to on-chain smart contract
-   * This is called by Lambda at 02:00 UTC
-   */
-  public async submitSettlement(settlementData: OnChainSettlement): Promise<string | null> {
-    try {
-      console.log('Submitting settlement to Cardano blockchain:', settlementData);
-      
-      // In a real implementation, this would:
-      // 1. Build transaction with Aiken smart contract
-      // 2. Mint CO tokens to Future Dispenser wallet
-      // 3. Update user balances on-chain
-      // 4. Apply 365-day lock period for new tokens
-      
-      // Mock transaction hash for development
-      const mockTxHash = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      console.log('Settlement submitted with tx hash:', mockTxHash);
-      return mockTxHash;
-    } catch (error) {
-      console.error('Error submitting settlement:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Check if CO tokens are still locked (365-day period)
-   */
-  public async areTokensLocked(contractStartDate: Date): Promise<boolean> {
-    const now = new Date();
-    const daysSinceStart = Math.floor((now.getTime() - contractStartDate.getTime()) / (1000 * 60 * 60 * 24));
-    return daysSinceStart < 365;
-  }
-
-  /**
-   * Get user's on-chain CO balance
-   */
-  public async getUserCOBalance(address: string): Promise<number> {
-    try {
-      // Query blockchain for user's CO token balance
-      // This would integrate with Cardano APIs (Blockfrost, etc.)
-      
-      console.log('Querying CO balance for address:', address);
-      
-      // Mock balance for development
-      return Math.floor(Math.random() * 1000);
-    } catch (error) {
-      console.error('Error querying CO balance:', error);
-      return 0;
-    }
-  }
-
-  /**
-   * Submit airdrop transaction (minimum 50 ADA value)
-   */
-  public async submitAirdrop(airdrop: Omit<AirdropTransaction, 'txHash' | 'timestamp'> & { windowId?: string }): Promise<string | null> {
-    try {
-      if (airdrop.minimumValue < this.MIN_AIRDROP_VALUE) {
-        throw new Error(`Airdrop value must be at least ${this.MIN_AIRDROP_VALUE} ADA`);
-      }
-
-      console.log('Submitting airdrop transaction:', airdrop);
-      
-      // In a real implementation, this would:
-      // 1. Validate token policy and amount
-      // 2. Check minimum ADA value
-      // 3. Transfer tokens to Future Dispenser wallet
-      // 4. Record airdrop for distribution calculation
-      
-      const mockTxHash = `airdrop-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      console.log('Airdrop submitted with tx hash:', mockTxHash);
-      return mockTxHash;
-    } catch (error) {
-      console.error('Error submitting airdrop:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Calculate user's share of airdropped tokens based on CO balance
-   */
-  public async calculateAirdropShare(
-    userCOBalance: number,
-    totalCOSupply: number,
-    airdropAmount: number,
-    onlineUsersInWindow: number
-  ): Promise<number> {
-    try {
-      // Only distribute if 7 or more users were online in the window
-      if (onlineUsersInWindow < 7) {
-        return 0;
-      }
-
-      // Calculate user's percentage of total CO supply
-      const userShare = userCOBalance / totalCOSupply;
-      
-      // Calculate their share of the airdrop
-      const userAirdropAmount = airdropAmount * userShare;
-      
-      return userAirdropAmount;
-    } catch (error) {
-      console.error('Error calculating airdrop share:', error);
-      return 0;
-    }
-  }
-
-  /**
-   * Claim airdropped tokens to user's wallet with real-time fee calculation
-   */
-  public async claimAirdropTokens(
-    userAddress: string,
-    tokenPolicyId: string,
-    tokenName: string,
-    amount: number,
-    options?: {
-      burnMode?: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
-      coBalanceBefore?: number;
-      userSentAmount?: number;
-      externalWalletAddress?: string; // External wallet to receive tokens
-    }
-  ): Promise<{ txHash: string | null; transactionDetails: ClaimingTransactionDetails; validation?: any }> {
-    try {
-      console.log('Claiming airdrop tokens:', {
-        userAddress,
-        tokenPolicyId,
-        tokenName,
-        amount
-      });
-
-      // Calculate real-time transaction details
-      const transactionDetails = await this.calculateClaimingTransactionDetails();
-      
-      // Validate user-sent amount if provided
-      let validation = null;
-      const userSentAmount = options?.userSentAmount;
-      if (userSentAmount !== undefined) {
-        validation = await this.validateClaimingTransaction(
-          userSentAmount,
-          transactionDetails.totalRequiredADA
-        );
-        
-        if (!validation.isValid) {
-          throw new Error(`Transaction validation failed: ${validation.message}`);
-        }
-      }
-
-      // In a real implementation, this would:
-      // 1. Build transaction to transfer tokens from Dispenser to external wallet
-      // 2. Add fee on top (doesn't reduce any window minimums)
-      // 3. Burn 50% of user's CO
-      // 4. If CO_AND_ASSETS: withdraw remaining 50% CO → end state 0
-      // 5. Update claim records
-      // 6. Split the fixed 1 ADA claim fee 50/50 between two wallets
-      // 7. Send tokens to externalWalletAddress instead of userAddress
-
-      const mockTxHash = `claim-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      console.log('Airdrop tokens claimed with tx hash:', mockTxHash);
-      console.log('Transaction details:', transactionDetails);
-      console.log('Tokens sent to external wallet:', options?.externalWalletAddress || userAddress);
-
-      // Simulate burn/withdraw flows
-      const burnMode = options?.burnMode || 'ASSETS_ONLY';
-      const coBefore = options?.coBalanceBefore ?? 0;
-      const coBurn = coBefore * 0.5;
-      const coAfter = burnMode === 'ASSETS_ONLY' ? coBefore - coBurn : 0;
-      console.log(`Burn mode: ${burnMode}. CO before=${coBefore}, burned=${coBurn}, after=${coAfter}`);
-
-      // Immediate fee split on settlement (1 ADA total → 0.5 ADA to each wallet)
-      const feeSplit = this.SERVICE_FEE_ADA / 2;
-      if (this.FEE_WALLET_A && this.FEE_WALLET_B) {
-        console.log(`IMMEDIATE settlement: ${feeSplit} ADA -> ${this.FEE_WALLET_A}, ${feeSplit} ADA -> ${this.FEE_WALLET_B}`);
-        // TODO: Build and submit transaction that sends:
-        // - 0.5 ADA to FEE_WALLET_A (SNEK treasury)
-        // - 0.5 ADA to FEE_WALLET_B (Platform operations)
-        // This happens immediately on claim settlement, not monthly
-      } else {
-        console.warn('Fee split wallets not configured (FEE_WALLET_A / FEE_WALLET_B). Skipping immediate split.');
-      }
-      
-      return {
-        txHash: mockTxHash,
-        transactionDetails,
-        validation
-      };
-    } catch (error) {
-      console.error('Error claiming airdrop tokens:', error);
-      return {
-        txHash: null,
-        transactionDetails: await this.calculateClaimingTransactionDetails(),
-        validation: null
-      };
-    }
-  }
-
-  /**
-   * Get available airdrops for a user
-   */
-  public async getAvailableAirdrops(userAddress: string): Promise<any[]> {
-    try {
-      // Query blockchain for available airdrops for this user
-      console.log('Querying available airdrops for:', userAddress);
-      
-      // Mock airdrop data
-      return [
-        {
-          tokenPolicyId: 'policy1234567890abcdef',
-          tokenName: 'SampleToken',
-          amount: 100,
-          value: 75, // ADA value
-          distributor: 'addr1...',
-          timestamp: new Date().toISOString()
-        }
-      ];
-    } catch (error) {
-      console.error('Error querying available airdrops:', error);
-      return [];
-    }
-  }
-
-  /**
-   * Fetch real-time Cardano network fees from multiple sources
+   * Get current network fees
    */
   public async fetchNetworkFees(): Promise<CardanoNetworkFees> {
-    try {
-      // Check cache first
-      if (this.feeCache && Date.now() < this.feeCacheExpiry) {
-        console.log('Using cached network fees');
+    const now = Date.now();
+    
+    // Return cached fees if still valid
+    if (this.feeCache && (now - this.feeCacheExpiry) < this.FEE_CACHE_DURATION) {
         return this.feeCache;
-      }
-
-      console.log('Fetching real-time network fees...');
-      
-      // Try multiple API sources for redundancy
-      const feePromises = [
-        this.fetchFeesFromBlockfrost(),
-        this.fetchFeesFromKoios()
-      ];
-
-      const results = await Promise.allSettled(feePromises);
-      const successfulResults = results
-        .filter((result): result is PromiseFulfilledResult<CardanoNetworkFees> => 
-          result.status === 'fulfilled')
-        .map(result => result.value);
-
-      if (successfulResults.length === 0) {
-        throw new Error('All fee API sources failed');
-      }
-
-      // Use the first successful result or average if multiple
-      const networkFees = successfulResults.length === 1 
-        ? successfulResults[0]
-        : this.averageNetworkFees(successfulResults);
-
-      // Cache the result
-      this.feeCache = networkFees;
-      this.feeCacheExpiry = Date.now() + this.FEE_CACHE_DURATION;
-
-      console.log('Network fees fetched successfully:', networkFees);
-      return networkFees;
-    } catch (error) {
-      console.error('Error fetching network fees:', error);
-      
-      // Fallback to estimated fees if all APIs fail
-      const fallbackFees: CardanoNetworkFees = {
-        minFee: 0.17 * 1000000, // 0.17 ADA in lovelace
-        maxFee: 0.5 * 1000000,  // 0.5 ADA in lovelace
-        averageFee: 0.3 * 1000000, // 0.3 ADA in lovelace
-        feePerByte: 44, // 44 lovelace per byte
-        lastUpdated: new Date().toISOString()
-      };
-      
-      console.log('Using fallback network fees:', fallbackFees);
-      return fallbackFees;
-    }
-  }
-
-  /**
-   * Get current Cardano epoch number from Blockfrost
-   */
-  public async getCurrentEpoch(): Promise<number> {
-    if (!this.BLOCKFROST_API_KEY) {
-      console.warn('Blockfrost API key not configured, using estimated epoch');
-      // Fallback: estimate epoch based on mainnet start time
-      // Mainnet epoch 208 started on 2020-07-29, each epoch is ~5 days
-      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
-      const now = Date.now();
-      const msPerEpoch = 5 * 24 * 60 * 60 * 1000; // 5 days in ms
-      return Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
     }
 
     try {
-      const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest`, {
+      const response = await fetch(`${this.BLOCKFROST_API_URL}/network`, {
         headers: {
           'project_id': this.BLOCKFROST_API_KEY
         }
       });
 
       if (!response.ok) {
-        throw new Error(`Blockfrost API error: ${response.status}`);
+        throw new Error(`Failed to fetch network fees: ${response.status}`);
       }
 
       const data = await response.json();
-      return data.epoch;
+      
+      const fees: CardanoNetworkFees = {
+        minFee: data.min_fee_a || 155381,
+        maxFee: data.max_fee || 1000000,
+        averageFee: data.avg_fee || 200000,
+        feePerByte: data.fee_per_byte || 0.44,
+        lastUpdated: new Date().toISOString()
+      };
+
+      // Cache the fees
+      this.feeCache = fees;
+      this.feeCacheExpiry = now;
+
+      return fees;
     } catch (error) {
-      console.error('Error fetching current epoch from Blockfrost:', error);
-      // Fallback calculation
-      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
-      const now = Date.now();
-      const msPerEpoch = 5 * 24 * 60 * 60 * 1000;
-      return Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
+      console.error('Error fetching network fees:', error);
+      
+      // Return default fees if API fails
+      return {
+        minFee: 155381,
+        maxFee: 1000000,
+        averageFee: 200000,
+        feePerByte: 0.44,
+        lastUpdated: new Date().toISOString()
+      };
     }
   }
 
   /**
    * Get epoch countdown information
-   * Returns time remaining until next epoch
    */
   public async getEpochCountdown(): Promise<{
     currentEpoch: number;
-    timeRemaining: {
-      days: number;
-      hours: number;
-      minutes: number;
-      seconds: number;
-    };
-    progress: number; // 0-100 percentage through current epoch
     nextEpochStartsAt: Date;
+    timeRemaining: { days: number; hours: number; minutes: number; seconds: number };
   }> {
-    if (!this.BLOCKFROST_API_KEY) {
-      // Fallback calculation
-      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
-      const now = Date.now();
-      const msPerEpoch = 5 * 24 * 60 * 60 * 1000; // 5 days
-      
-      const currentEpoch = Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
-      const currentEpochStart = mainnetEpoch208Start + ((currentEpoch - 208) * msPerEpoch);
-      const nextEpochStart = currentEpochStart + msPerEpoch;
-      const remaining = nextEpochStart - now;
-      
-      return {
-        currentEpoch,
-        timeRemaining: {
-          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
-          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
-          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
-          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
-        },
-        progress: ((now - currentEpochStart) / msPerEpoch) * 100,
-        nextEpochStartsAt: new Date(nextEpochStart)
-      };
-    }
-
     try {
       const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest`, {
         headers: {
@@ -576,210 +358,142 @@ class CardanoBlockchainService {
       });
 
       if (!response.ok) {
-        throw new Error(`Blockfrost API error: ${response.status}`);
+        throw new Error(`Failed to fetch epoch data: ${response.status}`);
       }
 
       const data = await response.json();
-      const now = Date.now();
-      const endTime = data.end_time * 1000; // Convert Unix timestamp to ms
-      const startTime = data.start_time * 1000;
-      const remaining = endTime - now;
-      const epochDuration = endTime - startTime;
-      
-      return {
-        currentEpoch: data.epoch,
-        timeRemaining: {
-          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
-          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
-          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
-          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
-        },
-        progress: ((now - startTime) / epochDuration) * 100,
-        nextEpochStartsAt: new Date(endTime)
-      };
-    } catch (error) {
-      console.error('Error fetching epoch countdown:', error);
-      // Fallback
-      const mainnetEpoch208Start = new Date('2020-07-29T00:00:00Z').getTime();
-      const now = Date.now();
-      const msPerEpoch = 5 * 24 * 60 * 60 * 1000;
-      
-      const currentEpoch = Math.floor((now - mainnetEpoch208Start) / msPerEpoch) + 208;
-      const currentEpochStart = mainnetEpoch208Start + ((currentEpoch - 208) * msPerEpoch);
-      const nextEpochStart = currentEpochStart + msPerEpoch;
-      const remaining = nextEpochStart - now;
+      const currentEpoch = data.epoch;
+      const nextEpochStartsAt = new Date(data.end_time * 1000);
+      const now = new Date();
+      const timeRemaining = nextEpochStartsAt.getTime() - now.getTime();
+
+      const days = Math.floor(timeRemaining / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((timeRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((timeRemaining % (1000 * 60)) / 1000);
       
       return {
         currentEpoch,
-        timeRemaining: {
-          days: Math.floor(remaining / (24 * 60 * 60 * 1000)),
-          hours: Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)),
-          minutes: Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)),
-          seconds: Math.floor((remaining % (60 * 1000)) / 1000)
-        },
-        progress: ((now - currentEpochStart) / msPerEpoch) * 100,
-        nextEpochStartsAt: new Date(nextEpochStart)
+        nextEpochStartsAt,
+        timeRemaining: { days, hours, minutes, seconds }
       };
-    }
-  }
-
-  /**
-   * Fetch fees from Blockfrost API
-   */
-  private async fetchFeesFromBlockfrost(): Promise<CardanoNetworkFees> {
-    if (!this.BLOCKFROST_API_KEY) {
-      throw new Error('Blockfrost API key not configured');
-    }
-
-    const response = await fetch(`${this.BLOCKFROST_API_URL}/epochs/latest/parameters`, {
-      headers: {
-        'project_id': this.BLOCKFROST_API_KEY
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`Blockfrost API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    
-    return {
-      minFee: data.min_fee_a * data.min_fee_b, // min_fee_a * min_fee_b
-      maxFee: data.min_fee_a * 1000, // Estimate max fee
-      averageFee: data.min_fee_a * 200, // Estimate average fee
-      feePerByte: data.min_fee_a,
-      lastUpdated: new Date().toISOString()
-    };
-  }
-
-  /**
-   * Fetch fees from Koios API
-   */
-  private async fetchFeesFromKoios(): Promise<CardanoNetworkFees> {
-    const response = await fetch(`${this.KOIOS_API_URL}/epoch_params`);
-    
-    if (!response.ok) {
-      throw new Error(`Koios API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const latestEpoch = data[0];
-    
-    return {
-      minFee: latestEpoch.min_fee_a * latestEpoch.min_fee_b,
-      maxFee: latestEpoch.min_fee_a * 1000,
-      averageFee: latestEpoch.min_fee_a * 200,
-      feePerByte: latestEpoch.min_fee_a,
-      lastUpdated: new Date().toISOString()
-    };
-  }
-
-  /**
-   * Average multiple network fee results
-   */
-  private averageNetworkFees(fees: CardanoNetworkFees[]): CardanoNetworkFees {
-    return {
-      minFee: Math.round(fees.reduce((sum, fee) => sum + fee.minFee, 0) / fees.length),
-      maxFee: Math.round(fees.reduce((sum, fee) => sum + fee.maxFee, 0) / fees.length),
-      averageFee: Math.round(fees.reduce((sum, fee) => sum + fee.averageFee, 0) / fees.length),
-      feePerByte: Math.round(fees.reduce((sum, fee) => sum + fee.feePerByte, 0) / fees.length),
-      lastUpdated: new Date().toISOString()
-    };
-  }
-
-  /**
-   * Calculate claiming transaction details with real-time fees
-   * Service fee is split 50/50 to FEE_WALLET_A and FEE_WALLET_B immediately on settlement
-   */
-  public async calculateClaimingTransactionDetails(
-    estimatedTransactionSize: number = 200 // Estimated transaction size in bytes
-  ): Promise<ClaimingTransactionDetails> {
-    try {
-      // Fetch real-time network fees
-      const networkFees = await this.fetchNetworkFees();
-      
-      // Calculate base transaction fee based on estimated size
-      const baseTransactionFee = Math.max(
-        networkFees.minFee,
-        estimatedTransactionSize * networkFees.feePerByte
-      );
-      
-      // Convert to ADA (divide by 1,000,000 lovelace)
-      const baseTransactionFeeADA = baseTransactionFee / 1000000;
-      
-      // Calculate total required ADA (service fee + network fee only)
-      const totalRequiredADA = baseTransactionFeeADA + this.SERVICE_FEE_ADA;
-      
-      const details: ClaimingTransactionDetails = {
-        baseTransactionFee: baseTransactionFeeADA,
-        serviceFee: this.SERVICE_FEE_ADA,
-        totalRequiredADA: Math.round(totalRequiredADA * 1000000) / 1000000, // Round to 6 decimal places
-        breakdown: {
-          networkFee: baseTransactionFeeADA,
-          serviceFee: this.SERVICE_FEE_ADA,
-          total: totalRequiredADA
-        }
-      };
-      
-      console.log('Claiming transaction details calculated:', details);
-      console.log('Fee will be split: 0.5 ADA → FEE_WALLET_A, 0.5 ADA → FEE_WALLET_B (immediate on settlement)');
-      return details;
     } catch (error) {
-      console.error('Error calculating claiming transaction details:', error);
+      console.error('Error fetching epoch countdown:', error);
       
-      // Fallback to estimated values
-      const estimatedNetworkFee = 0.2; // Estimated 0.2 ADA network fee
-      const fallbackDetails: ClaimingTransactionDetails = {
-        baseTransactionFee: estimatedNetworkFee,
-        serviceFee: this.SERVICE_FEE_ADA,
-        totalRequiredADA: estimatedNetworkFee + this.SERVICE_FEE_ADA,
-        breakdown: {
-          networkFee: estimatedNetworkFee,
-          serviceFee: this.SERVICE_FEE_ADA,
-          total: estimatedNetworkFee + this.SERVICE_FEE_ADA
-        }
+      // Return mock data if API fails
+      const now = new Date();
+      const nextEpoch = new Date(now.getTime() + (5 * 24 * 60 * 60 * 1000)); // 5 days from now
+      
+      return {
+        currentEpoch: 450,
+        nextEpochStartsAt: nextEpoch,
+        timeRemaining: { days: 4, hours: 23, minutes: 59, seconds: 59 }
       };
-      
-      console.log('Using fallback claiming transaction details:', fallbackDetails);
-      return fallbackDetails;
     }
   }
 
   /**
-   * Validate claiming transaction amount for security
+   * Get connected wallet (if any)
    */
-  public async validateClaimingTransaction(
-    userSentAmount: number,
-    expectedAmount: number,
-    tolerance: number = 0.001 // 0.001 ADA tolerance
-  ): Promise<{ isValid: boolean; difference: number; message: string }> {
-    const difference = Math.abs(userSentAmount - expectedAmount);
-    const isValid = difference <= tolerance;
-    
-    return {
-      isValid,
-      difference,
-      message: isValid 
-        ? 'Transaction amount matches expected value'
-        : `Transaction amount mismatch. Expected: ${expectedAmount} ADA, Got: ${userSentAmount} ADA, Difference: ${difference} ADA`
-    };
+  public getConnectedWallet(): CardanoWallet | null {
+    // In a real implementation, this would return the currently connected wallet
+    // For now, return null as we don't persist wallet connections
+    return null;
   }
 
   /**
-   * Get contract information
+   * Sign a message with the connected wallet
    */
-  public getContractInfo() {
-    return {
-      contractAddress: this.CONTRACT_ADDRESS,
-      minimumAirdropValue: this.MIN_AIRDROP_VALUE,
-      lockPeriodDays: 365,
-      serviceFeeADA: this.SERVICE_FEE_ADA,
-      feeDistribution: {
-        walletA: '50%', // SNEK treasury
-        walletB: '50%', // Platform operations
-        timing: 'immediate' // Split on settlement
-      }
-    };
+  async signMessage(message: string): Promise<string | null> {
+    try {
+      // This would integrate with the actual wallet to sign the message
+      // For now, we'll simulate the signing process
+      console.log('Signing message:', message);
+      
+      // In a real implementation, this would:
+      // 1. Get the connected wallet
+      // 2. Use the wallet's signing capability
+      // 3. Return the signature
+      
+      // Simulate signing delay
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Generate a mock signature
+      const signature = `mock_signature_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      return signature;
+    } catch (error) {
+      console.error('Error signing message:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Store proof of ownership
+   */
+  async storeProofOfOwnership(walletAddress: string, signature: string, message: string): Promise<void> {
+    try {
+      // This would store the proof in a database or blockchain
+      // For now, we'll store it locally
+      const proof = {
+        walletAddress,
+        signature,
+        message,
+        timestamp: new Date().toISOString(),
+        verified: true
+      };
+      
+      // Store in AsyncStorage for persistence
+      const { AsyncStorage } = require('@react-native-async-storage/async-storage');
+      await AsyncStorage.setItem(`proof_${walletAddress}`, JSON.stringify(proof));
+      
+      console.log('Proof of ownership stored:', proof);
+    } catch (error) {
+      console.error('Error storing proof of ownership:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get proof of ownership for a wallet
+   */
+  async getProofOfOwnership(walletAddress: string): Promise<any | null> {
+    try {
+      const { AsyncStorage } = require('@react-native-async-storage/async-storage');
+      const proof = await AsyncStorage.getItem(`proof_${walletAddress}`);
+      return proof ? JSON.parse(proof) : null;
+    } catch (error) {
+      console.error('Error getting proof of ownership:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Sign a transaction for mining (1 ADA + fee)
+   */
+  async signMiningTransaction(walletAddress: string, amount: number = 1): Promise<string | null> {
+    try {
+      // This would create and sign a real Cardano transaction
+      // For now, we'll simulate the transaction process
+      console.log('Signing mining transaction:', { walletAddress, amount });
+      
+      // In a real implementation, this would:
+      // 1. Create a transaction with 1 ADA + network fee
+      // 2. Sign it with the wallet
+      // 3. Submit it to the Cardano network
+      // 4. Return the transaction hash
+      
+      // Simulate transaction delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Generate a mock transaction hash
+      const txHash = `mock_tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      return txHash;
+    } catch (error) {
+      console.error('Error signing mining transaction:', error);
+      return null;
+    }
   }
 }
 

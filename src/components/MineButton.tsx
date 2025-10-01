@@ -89,7 +89,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           `Base: 20 CO (Connect + Active)\n` +
           `Boosters: Active (1x)\n` +
           `Transaction: ${miningStatus.activeTransactionHash?.slice(0, 10)}...\n\n` +
-          `Rewards settle at window end.`,
+          `Rewards settle at day end.`,
           [
             { text: 'OK' },
             { text: 'View Details', onPress: () => {} }
@@ -265,7 +265,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           `Base: 20 CO (Connect + Active)\n` +
           `Boosters: Up to 3x (Connect + Active + CoT)\n` +
           `Dispenser: Enabled\n\n` +
-          `Rewards settle at 02:00 UTC.`,
+          `Rewards settle at 0:00 UTC.`,
           [{ text: 'Awesome!' }]
         );
 
@@ -321,7 +321,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       return 'Connect wallet to start earning CO';
     }
     if (miningStatus.isActive) {
-      return `Active until window end • Base: 20 CO`;
+      return `Active until day end • Base: 20 CO`;
     }
     if (miningStatus.isConnected) {
       return 'Sign on-chain transaction (1 ADA + fee)';

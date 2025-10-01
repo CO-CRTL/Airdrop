@@ -202,4 +202,34 @@ export default class AuthenticationService {
       { id: 'nufi', name: 'NuFi', icon: 'wallet' }
     ];
   }
+
+  /**
+   * Update user provider information for OAuth users
+   */
+  async updateUserProvider(provider: 'google' | 'apple', walletAddress: string): Promise<void> {
+    try {
+      const currentUser = await getCurrentUser();
+      
+      // In a real implementation, this would update the user's provider info in the database
+      // For now, we'll just log the information
+      console.log('User provider updated:', {
+        userId: currentUser.userId,
+        provider,
+        walletAddress,
+        walletManaged: true // OAuth users have magic wallets managed by the system
+      });
+      
+      // Store provider info locally
+      const { AsyncStorage } = require('@react-native-async-storage/async-storage');
+      await AsyncStorage.setItem(`user_provider_${currentUser.userId}`, JSON.stringify({
+        provider,
+        walletAddress,
+        walletManaged: true,
+        timestamp: new Date().toISOString()
+      }));
+    } catch (error) {
+      console.error('Error updating user provider:', error);
+      throw error;
+    }
+  }
 }

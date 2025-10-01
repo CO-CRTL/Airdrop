@@ -5,149 +5,139 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
+  TextInput,
   Alert,
   Clipboard,
-  Share
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Button from './Button';
 
 interface WalletAddressModalProps {
   visible: boolean;
-  walletAddress: string;
   onClose: () => void;
+  walletAddress: string;
+  onAddressChange?: (newAddress: string) => void;
 }
 
 const WalletAddressModal: React.FC<WalletAddressModalProps> = ({
   visible,
+  onClose,
   walletAddress,
-  onClose
+  onAddressChange,
 }) => {
-  const [isRevealed, setIsRevealed] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [newAddress, setNewAddress] = useState(walletAddress);
 
   const handleCopyAddress = async () => {
     try {
       await Clipboard.setString(walletAddress);
-      Alert.alert('Copied', 'Wallet address copied to clipboard');
+      Alert.alert('Copied!', 'Wallet address copied to clipboard');
     } catch (error) {
-      Alert.alert('Error', 'Failed to copy wallet address');
+      Alert.alert('Error', 'Failed to copy address');
     }
   };
 
-  const handleShareAddress = async () => {
-    try {
-      await Share.share({
-        message: `My Cardano wallet address:\n\n${walletAddress}\n\nThis is my receiving address for CO tokens and ADA.`,
-        title: 'Cardano Wallet Address'
-      });
-    } catch (error) {
-      Alert.alert('Error', 'Failed to share wallet address');
+  const handleSaveAddress = () => {
+    if (newAddress.trim() && onAddressChange) {
+      onAddressChange(newAddress.trim());
     }
+    setIsEditing(false);
   };
 
-  const handleRevealAddress = () => {
-    setIsRevealed(true);
-  };
-
-  const handleClose = () => {
-    setIsRevealed(false);
-    onClose();
+  const handleCancelEdit = () => {
+    setNewAddress(walletAddress);
+    setIsEditing(false);
   };
 
   const formatAddress = (address: string) => {
     if (address.length <= 20) return address;
-    return `${address.substring(0, 10)}...${address.substring(address.length - 10)}`;
+    return `${address.slice(0, 10)}...${address.slice(-10)}`;
   };
 
   return (
     <Modal
       visible={visible}
+      transparent
       animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={onClose}
     >
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-            <Ionicons name="close" size={24} color="#666" />
-          </TouchableOpacity>
-          <Text style={styles.title}>Wallet Address</Text>
-        </View>
-
-        <View style={styles.content}>
-          <View style={styles.iconContainer}>
-            <Ionicons name="wallet" size={64} color="#007AFF" />
+      <View style={styles.overlay}>
+        <View style={styles.modal}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Wallet Address</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Ionicons name="close" size={24} color="#6B7280" />
+            </TouchableOpacity>
           </View>
 
-          <Text style={styles.description}>
-            This is your Cardano wallet address where you'll receive:
-          </Text>
-
-          <View style={styles.benefitsList}>
-            <View style={styles.benefitItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#34C759" />
-              <Text style={styles.benefitText}>CO tokens from mining rewards</Text>
-            </View>
-            <View style={styles.benefitItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#34C759" />
-              <Text style={styles.benefitText}>ADA for claiming airdrops</Text>
-            </View>
-            <View style={styles.benefitItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#34C759" />
-              <Text style={styles.benefitText}>Connect booster rewards</Text>
-            </View>
-          </View>
-
-          {!isRevealed ? (
-            <View style={styles.revealContainer}>
-              <Text style={styles.revealDescription}>
-                Tap the button below to reveal your wallet address
-              </Text>
-              <Button
-                title="Reveal Wallet Address"
-                onPress={handleRevealAddress}
-                style={styles.revealButton}
-                icon="eye"
-              />
-            </View>
-          ) : (
+          <View style={styles.content}>
             <View style={styles.addressContainer}>
-              <Text style={styles.addressLabel}>Your Wallet Address:</Text>
-              <View style={styles.addressBox}>
-                <Text style={styles.addressText}>{walletAddress}</Text>
-              </View>
-              
-              <View style={styles.buttonRow}>
-                <Button
-                  title="Copy"
-                  onPress={handleCopyAddress}
-                  variant="outline"
-                  style={styles.actionButton}
-                  icon="copy"
+              <Text style={styles.label}>Your Wallet Address:</Text>
+              {isEditing ? (
+                <TextInput
+                  style={styles.addressInput}
+                  value={newAddress}
+                  onChangeText={setNewAddress}
+                  placeholder="Enter wallet address"
+                  multiline
+                  autoFocus
                 />
-                <Button
-                  title="Share"
-                  onPress={handleShareAddress}
-                  variant="outline"
-                  style={styles.actionButton}
-                  icon="share"
-                />
-              </View>
+              ) : (
+                <View style={styles.addressDisplay}>
+                  <Text style={styles.addressText}>
+                    {formatAddress(walletAddress)}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={handleCopyAddress}
+                    style={styles.copyButton}
+                  >
+                    <Ionicons name="copy" size={20} color="#3B82F6" />
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
-          )}
 
-          <View style={styles.infoContainer}>
-            <Ionicons name="information-circle" size={20} color="#007AFF" />
-            <Text style={styles.infoText}>
-              This address is managed by the system. You don't need to back up seed phrases.
-            </Text>
+            <View style={styles.infoBox}>
+              <Ionicons name="information-circle" size={20} color="#3B82F6" />
+              <Text style={styles.infoText}>
+                This is your Cardano wallet address. You can use this to receive ADA and other tokens.
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.warningContainer}>
-            <Ionicons name="warning" size={20} color="#FF9500" />
-            <Text style={styles.warningText}>
-              Only send ADA and Cardano native assets to this address. Other cryptocurrencies will be lost.
-            </Text>
+          <View style={styles.actions}>
+            {isEditing ? (
+              <>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={handleCancelEdit}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.saveButton}
+                  onPress={handleSaveAddress}
+                >
+                  <Text style={styles.saveButtonText}>Save</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={styles.editButton}
+                  onPress={() => setIsEditing(true)}
+                >
+                  <Ionicons name="create" size={20} color="#FFFFFF" />
+                  <Text style={styles.editButtonText}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.copyButtonLarge}
+                  onPress={handleCopyAddress}
+                >
+                  <Ionicons name="copy" size={20} color="#FFFFFF" />
+                  <Text style={styles.copyButtonText}>Copy</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </View>
       </View>
@@ -156,141 +146,164 @@ const WalletAddressModal: React.FC<WalletAddressModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
+  overlay: {
     flex: 1,
-    backgroundColor: '#fff'
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modal: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
   },
   header: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    padding: 24,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0'
-  },
-  closeButton: {
-    padding: 8,
-    marginRight: 12
+    borderBottomColor: '#E5E7EB',
   },
   title: {
     fontSize: 20,
-    fontWeight: '600',
-    color: '#333'
+    fontWeight: '700',
+    color: '#111827',
+  },
+  closeButton: {
+    padding: 4,
   },
   content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 40,
-    alignItems: 'center'
-  },
-  iconContainer: {
-    marginBottom: 30
-  },
-  description: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 20
-  },
-  benefitsList: {
-    width: '100%',
-    marginBottom: 30
-  },
-  benefitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingHorizontal: 16
-  },
-  benefitText: {
-    fontSize: 14,
-    color: '#333',
-    marginLeft: 12,
-    flex: 1
-  },
-  revealContainer: {
-    alignItems: 'center',
-    width: '100%'
-  },
-  revealDescription: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 20
-  },
-  revealButton: {
-    minWidth: 200
+    padding: 24,
   },
   addressContainer: {
-    width: '100%',
-    alignItems: 'center'
+    marginBottom: 20,
   },
-  addressLabel: {
+  label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
-    marginBottom: 12
+    color: '#374151',
+    marginBottom: 8,
   },
-  addressBox: {
-    backgroundColor: '#f8f9fa',
+  addressDisplay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e9ecef',
-    width: '100%',
-    marginBottom: 20
+    borderColor: '#E5E7EB',
   },
   addressText: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: 16,
     fontFamily: 'monospace',
-    color: '#333',
-    textAlign: 'center',
-    lineHeight: 20
+    color: '#111827',
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 30
+  copyButton: {
+    padding: 8,
+    marginLeft: 12,
   },
-  actionButton: {
-    flex: 1
-  },
-  infoContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#f0f8ff',
+  addressInput: {
+    backgroundColor: '#F9FAFB',
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#007AFF',
-    marginBottom: 16,
-    width: '100%'
+    borderColor: '#E5E7EB',
+    fontSize: 16,
+    fontFamily: 'monospace',
+    minHeight: 60,
+    textAlignVertical: 'top',
+  },
+  infoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
   },
   infoText: {
-    fontSize: 14,
-    color: '#007AFF',
-    marginLeft: 8,
     flex: 1,
-    lineHeight: 20
+    marginLeft: 12,
+    fontSize: 14,
+    color: '#1E40AF',
+    lineHeight: 20,
   },
-  warningContainer: {
+  actions: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FFF8F0',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#FFE5CC',
-    width: '100%'
+    padding: 24,
+    paddingTop: 16,
+    gap: 12,
   },
-  warningText: {
-    fontSize: 14,
-    color: '#CC5500',
-    marginLeft: 8,
+  editButton: {
     flex: 1,
-    lineHeight: 20
-  }
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#3B82F6',
+    gap: 8,
+  },
+  editButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  copyButtonLarge: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#10B981',
+    gap: 8,
+  },
+  copyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  cancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  saveButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#10B981',
+    alignItems: 'center',
+  },
+  saveButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
 });
 
 export default WalletAddressModal;

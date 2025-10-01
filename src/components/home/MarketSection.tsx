@@ -50,7 +50,7 @@ const MarketSection: React.FC = () => {
         priceChange1h: (Math.random() * 10 - 5), // Mock - replace with real API data
         priceChange24h: coin.price_change_percentage_24h || 0,
         priceChange7d: coin.price_change_percentage_7d_in_currency || (Math.random() * 20 - 10),
-        priceChangeWindow: coin.price_change_percentage_24h || 0, // Window = 24h for now
+        priceChange1D: coin.price_change_percentage_24h || 0, // 1D = 24h
         marketCap: coin.market_cap,
         volume24h: coin.total_volume,
         hasChat: coin.hasChat,
@@ -78,7 +78,7 @@ const MarketSection: React.FC = () => {
         priceChange1h: (Math.random() * 10 - 5), // Mock - replace with real
         priceChange24h: token.change24h || 0,
         priceChange7d: token.change7d || (Math.random() * 20 - 10),
-        priceChangeWindow: token.change24h || 0, // Window change
+        priceChange1D: token.change24h || 0, // 1D change
         // CO leaderboard uses ADA values:
         // MarketCap => ADA value airdropped; Volume => ADA value claimed
         // Until claimed data is provided per token, estimate claimed as 65% of airdropped
@@ -237,8 +237,8 @@ const MarketSection: React.FC = () => {
     switch (activeTab) {
       case 'all':
         return type === 'marketCap' 
-          ? 'This 24 hour window from CoinGecko'
-          : 'This 24 hour window from CoinGecko';
+          ? 'This 24 hour period from CoinGecko'
+          : 'This 24 hour period from CoinGecko';
       case 'cnas':
         return type === 'marketCap'
           ? 'TapTools Marketcap'

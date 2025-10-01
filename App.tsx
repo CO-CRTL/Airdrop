@@ -13,8 +13,8 @@ import * as Device from 'expo-device';
 // AWS configuration is now handled by Amplify Gen 2
 import './src/aws-config';
 
-// Import AWS auth provider
-import { AuthProvider } from './src/context/AWSAuthContext';
+// Import unified auth provider
+import { AuthProvider } from './src/context/UnifiedAuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { EpochProvider } from './src/context/EpochContext';
 import Button from './src/components/Button';
