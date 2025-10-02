@@ -89,13 +89,6 @@ export default {
           }
         }
       ],
-      [
-        "@react-native-google-signin/google-signin",
-        {
-          iosUrlScheme: "com.googleusercontent.apps.co.mining.app"
-        }
-      ],
-      "expo-apple-authentication"
     ],
     owner: "cnftharvey",
     platforms: ["ios", "android", "web"]
