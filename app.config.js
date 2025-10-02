@@ -44,6 +44,7 @@ export default {
       supportsTablet: true,
       usesPushNotifications: true,
       bundleIdentifier: "co.mining.app",
+      usesAppleSignIn: true,
       infoPlist: {
         "UIBackgroundModes": [
           "fetch"
@@ -91,7 +92,7 @@ export default {
       [
         "@react-native-google-signin/google-signin",
         {
-          iosUrlScheme: "co.mining.app"
+          iosUrlScheme: "com.googleusercontent.apps.co.mining.app"
         }
       ],
       "expo-apple-authentication"
