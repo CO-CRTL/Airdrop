@@ -71,7 +71,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   };
 
   const handleDeclineTerms = () => {
-    setShowTermsModal(false);
+        setShowTermsModal(false);
   };
 
   const handleAcceptTerms = () => {
@@ -218,7 +218,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 <Text style={styles.modalDescription}>
                   Choose your Cardano wallet to start mining CO tokens
                 </Text>
-                <TouchableOpacity 
+                  <TouchableOpacity 
                   style={styles.walletConnectButton}
                   onPress={() => {
                     setShowLoginModal(false);
@@ -227,7 +227,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 >
                   <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
                   <Text style={styles.walletConnectButtonText}>Select Wallet</Text>
-                </TouchableOpacity>
+                  </TouchableOpacity>
                 <TouchableOpacity 
                   onPress={() => setShowLoginModal(false)} 
                   style={styles.closeButton}
@@ -286,13 +286,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                  <View style={styles.rewardsBanner}>
                    <Ionicons name="trophy" size={24} color="#F59E0B" />
                     <View style={styles.rewardsBannerText}>
+                     <Text style={styles.rewardsBannerText}>
+                       Unlock more rewards in the Mining Rate screen!
+                     </Text>
                       <Text style={styles.rewardsBannerText}>
-                        Unlock more rewards in the Mining Rate screen!
-                      </Text>
-                      <Text style={styles.rewardsBannerText}>
-                        💡 Active status required for Dispenser airdrops
-                      </Text>
-                    </View>
+                       💡 Active status required for Dispenser airdrops
+                     </Text>
+                   </View>
                  </View>
 
                 <View style={styles.divider} />

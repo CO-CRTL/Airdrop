@@ -19,8 +19,6 @@ export declare type ActivityStatsCreateFormInputValues = {
     owner?: string;
     userId?: string;
     date?: string;
-    dailyClicks?: number;
-    dailySteps?: number;
     dailyCOEarned?: number;
     onlineTime?: number;
 };
@@ -28,8 +26,6 @@ export declare type ActivityStatsCreateFormValidationValues = {
     owner?: ValidationFunction<string>;
     userId?: ValidationFunction<string>;
     date?: ValidationFunction<string>;
-    dailyClicks?: ValidationFunction<number>;
-    dailySteps?: ValidationFunction<number>;
     dailyCOEarned?: ValidationFunction<number>;
     onlineTime?: ValidationFunction<number>;
 };
@@ -39,8 +35,6 @@ export declare type ActivityStatsCreateFormOverridesProps = {
     owner?: PrimitiveOverrideProps<TextFieldProps>;
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     date?: PrimitiveOverrideProps<TextFieldProps>;
-    dailyClicks?: PrimitiveOverrideProps<TextFieldProps>;
-    dailySteps?: PrimitiveOverrideProps<TextFieldProps>;
     dailyCOEarned?: PrimitiveOverrideProps<TextFieldProps>;
     onlineTime?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;

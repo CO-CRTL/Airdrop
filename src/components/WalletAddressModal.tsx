@@ -62,14 +62,14 @@ const WalletAddressModal: React.FC<WalletAddressModalProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          <View style={styles.header}>
+        <View style={styles.header}>
             <Text style={styles.title}>Wallet Address</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <Ionicons name="close" size={24} color="#6B7280" />
-            </TouchableOpacity>
-          </View>
+          </TouchableOpacity>
+        </View>
 
-          <View style={styles.content}>
+        <View style={styles.content}>
             <View style={styles.addressContainer}>
               <Text style={styles.label}>Your Wallet Address:</Text>
               {isEditing ? (
@@ -85,14 +85,14 @@ const WalletAddressModal: React.FC<WalletAddressModalProps> = ({
                 <View style={styles.addressDisplay}>
                   <Text style={styles.addressText}>
                     {formatAddress(walletAddress)}
-                  </Text>
+          </Text>
                   <TouchableOpacity
                     onPress={handleCopyAddress}
                     style={styles.copyButton}
                   >
                     <Ionicons name="copy" size={20} color="#3B82F6" />
                   </TouchableOpacity>
-                </View>
+            </View>
               )}
             </View>
 

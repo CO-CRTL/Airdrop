@@ -21,18 +21,12 @@ export default function ActivityStatsCreateForm(props) {
     owner: "",
     userId: "",
     date: "",
-    dailyClicks: "",
-    dailySteps: "",
     dailyCOEarned: "",
     onlineTime: "",
   };
   const [owner, setOwner] = React.useState(initialValues.owner);
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [date, setDate] = React.useState(initialValues.date);
-  const [dailyClicks, setDailyClicks] = React.useState(
-    initialValues.dailyClicks
-  );
-  const [dailySteps, setDailySteps] = React.useState(initialValues.dailySteps);
   const [dailyCOEarned, setDailyCOEarned] = React.useState(
     initialValues.dailyCOEarned
   );
@@ -42,8 +36,6 @@ export default function ActivityStatsCreateForm(props) {
     setOwner(initialValues.owner);
     setUserId(initialValues.userId);
     setDate(initialValues.date);
-    setDailyClicks(initialValues.dailyClicks);
-    setDailySteps(initialValues.dailySteps);
     setDailyCOEarned(initialValues.dailyCOEarned);
     setOnlineTime(initialValues.onlineTime);
     setErrors({});
@@ -52,8 +44,6 @@ export default function ActivityStatsCreateForm(props) {
     owner: [],
     userId: [{ type: "Required" }],
     date: [{ type: "Required" }],
-    dailyClicks: [],
-    dailySteps: [],
     dailyCOEarned: [],
     onlineTime: [],
   };
@@ -86,8 +76,6 @@ export default function ActivityStatsCreateForm(props) {
           owner,
           userId,
           date,
-          dailyClicks,
-          dailySteps,
           dailyCOEarned,
           onlineTime,
         };
@@ -155,8 +143,6 @@ export default function ActivityStatsCreateForm(props) {
               owner: value,
               userId,
               date,
-              dailyClicks,
-              dailySteps,
               dailyCOEarned,
               onlineTime,
             };
@@ -185,8 +171,6 @@ export default function ActivityStatsCreateForm(props) {
               owner,
               userId: value,
               date,
-              dailyClicks,
-              dailySteps,
               dailyCOEarned,
               onlineTime,
             };
@@ -216,8 +200,6 @@ export default function ActivityStatsCreateForm(props) {
               owner,
               userId,
               date: value,
-              dailyClicks,
-              dailySteps,
               dailyCOEarned,
               onlineTime,
             };
@@ -235,74 +217,6 @@ export default function ActivityStatsCreateForm(props) {
         {...getOverrideProps(overrides, "date")}
       ></TextField>
       <TextField
-        label="Daily clicks"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={dailyClicks}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              dailyClicks: value,
-              dailySteps,
-              dailyCOEarned,
-              onlineTime,
-            };
-            const result = onChange(modelFields);
-            value = result?.dailyClicks ?? value;
-          }
-          if (errors.dailyClicks?.hasError) {
-            runValidationTasks("dailyClicks", value);
-          }
-          setDailyClicks(value);
-        }}
-        onBlur={() => runValidationTasks("dailyClicks", dailyClicks)}
-        errorMessage={errors.dailyClicks?.errorMessage}
-        hasError={errors.dailyClicks?.hasError}
-        {...getOverrideProps(overrides, "dailyClicks")}
-      ></TextField>
-      <TextField
-        label="Daily steps"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={dailySteps}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              dailyClicks,
-              dailySteps: value,
-              dailyCOEarned,
-              onlineTime,
-            };
-            const result = onChange(modelFields);
-            value = result?.dailySteps ?? value;
-          }
-          if (errors.dailySteps?.hasError) {
-            runValidationTasks("dailySteps", value);
-          }
-          setDailySteps(value);
-        }}
-        onBlur={() => runValidationTasks("dailySteps", dailySteps)}
-        errorMessage={errors.dailySteps?.errorMessage}
-        hasError={errors.dailySteps?.hasError}
-        {...getOverrideProps(overrides, "dailySteps")}
-      ></TextField>
-      <TextField
         label="Daily co earned"
         isRequired={false}
         isReadOnly={false}
@@ -318,8 +232,6 @@ export default function ActivityStatsCreateForm(props) {
               owner,
               userId,
               date,
-              dailyClicks,
-              dailySteps,
               dailyCOEarned: value,
               onlineTime,
             };
@@ -352,8 +264,6 @@ export default function ActivityStatsCreateForm(props) {
               owner,
               userId,
               date,
-              dailyClicks,
-              dailySteps,
               dailyCOEarned,
               onlineTime: value,
             };

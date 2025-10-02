@@ -8,6 +8,7 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSharedValue, useAnimatedStyle, withRepeat, withTiming, interpolateColor } from 'react-native-worklets';
 
 interface RainbowMineButtonProps {
   state: 'READY' | 'LOADING' | 'AD_READY' | 'MINING' | 'COMPLETED' | 'ERROR';
@@ -16,8 +17,6 @@ interface RainbowMineButtonProps {
   countdown?: number;
   reward?: number;
   error?: string;
-  verificationMethod: 'online' | 'onchain';
-  onToggleVerification: (method: 'online' | 'onchain') => void;
   isSecondClick?: boolean;
 }
 
@@ -28,18 +27,17 @@ const RainbowMineButton: React.FC<RainbowMineButtonProps> = ({
   countdown = 0,
   reward = 0,
   error = '',
-  verificationMethod,
-  onToggleVerification,
   isSecondClick = false,
 }) => {
-  const animatedValue = useRef(new Animated.Value(0)).current;
+  const rainbowValue = useSharedValue(0);
+  const scaleValue = useSharedValue(1);
 
-  // Rainbow colors based on the image description
+  // Rainbow colors for second click
   const rainbowColors = [
     '#DC2626', // Red
     '#F59E0B', // Yellow
-    '#10B981', // Teal/Aqua Green
-    '#3B82F6', // Sky Blue
+    '#10B981', // Teal
+    '#3B82F6', // Blue
     '#8B5CF6', // Purple
     '#EF4444', // Red (brighter)
     '#FCD34D', // Yellow (brighter)
@@ -47,26 +45,42 @@ const RainbowMineButton: React.FC<RainbowMineButtonProps> = ({
   ];
 
   useEffect(() => {
-    if (isSecondClick) {
-      // Start rainbow animation
-      const animation = Animated.loop(
-        Animated.sequence([
-          Animated.timing(animatedValue, {
-            toValue: 1,
-            duration: 2000,
-            useNativeDriver: false,
-          }),
-          Animated.timing(animatedValue, {
-            toValue: 0,
-            duration: 2000,
-            useNativeDriver: false,
-          }),
-        ])
+    if (isSecondClick && state === 'READY') {
+      // Start smooth rainbow animation using worklets
+      rainbowValue.value = withRepeat(
+        withTiming(1, { duration: 2000 }),
+        -1, // infinite repeat
+        true // reverse
       );
-      animation.start();
-      return () => animation.stop();
+      
+      // Add subtle scale animation
+      scaleValue.value = withRepeat(
+        withTiming(1.05, { duration: 1000 }),
+        -1,
+        true
+      );
+    } else {
+      rainbowValue.value = 0;
+      scaleValue.value = 1;
     }
-  }, [isSecondClick, animatedValue]);
+  }, [isSecondClick, state]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    'worklet';
+    if (isSecondClick && state === 'READY') {
+      return {
+        backgroundColor: interpolateColor(
+          rainbowValue.value,
+          [0, 1],
+          rainbowColors
+        ),
+        transform: [
+          { scale: scaleValue.value }
+        ]
+      };
+    }
+    return {};
+  });
 
   const getButtonContent = () => {
     switch (state) {
@@ -129,20 +143,6 @@ const RainbowMineButton: React.FC<RainbowMineButtonProps> = ({
   };
 
   const getButtonStyle = () => {
-    if (isSecondClick && state === 'READY') {
-      // Rainbow animation for second click
-      const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: rainbowColors,
-      });
-
-      return [
-        styles.button,
-        styles.rainbowButton,
-        { backgroundColor },
-      ];
-    }
-
     // Default colors based on state
     switch (state) {
       case 'LOADING':
@@ -162,14 +162,16 @@ const RainbowMineButton: React.FC<RainbowMineButtonProps> = ({
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        style={getButtonStyle()}
-        onPress={onPress}
-        disabled={disabled || state === 'LOADING' || state === 'MINING'}
-        activeOpacity={0.8}
-      >
-        {getButtonContent()}
-      </TouchableOpacity>
+      <Animated.View style={[getButtonStyle(), animatedStyle]}>
+        <TouchableOpacity
+          style={styles.touchable}
+          onPress={onPress}
+          disabled={disabled || state === 'LOADING' || state === 'MINING'}
+          activeOpacity={0.8}
+        >
+          {getButtonContent()}
+        </TouchableOpacity>
+      </Animated.View>
       
       {isSecondClick && state === 'READY' && (
         <View style={styles.rainbowIndicator}>
@@ -198,11 +200,15 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
+  touchable: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+  },
   readyButton: {
     backgroundColor: '#3B82F6',
-  },
-  rainbowButton: {
-    // Animated background color
   },
   loadingButton: {
     backgroundColor: '#6B7280',

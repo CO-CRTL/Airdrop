@@ -25,7 +25,6 @@ export default function GlobalStatsUpdateForm(props) {
     coDispensed: "",
     totalNewUsers: "",
     totalPlatformCO: "",
-    dailyPlatformClicks: "",
     lastUpdated: "",
   };
   const [id, setId] = React.useState(initialValues.id);
@@ -38,9 +37,6 @@ export default function GlobalStatsUpdateForm(props) {
   );
   const [totalPlatformCO, setTotalPlatformCO] = React.useState(
     initialValues.totalPlatformCO
-  );
-  const [dailyPlatformClicks, setDailyPlatformClicks] = React.useState(
-    initialValues.dailyPlatformClicks
   );
   const [lastUpdated, setLastUpdated] = React.useState(
     initialValues.lastUpdated
@@ -55,7 +51,6 @@ export default function GlobalStatsUpdateForm(props) {
     setCoDispensed(cleanValues.coDispensed);
     setTotalNewUsers(cleanValues.totalNewUsers);
     setTotalPlatformCO(cleanValues.totalPlatformCO);
-    setDailyPlatformClicks(cleanValues.dailyPlatformClicks);
     setLastUpdated(cleanValues.lastUpdated);
     setErrors({});
   };
@@ -82,7 +77,6 @@ export default function GlobalStatsUpdateForm(props) {
     coDispensed: [{ type: "Required" }],
     totalNewUsers: [{ type: "Required" }],
     totalPlatformCO: [{ type: "Required" }],
-    dailyPlatformClicks: [{ type: "Required" }],
     lastUpdated: [{ type: "Required" }],
   };
   const runValidationTasks = async (
@@ -133,7 +127,6 @@ export default function GlobalStatsUpdateForm(props) {
           coDispensed,
           totalNewUsers,
           totalPlatformCO,
-          dailyPlatformClicks,
           lastUpdated,
         };
         const validationResponses = await Promise.all(
@@ -200,7 +193,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed,
               totalNewUsers,
               totalPlatformCO,
-              dailyPlatformClicks,
               lastUpdated,
             };
             const result = onChange(modelFields);
@@ -234,7 +226,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed,
               totalNewUsers,
               totalPlatformCO,
-              dailyPlatformClicks,
               lastUpdated,
             };
             const result = onChange(modelFields);
@@ -268,7 +259,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed: value,
               totalNewUsers,
               totalPlatformCO,
-              dailyPlatformClicks,
               lastUpdated,
             };
             const result = onChange(modelFields);
@@ -302,7 +292,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed,
               totalNewUsers: value,
               totalPlatformCO,
-              dailyPlatformClicks,
               lastUpdated,
             };
             const result = onChange(modelFields);
@@ -336,7 +325,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed,
               totalNewUsers,
               totalPlatformCO: value,
-              dailyPlatformClicks,
               lastUpdated,
             };
             const result = onChange(modelFields);
@@ -351,42 +339,6 @@ export default function GlobalStatsUpdateForm(props) {
         errorMessage={errors.totalPlatformCO?.errorMessage}
         hasError={errors.totalPlatformCO?.hasError}
         {...getOverrideProps(overrides, "totalPlatformCO")}
-      ></TextField>
-      <TextField
-        label="Daily platform clicks"
-        isRequired={true}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={dailyPlatformClicks}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              id,
-              snekBurned,
-              coDispensed,
-              totalNewUsers,
-              totalPlatformCO,
-              dailyPlatformClicks: value,
-              lastUpdated,
-            };
-            const result = onChange(modelFields);
-            value = result?.dailyPlatformClicks ?? value;
-          }
-          if (errors.dailyPlatformClicks?.hasError) {
-            runValidationTasks("dailyPlatformClicks", value);
-          }
-          setDailyPlatformClicks(value);
-        }}
-        onBlur={() =>
-          runValidationTasks("dailyPlatformClicks", dailyPlatformClicks)
-        }
-        errorMessage={errors.dailyPlatformClicks?.errorMessage}
-        hasError={errors.dailyPlatformClicks?.hasError}
-        {...getOverrideProps(overrides, "dailyPlatformClicks")}
       ></TextField>
       <TextField
         label="Last updated"
@@ -404,7 +356,6 @@ export default function GlobalStatsUpdateForm(props) {
               coDispensed,
               totalNewUsers,
               totalPlatformCO,
-              dailyPlatformClicks,
               lastUpdated: value,
             };
             const result = onChange(modelFields);

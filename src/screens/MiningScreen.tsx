@@ -30,6 +30,7 @@ import MiningComponentsService from '../services/MiningComponentsService';
 import S3StorageService from '../services/S3StorageService';
 import UserPreferencesService from '../services/UserPreferencesService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import NotificationService from '../services/NotificationService';
 
 enum MiningState {
   READY,
@@ -216,6 +217,9 @@ const MiningScreen: React.FC = () => {
       const connectReward = 10;
       setReward(connectReward);
       
+      // Send Connected notification
+      await NotificationService.sendConnectedNotification();
+      
       Alert.alert(
         'Proof Signed!',
         `You earned ${connectReward} CO for proving wallet ownership. Click Mine again to sign the transaction for another 10 CO!`,
@@ -240,6 +244,9 @@ const MiningScreen: React.FC = () => {
         // Calculate total reward (Connect + Active = 20 CO base)
         const totalReward = 20; // 10 for Connect + 10 for Active
         setReward(totalReward);
+        
+        // Send Active notification
+        await NotificationService.sendActiveNotification();
         
         // Complete mining after countdown
         setTimeout(() => {

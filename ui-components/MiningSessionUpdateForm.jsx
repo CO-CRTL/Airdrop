@@ -30,8 +30,6 @@ export default function MiningSessionUpdateForm(props) {
     userId: "",
     startTime: "",
     endTime: "",
-    clicks: "",
-    steps: "",
     coEarned: "",
     isActive: false,
   };
@@ -39,8 +37,6 @@ export default function MiningSessionUpdateForm(props) {
   const [userId, setUserId] = React.useState(initialValues.userId);
   const [startTime, setStartTime] = React.useState(initialValues.startTime);
   const [endTime, setEndTime] = React.useState(initialValues.endTime);
-  const [clicks, setClicks] = React.useState(initialValues.clicks);
-  const [steps, setSteps] = React.useState(initialValues.steps);
   const [coEarned, setCoEarned] = React.useState(initialValues.coEarned);
   const [isActive, setIsActive] = React.useState(initialValues.isActive);
   const [errors, setErrors] = React.useState({});
@@ -52,8 +48,6 @@ export default function MiningSessionUpdateForm(props) {
     setUserId(cleanValues.userId);
     setStartTime(cleanValues.startTime);
     setEndTime(cleanValues.endTime);
-    setClicks(cleanValues.clicks);
-    setSteps(cleanValues.steps);
     setCoEarned(cleanValues.coEarned);
     setIsActive(cleanValues.isActive);
     setErrors({});
@@ -81,8 +75,6 @@ export default function MiningSessionUpdateForm(props) {
     userId: [{ type: "Required" }],
     startTime: [{ type: "Required" }],
     endTime: [],
-    clicks: [],
-    steps: [],
     coEarned: [],
     isActive: [],
   };
@@ -133,8 +125,6 @@ export default function MiningSessionUpdateForm(props) {
           userId,
           startTime,
           endTime: endTime ?? null,
-          clicks: clicks ?? null,
-          steps: steps ?? null,
           coEarned: coEarned ?? null,
           isActive: isActive ?? null,
         };
@@ -201,8 +191,6 @@ export default function MiningSessionUpdateForm(props) {
               userId,
               startTime,
               endTime,
-              clicks,
-              steps,
               coEarned,
               isActive,
             };
@@ -232,8 +220,6 @@ export default function MiningSessionUpdateForm(props) {
               userId: value,
               startTime,
               endTime,
-              clicks,
-              steps,
               coEarned,
               isActive,
             };
@@ -265,8 +251,6 @@ export default function MiningSessionUpdateForm(props) {
               userId,
               startTime: value,
               endTime,
-              clicks,
-              steps,
               coEarned,
               isActive,
             };
@@ -298,8 +282,6 @@ export default function MiningSessionUpdateForm(props) {
               userId,
               startTime,
               endTime: value,
-              clicks,
-              steps,
               coEarned,
               isActive,
             };
@@ -315,76 +297,6 @@ export default function MiningSessionUpdateForm(props) {
         errorMessage={errors.endTime?.errorMessage}
         hasError={errors.endTime?.hasError}
         {...getOverrideProps(overrides, "endTime")}
-      ></TextField>
-      <TextField
-        label="Clicks"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={clicks}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              startTime,
-              endTime,
-              clicks: value,
-              steps,
-              coEarned,
-              isActive,
-            };
-            const result = onChange(modelFields);
-            value = result?.clicks ?? value;
-          }
-          if (errors.clicks?.hasError) {
-            runValidationTasks("clicks", value);
-          }
-          setClicks(value);
-        }}
-        onBlur={() => runValidationTasks("clicks", clicks)}
-        errorMessage={errors.clicks?.errorMessage}
-        hasError={errors.clicks?.hasError}
-        {...getOverrideProps(overrides, "clicks")}
-      ></TextField>
-      <TextField
-        label="Steps"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={steps}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              startTime,
-              endTime,
-              clicks,
-              steps: value,
-              coEarned,
-              isActive,
-            };
-            const result = onChange(modelFields);
-            value = result?.steps ?? value;
-          }
-          if (errors.steps?.hasError) {
-            runValidationTasks("steps", value);
-          }
-          setSteps(value);
-        }}
-        onBlur={() => runValidationTasks("steps", steps)}
-        errorMessage={errors.steps?.errorMessage}
-        hasError={errors.steps?.hasError}
-        {...getOverrideProps(overrides, "steps")}
       ></TextField>
       <TextField
         label="Co earned"
@@ -403,8 +315,6 @@ export default function MiningSessionUpdateForm(props) {
               userId,
               startTime,
               endTime,
-              clicks,
-              steps,
               coEarned: value,
               isActive,
             };
@@ -434,8 +344,6 @@ export default function MiningSessionUpdateForm(props) {
               userId,
               startTime,
               endTime,
-              clicks,
-              steps,
               coEarned,
               isActive: value,
             };

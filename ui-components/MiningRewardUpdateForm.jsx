@@ -33,8 +33,6 @@ export default function MiningRewardUpdateForm(props) {
     boosterMultiplier: "",
     bonusMultiplier: "",
     finalReward: "",
-    stepsCount: "",
-    clicksCount: "",
     circleOfTrustMembers: "",
     bondsCount: "",
     streakDays: "",
@@ -53,10 +51,6 @@ export default function MiningRewardUpdateForm(props) {
   );
   const [finalReward, setFinalReward] = React.useState(
     initialValues.finalReward
-  );
-  const [stepsCount, setStepsCount] = React.useState(initialValues.stepsCount);
-  const [clicksCount, setClicksCount] = React.useState(
-    initialValues.clicksCount
   );
   const [circleOfTrustMembers, setCircleOfTrustMembers] = React.useState(
     initialValues.circleOfTrustMembers
@@ -81,8 +75,6 @@ export default function MiningRewardUpdateForm(props) {
     setBoosterMultiplier(cleanValues.boosterMultiplier);
     setBonusMultiplier(cleanValues.bonusMultiplier);
     setFinalReward(cleanValues.finalReward);
-    setStepsCount(cleanValues.stepsCount);
-    setClicksCount(cleanValues.clicksCount);
     setCircleOfTrustMembers(cleanValues.circleOfTrustMembers);
     setBondsCount(cleanValues.bondsCount);
     setStreakDays(cleanValues.streakDays);
@@ -116,8 +108,6 @@ export default function MiningRewardUpdateForm(props) {
     boosterMultiplier: [{ type: "Required" }],
     bonusMultiplier: [{ type: "Required" }],
     finalReward: [{ type: "Required" }],
-    stepsCount: [],
-    clicksCount: [],
     circleOfTrustMembers: [],
     bondsCount: [],
     streakDays: [],
@@ -174,8 +164,6 @@ export default function MiningRewardUpdateForm(props) {
           boosterMultiplier,
           bonusMultiplier,
           finalReward,
-          stepsCount: stepsCount ?? null,
-          clicksCount: clicksCount ?? null,
           circleOfTrustMembers: circleOfTrustMembers ?? null,
           bondsCount: bondsCount ?? null,
           streakDays: streakDays ?? null,
@@ -248,8 +236,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -285,8 +271,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -323,8 +307,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -364,8 +346,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -405,8 +385,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier: value,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -448,8 +426,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier: value,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -489,8 +465,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward: value,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -509,88 +483,6 @@ export default function MiningRewardUpdateForm(props) {
         errorMessage={errors.finalReward?.errorMessage}
         hasError={errors.finalReward?.hasError}
         {...getOverrideProps(overrides, "finalReward")}
-      ></TextField>
-      <TextField
-        label="Steps count"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={stepsCount}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              baseReward,
-              boosterMultiplier,
-              bonusMultiplier,
-              finalReward,
-              stepsCount: value,
-              clicksCount,
-              circleOfTrustMembers,
-              bondsCount,
-              streakDays,
-              walletConnected,
-              calculatedAt,
-            };
-            const result = onChange(modelFields);
-            value = result?.stepsCount ?? value;
-          }
-          if (errors.stepsCount?.hasError) {
-            runValidationTasks("stepsCount", value);
-          }
-          setStepsCount(value);
-        }}
-        onBlur={() => runValidationTasks("stepsCount", stepsCount)}
-        errorMessage={errors.stepsCount?.errorMessage}
-        hasError={errors.stepsCount?.hasError}
-        {...getOverrideProps(overrides, "stepsCount")}
-      ></TextField>
-      <TextField
-        label="Clicks count"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={clicksCount}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              baseReward,
-              boosterMultiplier,
-              bonusMultiplier,
-              finalReward,
-              stepsCount,
-              clicksCount: value,
-              circleOfTrustMembers,
-              bondsCount,
-              streakDays,
-              walletConnected,
-              calculatedAt,
-            };
-            const result = onChange(modelFields);
-            value = result?.clicksCount ?? value;
-          }
-          if (errors.clicksCount?.hasError) {
-            runValidationTasks("clicksCount", value);
-          }
-          setClicksCount(value);
-        }}
-        onBlur={() => runValidationTasks("clicksCount", clicksCount)}
-        errorMessage={errors.clicksCount?.errorMessage}
-        hasError={errors.clicksCount?.hasError}
-        {...getOverrideProps(overrides, "clicksCount")}
       ></TextField>
       <TextField
         label="Circle of trust members"
@@ -612,8 +504,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers: value,
               bondsCount,
               streakDays,
@@ -655,8 +545,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount: value,
               streakDays,
@@ -696,8 +584,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays: value,
@@ -733,8 +619,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,
@@ -772,8 +656,6 @@ export default function MiningRewardUpdateForm(props) {
               boosterMultiplier,
               bonusMultiplier,
               finalReward,
-              stepsCount,
-              clicksCount,
               circleOfTrustMembers,
               bondsCount,
               streakDays,

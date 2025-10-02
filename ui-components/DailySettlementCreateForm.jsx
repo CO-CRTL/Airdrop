@@ -27,8 +27,6 @@ export default function DailySettlementCreateForm(props) {
     date: "",
     totalUsers: "",
     totalCOEarned: "",
-    totalSteps: "",
-    totalClicks: "",
     settlementStatus: "",
     s3Bucket: "",
     s3Key: "",
@@ -39,10 +37,6 @@ export default function DailySettlementCreateForm(props) {
   const [totalUsers, setTotalUsers] = React.useState(initialValues.totalUsers);
   const [totalCOEarned, setTotalCOEarned] = React.useState(
     initialValues.totalCOEarned
-  );
-  const [totalSteps, setTotalSteps] = React.useState(initialValues.totalSteps);
-  const [totalClicks, setTotalClicks] = React.useState(
-    initialValues.totalClicks
   );
   const [settlementStatus, setSettlementStatus] = React.useState(
     initialValues.settlementStatus
@@ -60,8 +54,6 @@ export default function DailySettlementCreateForm(props) {
     setDate(initialValues.date);
     setTotalUsers(initialValues.totalUsers);
     setTotalCOEarned(initialValues.totalCOEarned);
-    setTotalSteps(initialValues.totalSteps);
-    setTotalClicks(initialValues.totalClicks);
     setSettlementStatus(initialValues.settlementStatus);
     setS3Bucket(initialValues.s3Bucket);
     setS3Key(initialValues.s3Key);
@@ -73,8 +65,6 @@ export default function DailySettlementCreateForm(props) {
     date: [{ type: "Required" }],
     totalUsers: [],
     totalCOEarned: [],
-    totalSteps: [],
-    totalClicks: [],
     settlementStatus: [],
     s3Bucket: [],
     s3Key: [],
@@ -127,8 +117,6 @@ export default function DailySettlementCreateForm(props) {
           date,
           totalUsers,
           totalCOEarned,
-          totalSteps,
-          totalClicks,
           settlementStatus,
           s3Bucket,
           s3Key,
@@ -200,8 +188,6 @@ export default function DailySettlementCreateForm(props) {
               date: value,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key,
@@ -237,8 +223,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers: value,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key,
@@ -274,8 +258,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned: value,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key,
@@ -295,80 +277,6 @@ export default function DailySettlementCreateForm(props) {
         hasError={errors.totalCOEarned?.hasError}
         {...getOverrideProps(overrides, "totalCOEarned")}
       ></TextField>
-      <TextField
-        label="Total steps"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={totalSteps}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              date,
-              totalUsers,
-              totalCOEarned,
-              totalSteps: value,
-              totalClicks,
-              settlementStatus,
-              s3Bucket,
-              s3Key,
-              transactionHash,
-              processedAt,
-            };
-            const result = onChange(modelFields);
-            value = result?.totalSteps ?? value;
-          }
-          if (errors.totalSteps?.hasError) {
-            runValidationTasks("totalSteps", value);
-          }
-          setTotalSteps(value);
-        }}
-        onBlur={() => runValidationTasks("totalSteps", totalSteps)}
-        errorMessage={errors.totalSteps?.errorMessage}
-        hasError={errors.totalSteps?.hasError}
-        {...getOverrideProps(overrides, "totalSteps")}
-      ></TextField>
-      <TextField
-        label="Total clicks"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={totalClicks}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              date,
-              totalUsers,
-              totalCOEarned,
-              totalSteps,
-              totalClicks: value,
-              settlementStatus,
-              s3Bucket,
-              s3Key,
-              transactionHash,
-              processedAt,
-            };
-            const result = onChange(modelFields);
-            value = result?.totalClicks ?? value;
-          }
-          if (errors.totalClicks?.hasError) {
-            runValidationTasks("totalClicks", value);
-          }
-          setTotalClicks(value);
-        }}
-        onBlur={() => runValidationTasks("totalClicks", totalClicks)}
-        errorMessage={errors.totalClicks?.errorMessage}
-        hasError={errors.totalClicks?.hasError}
-        {...getOverrideProps(overrides, "totalClicks")}
-      ></TextField>
       <SelectField
         label="Settlement status"
         placeholder="Please select an option"
@@ -381,8 +289,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus: value,
               s3Bucket,
               s3Key,
@@ -435,8 +341,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket: value,
               s3Key,
@@ -468,8 +372,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key: value,
@@ -501,8 +403,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key,
@@ -536,8 +436,6 @@ export default function DailySettlementCreateForm(props) {
               date,
               totalUsers,
               totalCOEarned,
-              totalSteps,
-              totalClicks,
               settlementStatus,
               s3Bucket,
               s3Key,

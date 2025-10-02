@@ -20,8 +20,6 @@ export declare type MiningSessionCreateFormInputValues = {
     userId?: string;
     startTime?: string;
     endTime?: string;
-    clicks?: number;
-    steps?: number;
     coEarned?: number;
     isActive?: boolean;
 };
@@ -30,8 +28,6 @@ export declare type MiningSessionCreateFormValidationValues = {
     userId?: ValidationFunction<string>;
     startTime?: ValidationFunction<string>;
     endTime?: ValidationFunction<string>;
-    clicks?: ValidationFunction<number>;
-    steps?: ValidationFunction<number>;
     coEarned?: ValidationFunction<number>;
     isActive?: ValidationFunction<boolean>;
 };
@@ -42,8 +38,6 @@ export declare type MiningSessionCreateFormOverridesProps = {
     userId?: PrimitiveOverrideProps<TextFieldProps>;
     startTime?: PrimitiveOverrideProps<TextFieldProps>;
     endTime?: PrimitiveOverrideProps<TextFieldProps>;
-    clicks?: PrimitiveOverrideProps<TextFieldProps>;
-    steps?: PrimitiveOverrideProps<TextFieldProps>;
     coEarned?: PrimitiveOverrideProps<TextFieldProps>;
     isActive?: PrimitiveOverrideProps<SwitchFieldProps>;
 } & EscapeHatchProps;

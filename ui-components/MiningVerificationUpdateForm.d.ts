@@ -23,8 +23,6 @@ export declare type MiningVerificationUpdateFormInputValues = {
     isVerified?: boolean;
     adWatched?: boolean;
     verificationTime?: string;
-    stepsCount?: number;
-    clicksCount?: number;
     coEarned?: number;
     settlementStatus?: string;
     s3Key?: string;
@@ -37,8 +35,6 @@ export declare type MiningVerificationUpdateFormValidationValues = {
     isVerified?: ValidationFunction<boolean>;
     adWatched?: ValidationFunction<boolean>;
     verificationTime?: ValidationFunction<string>;
-    stepsCount?: ValidationFunction<number>;
-    clicksCount?: ValidationFunction<number>;
     coEarned?: ValidationFunction<number>;
     settlementStatus?: ValidationFunction<string>;
     s3Key?: ValidationFunction<string>;
@@ -53,8 +49,6 @@ export declare type MiningVerificationUpdateFormOverridesProps = {
     isVerified?: PrimitiveOverrideProps<SwitchFieldProps>;
     adWatched?: PrimitiveOverrideProps<SwitchFieldProps>;
     verificationTime?: PrimitiveOverrideProps<TextFieldProps>;
-    stepsCount?: PrimitiveOverrideProps<TextFieldProps>;
-    clicksCount?: PrimitiveOverrideProps<TextFieldProps>;
     coEarned?: PrimitiveOverrideProps<TextFieldProps>;
     settlementStatus?: PrimitiveOverrideProps<SelectFieldProps>;
     s3Key?: PrimitiveOverrideProps<TextFieldProps>;

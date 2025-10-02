@@ -21,7 +21,6 @@ export declare type GlobalStatsCreateFormInputValues = {
     coDispensed?: number;
     totalNewUsers?: number;
     totalPlatformCO?: number;
-    dailyPlatformClicks?: number;
     lastUpdated?: string;
 };
 export declare type GlobalStatsCreateFormValidationValues = {
@@ -30,7 +29,6 @@ export declare type GlobalStatsCreateFormValidationValues = {
     coDispensed?: ValidationFunction<number>;
     totalNewUsers?: ValidationFunction<number>;
     totalPlatformCO?: ValidationFunction<number>;
-    dailyPlatformClicks?: ValidationFunction<number>;
     lastUpdated?: ValidationFunction<string>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
@@ -41,7 +39,6 @@ export declare type GlobalStatsCreateFormOverridesProps = {
     coDispensed?: PrimitiveOverrideProps<TextFieldProps>;
     totalNewUsers?: PrimitiveOverrideProps<TextFieldProps>;
     totalPlatformCO?: PrimitiveOverrideProps<TextFieldProps>;
-    dailyPlatformClicks?: PrimitiveOverrideProps<TextFieldProps>;
     lastUpdated?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;
 export declare type GlobalStatsCreateFormProps = React.PropsWithChildren<{

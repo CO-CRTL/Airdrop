@@ -1,5 +1,6 @@
 import { Platform, Alert } from 'react-native';
 import { Message, ChatGroup } from '../types/chat';
+import * as Notifications from 'expo-notifications';
 
 export interface NotificationData {
   title: string;
@@ -51,26 +52,30 @@ export class NotificationService {
     }
 
     try {
-      // In a real app, you would use the appropriate notification library
-      console.log('Sending local notification:', notification);
+      // Use expo-notifications for real notifications
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: notification.title,
+          body: notification.body,
+          data: notification.data,
+          sound: notification.sound || 'default',
+          badge: notification.badge,
+        },
+        trigger: null, // Send immediately
+      });
       
-      // For now, we'll show an alert on web/mobile
-      if (Platform.OS === 'web') {
-        // Use browser notification API
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(notification.title, {
-            body: notification.body,
-            icon: '/icon-192x192.png', // Your app icon
-            badge: notification.badge?.toString(),
-            data: notification.data,
-          });
-        }
-      } else {
-        // For mobile, you would use the native notification library
-        console.log('Mobile notification would be sent here');
-      }
+      console.log('Local notification sent:', notification);
     } catch (error) {
       console.error('Error sending notification:', error);
+      // Fallback to browser notifications on web
+      if (Platform.OS === 'web' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(notification.title, {
+          body: notification.body,
+          icon: '/icon-192x192.png',
+          badge: notification.badge?.toString(),
+          data: notification.data,
+        });
+      }
     }
   }
 
@@ -177,6 +182,84 @@ export class NotificationService {
     } catch (error) {
       console.error('Error cancelling notification:', error);
     }
+  }
+
+  /**
+   * Notification 1: Airdrop dispensed notification (1,000+ ADA threshold)
+   * "<number> ADA has been dispensed across <number> days!"
+   */
+  public async sendAirdropDispensedNotification(adaAmount: number, days: number): Promise<void> {
+    const notification: NotificationData = {
+      title: "🎁 New Airdrop Dispensed!",
+      body: `${adaAmount.toLocaleString()} ADA has been dispensed across ${days} days!`,
+      data: {
+        type: 'airdrop_dispensed',
+        adaAmount,
+        days,
+        timestamp: Date.now()
+      },
+      sound: 'default'
+    };
+
+    await this.sendLocalNotification(notification);
+  }
+
+  /**
+   * Notification 2: Connected for 10 CO
+   * "You Connected for +10 CO!"
+   */
+  public async sendConnectedNotification(): Promise<void> {
+    const notification: NotificationData = {
+      title: "✅ Connected!",
+      body: "You Connected for +10 CO!",
+      data: {
+        type: 'mining_connected',
+        reward: 10,
+        timestamp: Date.now()
+      },
+      sound: 'default'
+    };
+
+    await this.sendLocalNotification(notification);
+  }
+
+  /**
+   * Notification 3: Active for 10 CO
+   * "+10 CO Rewards for being Active!"
+   */
+  public async sendActiveNotification(): Promise<void> {
+    const notification: NotificationData = {
+      title: "⚡ Active!",
+      body: "+10 CO Rewards for being Active!",
+      data: {
+        type: 'mining_active',
+        reward: 10,
+        timestamp: Date.now()
+      },
+      sound: 'default'
+    };
+
+    await this.sendLocalNotification(notification);
+  }
+
+  /**
+   * Notification 4: Coin price increase (100%+ threshold)
+   * "<Coin> in your rewards is up 100%!"
+   */
+  public async sendCoinPriceNotification(coinName: string, percentageIncrease: number): Promise<void> {
+    const notification: NotificationData = {
+      title: "📈 Price Alert!",
+      body: `${coinName} in your rewards is up ${percentageIncrease}%!`,
+      data: {
+        type: 'coin_price_increase',
+        coinName,
+        percentageIncrease,
+        timestamp: Date.now()
+      },
+      sound: 'default'
+    };
+
+    await this.sendLocalNotification(notification);
   }
 }
 

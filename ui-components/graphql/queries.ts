@@ -7,8 +7,6 @@ export const getActivityStats = /* GraphQL */ `
     getActivityStats(id: $id) {
       createdAt
       dailyCOEarned
-      dailyClicks
-      dailySteps
       date
       id
       onlineTime
@@ -85,40 +83,6 @@ export const getCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
-export const getClickBatch = /* GraphQL */ `
-  query GetClickBatch($id: ID!) {
-    getClickBatch(id: $id) {
-      batchId
-      clickCount
-      coEarned
-      createdAt
-      endTime
-      id
-      isVerified
-      owner
-      startTime
-      updatedAt
-      userId
-      verificationTime
-      __typename
-    }
-  }
-`;
-export const getClickData = /* GraphQL */ `
-  query GetClickData($id: ID!) {
-    getClickData(id: $id) {
-      createdAt
-      id
-      metadata
-      owner
-      timestamp
-      type
-      updatedAt
-      userId
-      __typename
-    }
-  }
-`;
 export const getCryptoData = /* GraphQL */ `
   query GetCryptoData($id: ID!) {
     getCryptoData(id: $id) {
@@ -147,8 +111,6 @@ export const getDailySettlement = /* GraphQL */ `
       s3Key
       settlementStatus
       totalCOEarned
-      totalClicks
-      totalSteps
       totalUsers
       transactionHash
       updatedAt
@@ -177,7 +139,6 @@ export const getGlobalStats = /* GraphQL */ `
     getGlobalStats(id: $id) {
       coDispensed
       createdAt
-      dailyPlatformClicks
       id
       lastUpdated
       snekBurned
@@ -214,13 +175,11 @@ export const getMiningReward = /* GraphQL */ `
       boosterMultiplier
       calculatedAt
       circleOfTrustMembers
-      clicksCount
       createdAt
       date
       finalReward
       id
       owner
-      stepsCount
       streakDays
       updatedAt
       userId
@@ -232,7 +191,6 @@ export const getMiningReward = /* GraphQL */ `
 export const getMiningSession = /* GraphQL */ `
   query GetMiningSession($id: ID!) {
     getMiningSession(id: $id) {
-      clicks
       coEarned
       createdAt
       endTime
@@ -240,7 +198,6 @@ export const getMiningSession = /* GraphQL */ `
       isActive
       owner
       startTime
-      steps
       updatedAt
       userId
       __typename
@@ -251,7 +208,6 @@ export const getMiningVerification = /* GraphQL */ `
   query GetMiningVerification($id: ID!) {
     getMiningVerification(id: $id) {
       adWatched
-      clicksCount
       coEarned
       createdAt
       date
@@ -260,7 +216,6 @@ export const getMiningVerification = /* GraphQL */ `
       owner
       s3Key
       settlementStatus
-      stepsCount
       transactionHash
       updatedAt
       userId
@@ -310,8 +265,6 @@ export const getUser = /* GraphQL */ `
       owner
       profilePicture
       totalCOEarned
-      totalClicks
-      totalSteps
       updatedAt
       username
       __typename
@@ -364,8 +317,6 @@ export const listActivityStats = /* GraphQL */ `
       items {
         createdAt
         dailyCOEarned
-        dailyClicks
-        dailySteps
         date
         id
         onlineTime
@@ -548,56 +499,6 @@ export const listCircleOfTrustMembers = /* GraphQL */ `
     }
   }
 `;
-export const listClickBatches = /* GraphQL */ `
-  query ListClickBatches(
-    $filter: ModelClickBatchFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    listClickBatches(filter: $filter, limit: $limit, nextToken: $nextToken) {
-      items {
-        batchId
-        clickCount
-        coEarned
-        createdAt
-        endTime
-        id
-        isVerified
-        owner
-        startTime
-        updatedAt
-        userId
-        verificationTime
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const listClickData = /* GraphQL */ `
-  query ListClickData(
-    $filter: ModelClickDataFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    listClickData(filter: $filter, limit: $limit, nextToken: $nextToken) {
-      items {
-        createdAt
-        id
-        metadata
-        owner
-        timestamp
-        type
-        updatedAt
-        userId
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
 export const listCryptoData = /* GraphQL */ `
   query ListCryptoData(
     $filter: ModelCryptoDataFilterInput
@@ -643,8 +544,6 @@ export const listDailySettlements = /* GraphQL */ `
         s3Key
         settlementStatus
         totalCOEarned
-        totalClicks
-        totalSteps
         totalUsers
         transactionHash
         updatedAt
@@ -697,7 +596,6 @@ export const listGlobalStats = /* GraphQL */ `
       items {
         coDispensed
         createdAt
-        dailyPlatformClicks
         id
         lastUpdated
         snekBurned
@@ -750,13 +648,11 @@ export const listMiningRewards = /* GraphQL */ `
         boosterMultiplier
         calculatedAt
         circleOfTrustMembers
-        clicksCount
         createdAt
         date
         finalReward
         id
         owner
-        stepsCount
         streakDays
         updatedAt
         userId
@@ -776,7 +672,6 @@ export const listMiningSessions = /* GraphQL */ `
   ) {
     listMiningSessions(filter: $filter, limit: $limit, nextToken: $nextToken) {
       items {
-        clicks
         coEarned
         createdAt
         endTime
@@ -784,7 +679,6 @@ export const listMiningSessions = /* GraphQL */ `
         isActive
         owner
         startTime
-        steps
         updatedAt
         userId
         __typename
@@ -807,7 +701,6 @@ export const listMiningVerifications = /* GraphQL */ `
     ) {
       items {
         adWatched
-        clicksCount
         coEarned
         createdAt
         date
@@ -816,7 +709,6 @@ export const listMiningVerifications = /* GraphQL */ `
         owner
         s3Key
         settlementStatus
-        stepsCount
         transactionHash
         updatedAt
         userId
@@ -929,8 +821,6 @@ export const listUsers = /* GraphQL */ `
         owner
         profilePicture
         totalCOEarned
-        totalClicks
-        totalSteps
         updatedAt
         username
         __typename

@@ -20,8 +20,6 @@ export declare type DailySettlementUpdateFormInputValues = {
     date?: string;
     totalUsers?: number;
     totalCOEarned?: number;
-    totalSteps?: number;
-    totalClicks?: number;
     settlementStatus?: string;
     s3Bucket?: string;
     s3Key?: string;
@@ -32,8 +30,6 @@ export declare type DailySettlementUpdateFormValidationValues = {
     date?: ValidationFunction<string>;
     totalUsers?: ValidationFunction<number>;
     totalCOEarned?: ValidationFunction<number>;
-    totalSteps?: ValidationFunction<number>;
-    totalClicks?: ValidationFunction<number>;
     settlementStatus?: ValidationFunction<string>;
     s3Bucket?: ValidationFunction<string>;
     s3Key?: ValidationFunction<string>;
@@ -46,8 +42,6 @@ export declare type DailySettlementUpdateFormOverridesProps = {
     date?: PrimitiveOverrideProps<TextFieldProps>;
     totalUsers?: PrimitiveOverrideProps<TextFieldProps>;
     totalCOEarned?: PrimitiveOverrideProps<TextFieldProps>;
-    totalSteps?: PrimitiveOverrideProps<TextFieldProps>;
-    totalClicks?: PrimitiveOverrideProps<TextFieldProps>;
     settlementStatus?: PrimitiveOverrideProps<SelectFieldProps>;
     s3Bucket?: PrimitiveOverrideProps<TextFieldProps>;
     s3Key?: PrimitiveOverrideProps<TextFieldProps>;

@@ -10,8 +10,6 @@ export const createActivityStats = /* GraphQL */ `
     createActivityStats(condition: $condition, input: $input) {
       createdAt
       dailyCOEarned
-      dailyClicks
-      dailySteps
       date
       id
       onlineTime
@@ -100,46 +98,6 @@ export const createCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
-export const createClickBatch = /* GraphQL */ `
-  mutation CreateClickBatch(
-    $condition: ModelClickBatchConditionInput
-    $input: CreateClickBatchInput!
-  ) {
-    createClickBatch(condition: $condition, input: $input) {
-      batchId
-      clickCount
-      coEarned
-      createdAt
-      endTime
-      id
-      isVerified
-      owner
-      startTime
-      updatedAt
-      userId
-      verificationTime
-      __typename
-    }
-  }
-`;
-export const createClickData = /* GraphQL */ `
-  mutation CreateClickData(
-    $condition: ModelClickDataConditionInput
-    $input: CreateClickDataInput!
-  ) {
-    createClickData(condition: $condition, input: $input) {
-      createdAt
-      id
-      metadata
-      owner
-      timestamp
-      type
-      updatedAt
-      userId
-      __typename
-    }
-  }
-`;
 export const createCryptoData = /* GraphQL */ `
   mutation CreateCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -174,8 +132,6 @@ export const createDailySettlement = /* GraphQL */ `
       s3Key
       settlementStatus
       totalCOEarned
-      totalClicks
-      totalSteps
       totalUsers
       transactionHash
       updatedAt
@@ -210,7 +166,6 @@ export const createGlobalStats = /* GraphQL */ `
     createGlobalStats(condition: $condition, input: $input) {
       coDispensed
       createdAt
-      dailyPlatformClicks
       id
       lastUpdated
       snekBurned
@@ -253,13 +208,11 @@ export const createMiningReward = /* GraphQL */ `
       boosterMultiplier
       calculatedAt
       circleOfTrustMembers
-      clicksCount
       createdAt
       date
       finalReward
       id
       owner
-      stepsCount
       streakDays
       updatedAt
       userId
@@ -274,7 +227,6 @@ export const createMiningSession = /* GraphQL */ `
     $input: CreateMiningSessionInput!
   ) {
     createMiningSession(condition: $condition, input: $input) {
-      clicks
       coEarned
       createdAt
       endTime
@@ -282,7 +234,6 @@ export const createMiningSession = /* GraphQL */ `
       isActive
       owner
       startTime
-      steps
       updatedAt
       userId
       __typename
@@ -296,7 +247,6 @@ export const createMiningVerification = /* GraphQL */ `
   ) {
     createMiningVerification(condition: $condition, input: $input) {
       adWatched
-      clicksCount
       coEarned
       createdAt
       date
@@ -305,7 +255,6 @@ export const createMiningVerification = /* GraphQL */ `
       owner
       s3Key
       settlementStatus
-      stepsCount
       transactionHash
       updatedAt
       userId
@@ -364,8 +313,6 @@ export const createUser = /* GraphQL */ `
       owner
       profilePicture
       totalCOEarned
-      totalClicks
-      totalSteps
       updatedAt
       username
       __typename
@@ -422,8 +369,6 @@ export const deleteActivityStats = /* GraphQL */ `
     deleteActivityStats(condition: $condition, input: $input) {
       createdAt
       dailyCOEarned
-      dailyClicks
-      dailySteps
       date
       id
       onlineTime
@@ -512,46 +457,6 @@ export const deleteCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
-export const deleteClickBatch = /* GraphQL */ `
-  mutation DeleteClickBatch(
-    $condition: ModelClickBatchConditionInput
-    $input: DeleteClickBatchInput!
-  ) {
-    deleteClickBatch(condition: $condition, input: $input) {
-      batchId
-      clickCount
-      coEarned
-      createdAt
-      endTime
-      id
-      isVerified
-      owner
-      startTime
-      updatedAt
-      userId
-      verificationTime
-      __typename
-    }
-  }
-`;
-export const deleteClickData = /* GraphQL */ `
-  mutation DeleteClickData(
-    $condition: ModelClickDataConditionInput
-    $input: DeleteClickDataInput!
-  ) {
-    deleteClickData(condition: $condition, input: $input) {
-      createdAt
-      id
-      metadata
-      owner
-      timestamp
-      type
-      updatedAt
-      userId
-      __typename
-    }
-  }
-`;
 export const deleteCryptoData = /* GraphQL */ `
   mutation DeleteCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -586,8 +491,6 @@ export const deleteDailySettlement = /* GraphQL */ `
       s3Key
       settlementStatus
       totalCOEarned
-      totalClicks
-      totalSteps
       totalUsers
       transactionHash
       updatedAt
@@ -622,7 +525,6 @@ export const deleteGlobalStats = /* GraphQL */ `
     deleteGlobalStats(condition: $condition, input: $input) {
       coDispensed
       createdAt
-      dailyPlatformClicks
       id
       lastUpdated
       snekBurned
@@ -665,13 +567,11 @@ export const deleteMiningReward = /* GraphQL */ `
       boosterMultiplier
       calculatedAt
       circleOfTrustMembers
-      clicksCount
       createdAt
       date
       finalReward
       id
       owner
-      stepsCount
       streakDays
       updatedAt
       userId
@@ -686,7 +586,6 @@ export const deleteMiningSession = /* GraphQL */ `
     $input: DeleteMiningSessionInput!
   ) {
     deleteMiningSession(condition: $condition, input: $input) {
-      clicks
       coEarned
       createdAt
       endTime
@@ -694,7 +593,6 @@ export const deleteMiningSession = /* GraphQL */ `
       isActive
       owner
       startTime
-      steps
       updatedAt
       userId
       __typename
@@ -708,7 +606,6 @@ export const deleteMiningVerification = /* GraphQL */ `
   ) {
     deleteMiningVerification(condition: $condition, input: $input) {
       adWatched
-      clicksCount
       coEarned
       createdAt
       date
@@ -717,7 +614,6 @@ export const deleteMiningVerification = /* GraphQL */ `
       owner
       s3Key
       settlementStatus
-      stepsCount
       transactionHash
       updatedAt
       userId
@@ -776,8 +672,6 @@ export const deleteUser = /* GraphQL */ `
       owner
       profilePicture
       totalCOEarned
-      totalClicks
-      totalSteps
       updatedAt
       username
       __typename
@@ -834,8 +728,6 @@ export const updateActivityStats = /* GraphQL */ `
     updateActivityStats(condition: $condition, input: $input) {
       createdAt
       dailyCOEarned
-      dailyClicks
-      dailySteps
       date
       id
       onlineTime
@@ -924,46 +816,6 @@ export const updateCircleOfTrustMember = /* GraphQL */ `
     }
   }
 `;
-export const updateClickBatch = /* GraphQL */ `
-  mutation UpdateClickBatch(
-    $condition: ModelClickBatchConditionInput
-    $input: UpdateClickBatchInput!
-  ) {
-    updateClickBatch(condition: $condition, input: $input) {
-      batchId
-      clickCount
-      coEarned
-      createdAt
-      endTime
-      id
-      isVerified
-      owner
-      startTime
-      updatedAt
-      userId
-      verificationTime
-      __typename
-    }
-  }
-`;
-export const updateClickData = /* GraphQL */ `
-  mutation UpdateClickData(
-    $condition: ModelClickDataConditionInput
-    $input: UpdateClickDataInput!
-  ) {
-    updateClickData(condition: $condition, input: $input) {
-      createdAt
-      id
-      metadata
-      owner
-      timestamp
-      type
-      updatedAt
-      userId
-      __typename
-    }
-  }
-`;
 export const updateCryptoData = /* GraphQL */ `
   mutation UpdateCryptoData(
     $condition: ModelCryptoDataConditionInput
@@ -998,8 +850,6 @@ export const updateDailySettlement = /* GraphQL */ `
       s3Key
       settlementStatus
       totalCOEarned
-      totalClicks
-      totalSteps
       totalUsers
       transactionHash
       updatedAt
@@ -1034,7 +884,6 @@ export const updateGlobalStats = /* GraphQL */ `
     updateGlobalStats(condition: $condition, input: $input) {
       coDispensed
       createdAt
-      dailyPlatformClicks
       id
       lastUpdated
       snekBurned
@@ -1077,13 +926,11 @@ export const updateMiningReward = /* GraphQL */ `
       boosterMultiplier
       calculatedAt
       circleOfTrustMembers
-      clicksCount
       createdAt
       date
       finalReward
       id
       owner
-      stepsCount
       streakDays
       updatedAt
       userId
@@ -1098,7 +945,6 @@ export const updateMiningSession = /* GraphQL */ `
     $input: UpdateMiningSessionInput!
   ) {
     updateMiningSession(condition: $condition, input: $input) {
-      clicks
       coEarned
       createdAt
       endTime
@@ -1106,7 +952,6 @@ export const updateMiningSession = /* GraphQL */ `
       isActive
       owner
       startTime
-      steps
       updatedAt
       userId
       __typename
@@ -1120,7 +965,6 @@ export const updateMiningVerification = /* GraphQL */ `
   ) {
     updateMiningVerification(condition: $condition, input: $input) {
       adWatched
-      clicksCount
       coEarned
       createdAt
       date
@@ -1129,7 +973,6 @@ export const updateMiningVerification = /* GraphQL */ `
       owner
       s3Key
       settlementStatus
-      stepsCount
       transactionHash
       updatedAt
       userId
@@ -1188,8 +1031,6 @@ export const updateUser = /* GraphQL */ `
       owner
       profilePicture
       totalCOEarned
-      totalClicks
-      totalSteps
       updatedAt
       username
       __typename

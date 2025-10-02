@@ -23,8 +23,6 @@ export declare type MiningRewardCreateFormInputValues = {
     boosterMultiplier?: number;
     bonusMultiplier?: number;
     finalReward?: number;
-    stepsCount?: number;
-    clicksCount?: number;
     circleOfTrustMembers?: number;
     bondsCount?: number;
     streakDays?: number;
@@ -39,8 +37,6 @@ export declare type MiningRewardCreateFormValidationValues = {
     boosterMultiplier?: ValidationFunction<number>;
     bonusMultiplier?: ValidationFunction<number>;
     finalReward?: ValidationFunction<number>;
-    stepsCount?: ValidationFunction<number>;
-    clicksCount?: ValidationFunction<number>;
     circleOfTrustMembers?: ValidationFunction<number>;
     bondsCount?: ValidationFunction<number>;
     streakDays?: ValidationFunction<number>;
@@ -57,8 +53,6 @@ export declare type MiningRewardCreateFormOverridesProps = {
     boosterMultiplier?: PrimitiveOverrideProps<TextFieldProps>;
     bonusMultiplier?: PrimitiveOverrideProps<TextFieldProps>;
     finalReward?: PrimitiveOverrideProps<TextFieldProps>;
-    stepsCount?: PrimitiveOverrideProps<TextFieldProps>;
-    clicksCount?: PrimitiveOverrideProps<TextFieldProps>;
     circleOfTrustMembers?: PrimitiveOverrideProps<TextFieldProps>;
     bondsCount?: PrimitiveOverrideProps<TextFieldProps>;
     streakDays?: PrimitiveOverrideProps<TextFieldProps>;

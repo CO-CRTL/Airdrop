@@ -22,8 +22,6 @@ export declare type UserUpdateFormInputValues = {
     username?: string;
     profilePicture?: string;
     totalCOEarned?: number;
-    totalClicks?: number;
-    totalSteps?: number;
     onlineTime?: number;
     cotOnlineCount?: number;
 };
@@ -33,8 +31,6 @@ export declare type UserUpdateFormValidationValues = {
     username?: ValidationFunction<string>;
     profilePicture?: ValidationFunction<string>;
     totalCOEarned?: ValidationFunction<number>;
-    totalClicks?: ValidationFunction<number>;
-    totalSteps?: ValidationFunction<number>;
     onlineTime?: ValidationFunction<number>;
     cotOnlineCount?: ValidationFunction<number>;
 };
@@ -46,8 +42,6 @@ export declare type UserUpdateFormOverridesProps = {
     username?: PrimitiveOverrideProps<TextFieldProps>;
     profilePicture?: PrimitiveOverrideProps<TextFieldProps>;
     totalCOEarned?: PrimitiveOverrideProps<TextFieldProps>;
-    totalClicks?: PrimitiveOverrideProps<TextFieldProps>;
-    totalSteps?: PrimitiveOverrideProps<TextFieldProps>;
     onlineTime?: PrimitiveOverrideProps<TextFieldProps>;
     cotOnlineCount?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;

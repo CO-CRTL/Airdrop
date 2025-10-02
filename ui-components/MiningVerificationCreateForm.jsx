@@ -31,8 +31,6 @@ export default function MiningVerificationCreateForm(props) {
     isVerified: false,
     adWatched: false,
     verificationTime: "",
-    stepsCount: "",
-    clicksCount: "",
     coEarned: "",
     settlementStatus: "",
     s3Key: "",
@@ -45,10 +43,6 @@ export default function MiningVerificationCreateForm(props) {
   const [adWatched, setAdWatched] = React.useState(initialValues.adWatched);
   const [verificationTime, setVerificationTime] = React.useState(
     initialValues.verificationTime
-  );
-  const [stepsCount, setStepsCount] = React.useState(initialValues.stepsCount);
-  const [clicksCount, setClicksCount] = React.useState(
-    initialValues.clicksCount
   );
   const [coEarned, setCoEarned] = React.useState(initialValues.coEarned);
   const [settlementStatus, setSettlementStatus] = React.useState(
@@ -66,8 +60,6 @@ export default function MiningVerificationCreateForm(props) {
     setIsVerified(initialValues.isVerified);
     setAdWatched(initialValues.adWatched);
     setVerificationTime(initialValues.verificationTime);
-    setStepsCount(initialValues.stepsCount);
-    setClicksCount(initialValues.clicksCount);
     setCoEarned(initialValues.coEarned);
     setSettlementStatus(initialValues.settlementStatus);
     setS3Key(initialValues.s3Key);
@@ -81,8 +73,6 @@ export default function MiningVerificationCreateForm(props) {
     isVerified: [{ type: "Required" }],
     adWatched: [{ type: "Required" }],
     verificationTime: [],
-    stepsCount: [],
-    clicksCount: [],
     coEarned: [],
     settlementStatus: [],
     s3Key: [],
@@ -137,8 +127,6 @@ export default function MiningVerificationCreateForm(props) {
           isVerified,
           adWatched,
           verificationTime,
-          stepsCount,
-          clicksCount,
           coEarned,
           settlementStatus,
           s3Key,
@@ -211,8 +199,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -246,8 +232,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -282,8 +266,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -317,8 +299,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified: value,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -352,8 +332,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched: value,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -389,8 +367,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime: value,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
@@ -408,84 +384,6 @@ export default function MiningVerificationCreateForm(props) {
         errorMessage={errors.verificationTime?.errorMessage}
         hasError={errors.verificationTime?.hasError}
         {...getOverrideProps(overrides, "verificationTime")}
-      ></TextField>
-      <TextField
-        label="Steps count"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={stepsCount}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              isVerified,
-              adWatched,
-              verificationTime,
-              stepsCount: value,
-              clicksCount,
-              coEarned,
-              settlementStatus,
-              s3Key,
-              transactionHash,
-            };
-            const result = onChange(modelFields);
-            value = result?.stepsCount ?? value;
-          }
-          if (errors.stepsCount?.hasError) {
-            runValidationTasks("stepsCount", value);
-          }
-          setStepsCount(value);
-        }}
-        onBlur={() => runValidationTasks("stepsCount", stepsCount)}
-        errorMessage={errors.stepsCount?.errorMessage}
-        hasError={errors.stepsCount?.hasError}
-        {...getOverrideProps(overrides, "stepsCount")}
-      ></TextField>
-      <TextField
-        label="Clicks count"
-        isRequired={false}
-        isReadOnly={false}
-        type="number"
-        step="any"
-        value={clicksCount}
-        onChange={(e) => {
-          let value = isNaN(parseInt(e.target.value))
-            ? e.target.value
-            : parseInt(e.target.value);
-          if (onChange) {
-            const modelFields = {
-              owner,
-              userId,
-              date,
-              isVerified,
-              adWatched,
-              verificationTime,
-              stepsCount,
-              clicksCount: value,
-              coEarned,
-              settlementStatus,
-              s3Key,
-              transactionHash,
-            };
-            const result = onChange(modelFields);
-            value = result?.clicksCount ?? value;
-          }
-          if (errors.clicksCount?.hasError) {
-            runValidationTasks("clicksCount", value);
-          }
-          setClicksCount(value);
-        }}
-        onBlur={() => runValidationTasks("clicksCount", clicksCount)}
-        errorMessage={errors.clicksCount?.errorMessage}
-        hasError={errors.clicksCount?.hasError}
-        {...getOverrideProps(overrides, "clicksCount")}
       ></TextField>
       <TextField
         label="Co earned"
@@ -506,8 +404,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned: value,
               settlementStatus,
               s3Key,
@@ -541,8 +437,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus: value,
               s3Key,
@@ -597,8 +491,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key: value,
@@ -632,8 +524,6 @@ export default function MiningVerificationCreateForm(props) {
               isVerified,
               adWatched,
               verificationTime,
-              stepsCount,
-              clicksCount,
               coEarned,
               settlementStatus,
               s3Key,
