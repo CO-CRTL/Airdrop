@@ -57,6 +57,72 @@ export default class OAuthService {
    */
   async signInWithGoogle(): Promise<OAuthResult> {
     try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithGoogleWeb();
+      } else {
+        return await this.signInWithGoogleMobile();
+      }
+    } catch (error: any) {
+      console.error('Google Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Google sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Google on Web platform
+   */
+  private async signInWithGoogleWeb(): Promise<OAuthResult> {
+    try {
+      // For web, we'll use a mock implementation for now
+      // In a real app, you would integrate with Google Identity Services
+      const mockUser = {
+        id: 'web_user_' + Date.now(),
+        email: 'user@example.com',
+        name: 'Web User'
+      };
+
+      // Generate or retrieve OAuth wallet
+      const walletResult = await this.walletService.generateOAuthWallet('google', mockUser.id);
+      
+      if (!walletResult.success || !walletResult.credentials) {
+        return {
+          success: false,
+          error: walletResult.error || 'Failed to create wallet'
+        };
+      }
+
+      const oauthUser: OAuthUser = {
+        id: mockUser.id,
+        email: mockUser.email,
+        name: mockUser.name,
+        provider: 'google',
+        walletAddress: walletResult.credentials.address,
+        walletManaged: true,
+        requiresBackup: walletResult.requiresBackup || false,
+        walletCredentials: walletResult.credentials
+      };
+
+      return {
+        success: true,
+        user: oauthUser
+      };
+    } catch (error: any) {
+      console.error('Google Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Google web sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Google on Mobile platform
+   */
+  private async signInWithGoogleMobile(): Promise<OAuthResult> {
+    try {
       // Check if Google Play Services are available
       await GoogleSignin.hasPlayServices();
       
@@ -96,7 +162,7 @@ export default class OAuthService {
         };
       }
     } catch (error: any) {
-      console.error('Google Signin error:', error);
+      console.error('Google Mobile Signin error:', error);
       
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
         return {
@@ -116,7 +182,7 @@ export default class OAuthService {
       } else {
         return {
           success: false,
-          error: error.message || 'Google sign in failed'
+          error: error.message || 'Google mobile sign in failed'
         };
       }
     }
@@ -126,6 +192,72 @@ export default class OAuthService {
    * Sign in with Apple
    */
   async signInWithApple(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAppleWeb();
+      } else {
+        return await this.signInWithAppleMobile();
+      }
+    } catch (error: any) {
+      console.error('Apple Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Apple sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Apple on Web platform
+   */
+  private async signInWithAppleWeb(): Promise<OAuthResult> {
+    try {
+      // For web, we'll use a mock implementation for now
+      // In a real app, you would integrate with Apple's web authentication
+      const mockUser = {
+        id: 'web_apple_user_' + Date.now(),
+        email: 'user@privaterelay.appleid.com',
+        name: 'Apple Web User'
+      };
+
+      // Generate or retrieve OAuth wallet
+      const walletResult = await this.walletService.generateOAuthWallet('apple', mockUser.id);
+      
+      if (!walletResult.success || !walletResult.credentials) {
+        return {
+          success: false,
+          error: walletResult.error || 'Failed to create wallet'
+        };
+      }
+
+      const oauthUser: OAuthUser = {
+        id: mockUser.id,
+        email: mockUser.email,
+        name: mockUser.name,
+        provider: 'apple',
+        walletAddress: walletResult.credentials.address,
+        walletManaged: true,
+        requiresBackup: walletResult.requiresBackup || false,
+        walletCredentials: walletResult.credentials
+      };
+
+      return {
+        success: true,
+        user: oauthUser
+      };
+    } catch (error: any) {
+      console.error('Apple Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Apple web sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Apple on Mobile platform
+   */
+  private async signInWithAppleMobile(): Promise<OAuthResult> {
     try {
       // Check if Apple Authentication is available
       const isAvailable = await AppleAuthentication.isAvailableAsync();
@@ -180,7 +312,7 @@ export default class OAuthService {
         };
       }
     } catch (error: any) {
-      console.error('Apple Signin error:', error);
+      console.error('Apple Mobile Signin error:', error);
       
       if (error.code === 'ERR_CANCELED') {
         return {
@@ -190,7 +322,7 @@ export default class OAuthService {
       } else {
         return {
           success: false,
-          error: error.message || 'Apple sign in failed'
+          error: error.message || 'Apple mobile sign in failed'
         };
       }
     }
