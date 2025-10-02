@@ -3,7 +3,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import type { RootStackParamList, MainTabParamList } from './types';
 
 // Import screens directly
@@ -41,7 +41,7 @@ const MainNavigator = () => {
                 iconName = focused ? 'home' : 'home-outline';
               } else if (route.name === 'Chat') {
                 iconName = focused ? 'chatbubble' : 'chatbubble-outline';
-              } else if (route.name === 'Mining Rate') {
+              } else if (route.name === 'Mining') {
                 iconName = focused ? 'flash' : 'flash-outline';
               } else if (route.name === 'Dispenser') {
                 iconName = focused ? 'gift' : 'gift-outline';
@@ -60,7 +60,7 @@ const MainNavigator = () => {
       >
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Chat" component={ChatScreen} />
-        <Tab.Screen name="Mining Rate" component={MiningRateScreen} />
+        <Tab.Screen name="Mining" component={MiningRateScreen} />
         <Tab.Screen name="Dispenser" component={WalletScreen} />
         <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>

@@ -12,7 +12,7 @@ import {
   Alert,
   ScrollView
 } from 'react-native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 // Import components that might not be available in all React Native versions
 const FlatList = (require('react-native') as any).FlatList;
 const Keyboard = (require('react-native') as any).Keyboard;

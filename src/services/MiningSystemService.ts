@@ -23,14 +23,12 @@ export interface Boosters {
     ratePerMember: number;  // 0.14285714285
     total: number;          // 1x if exactly 7 members
   };
-  active: {
-    hasTransaction: boolean;  // Same transaction as base Active
-    rate: number;             // 1x if active
+  stake: {
+    isStaked: boolean;      // Wallet is staked to a Cardano stake pool
+    rate: number;           // 1x if staked
     total: number;
-    lastTransactionAt?: string;
-    expiresAt?: string;  // 5-day expiration (one per epoch)
-    activatedEpoch?: number;  // Epoch when active was activated
-    transactionHash?: string;
+    lastCheckedAt?: string;
+    stakePoolId?: string;   // Stake pool the wallet is delegated to
   };
 }
 
@@ -115,14 +113,12 @@ class MiningSystemService {
           ratePerMember: 0.14285714285, // ~14.29%
           total: 0
         },
-        active: {
-          hasTransaction: false,
-          rate: 1.0,    // 1x when active
+        stake: {
+          isStaked: false,
+          rate: 1.0,    // 1x when staked
           total: 0,
-          lastTransactionAt: undefined,
-          expiresAt: undefined,
-          activatedEpoch: undefined,
-          transactionHash: undefined
+          lastCheckedAt: undefined,
+          stakePoolId: undefined
         }
       },
       bonuses: {
@@ -201,15 +197,15 @@ class MiningSystemService {
       this.miningRates!.boosters.circleOfTrust.total = members === 7 ? 1 : 0;
     }
     
-    if (updates.active) {
-      this.miningRates!.boosters.active = {
-        ...this.miningRates!.boosters.active,
-        ...updates.active
+    if (updates.stake) {
+      this.miningRates!.boosters.stake = {
+        ...this.miningRates!.boosters.stake,
+        ...updates.stake
       };
-      // Recalculate active total
-      this.miningRates!.boosters.active.total = 
-        this.miningRates!.boosters.active.hasTransaction ? 
-        this.miningRates!.boosters.active.rate : 0;
+      // Recalculate stake total
+      this.miningRates!.boosters.stake.total = 
+        this.miningRates!.boosters.stake.isStaked ? 
+        this.miningRates!.boosters.stake.rate : 0;
     }
   }
 
@@ -276,11 +272,11 @@ class MiningSystemService {
     // Base total = Connect (10) + Active (10) = 0 to 20 CO
     const baseTotal = baseRates.connect + baseRates.active;
     
-    // Booster multiplier = Connect (1) + Circle of Trust (0 or 1) + Active (0 or 1) = 1x to 3x
+    // Booster multiplier = Connect (1) + Circle of Trust (0 or 1) + Stake (0 or 1) = 1x to 3x
     const connectBoost = boosters.connect.connected ? boosters.connect.rate : 0;
     const boosterMultiplier = connectBoost + 
                              (boosters.circleOfTrust.total || 0) + 
-                             (boosters.active.total || 0);
+                             (boosters.stake.total || 0);
     
     // Bonus multiplier = Connect (1) + Bonds (0 to 1) + Chain (0 to 1) = 1x to 3x
     const bonusMultiplier = bonuses.connect + 
@@ -329,7 +325,7 @@ class MiningSystemService {
         boosters: {
           connect: connectBoost,
           circleOfTrust: boosters.circleOfTrust.total || 0,
-          active: boosters.active.total || 0,
+          stake: boosters.stake.total || 0,
           total: boosterMultiplier
         },
         bonuses: {
@@ -348,7 +344,7 @@ class MiningSystemService {
     const connectBoost = boosters.connect.connected ? boosters.connect.rate : 0;
     const boosterMultiplier = connectBoost + 
                              (boosters.circleOfTrust.total || 0) + 
-                             (boosters.active.total || 0);
+                             (boosters.stake.total || 0);
     const bonusMultiplier = bonuses.connect + 
                            (bonuses.bonds.total || 0) + 
                            (bonuses.chain.total || 0);
@@ -366,7 +362,7 @@ class MiningSystemService {
       boosters: {
         connect: connectBoost,
         circleOfTrust: boosters.circleOfTrust.total || 0,
-        active: boosters.active.total || 0,
+        stake: boosters.stake.total || 0,
         total: boosterMultiplier
       },
       bonuses: {
@@ -509,21 +505,26 @@ class MiningSystemService {
     return currentEpoch !== connect.activatedEpoch;
   }
 
-  // Check if user can activate Active boost this epoch
-  public canActivateActiveThisEpoch(currentEpoch: number): boolean {
-    if (!this.miningRates) {
-      this.initializeMiningRates();
+  // Check if wallet is staked to a Cardano stake pool
+  public async checkWalletStaking(walletAddress: string): Promise<{ isStaked: boolean; stakePoolId?: string }> {
+    try {
+      // This would integrate with Cardano blockchain to check staking status
+      // For now, return mock data - in production this would query the blockchain
+      console.log('Checking staking status for wallet:', walletAddress);
+      
+      // Mock implementation - in production, this would:
+      // 1. Query the Cardano blockchain for the wallet's delegation status
+      // 2. Check if the wallet is delegated to any stake pool
+      // 3. Return the stake pool ID if delegated
+      
+      return {
+        isStaked: false, // Mock: assume not staked initially
+        stakePoolId: undefined
+      };
+    } catch (error) {
+      console.error('Error checking wallet staking status:', error);
+      return { isStaked: false };
     }
-
-    const { active } = this.miningRates!.boosters;
-    
-    // If no previous activation, can activate
-    if (!active.activatedEpoch) {
-      return true;
-    }
-
-    // Can only activate if current epoch is different from activation epoch
-    return currentEpoch !== active.activatedEpoch;
   }
 
   // Get remaining time for connect boost (5-day expiration)
@@ -560,65 +561,26 @@ class MiningSystemService {
     return { isActive: true, days, hours, minutes };
   }
 
-  // Get remaining time for active boost (5-day expiration)
-  public getActiveBoostTimeRemaining(): { isActive: boolean; days: number; hours: number; minutes: number } {
-    if (!this.miningRates) {
-      this.initializeMiningRates();
-    }
-
-    const { active } = this.miningRates!.boosters;
-    
-    if (!active.hasTransaction || !active.expiresAt) {
-      return { isActive: false, days: 0, hours: 0, minutes: 0 };
-    }
-
+  // Update stake status
+  public async updateStakeStatus(isStaked: boolean, stakePoolId?: string): Promise<void> {
     const now = new Date();
-    const expiresAt = new Date(active.expiresAt);
-    const diffMs = expiresAt.getTime() - now.getTime();
-
-    if (diffMs <= 0) {
-      // Boost has expired, update state
-      this.updateBoosters({
-        active: {
-          ...active,
-          hasTransaction: false
-        }
-      });
-      // Also update base rate
-      this.updateBaseRates({
-        active: 0
-      });
-      return { isActive: false, days: 0, hours: 0, minutes: 0 };
-    }
-
-    const days = Math.floor(diffMs / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((diffMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    const minutes = Math.floor((diffMs % (60 * 60 * 1000)) / (60 * 1000));
-
-    return { isActive: true, days, hours, minutes };
+    
+    this.updateBoosters({
+      stake: {
+        isStaked,
+        rate: 1.0,
+        total: isStaked ? 1.0 : 0,
+        lastCheckedAt: now.toISOString(),
+        stakePoolId: stakePoolId || this.miningRates?.boosters.stake.stakePoolId
+      }
+    });
   }
 
-  // Update Active base and booster - on-chain transaction (one per epoch)
+  // Update Active base - on-chain transaction (one per epoch)
   public async updateActive(hasTransaction: boolean, transactionHash?: string, currentEpoch?: number): Promise<void> {
-    const now = new Date();
-    const expiresAt = hasTransaction ? new Date(now.getTime() + (5 * 24 * 60 * 60 * 1000)) : undefined; // 5 days
-    
-    // Update base (10 CO)
+    // Update base (10 CO) - Active is now only a base rate, not a booster
     this.updateBaseRates({
       active: hasTransaction ? 10 : 0
-    });
-    
-    // Update booster (1x multiplier)
-    this.updateBoosters({
-      active: {
-        hasTransaction,
-        rate: 1.0,
-        total: hasTransaction ? 1.0 : 0,
-        lastTransactionAt: hasTransaction ? now.toISOString() : this.miningRates?.boosters.active.lastTransactionAt,
-        expiresAt: expiresAt?.toISOString(),
-        activatedEpoch: hasTransaction && currentEpoch !== undefined ? currentEpoch : this.miningRates?.boosters.active.activatedEpoch,
-        transactionHash: transactionHash || this.miningRates?.boosters.active.transactionHash
-      }
     });
   }
 

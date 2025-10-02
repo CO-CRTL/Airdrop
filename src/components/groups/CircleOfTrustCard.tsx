@@ -136,7 +136,7 @@ const CircleOfTrustCard: React.FC<CircleOfTrustCardProps> = ({
           <View style={styles.benefitsList}>
             <View style={styles.benefitItem}>
               <Ionicons name="trending-up" size={20} color="#3154A5" />
-              <Text style={styles.benefitText}>Increased Mining Rate</Text>
+              <Text style={styles.benefitText}>Increased Mining</Text>
             </View>
             <View style={styles.benefitItem}>
               <Ionicons name="gift" size={20} color="#3154A5" />

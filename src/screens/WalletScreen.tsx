@@ -8,7 +8,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';

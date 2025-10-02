@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import AuthenticationService, { AuthUser } from '../services/AuthenticationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
 import SubscriptionService, { Subscription } from '../services/SubscriptionService';
@@ -199,7 +199,7 @@ const ProfileScreen: React.FC = () => {
         // Native: guide user and accept pasted transaction hash via prompt-like modal
         Alert.alert(
           'Mobile Connect',
-          'Send the small network fee from your mobile wallet, then paste the transaction hash into the Mining Rate Connect dialog to activate the boost.',
+          'Send the small network fee from your mobile wallet, then paste the transaction hash into the Mining Connect dialog to activate the boost.',
           [{ text: 'OK' }]
         );
       }

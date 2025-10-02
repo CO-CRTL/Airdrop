@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
+import OAuthWalletBackupModal from './OAuthWalletBackupModal';
+import { useOAuthWalletBackup } from '../hooks/useOAuthWalletBackup';
 import { useAuth } from '../context/UnifiedAuthContext';
+import CardanoBlockchainService from '../services/CardanoBlockchainService';
 
 interface WalletConnectionModalProps {
   visible: boolean;
@@ -39,6 +42,15 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   const [isConnecting, setIsConnecting] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  
+  // OAuth wallet backup hook
+  const {
+    showBackupModal,
+    oauthUser,
+    handleOAuthSignIn,
+    handleBackupComplete,
+    handleBackupCancel,
+  } = useOAuthWalletBackup();
 
   // OAuth Options (Magic Password Wallets)
   const allWallets: Wallet[] = [
@@ -170,22 +182,11 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
         oauthResult = await oauthService.signInWithApple();
       }
       
-      if (oauthResult.success && oauthResult.user) {
-        // Connect the magic wallet through unified authentication
-        const result = await connectWallet(oauthResult.user.walletAddress);
-        
-        if (result.success) {
-          return { 
-            success: true, 
-            walletAddress: oauthResult.user.walletAddress,
-            user: oauthResult.user
-          };
-        } else {
-          return { success: false, error: result.error };
-        }
-      } else {
-        return { success: false, error: oauthResult.error || 'OAuth authentication failed' };
-      }
+      // Use the OAuth backup hook to handle the result
+      handleOAuthSignIn(oauthResult);
+      
+      // Return success to prevent the old flow from continuing
+      return { success: true };
     } catch (error) {
       console.error('OAuth connection error:', error);
       return { success: false, error: error instanceof Error ? error.message : 'OAuth authentication failed' };
@@ -361,6 +362,28 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       </Modal>
       
       {renderTermsModal()}
+
+      {/* OAuth Wallet Backup Modal */}
+      {oauthUser?.walletCredentials && (
+        <OAuthWalletBackupModal
+          visible={showBackupModal}
+          onClose={handleBackupCancel}
+          onBackupComplete={() => {
+            handleBackupComplete();
+            // Connect the wallet after successful backup
+            if (oauthUser.walletAddress) {
+              connectWallet(oauthUser.walletAddress).then((result) => {
+                if (result.success && onSuccess) {
+                  onSuccess();
+                }
+              });
+            }
+          }}
+          credentials={oauthUser.walletCredentials}
+          provider={oauthUser.provider}
+          providerId={oauthUser.id}
+        />
+      )}
     </>
   );
 };

@@ -7,7 +7,7 @@ import {
   Alert,
   Text,
 } from 'react-native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 const { useFocusEffect } = require('@react-navigation/native');
 import * as RN from 'react-native';
@@ -106,10 +106,8 @@ const MiningRateScreen: React.FC = () => {
         needsReload = true;
       }
       
-      // Check if Active boost has expired
-      if (miningRates?.boosters.active.hasTransaction && !MiningSystemService.getActiveBoostTimeRemaining().isActive) {
-        needsReload = true;
-      }
+      // Check if Stake boost has expired (stake status doesn't expire, but we can check for updates)
+      // Note: Stake status is persistent and doesn't have time-based expiration like other boosts
       
       if (needsReload) {
         // Boost has expired, reload data to update UI
@@ -126,7 +124,7 @@ const MiningRateScreen: React.FC = () => {
       clearInterval(expirationCheckInterval);
       clearInterval(epochRefreshInterval);
     };
-  }, [miningRates?.boosters.connect.connected, miningRates?.boosters.active.hasTransaction]);
+  }, [miningRates?.boosters.connect.connected, miningRates?.boosters.stake.isStaked]);
 
   // Client-side countdown that updates every second (no API calls)
   useEffect(() => {
@@ -265,7 +263,10 @@ const MiningRateScreen: React.FC = () => {
     try {
       const countdown = await CardanoBlockchainService.getEpochCountdown();
       setEpochEndTime(countdown.nextEpochStartsAt.getTime());
-      setEpochCountdown(countdown);
+      setEpochCountdown({
+        ...countdown,
+        progress: 0 // Add missing progress property
+      });
     } catch (error) {
       console.error('Error loading epoch data:', error);
     }
@@ -318,7 +319,7 @@ const MiningRateScreen: React.FC = () => {
       setIsSharePressed(true);
       
       const shareData = {
-        title: 'My CO Mining Rate',
+        title: 'My CO Mining',
         message: `Check out my CO mining rate: ${totalRate.toFixed(1)} CO/hour! Join me in earning CO tokens.`,
         url: 'https://co-app.com', // Replace with actual app URL
       };
@@ -522,7 +523,7 @@ const MiningRateScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.welcomePrompt}>
-          <Text style={styles.welcomeTitle}>Mining Rate Dashboard</Text>
+          <Text style={styles.welcomeTitle}>Mining Dashboard</Text>
           <Text style={styles.welcomeText}>
             Sign in to view your personalized mining rates, track your performance, and optimize your CO earnings.
           </Text>
@@ -561,7 +562,7 @@ const MiningRateScreen: React.FC = () => {
           totalRate={totalRate}
         />
 
-        {/* Live Mining Rate Display */}
+        {/* Live Mining Display */}
         <LiveMiningRateDisplay
           miningRates={miningRates}
           totalRate={totalRate}

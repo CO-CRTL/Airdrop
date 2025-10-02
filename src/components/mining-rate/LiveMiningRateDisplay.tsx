@@ -34,7 +34,7 @@ const LiveMiningRateDisplay: React.FC<LiveMiningRateDisplayProps> = ({
   return (
     <View style={styles.container}>
       {/* Main Formula Display */}
-      <Card title="Mining Rate Formula">
+      <Card title="Mining Formula">
         <View style={styles.formulaContainer}>
           <Text style={styles.formulaText}>
             {formatCalculation()}
@@ -104,15 +104,15 @@ const LiveMiningRateDisplay: React.FC<LiveMiningRateDisplayProps> = ({
           
           <View style={styles.statRow}>
             <View style={styles.statLabelContainer}>
-              <Ionicons name="flash-outline" size={16} color="#6B7280" />
-              <Text style={styles.statLabel}>Active</Text>
+              <Ionicons name="trending-up-outline" size={16} color="#6B7280" />
+              <Text style={styles.statLabel}>Stake</Text>
             </View>
             <Text style={styles.statValue}>
-              {miningRates.boosters.active.hasTransaction ? '1' : '0'} × 1 = {miningRates.boosters.active.total}
+              {miningRates.boosters.stake.isStaked ? '1' : '0'} × 1 = {miningRates.boosters.stake.total}
             </Text>
           </View>
           <Text style={styles.statDescription}>
-            Gain a major boost by confirming an on-chain confirmation each Cardano Epoch with a 1 ADA value combined with real-time dynamic transaction fee, fueling the Cardano treasury and unlocking CNA rewards.
+            Participate in the decentralised Cardano network by staking your wallet to a stake pool operator.
           </Text>
         </View>
       </Card>

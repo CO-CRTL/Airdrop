@@ -126,7 +126,7 @@ export const MiningRateScreen: React.FC = () => {
         textAlign: 'center',
         marginBottom: '2rem',
         color: '#333'
-      }}>Mining Rate Dashboard</h2>
+      }}>Mining Dashboard</h2>
 
       {/* Mining Button */}
       <MiningButton
@@ -307,7 +307,7 @@ export const MiningRateScreen: React.FC = () => {
             borderRadius: '8px',
             textAlign: 'center'
           }}>
-            <h3 style={{ marginBottom: '0.5rem' }}>Current Mining Rate</h3>
+            <h3 style={{ marginBottom: '0.5rem' }}>Current Mining</h3>
             <div style={{ fontSize: '2rem', fontWeight: 'bold' }}>
               {miningStats.finalRate.toFixed(2)} CO/hour
             </div>

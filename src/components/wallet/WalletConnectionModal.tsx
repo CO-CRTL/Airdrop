@@ -10,6 +10,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as RN from 'react-native';
+import OAuthService from '../../services/OAuthService';
+import OAuthWalletBackupModal from '../OAuthWalletBackupModal';
+import { useOAuthWalletBackup } from '../../hooks/useOAuthWalletBackup';
 const Linking = (RN as any).Linking;
 
 interface WalletProvider {
@@ -24,6 +27,7 @@ interface WalletConnectionModalProps {
   visible: boolean;
   onClose: () => void;
   onWalletConnect: (walletId: string) => void;
+  onOAuthConnect?: (provider: 'google' | 'apple') => void;
   availableWallets: WalletProvider[];
   loading: boolean;
 }
@@ -32,10 +36,18 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   visible,
   onClose,
   onWalletConnect,
+  onOAuthConnect,
   availableWallets,
   loading,
 }) => {
   const [hoveredWallet, setHoveredWallet] = useState<string>('');
+  const {
+    showBackupModal,
+    oauthUser,
+    handleOAuthSignIn,
+    handleBackupComplete,
+    handleBackupCancel,
+  } = useOAuthWalletBackup();
 
   const getWalletColor = (walletId: string): string => {
     const colors: {[key: string]: string} = {
@@ -99,6 +111,35 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     );
   };
 
+  const handleGoogleSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithGoogle();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('Google sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Google');
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithApple();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('Apple sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Apple');
+    }
+  };
+
+  const handleOAuthSuccess = () => {
+    if (onOAuthConnect) {
+      onOAuthConnect(oauthUser?.provider || 'google');
+    }
+    onClose();
+  };
+
   return (
     <Modal
       visible={visible}
@@ -123,10 +164,44 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
               }
             </Text>
 
+            {/* OAuth Sign-in Options */}
+            <View style={styles.oauthSection}>
+              <Text style={styles.sectionTitle}>Quick Start with OAuth</Text>
+              <Text style={styles.oauthDescription}>
+                Create a secure Cardano wallet instantly with Google or Apple
+              </Text>
+              
+              <View style={styles.oauthButtons}>
+                <TouchableOpacity 
+                  style={styles.googleButton} 
+                  onPress={handleGoogleSignIn}
+                  disabled={loading}
+                >
+                  <Ionicons name="logo-google" size={20} color="#FFFFFF" />
+                  <Text style={styles.oauthButtonText}>Google</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={styles.appleButton} 
+                  onPress={handleAppleSignIn}
+                  disabled={loading}
+                >
+                  <Ionicons name="logo-apple" size={20} color="#FFFFFF" />
+                  <Text style={styles.oauthButtonText}>Apple</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>OR</Text>
+                <View style={styles.dividerLine} />
+              </View>
+            </View>
+
             {/* Mobile & Desktop Wallets */}
             {mobileWallets.length > 0 && (
               <>
-                <Text style={styles.sectionTitle}>Mobile & Desktop</Text>
+                <Text style={styles.sectionTitle}>Connect Existing Wallet</Text>
                 <View style={styles.walletGrid}>
                   {mobileWallets.map((wallet) => (
                     <TouchableOpacity
@@ -199,12 +274,27 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
             <View style={styles.footer}>
               <Text style={styles.footerText}>
-                Don't have a Cardano wallet? Download one from your app store or browser extension store.
+                Don't have a Cardano wallet? Use OAuth to create one instantly, or download one from your app store.
               </Text>
             </View>
           </View>
         </View>
       </View>
+
+      {/* OAuth Wallet Backup Modal */}
+      {oauthUser?.walletCredentials && (
+        <OAuthWalletBackupModal
+          visible={showBackupModal}
+          onClose={handleBackupCancel}
+          onBackupComplete={() => {
+            handleBackupComplete();
+            handleOAuthSuccess();
+          }}
+          credentials={oauthUser.walletCredentials}
+          provider={oauthUser.provider}
+          providerId={oauthUser.id}
+        />
+      )}
     </Modal>
   );
 };
@@ -316,6 +406,63 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 16,
+  },
+  oauthSection: {
+    marginBottom: 24,
+  },
+  oauthDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  oauthButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 20,
+  },
+  googleButton: {
+    flex: 1,
+    backgroundColor: '#4285f4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    gap: 8,
+  },
+  appleButton: {
+    flex: 1,
+    backgroundColor: '#000000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    gap: 8,
+  },
+  oauthButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E5E7EB',
+  },
+  dividerText: {
+    marginHorizontal: 16,
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
   },
 });
 

@@ -33,7 +33,7 @@ const MiningRateHeader: React.FC<MiningRateHeaderProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.headerContent}>
-        <Text style={styles.title}>Mining Rate</Text>
+        <Text style={styles.title}>Mining</Text>
         <Text style={styles.subtitle}>
           Current rate: {formatRate(totalRate)} CO/hour
         </Text>

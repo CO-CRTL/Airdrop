@@ -94,7 +94,7 @@ const RateBreakdownCard: React.FC<RateBreakdownCardProps> = ({
       <View style={styles.container}>
         {/* Total Rate Display */}
         <View style={styles.totalRateContainer}>
-          <Text style={styles.totalRateLabel}>Total Mining Rate</Text>
+          <Text style={styles.totalRateLabel}>Total Mining</Text>
           <Text style={styles.totalRateValue}>
             {formatRate(breakdown.total)} CO/hour
           </Text>

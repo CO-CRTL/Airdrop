@@ -20,7 +20,7 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Home: undefined;
   Chat: undefined;
-  'Mining Rate': undefined;
+  Mining: undefined;
   Dispenser: {
     activeTab?: 'wallet' | 'airdrop' | 'claim';
     selectedToken?: string;

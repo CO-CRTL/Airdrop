@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { AppleAuthentication, AppleAuthenticationCredential } from 'expo-apple-authentication';
 import Constants from 'expo-constants';
+import OAuthWalletService, { OAuthWalletCredentials } from './OAuthWalletService';
 
 export interface OAuthUser {
   id: string;
@@ -10,6 +11,8 @@ export interface OAuthUser {
   provider: 'google' | 'apple';
   walletAddress: string;
   walletManaged: boolean;
+  requiresBackup?: boolean;
+  walletCredentials?: OAuthWalletCredentials;
 }
 
 export interface OAuthResult {
@@ -20,9 +23,11 @@ export interface OAuthResult {
 
 export default class OAuthService {
   private static instance: OAuthService;
+  private walletService: OAuthWalletService;
 
   private constructor() {
     this.initializeGoogleSignin();
+    this.walletService = OAuthWalletService.getInstance();
   }
 
   public static getInstance(): OAuthService {
@@ -59,16 +64,25 @@ export default class OAuthService {
       const userInfo = await GoogleSignin.signIn();
       
       if (userInfo.user) {
-        // Generate magic wallet address
-        const walletAddress = this.generateMagicWalletAddress();
+        // Generate or retrieve OAuth wallet
+        const walletResult = await this.walletService.generateOAuthWallet('google', userInfo.user.id);
         
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
         const oauthUser: OAuthUser = {
           id: userInfo.user.id,
           email: userInfo.user.email,
           name: userInfo.user.name || userInfo.user.email,
           provider: 'google',
-          walletAddress,
-          walletManaged: true
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresBackup: walletResult.requiresBackup || false,
+          walletCredentials: walletResult.credentials
         };
 
         return {
@@ -132,9 +146,16 @@ export default class OAuthService {
       });
 
       if (credential.identityToken) {
-        // Generate magic wallet address
-        const walletAddress = this.generateMagicWalletAddress();
+        // Generate or retrieve OAuth wallet
+        const walletResult = await this.walletService.generateOAuthWallet('apple', credential.user);
         
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
         const oauthUser: OAuthUser = {
           id: credential.user,
           email: credential.email || `${credential.user}@privaterelay.appleid.com`,
@@ -142,8 +163,10 @@ export default class OAuthService {
             `${credential.fullName.givenName || ''} ${credential.fullName.familyName || ''}`.trim() :
             credential.email || credential.user,
           provider: 'apple',
-          walletAddress,
-          walletManaged: true
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresBackup: walletResult.requiresBackup || false,
+          walletCredentials: walletResult.credentials
         };
 
         return {
@@ -187,15 +210,6 @@ export default class OAuthService {
     }
   }
 
-  /**
-   * Generate a magic wallet address for OAuth users
-   */
-  private generateMagicWalletAddress(): string {
-    // Generate a Cardano address format
-    const prefix = 'addr1';
-    const randomPart = Math.random().toString(36).substr(2, 50);
-    return `${prefix}${randomPart}`;
-  }
 
   /**
    * Get current OAuth user
@@ -207,13 +221,18 @@ export default class OAuthService {
       if (isSignedIn) {
         const userInfo = await GoogleSignin.getCurrentUser();
         if (userInfo?.user) {
+          // Get existing wallet credentials
+          const walletCredentials = await this.walletService.getOAuthWallet('google', userInfo.user.id);
+          
           return {
             id: userInfo.user.id,
             email: userInfo.user.email,
             name: userInfo.user.name || userInfo.user.email,
             provider: 'google',
-            walletAddress: this.generateMagicWalletAddress(),
-            walletManaged: true
+            walletAddress: walletCredentials?.address || '',
+            walletManaged: true,
+            requiresBackup: walletCredentials ? !walletCredentials.backedUp : false,
+            walletCredentials: walletCredentials || undefined
           };
         }
       }
@@ -227,6 +246,16 @@ export default class OAuthService {
       return null;
     }
   }
-}
 
-export default OAuthService;
+  /**
+   * Mark OAuth wallet as backed up
+   */
+  async markWalletAsBackedUp(provider: 'google' | 'apple', providerId: string): Promise<boolean> {
+    try {
+      return await this.walletService.markWalletAsBackedUp(provider, providerId);
+    } catch (error) {
+      console.error('Error marking wallet as backed up:', error);
+      return false;
+    }
+  }
+}

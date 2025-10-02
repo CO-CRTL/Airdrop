@@ -117,7 +117,7 @@ const GroupsScreen: React.FC = () => {
     setAnnouncements([
       {
         id: '1',
-        title: 'New Mining Rate Update',
+        title: 'New Mining Update',
         content: 'We have increased the mining rate for all users by 15%. This change will take effect immediately.',
         author: 'CO Team',
         timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago

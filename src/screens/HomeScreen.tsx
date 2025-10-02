@@ -1,6 +1,6 @@
 import React from 'react';
 import { SafeAreaView, StyleSheet, ScrollView } from 'react-native';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import AppHeader from '../components/AppHeader';
 import MineButton from '../components/MineButton';
 import MarketSection from '../components/home/MarketSection';

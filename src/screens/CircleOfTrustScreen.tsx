@@ -65,7 +65,7 @@ const CircleOfTrustScreen: React.FC = () => {
             <Text style={[styles.progressStatus, { color: progressColor }]}>{status}</Text>
           </View>
           <Text style={[styles.miningBonus, { color: progressColor }]}>
-            +{(circleSize * 14.2857142857).toFixed(2)}% Mining Rate
+            +{(circleSize * 14.2857142857).toFixed(2)}% Mining
           </Text>
         </View>
       </View>
@@ -102,7 +102,7 @@ const CircleOfTrustScreen: React.FC = () => {
           <ProgressBar
             current={circleSize}
             max={maxCircleSize}
-            label="Mining Rate"
+            label="Mining"
             showPercentage={true}
           />
         </Card>

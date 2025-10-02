@@ -70,6 +70,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     // and the user will be able to access mining features
   };
 
+  const handleOAuthConnect = (provider: 'google' | 'apple') => {
+    setShowWalletConnectionModal(false);
+    setShowLoginModal(false);
+    // OAuth wallet creation is handled by the modal
+    // The authentication context will automatically update
+  };
+
   const handleDeclineTerms = () => {
         setShowTermsModal(false);
   };
@@ -164,7 +171,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           )}
 
           <TouchableOpacity 
-            onPress={() => isAuthenticated ? setShowSettingsModal(true) : setShowWalletConnectionModal(true)} 
+            onPress={() => isAuthenticated ? handleCOBalancePress() : setShowWalletConnectionModal(true)} 
             style={[styles.loginButton, isAuthenticated && styles.connectedButton]}
           >
             <Text style={styles.loginButtonText}>
@@ -287,7 +294,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                    <Ionicons name="trophy" size={24} color="#F59E0B" />
                     <View style={styles.rewardsBannerText}>
                      <Text style={styles.rewardsBannerText}>
-                       Unlock more rewards in the Mining Rate screen!
+                       Unlock more rewards in the Mining screen!
                      </Text>
                       <Text style={styles.rewardsBannerText}>
                        💡 Active status required for Dispenser airdrops
@@ -327,10 +334,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     Must have exactly 7 members online each day (Snek's magic number!)
                   </Text>
                   <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Active:</Text> 1 × 1 = 1x
+                    <Text style={styles.miningBold}>Stake:</Text> 1 × 1 = 1x
                   </Text>
                   <Text style={styles.miningSubtext}>
-                    Daily on-chain confirmation fuels Cardano treasury & unlocks CNA rewards
+                    Participate in the decentralised Cardano network by staking your wallet to a stake pool operator
                   </Text>
                 </View>
 
@@ -359,7 +366,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     Base: 10 (Connect) + 10 (Active) = 20 CO
                   </Text>
                   <Text style={styles.exampleText}>
-                    Boosters: 1 + 1 (CoT) + 1 (Active) = 3x
+                    Boosters: 1 + 1 (CoT) + 1 (Stake) = 3x
                   </Text>
                   <Text style={styles.exampleText}>
                     Bonuses: 1 + 1 (Bonds) + 1 (Chain) = 3x

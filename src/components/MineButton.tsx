@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform, ActivityIndicator } from 'react-native';
 import Card from './Card';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 
 // Services
 import WebVerificationService from '../services/WebVerificationService';
@@ -47,15 +47,14 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       // Check if user has signed message (Connect base)
       const isConnected = miningRates.baseRates.connect > 0;
       
-      // Check if user has on-chain transaction (Active base + booster)
-      const isActive = miningRates.baseRates.active > 0 && miningRates.boosters.active.total > 0;
+      // Check if user has on-chain transaction (Active base only - no longer a booster)
+      const isActive = miningRates.baseRates.active > 0;
       
       setMiningStatus({
         isConnected,
         isActive,
-        activeTransactionHash: miningRates.boosters.active.transactionHash,
-        lastTransactionAt: miningRates.boosters.active.lastTransactionAt ? 
-          new Date(miningRates.boosters.active.lastTransactionAt) : undefined,
+        activeTransactionHash: undefined, // Active is now only base rate, no transaction hash stored
+        lastTransactionAt: undefined, // Active is now only base rate, no last transaction time
       });
     } catch (error) {
       console.error('Error loading mining status:', error);
@@ -209,17 +208,8 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       const epochService = EpochCacheService.getInstance();
       const currentEpoch = await epochService.getCurrentEpoch();
       
-      // Check if user can activate Active this epoch
-      if (!MiningSystemService.canActivateActiveThisEpoch(currentEpoch)) {
-        Alert.alert(
-          'Already Activated',
-          `You've already activated Active status for Epoch ${currentEpoch}.\n\n` +
-          `You can activate again in the next epoch (approximately ${Math.floor((5 * 24 * 60) / 60 / 24)} days).`,
-          [{ text: 'OK' }]
-        );
-        setLoading(false);
-        return;
-      }
+      // Note: Active is now only a base rate, not a booster, so no epoch restrictions apply
+      // Users can perform the Active action (on-chain transaction) as needed
       
       if (Platform.OS === 'web') {
         // Web: Prompt for on-chain transaction
