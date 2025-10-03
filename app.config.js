@@ -16,9 +16,15 @@ export default {
       WEB_CLIENT_SECRET: process.env.WEB_CLIENT_SECRET,
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
       IOS_CLIENT_ID: process.env.IOS_CLIENT_ID,
+      APPLE_CLIENT_ID: process.env.APPLE_CLIENT_ID,
+      APPLE_REDIRECT_URI: process.env.APPLE_REDIRECT_URI,
       EXPO_APPLE_ID: process.env.EXPO_APPLE_ID,
       EXPO_ASC_APP_ID: process.env.EXPO_ASC_APP_ID,
-      EXPO_APPLE_TEAM_ID: process.env.EXPO_APPLE_TEAM_ID
+      EXPO_APPLE_TEAM_ID: process.env.EXPO_APPLE_TEAM_ID,
+      DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID,
+      DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET,
+      MOONPAY_API_KEY: process.env.MOONPAY_API_KEY, // Added for fiat on-ramps
+      MOONPAY_ENVIRONMENT: process.env.MOONPAY_ENVIRONMENT || 'sandbox' // Added
     },
     developmentClient: {
       silentLaunch: false
@@ -89,6 +95,13 @@ export default {
           }
         }
       ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          iosUrlScheme: "com.googleusercontent.apps.co.mining.app"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     owner: "cnftharvey",
     platforms: ["ios", "android", "web"]

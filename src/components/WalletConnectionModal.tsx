@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
-import OAuthWalletBackupModal from './OAuthWalletBackupModal';
-import { useOAuthWalletBackup } from '../hooks/useOAuthWalletBackup';
+import MetaMaskService from '../services/MetaMaskService';
+import PinInputModal from './PinInputModal';
 import { useAuth } from '../context/UnifiedAuthContext';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
 
@@ -45,17 +45,84 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   const [isConnecting, setIsConnecting] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   
-  // OAuth wallet backup hook
-  const {
-    showBackupModal,
-    oauthUser,
-    handleOAuthSignIn,
-    handleBackupComplete,
-    handleBackupCancel,
-  } = useOAuthWalletBackup();
+  // OAuth Magic Wallet state
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [oauthUser, setOauthUser] = useState<any>(null);
 
-  // OAuth Options (Magic Password Wallets)
+  // Magic Wallet handlers
+  const handleOAuthSignIn = async (result: { success: boolean; user?: any; error?: string }, onSuccess?: () => void) => {
+    if (result.success && result.user) {
+      setOauthUser(result.user);
+      
+      // Check if user needs to set PIN first
+      const oauthService = OAuthService.getInstance();
+      const hasPin = await oauthService.hasPin(result.user.provider, result.user.id);
+      
+      if (!hasPin) {
+        // User needs to set PIN first
+        setShowPinModal(true);
+      } else if (onSuccess) {
+        onSuccess();
+      }
+    } else {
+      Alert.alert(
+        'Sign In Failed',
+        result.error || 'An error occurred during sign in',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const handlePinSet = async (pin: string, onSuccess?: () => void) => {
+    if (!oauthUser) return;
+
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.setPin(oauthUser.provider, oauthUser.id, pin);
+      
+      if (result.success) {
+        setShowPinModal(false);
+        if (onSuccess) {
+          onSuccess();
+        }
+      } else {
+        Alert.alert('PIN Setup Failed', result.error || 'Failed to set PIN');
+      }
+    } catch (error) {
+      console.error('Error setting PIN:', error);
+      Alert.alert('PIN Setup Failed', 'An error occurred while setting PIN');
+    }
+  };
+
+  const handlePinVerify = async (pin: string): Promise<boolean> => {
+    if (!oauthUser) return false;
+
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.verifyPin(oauthUser.provider, oauthUser.id, pin);
+      
+      if (result.success) {
+        setShowPinModal(false);
+        return true;
+      } else {
+        Alert.alert('PIN Verification Failed', result.error || 'Incorrect PIN');
+        return false;
+      }
+    } catch (error) {
+      console.error('Error verifying PIN:', error);
+      Alert.alert('PIN Verification Failed', 'An error occurred while verifying PIN');
+      return false;
+    }
+  };
+
+  const handlePinCancel = () => {
+    setShowPinModal(false);
+    setOauthUser(null);
+  };
+
+  // Wallet Options - Exact layout as specified
   const allWallets: Wallet[] = [
+    // Row 1: Google - Discord - Vespr
     { 
       id: 'google', 
       name: 'Google', 
@@ -67,61 +134,76 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       isOAuth: true
     },
     { 
-      id: 'apple', 
-      name: 'Apple', 
-      icon: 'apple', 
+      id: 'discord', 
+      name: 'Discord', 
+      icon: 'discord', 
       isAvailable: true, 
-      platform: 'both', 
-      description: 'Sign in with Apple (Magic Wallet)',
-      url: 'https://appleid.apple.com',
+      platform: 'web', 
+      description: 'Sign in with Discord (Magic Wallet)',
+      url: 'https://discord.com',
       isOAuth: true
     },
-    
-    // Cardano Wallets (User-Controlled) - 5 wallets as shown in image
     { 
       id: 'vespr', 
       name: 'Vespr', 
       icon: 'vespr', 
-      isAvailable: false, 
-      platform: 'both', 
+      isAvailable: true, 
+      platform: 'mobile', 
       description: 'Mobile-first Cardano wallet',
-      url: 'https://vespr.xyz/'
+      url: 'https://vespr.xyz/',
+      isOAuth: false
     },
+    
+    // Row 2: MetaMask - Tokeo - Begin - Eternl - Yoroi
     { 
-      id: 'begin', 
-      name: 'Begin', 
-      icon: 'begin', 
-      isAvailable: false, 
+      id: 'metamask', 
+      name: 'MetaMask', 
+      icon: 'metamask', 
+      isAvailable: true, 
       platform: 'both', 
-      description: 'User-friendly Cardano wallet',
-      url: 'https://begin.is/'
-    },
-    { 
-      id: 'eternl', 
-      name: 'Eternl', 
-      icon: 'eternl', 
-      isAvailable: false, 
-      platform: 'both', 
-      description: 'Feature-rich Cardano wallet',
-      url: 'https://eternl.io/landing/setup'
+      description: 'MetaMask with Cardano Wallet Snap',
+      url: 'https://metamask.io',
+      isOAuth: false
     },
     { 
       id: 'tokeo', 
       name: 'Tokeo', 
       icon: 'tokeo', 
-      isAvailable: false, 
+      isAvailable: true, 
       platform: 'both', 
       description: 'Multi-platform Cardano wallet',
-      url: 'https://tokeo.io/'
+      url: 'https://tokeo.io/',
+      isOAuth: false
+    },
+    { 
+      id: 'begin', 
+      name: 'Begin', 
+      icon: 'begin', 
+      isAvailable: true, 
+      platform: 'both', 
+      description: 'User-friendly Cardano wallet',
+      url: 'https://begin.is/',
+      isOAuth: false
+    },
+    { 
+      id: 'eternl', 
+      name: 'Eternl', 
+      icon: 'eternl', 
+      isAvailable: true, 
+      platform: 'both', 
+      description: 'Feature-rich Cardano wallet',
+      url: 'https://eternl.io/landing/setup',
+      isOAuth: false
     },
     { 
       id: 'yoroi', 
       name: 'Yoroi', 
       icon: 'yoroi', 
-      isAvailable: false, 
+      isAvailable: true, 
       platform: 'both', 
-      description: 'Emurgo\'s official wallet',
-      url: 'https://yoroiwallet.com/'
+      description: 'Original mobile wallet',
+      url: 'https://yoroiwallet.com/',
+      isOAuth: false
     }
   ];
 
@@ -226,7 +308,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
     setIsConnecting(true);
     try {
-      // Handle OAuth connections (Google/Apple)
+      // Handle OAuth connections (Google/Apple/Discord)
       if (wallet?.isOAuth) {
         const result = await handleOAuthConnection(selectedWallet);
         
@@ -237,6 +319,16 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           return;
         } else {
           throw new Error(result.error || 'Failed to authenticate with OAuth');
+        }
+      } else if (selectedWallet === 'metamask') {
+        // Handle MetaMask connection
+        const result = await handleMetaMaskConnection();
+        
+        if (result.success) {
+          onSuccess?.();
+          onClose();
+        } else {
+          throw new Error(result.error || 'Failed to connect MetaMask');
         }
       } else {
         // Handle Cardano wallet connections
@@ -289,6 +381,8 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
         oauthResult = await oauthService.signInWithGoogle();
       } else if (provider === 'apple') {
         oauthResult = await oauthService.signInWithApple();
+      } else if (provider === 'discord') {
+        oauthResult = await oauthService.signInWithDiscord();
       } else {
         throw new Error('Invalid OAuth provider');
       }
@@ -305,6 +399,52 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     } catch (error) {
       console.error('OAuth connection error:', error);
       return { success: false, error: error instanceof Error ? error.message : 'OAuth authentication failed' };
+    }
+  };
+
+  const handleMetaMaskConnection = async () => {
+    try {
+      const metaMaskService = MetaMaskService.getInstance();
+      
+      // Check if MetaMask is installed
+      const isInstalled = await metaMaskService.isMetaMaskInstalled();
+      if (!isInstalled) {
+        return {
+          success: false,
+          error: 'MetaMask is not installed. Please install MetaMask to continue.'
+        };
+      }
+
+      // Connect to MetaMask with Cardano Wallet Snap
+      const result = await metaMaskService.connectWithCardanoSnap();
+      
+      if (result.success && result.account) {
+        // Use Cardano address if available, otherwise fall back to Ethereum address
+        const walletAddress = result.account.cardanoAddress || result.account.address;
+        
+        // Connect wallet through unified authentication
+        const walletResult = await connectWallet(walletAddress);
+        
+        if (walletResult.success) {
+          return {
+            success: true,
+            account: result.account
+          };
+        } else {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to connect wallet to authentication system'
+          };
+        }
+      } else {
+        return result;
+      }
+    } catch (error) {
+      console.error('MetaMask connection error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to connect to MetaMask'
+      };
     }
   };
 
@@ -351,6 +491,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
               
               {/* Cardano Wallets */}
               <View style={styles.cardanoSection}>
+                <Text style={styles.sectionTitle}>Hardware, Mobile and Web wallets!</Text>
                 {availableWallets
                   .filter(w => !w.isOAuth)
                   .map((wallet) => (
@@ -432,29 +573,22 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       </Modal>
       
 
-      {/* OAuth Wallet Backup Modal */}
-      {oauthUser?.walletCredentials && (
-        <OAuthWalletBackupModal
-          visible={showBackupModal}
-          onClose={handleBackupCancel}
-          onBackupComplete={() => {
-            handleBackupComplete(() => {
-              // Connect the wallet after successful backup
-              if (oauthUser.walletAddress) {
-                connectWallet(oauthUser.walletAddress).then((result) => {
-                  if (result.success && onSuccess) {
-                    onSuccess();
+      {/* PIN Input Modal */}
+      {showPinModal && (
+        <PinInputModal
+          visible={showPinModal}
+          mode="set"
+          onPinSet={(pin) => handlePinSet(pin, () => {
+            onSuccess?.();
                     onClose();
-                  }
-                });
-              }
-            });
-          }}
-          credentials={oauthUser.walletCredentials}
-          provider={oauthUser.provider}
-          providerId={oauthUser.id}
+          })}
+          onPinVerify={handlePinVerify}
+          onClose={handlePinCancel}
+          title="Set Your Magic Password"
+          subtitle="Create a 4-digit PIN to secure your OAuth wallet transactions"
         />
       )}
+
     </>
   );
 };
@@ -498,6 +632,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 22,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    textAlign: 'center',
+    marginBottom: 16,
   },
   // OAuth Section
   oauthSection: {

@@ -12,12 +12,16 @@ interface AppHeaderProps {
   userCOBalance?: number;
   showBackButton?: boolean;
   title?: string;
+  onSettingsPress?: () => void;
+  showSettings?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
   userCOBalance = 0,
   showBackButton = false,
   title,
+  onSettingsPress,
+  showSettings = false,
 }) => {
   const navigation = useNavigation();
   const { isAuthenticated } = useAuth();
@@ -188,9 +192,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => setShowSettingsModal(true)} style={styles.iconButton}>
-            <Ionicons name="settings" size={24} color="#6B7280" />
-          </TouchableOpacity>
+          {showSettings && onSettingsPress && (
+            <TouchableOpacity onPress={onSettingsPress} style={styles.iconButton}>
+              <Ionicons name="settings" size={24} color="#6B7280" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
