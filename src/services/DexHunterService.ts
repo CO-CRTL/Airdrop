@@ -36,14 +36,18 @@ export interface DexHunterAveragePrice {
 
 class DexHunterService {
   private static instance: DexHunterService;
-  private readonly baseUrl = 'https://api-us.dexhunterv3.app';
-  private readonly apiKey: string | undefined;
+
+  // Partner configuration (see docs: https://dexhunter.gitbook.io/dexhunter-partners)
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly authHeader: string;
 
   private constructor() {
-    // Read DexHunter X-Partner-Id from multiple sources
-    const env: any = (typeof process !== 'undefined' ? (process as any).env : undefined) || (globalThis as any)?.ENV || {};
-    const globalApiKey = (globalThis as any)?.X_Partner_Id || (globalThis as any)?.X_PARTNER_ID;
-    this.apiKey = env.X_Partner_Id || env.X_PARTNER_ID || globalApiKey;
+    // Use partner base if provided, fallback to dhapi swagger base
+    this.baseUrl = process.env.DEXHUNTER_PARTNER_BASE || 'https://dhapi.io';
+    this.apiKey = process.env.DEXHUNTER_API_KEY || '';
+    // Some partners require 'x-api-key'; make configurable
+    this.authHeader = process.env.DEXHUNTER_AUTH_HEADER || 'x-api-key';
   }
 
   public static getInstance(): DexHunterService {
@@ -53,62 +57,49 @@ class DexHunterService {
     return DexHunterService.instance;
   }
 
-  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
-    if (!this.apiKey) {
-      throw new Error('DexHunter X-Partner-Id missing. Set X_Partner_Id environment variable.');
-    }
-
-    const url = `${this.baseUrl}${endpoint}`;
-    const response = await fetch(url, {
-      ...options,
+  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
       headers: {
+        [this.authHeader]: this.apiKey,
         'Content-Type': 'application/json',
-        'X-Partner-Id': this.apiKey,
-        ...options.headers,
-      },
+        ...(init?.headers || {})
+      }
     });
-
-    if (!response.ok) {
-      throw new Error(`DexHunter API error: ${response.status} ${response.statusText}`);
-    }
-
-    return await response.json();
+    if (!res.ok) throw new Error(`DexHunter ${path} ${res.status}`);
+    return res.json();
   }
 
   /**
-   * Get list of tokens (verified and unverified)
+   * Partner Tokens listing
+   * GET /partners/tokens?query=&verified=
    */
   async getTokens(query?: string, verified?: boolean): Promise<DexHunterToken[]> {
     const params = new URLSearchParams();
     if (query) params.append('query', query);
     if (verified !== undefined) params.append('verified', verified.toString());
-    
-    return await this.request(`/swap/tokens?${params.toString()}`);
+    return await this.request(`/partners/tokens?${params.toString()}`);
   }
 
   /**
-   * Get token information by ID
+   * Partner Token info
+   * GET /partners/token/{tokenId}
    */
   async getTokenInfo(tokenId: string): Promise<DexHunterToken> {
-    return await this.request(`/swap/token/${tokenId}`);
+    return await this.request(`/partners/token/${tokenId}`);
   }
 
   /**
-   * Get liquidity pool information
-   */
-  async getPoolInfo(tokenIdSell: string, tokenIdBuy: string): Promise<DexHunterPool> {
-    return await this.request(`/stats/pools/${tokenIdSell}/${tokenIdBuy}`);
-  }
-
-  /**
-   * Get average price for token pair
+   * Average price
+   * GET /partners/averagePrice/{sellTokenId}/{buyTokenId}
    */
   async getAveragePrice(sellTokenId: string, buyTokenId: string): Promise<DexHunterAveragePrice> {
-    return await this.request(`/swap/averagePrice/${sellTokenId}/${buyTokenId}`);
+    return await this.request(`/partners/averagePrice/${sellTokenId}/${buyTokenId}`);
   }
 
   /**
-   * Estimate swap details
+   * Quote/Estimate
+   * POST /partners/quote
    */
   async estimateSwap(params: {
     amount_in: number;
@@ -117,7 +108,7 @@ class DexHunterService {
     slippage: number;
     blacklisted_dexes?: string[];
   }): Promise<DexHunterEstimate> {
-    return await this.request('/estimate', {
+    return await this.request('/partners/quote', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -125,6 +116,7 @@ class DexHunterService {
 
   /**
    * Build swap transaction
+   * POST /partners/swap/build
    */
   async buildSwap(params: {
     buyer_address: string;
@@ -135,42 +127,51 @@ class DexHunterService {
     tx_optimization?: boolean;
     blacklisted_dexes?: string[];
   }): Promise<DexHunterSwap> {
-    return await this.request('/swap/build', {
+    return await this.request('/partners/swap/build', {
       method: 'POST',
       body: JSON.stringify(params),
     });
   }
 
   /**
-   * Sign transaction
+   * Sign swap (server-side aggregator step if required by partner flow)
+   * POST /partners/swap/sign
    */
   async signTransaction(txCbor: string, signatures: string[]): Promise<DexHunterSwap> {
-    return await this.request('/swap/sign', {
+    return await this.request('/partners/swap/sign', {
       method: 'POST',
       body: JSON.stringify({ txCbor, signatures }),
     });
   }
 
   /**
-   * Map common Cardano tokens to DexHunter token IDs
+   * Submit swap if partner expects aggregator submission
+   * POST /partners/swap/submit
    */
-  getTokenIdForSymbol(symbol: string): string | null {
-    const tokenMap: Record<string, string> = {
-      'ADA': '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b',
-      'SNEK': '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b', // Placeholder - get real SNEK token ID
-      'HOSKY': '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b', // Placeholder - get real HOSKY token ID
-      'MIN': '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b', // Placeholder - get real MIN token ID
-    };
-    
-    return tokenMap[symbol.toUpperCase()] || null;
+  async submitSwap(txCbor: string): Promise<{ txHash: string }> {
+    return await this.request('/partners/swap/submit', {
+      method: 'POST',
+      body: JSON.stringify({ txCbor }),
+    });
   }
 
   /**
-   * Get default ADA token ID
+   * Map common Cardano tokens to DexHunter token IDs
+   * Note: Replace placeholders with canonical IDs from partners registry
    */
+  getTokenIdForSymbol(symbol: string): string | null {
+    const tokenMap: Record<string, string> = {
+      'ADA': 'ADA', // ADA is usually native; partner may use a sentinel ID
+      'SNEK': 'SNEK',
+      'HOSKY': 'HOSKY',
+      'MIN': 'MIN',
+    };
+    return tokenMap[symbol.toUpperCase()] || null;
+  }
+
   getDefaultTokenId(): string {
-    return '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b';
+    return 'ADA';
   }
 }
 
-export default DexHunterService;
+export default DexHunterService.getInstance();

@@ -29,6 +29,11 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
     [selectedAssets]
   );
 
+  const hasSub1AdaSelected = useMemo(
+    () => selectedAssets.some(a => (a.valueAda || 0) < 1),
+    [selectedAssets]
+  );
+
   const load = async () => {
     try {
       setLoading(true);
@@ -165,16 +170,27 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
             </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <div>Total selected value</div>
             <div>{totalSelectedValue.toFixed(6)} ADA</div>
           </div>
 
+          {hasSub1AdaSelected && (
+            <div style={{ color: '#B00020', fontSize: '0.85rem' }}>
+              Warning: on-chain fees can be high for tokens under ₳1.
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button onClick={submit} disabled={submitting || selectedAssets.length === 0}>
-              {submitting ? 'Submitting…' : 'Claim Selected'}
+              {submitting ? 'Submitting…' : `Claim ₳${totalSelectedValue.toFixed(6)}`}
             </button>
             <button onClick={load} disabled={submitting}>Refresh</button>
+          </div>
+
+          <div style={{ marginTop: 8, color: '#6B7280', fontSize: '0.85rem' }}>
+            Note: We don’t take a cut. You may incur CO burn penalties per your selected mode and
+            on-chain network fees that are outside of our control.
           </div>
 
           {txHash && (

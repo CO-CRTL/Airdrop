@@ -11,8 +11,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as RN from 'react-native';
 import OAuthService from '../../services/OAuthService';
-import OAuthWalletBackupModal from '../OAuthWalletBackupModal';
-import { useOAuthWalletBackup } from '../../hooks/useOAuthWalletBackup';
 const Linking = (RN as any).Linking;
 
 interface WalletProvider {
@@ -27,7 +25,7 @@ interface WalletConnectionModalProps {
   visible: boolean;
   onClose: () => void;
   onWalletConnect: (walletId: string) => void;
-  onOAuthConnect?: (provider: 'google' | 'apple') => void;
+  onOAuthConnect?: (provider: 'google' | 'discord') => void;
   availableWallets: WalletProvider[];
   loading: boolean;
 }
@@ -41,13 +39,6 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   loading,
 }) => {
   const [hoveredWallet, setHoveredWallet] = useState<string>('');
-  const {
-    showBackupModal,
-    oauthUser,
-    handleOAuthSignIn,
-    handleBackupComplete,
-    handleBackupCancel,
-  } = useOAuthWalletBackup();
 
   const getWalletColor = (walletId: string): string => {
     const colors: {[key: string]: string} = {
@@ -76,6 +67,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       'begin-mobile': '#F59E0B',
       'exodus-mobile': '#7C3AED',
       'atomic-mobile': '#EF4444',
+      'metamask': '#F6851B',
     };
     return colors[walletId] || '#6B7280';
   };
@@ -84,12 +76,21 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     return Platform.OS === 'web';
   };
 
-  const mobileWallets = availableWallets.filter(wallet => 
-    wallet.platform === 'mobile' || wallet.platform === 'both'
+  // Enforce display order
+  const desiredOrder = ['vespr','eternl','tokeo','metamask','begin'];
+  const sortByOrder = (list: WalletProvider[]) =>
+    list.slice().sort((a, b) => desiredOrder.indexOf(a.id) - desiredOrder.indexOf(b.id));
+
+  const mobileWallets = sortByOrder(
+    availableWallets.filter(wallet => 
+      wallet.platform === 'mobile' || wallet.platform === 'both'
+    )
   );
 
-  const desktopWallets = availableWallets.filter(wallet => 
-    wallet.platform === 'web' || wallet.platform === 'both'
+  const desktopWallets = sortByOrder(
+    availableWallets.filter(wallet => 
+      wallet.platform === 'web' || wallet.platform === 'both'
+    )
   );
 
   const handleWalletPress = (wallet: WalletProvider) => {
@@ -115,29 +116,28 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     try {
       const oauthService = OAuthService.getInstance();
       const result = await oauthService.signInWithGoogle();
-      handleOAuthSignIn(result);
+      if (onOAuthConnect) {
+        onOAuthConnect('google');
+      }
+      onClose();
     } catch (error) {
       console.error('Google sign in error:', error);
       Alert.alert('Error', 'Failed to sign in with Google');
     }
   };
 
-  const handleAppleSignIn = async () => {
+  const handleDiscordSignIn = async () => {
     try {
       const oauthService = OAuthService.getInstance();
-      const result = await oauthService.signInWithApple();
-      handleOAuthSignIn(result);
+      const result = await oauthService.signInWithDiscord?.();
+      if (onOAuthConnect) {
+        onOAuthConnect('discord');
+      }
+      onClose();
     } catch (error) {
-      console.error('Apple sign in error:', error);
-      Alert.alert('Error', 'Failed to sign in with Apple');
+      console.error('Discord sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Discord');
     }
-  };
-
-  const handleOAuthSuccess = () => {
-    if (onOAuthConnect) {
-      onOAuthConnect(oauthUser?.provider || 'google');
-    }
-    onClose();
   };
 
   return (
@@ -168,7 +168,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
             <View style={styles.oauthSection}>
               <Text style={styles.sectionTitle}>Quick Start with OAuth</Text>
               <Text style={styles.oauthDescription}>
-                Create a secure Cardano wallet instantly with Google or Apple
+                Create a secure Cardano wallet instantly with Google or Discord
               </Text>
               
               <View style={styles.oauthButtons}>
@@ -182,12 +182,12 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                 </TouchableOpacity>
 
                 <TouchableOpacity 
-                  style={styles.appleButton} 
-                  onPress={handleAppleSignIn}
+                  style={styles.discordButton} 
+                  onPress={handleDiscordSignIn}
                   disabled={loading}
                 >
-                  <Ionicons name="logo-apple" size={20} color="#FFFFFF" />
-                  <Text style={styles.oauthButtonText}>Apple</Text>
+                  <Ionicons name="logo-discord" size={20} color="#FFFFFF" />
+                  <Text style={styles.oauthButtonText}>Discord</Text>
                 </TouchableOpacity>
               </View>
 
@@ -281,20 +281,6 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
         </View>
       </View>
 
-      {/* OAuth Wallet Backup Modal */}
-      {oauthUser?.walletCredentials && (
-        <OAuthWalletBackupModal
-          visible={showBackupModal}
-          onClose={handleBackupCancel}
-          onBackupComplete={() => {
-            handleBackupComplete();
-            handleOAuthSuccess();
-          }}
-          credentials={oauthUser.walletCredentials}
-          provider={oauthUser.provider}
-          providerId={oauthUser.id}
-        />
-      )}
     </Modal>
   );
 };
@@ -432,9 +418,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 8,
   },
-  appleButton: {
+  discordButton: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#5865F2',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -23,8 +23,7 @@ export default {
       EXPO_APPLE_TEAM_ID: process.env.EXPO_APPLE_TEAM_ID,
       DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID,
       DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET,
-      MOONPAY_API_KEY: process.env.MOONPAY_API_KEY, // Added for fiat on-ramps
-      MOONPAY_ENVIRONMENT: process.env.MOONPAY_ENVIRONMENT || 'sandbox' // Added
+      
     },
     developmentClient: {
       silentLaunch: false

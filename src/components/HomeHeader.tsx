@@ -17,36 +17,12 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({
   userCOBalance = 0,
 }) => {
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [epochNumber, setEpochNumber] = useState<number | null>(null);
-  const [epochProgress, setEpochProgress] = useState(0);
+  // Epoch UI removed; settlement is at 00:00 UTC
+  const [epochNumber] = useState<number | null>(null);
+  const [epochProgress] = useState(0);
   const [adaPrice] = useState(1.05);
 
-  useEffect(() => {
-    let interval: any;
-    const loadEpoch = async () => {
-      try {
-        const bf: any = BlockfrostService.getInstance ? BlockfrostService.getInstance() : BlockfrostService;
-        const latest = await bf.getLatestEpoch();
-        if (latest) {
-          setEpochNumber(latest.epoch);
-          const startMs = latest.start_time * 1000;
-          const endMs = latest.end_time * 1000;
-          const total = endMs - startMs;
-          const update = () => {
-            const now = Date.now();
-            const remaining = Math.max(0, endMs - now);
-            setEpochProgress(total > 0 ? remaining / total : 0);
-            if (remaining === 0) loadEpoch();
-          };
-          update();
-          clearInterval(interval);
-          interval = setInterval(update, 1000);
-        }
-      } catch (e) {}
-    };
-    if (isAuthenticated) loadEpoch();
-    return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  // Removed epoch countdown effect; we settle rewards at 00:00 UTC.
 
   const handleWalletSuccess = () => {
     setShowLoginModal(false);

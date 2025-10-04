@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { SafeAreaView, StyleSheet, ScrollView } from 'react-native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import AppHeader from '../components/AppHeader';
-import MineButton from '../components/MineButton';
+import PlayButton from '../components/PlayButton';
 import MarketSection from '../components/home/MarketSection';
 import SettingsModal from '../components/SettingsModal';
 
@@ -24,7 +24,7 @@ const HomeScreen: React.FC = () => {
         showSettings={isAuthenticated}
       />
       <ScrollView style={styles.content}>
-        <MineButton onLoginRequired={handleLoginRequired} />
+        <PlayButton onLoginRequired={handleLoginRequired} />
         <MarketSection />
       </ScrollView>
       

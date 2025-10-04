@@ -11,7 +11,7 @@ import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
 
-type MarketTab = 'all' | 'cnas' | 'co';
+type MarketTab = 'all' | 'cnas' | 'co' | 'play';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
 
 const COINS_PER_PAGE = 50;
@@ -24,6 +24,7 @@ const MarketSection: React.FC = () => {
   const [allCoins, setAllCoins] = useState<any[]>([]);
   const [cnaTokens, setCNATokens] = useState<TapToolsAsset[]>([]);
   const [coTokens, setCOTokens] = useState<TapToolsAsset[]>([]);
+  const [playEarnings, setPlayEarnings] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [totalMarketCap, setTotalMarketCap] = useState(0);
@@ -34,6 +35,58 @@ const MarketSection: React.FC = () => {
   useEffect(() => {
     loadMarketData();
   }, []);
+
+  const loadPlayEarningsData = async () => {
+    try {
+      // Mock data for now - replace with real API calls
+      const mockEarnings = [
+        {
+          id: 'ada-earnings',
+          name: 'ADA Earnings',
+          symbol: 'ADA',
+          image: 'https://cryptologos.cc/logos/cardano-ada-logo.png',
+          price: 0.45,
+          priceChange24h: 2.5,
+          priceChange7d: -1.2,
+          priceChange1M: 8.7,
+          priceChangeAll: 15.3,
+          marketCap: 1250.75, // Total ADA earned
+          volume24h: 45.20, // 24h earnings
+          rank: 1,
+          timeframes: {
+            '24h': 45.20,
+            '7d': 312.50,
+            '1M': 1250.75,
+            'ALL': 1250.75
+          }
+        },
+        {
+          id: 'co-earnings',
+          name: 'CO Token Earnings',
+          symbol: 'CO',
+          image: 'https://via.placeholder.com/32x32/3154A5/FFFFFF?text=CO',
+          price: 0.001,
+          priceChange24h: 5.2,
+          priceChange7d: 12.8,
+          priceChange1M: 25.4,
+          priceChangeAll: 45.6,
+          marketCap: 50000, // Total CO earned
+          volume24h: 1200, // 24h CO earned
+          rank: 2,
+          timeframes: {
+            '24h': 1200,
+            '7d': 8500,
+            '1M': 50000,
+            'ALL': 50000
+          }
+        }
+      ];
+      return mockEarnings;
+    } catch (error) {
+      console.error('Error loading play earnings data:', error);
+      return [];
+    }
+  };
 
   const loadMarketData = async () => {
     setLoading(true);
@@ -107,8 +160,12 @@ const MarketSection: React.FC = () => {
       });
       setCOTokens(coAssetsWithAda);
 
+      // Load Play earnings data (24h, 7d, 1M, ALL timeframes)
+      const playEarningsData = await loadPlayEarningsData();
+      setPlayEarnings(playEarningsData);
+
       // Calculate total market value
-      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda);
+      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda, playEarningsData);
     } catch (error) {
       console.error('Error loading market data:', error);
     } finally {
@@ -116,7 +173,7 @@ const MarketSection: React.FC = () => {
     }
   };
 
-  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[]) => {
+  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[], playEarnings: any[] = []) => {
     // Calculate both market cap and volume based on current tab
     let marketCap = 0;
     let volume = 0;
@@ -136,6 +193,11 @@ const MarketSection: React.FC = () => {
         // Sum from CO system: ADA airdropped (market cap) and ADA claimed (volume)
         marketCap = coTokens.reduce((sum, token) => sum + (token.adaValueAirdrop || token.marketCap || 0), 0);
         volume = coTokens.reduce((sum, token) => sum + (token.adaValueClaimed || token.volume24h || 0), 0);
+        break;
+      case 'play':
+        // Sum from Play earnings: total earned (market cap) and 24h earnings (volume)
+        marketCap = playEarnings.reduce((sum, earning) => sum + (earning.marketCap || 0), 0);
+        volume = playEarnings.reduce((sum, earning) => sum + (earning.volume24h || 0), 0);
         break;
     }
     
@@ -175,6 +237,9 @@ const MarketSection: React.FC = () => {
       case 'co':
         data = coTokens;
         break;
+      case 'play':
+        data = playEarnings;
+        break;
     }
 
     // Filter by dispenser if enabled
@@ -212,14 +277,18 @@ const MarketSection: React.FC = () => {
       case 'co':
         totalItems = coTokens.length;
         break;
+      case 'play':
+        totalItems = playEarnings.length;
+        break;
     }
     return Math.ceil(totalItems / COINS_PER_PAGE);
   };
 
   const getDescription = () => {
     const isCO = activeTab === 'co';
-    const formattedMarketCap = isCO ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap);
-    const formattedVolume = isCO ? formatAda(totalVolume) : formatCurrency(totalVolume);
+    const isPlay = activeTab === 'play';
+    const formattedMarketCap = isCO || isPlay ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap);
+    const formattedVolume = isCO || isPlay ? formatAda(totalVolume) : formatCurrency(totalVolume);
     
     switch (activeTab) {
       case 'all':
@@ -228,6 +297,8 @@ const MarketSection: React.FC = () => {
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
       case 'co':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
+      case 'play':
+        return `Total earned: ${formattedMarketCap} | 24h earnings: ${formattedVolume}`;
       default:
         return '';
     }
@@ -247,6 +318,10 @@ const MarketSection: React.FC = () => {
         return type === 'marketCap'
           ? 'ADA Dispense value'
           : 'ADA Airdrop claim';
+      case 'play':
+        return type === 'marketCap'
+          ? 'Total earnings from airdrop rewards'
+          : '24h earnings from airdrop rewards';
       default:
         return '';
     }
@@ -271,7 +346,7 @@ const MarketSection: React.FC = () => {
   const handleTabChange = (tab: MarketTab) => {
     setActiveTab(tab);
     setCurrentPage(1);
-    calculateTotalMarketValue(allCoins, cnaTokens, coTokens);
+    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings);
   };
 
   const currentData = getCurrentData();
@@ -289,7 +364,7 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowMarketCapTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                Market cap: <Text style={styles.boldText}>{activeTab === 'co' ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap)}</Text>
+                {activeTab === 'play' ? 'Total earned:' : 'Market cap:'} <Text style={styles.boldText}>{activeTab === 'co' || activeTab === 'play' ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap)}</Text>
               </Text>
             </TouchableOpacity>
             <Text style={styles.descriptionText}> | </Text>
@@ -299,10 +374,10 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowVolumeTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                Volume: <Text style={styles.boldText}>{activeTab === 'co' ? formatAda(totalVolume) : formatCurrency(totalVolume)}</Text>
+                {activeTab === 'play' ? '24h earnings:' : 'Volume:'} <Text style={styles.boldText}>{activeTab === 'co' || activeTab === 'play' ? formatAda(totalVolume) : formatCurrency(totalVolume)}</Text>
               </Text>
             </TouchableOpacity>
-            <Text style={styles.descriptionText}> (Today)</Text>
+            {activeTab !== 'play' && <Text style={styles.descriptionText}> (Today)</Text>}
           </View>
           
           {/* Tooltips */}
@@ -344,6 +419,14 @@ const MarketSection: React.FC = () => {
         >
               <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
             CO
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'play' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('play')}
+        >
+              <Text style={[styles.settingButtonText, activeTab === 'play' && styles.settingButtonTextActive]}>
+            PLAY
           </Text>
         </TouchableOpacity>
           </View>

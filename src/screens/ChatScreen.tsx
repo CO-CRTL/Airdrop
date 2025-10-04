@@ -48,6 +48,9 @@ import { PerformanceService } from '../services/PerformanceService';
 import { AccessibilityService } from '../services/AccessibilityService';
 import BlockfrostService from '../services/BlockfrostService';
 
+// Allow marking messages as user-saved without changing the base type
+type RetainedMessage = Message & { saved?: boolean };
+
 const ChatScreen = () => {
   const { isAuthenticated } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -174,42 +177,40 @@ const ChatScreen = () => {
     };
   }, [chatType, selectedChat]);
 
-  // Auto-delete chats at each epoch end (no persistence of personal chat data)
-  useEffect(() => {
-    let timer: any;
-    const setupEpochWatcher = async () => {
-      try {
-        const bf: any = (BlockfrostService as any).getInstance ? (BlockfrostService as any).getInstance() : new (BlockfrostService as any)();
-        const latest = await bf.getLatestEpoch();
-        if (!latest) return;
-        const endMs = latest.end_time * 1000;
-        const schedule = () => {
-          const now = Date.now();
-          const delay = Math.max(0, endMs - now) + 1000; // small buffer
-          clearTimeout(timer);
-          timer = setTimeout(async () => {
-            // purge in-memory chats at epoch boundary
-            setMessages([]);
-            setDirectChats([]);
-            setAnnouncements(prev => prev.map(a => ({ ...a })));
-            // fetch next epoch and reschedule
-            await setupEpochWatcher();
-          }, delay);
-        };
-        schedule();
-      } catch (e) {
-        // fail-quietly
-      }
-    };
-    setupEpochWatcher();
-    return () => clearTimeout(timer);
-  }, []);
-
   // Show chat deletion notice for new/empty chats
   useEffect(() => {
     const shouldShowNotice = selectedChat && messages.length === 0;
     setShowChatDeletionNotice(shouldShowNotice);
   }, [selectedChat, messages.length]);
+
+  // 24h retention policy
+  // - Announcements: permanent
+  // - Groups: 24h from send (ignore saved flag)
+  // - Direct chats: 24h from send unless saved by user
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setMessages(prev => {
+        const now = Date.now();
+        const isAnnouncement = selectedChat?.isAnnouncement === true;
+        const isGroup = !!selectedChat && !selectedChat.isAnnouncement && selectedChat.memberCount > 2;
+        if (isAnnouncement) return prev;
+        return prev.filter((m: RetainedMessage) => {
+          const ageMs = now - new Date(m.timestamp).getTime();
+          if (isGroup) {
+            return ageMs <= 24 * 60 * 60 * 1000;
+          }
+          // direct chat (1:1): allow saved messages to persist
+          const keep = (ageMs <= 24 * 60 * 60 * 1000) || m.saved === true;
+          return keep;
+        });
+      });
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [selectedChat?.isAnnouncement, selectedChat?.memberCount]);
+
+  const toggleSaveMessage = (messageId: string) => {
+    setMessages(prev => prev.map(m => (m.id === messageId) ? ({ ...(m as RetainedMessage), saved: !(m as RetainedMessage).saved }) : m));
+  };
 
   const initializeServices = async () => {
     try {

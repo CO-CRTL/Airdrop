@@ -23,50 +23,23 @@ export interface BlockfrostResponse {
   error?: string;
 }
 
+export interface BlockfrostTx {
+  hash: string;
+  block?: string | null;
+  block_height?: number | null;
+  confirmations?: number | null;
+}
+
 class BlockfrostService {
   private static instance: BlockfrostService;
-  private apiKey: string;
-  private baseUrl: string;
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
 
   private constructor() {
-    // Read from multiple env injection points (Amplify web runtime, window globals)
-    const env: any = (typeof process !== 'undefined' ? (process as any).env : undefined) || (globalThis as any)?.ENV || {};
-    const globalApiKey = (globalThis as any)?.BLOCKFROST_API_KEY;
-    const globalUrl = (globalThis as any)?.BLOCKFROST_URL;
-    const isProd = (env.NODE_ENV || 'development') === 'production';
-    const defaultUrl = isProd ? 'https://cardano-mainnet.blockfrost.io/api/v0' : 'https://cardano-testnet.blockfrost.io/api/v0';
-    this.baseUrl = env.BLOCKFROST_URL || globalUrl || defaultUrl;
-    this.apiKey = env.BLOCKFROST_API_KEY || globalApiKey || '';
-  }
-
-  // Epoch helpers
-  async getLatestEpoch(): Promise<{ epoch: number; start_time: number; end_time: number } | null> {
-    try {
-      const data = await this.makeRequest(`/epochs/latest`);
-      // Blockfrost returns seconds since epoch
-      return {
-        epoch: data.epoch,
-        start_time: data.start_time,
-        end_time: data.end_time,
-      };
-    } catch (error) {
-      console.error('Failed to fetch latest epoch:', error);
-      return null;
-    }
-  }
-
-  async getEpochByNumber(epochNumber: number): Promise<{ epoch: number; start_time: number; end_time: number } | null> {
-    try {
-      const data = await this.makeRequest(`/epochs/${epochNumber}`);
-      return {
-        epoch: data.epoch,
-        start_time: data.start_time,
-        end_time: data.end_time,
-      };
-    } catch (error) {
-      console.error(`Failed to fetch epoch ${epochNumber}:`, error);
-      return null;
-    }
+    this.baseUrl = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production'
+      ? 'https://cardano-mainnet.blockfrost.io/api/v0'
+      : 'https://cardano-preprod.blockfrost.io/api/v0');
+    this.apiKey = process.env.BLOCKFROST_API_KEY || '';
   }
 
   public static getInstance(): BlockfrostService {
@@ -76,155 +49,59 @@ class BlockfrostService {
     return BlockfrostService.instance;
   }
 
-  private async makeRequest(endpoint: string): Promise<any> {
-    try {
-      if (!this.apiKey) {
-        throw new Error('Blockfrost API key missing');
+  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
+      headers: {
+        'project_id': this.apiKey,
+        'Content-Type': 'application/json',
+        ...(init?.headers || {})
       }
-      const response = await fetch(`${this.baseUrl}${endpoint}`, {
-        headers: {
-          'project_id': this.apiKey,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Blockfrost API error: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error('Blockfrost API request failed:', error);
-      throw error;
+    });
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Blockfrost ${path} ${res.status}: ${msg}`);
     }
+    return res.json();
   }
 
-  async getAddressAssets(address: string): Promise<CardanoNativeAsset[]> {
-    try {
-      const assets = await this.makeRequest(`/addresses/${address}/utxos/assets`);
-      return assets;
-    } catch (error) {
-      console.error('Failed to fetch address assets:', error);
-      return [];
+  async getAddressUtxos(address: string): Promise<any[]> {
+    return this.request<any[]>(`/addresses/${address}/utxos`);
+  }
+
+  async submitTx(cborHex: string): Promise<string> {
+    const res = await fetch(`${this.baseUrl}/tx/submit`, {
+      method: 'POST',
+      headers: { 'project_id': this.apiKey, 'Content-Type': 'application/cbor' },
+      body: Uint8Array.from(Buffer.from(cborHex, 'hex')) as any
+    });
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Blockfrost submit failed ${res.status}: ${msg}`);
     }
+    const hash = await res.text();
+    return hash.replace(/\"/g, '').trim();
   }
 
-  async getAssetDetails(unit: string): Promise<CardanoNativeAsset | null> {
-    try {
-      const asset = await this.makeRequest(`/assets/${unit}`);
-      return asset;
-    } catch (error) {
-      console.error('Failed to fetch asset details:', error);
-      return null;
+  async getTx(hash: string): Promise<BlockfrostTx> {
+    return this.request<BlockfrostTx>(`/txs/${hash}`);
+  }
+
+  async waitForConfirmation(hash: string, { timeoutMs = 120000, intervalMs = 4000 } = {}): Promise<boolean> {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      try {
+        const tx = await this.getTx(hash);
+        if (tx && (tx.block || (tx.confirmations ?? 0) > 0)) return true;
+      } catch (_) {}
+      await new Promise(r => setTimeout(r, intervalMs));
     }
+    return false;
   }
 
-  async getAssetMetadata(unit: string): Promise<any> {
-    try {
-      const metadata = await this.makeRequest(`/assets/${unit}/metadata`);
-      return metadata;
-    } catch (error) {
-      console.error('Failed to fetch asset metadata:', error);
-      return null;
-    }
-  }
-
-  async getTopDispensedTokens(limit: number = 10): Promise<CardanoNativeAsset[]> {
-    try {
-      // For now, return popular Cardano native assets
-      // In a real implementation, this would query your database for most dispensed tokens
-      const popularTokens: CardanoNativeAsset[] = [
-        {
-          unit: 'lovelace',
-          quantity: '1000000000',
-          name: 'ADA',
-          policy_id: '',
-          asset_name: '',
-          fingerprint: 'asset1c6t4e5tk3pmgdv8h6tnt0vlt9spwhefs7e8qhq',
-          metadata: {
-            name: 'Cardano',
-            description: 'Cardano ADA',
-            ticker: 'ADA',
-            decimals: 6
-          }
-        }
-      ];
-      
-      // Try to fetch some real popular Cardano tokens by policy ID
-      // These are well-known Cardano native assets
-      const popularPolicyIds = [
-        'b8d2b43c4c087a0946dcf69155f462bddaa8b0b2a2e62b7e4d60aab7c8dfd404', // MinSwap
-        'a0028f350aaabe0545fdcb56b039bfb08e4bb4d8b4f8a8d7c5a5c5e5e5e5e5e5e', // Example policy
-      ];
-      
-      for (const policyId of popularPolicyIds.slice(0, limit - 1)) {
-        try {
-          const assets = await this.makeRequest(`/assets/policy/${policyId}`);
-          if (assets && assets.length > 0) {
-            const asset = assets[0];
-            const metadata = await this.getAssetMetadata(asset.unit);
-            popularTokens.push({
-              ...asset,
-              metadata: metadata || asset.metadata
-            });
-          }
-        } catch (error) {
-          console.warn(`Failed to fetch assets for policy ${policyId}:`, error);
-        }
-      }
-      
-      return popularTokens.slice(0, limit);
-    } catch (error) {
-      console.error('Failed to fetch top dispensed tokens:', error);
-      return [];
-    }
-  }
-
-  async getUserNativeAssets(userAddress: string): Promise<CardanoNativeAsset[]> {
-    try {
-      const assets = await this.getAddressAssets(userAddress);
-      
-      // Filter out ADA (lovelace) and get only native assets
-      const nativeAssets = assets.filter(asset => asset.unit !== 'lovelace');
-      
-      // Fetch metadata for each asset
-      const assetsWithMetadata = await Promise.all(
-        nativeAssets.map(async (asset) => {
-          const metadata = await this.getAssetMetadata(asset.unit);
-          return {
-            ...asset,
-            metadata: metadata || asset.metadata
-          };
-        })
-      );
-      
-      return assetsWithMetadata;
-    } catch (error) {
-      console.error('Failed to fetch user native assets:', error);
-      return [];
-    }
-  }
-
-  formatAssetAmount(quantity: string, decimals: number = 0): string {
-    const amount = parseFloat(quantity);
-    const divisor = Math.pow(10, decimals);
-    const formattedAmount = (amount / divisor).toFixed(decimals);
-    
-    // Remove trailing zeros
-    return parseFloat(formattedAmount).toString();
-  }
-
-  getAssetDisplayName(asset: CardanoNativeAsset): string {
-    return asset.metadata?.name || asset.name || asset.asset_name || 'Unknown Token';
-  }
-
-  getAssetTicker(asset: CardanoNativeAsset): string {
-    return asset.metadata?.ticker || asset.asset_name || 'UNKNOWN';
-  }
-
-  getAssetImage(asset: CardanoNativeAsset): string | null {
-    return asset.metadata?.image || null;
+  async getLatestEpoch(): Promise<any> {
+    return this.request<any>('/epochs/latest');
   }
 }
 
-export default BlockfrostService;
+export default BlockfrostService.getInstance();

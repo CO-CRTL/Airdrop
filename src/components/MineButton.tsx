@@ -18,11 +18,11 @@ interface MiningStatus {
   lastTransactionAt?: Date;
 }
 
-interface MineButtonProps {
+interface PlayButtonProps {
   onLoginRequired?: () => void;
 }
 
-const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
+const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
   const { isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(false);
   const [miningStatus, setMiningStatus] = useState<MiningStatus>({
@@ -61,7 +61,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
     }
   };
 
-  const handleMine = async () => {
+  const handlePlay = async () => {
     try {
       setLoading(true);
 
@@ -83,8 +83,8 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       // STEP 2: Check if already fully active (both Connect + Active)
       if (miningStatus.isActive) {
         Alert.alert(
-          '✓ Mining Active',
-          `You're already mining!\n\n` +
+          '✓ Playing Active',
+          `You're already playing!\n\n` +
           `Base: 20 CO (Connect + Active)\n` +
           `Boosters: Active (1x)\n` +
           `Transaction: ${miningStatus.activeTransactionHash?.slice(0, 10)}...\n\n` +
@@ -109,14 +109,14 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
       await handleSignMessage();
 
     } catch (e) {
-      console.error('Mine flow error:', e);
-      Alert.alert('Error', 'Mining activation failed. Please try again.');
+      console.error('Play flow error:', e);
+      Alert.alert('Error', 'Playing activation failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // FIRST MINE CLICK: Ad → Sign Message (off-chain proof)
+  // FIRST PLAY CLICK: Ad → Sign Message (off-chain proof)
   const handleSignMessage = async () => {
     try {
       if (Platform.OS === 'web') {
@@ -133,7 +133,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
         }
 
         // Sign message (off-chain proof)
-        const message = `CO Mining Verification • ${new Date().toISOString()}`;
+        const message = `CO Playing Verification • ${new Date().toISOString()}`;
         const signed = await CardanoBlockchainService.signMiningVerificationMessage(message);
         
         if (!signed) {
@@ -155,7 +155,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
           `Base: +10 CO (Connect)\n` +
           `Booster: +1x (Connect baseline)\n` +
           `Bonus: +100% (Connect baseline)\n\n` +
-          `Click Mine again to activate on-chain and unlock:\n` +
+          `Click Play again to activate on-chain and unlock:\n` +
           `• +10 CO (Active)\n` +
           `• +1x Booster (Active)\n` +
           `• Dispenser airdrops`,
@@ -201,7 +201,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
     }
   };
 
-  // SECOND MINE CLICK: On-chain transaction
+  // SECOND PLAY CLICK: On-chain transaction
   const handleOnChainTransaction = async () => {
     try {
       // Get current Cardano epoch (from cache)
@@ -250,7 +250,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
         await MiningSystemService.updateActive(true, tx.transactionHash, currentEpoch);
 
         Alert.alert(
-          '✓ Mining Fully Activated',
+          '✓ Playing Fully Activated',
           `Active status confirmed for Epoch ${currentEpoch}!\n\n` +
           `Base: 20 CO (Connect + Active)\n` +
           `Boosters: Up to 3x (Connect + Active + CoT)\n` +
@@ -294,10 +294,10 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
   };
 
   const getButtonText = () => {
-    if (!isAuthenticated) return 'Login to Mine';
-    if (miningStatus.isActive) return '✓ Mining Active';
+    if (!isAuthenticated) return 'Login to Play';
+    if (miningStatus.isActive) return '✓ Playing Active';
     if (miningStatus.isConnected) return 'Activate On-Chain';
-    return 'Start Mining';
+    return 'Start Playing';
   };
 
   const getButtonIcon = () => {
@@ -369,7 +369,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
         <View style={styles.header}>
           <View style={styles.infoRow}>
             <Ionicons name="hammer" size={24} color="#3154A5" />
-            <Text style={styles.title}>Mine CO</Text>
+            <Text style={styles.title}>Play CO</Text>
           </View>
           {miningStatus.isActive && (
             <View style={styles.activeBadge}>
@@ -405,7 +405,7 @@ const MineButton: React.FC<MineButtonProps> = ({ onLoginRequired }) => {
             miningStatus.isActive && styles.buttonActive,
             miningStatus.isConnected && !miningStatus.isActive && styles.buttonConnected
           ]} 
-          onPress={handleMine} 
+          onPress={handlePlay} 
           disabled={loading}
         >
           {loading ? (
@@ -616,4 +616,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MineButton;
+export default PlayButton;

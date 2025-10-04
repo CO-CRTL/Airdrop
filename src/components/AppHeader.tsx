@@ -40,32 +40,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [newBondUsername, setNewBondUsername] = useState('');
   const [skipAdsEnabled, setSkipAdsEnabled] = useState(false);
 
-  useEffect(() => {
-    let interval: any;
-    const loadEpoch = async () => {
-      try {
-        const bf: any = BlockfrostService.getInstance ? BlockfrostService.getInstance() : BlockfrostService;
-        const latest = await bf.getLatestEpoch();
-        if (latest) {
-          setEpochNumber(latest.epoch);
-          const startMs = latest.start_time * 1000;
-          const endMs = latest.end_time * 1000;
-          const total = endMs - startMs;
-          const update = () => {
-            const now = Date.now();
-            const remaining = Math.max(0, endMs - now);
-            setEpochProgress(total > 0 ? remaining / total : 0);
-            if (remaining === 0) loadEpoch();
-          };
-          update();
-          clearInterval(interval);
-          interval = setInterval(update, 1000);
-        }
-      } catch (e) {}
-    };
-    if (isAuthenticated) loadEpoch();
-    return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  // Removed epoch countdown; rewards settle at 00:00 UTC
 
   const handleWalletConnectionSuccess = () => {
     setShowWalletConnectionModal(false);

@@ -12,7 +12,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import PinResetModal from './PinResetModal';
 import OAuthService from '../services/OAuthService';
-import MoonPayService from '../services/MoonPayService';
 import { OAuthUser } from '../services/OAuthService';
 
 interface SettingsModalProps {
@@ -23,17 +22,7 @@ interface SettingsModalProps {
 
 export default function SettingsModal({ visible, onClose, user }: SettingsModalProps) {
   const [showPinReset, setShowPinReset] = useState(false);
-  const [moonPayService, setMoonPayService] = useState<MoonPayService | null>(null);
-
-  useEffect(() => {
-    // Initialize MoonPay service
-    const config = {
-      apiKey: process.env.EXPO_PUBLIC_MOONPAY_API_KEY || 'pk_test_...', // Replace with your MoonPay API key
-      environment: 'sandbox' as const, // Change to 'production' for live
-      baseUrl: 'https://api.moonpay.com',
-    };
-    setMoonPayService(new MoonPayService(config));
-  }, []);
+  
 
   const handlePinReset = () => {
     if (!user) return;
@@ -45,21 +34,12 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
     Alert.alert('Success', 'Your PIN has been updated successfully!');
   };
 
-  const handleBuyCrypto = async () => {
-    if (!user || !moonPayService) return;
-
-    try {
-      await moonPayService.openBuyWidget(
-        'usd', // Base currency (fiat)
-        'ada', // Quote currency (Cardano)
-        undefined, // Amount (let user choose)
-        user.walletAddress, // User's wallet address
-        `co_mining_${Date.now()}` // External transaction ID
-      );
-    } catch (error) {
-      console.error('Error opening MoonPay:', error);
-      Alert.alert('Error', 'Failed to open crypto purchase. Please try again.');
-    }
+  const handleBuyCrypto = () => {
+    if (!user) return;
+    Alert.alert(
+      'Coming Soon',
+      'Fiat on-ramps are temporarily unavailable.'
+    );
   };
 
   const handleExportWallet = () => {
@@ -227,7 +207,7 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                 </TouchableOpacity>
               </View>
 
-              {/* Crypto Services */}
+              {/* Crypto Services (button preserved, functionality disabled) */}
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Crypto Services</Text>
                 
