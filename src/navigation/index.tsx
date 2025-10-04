@@ -12,7 +12,7 @@ import ChatScreen from '../screens/ChatScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import MiningScreen from '../screens/MiningScreen';
-import MiningRateScreen from '../screens/MiningRateScreen';
+import PlayRateScreen from '../screens/MiningRateScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
 
 // Create navigators
@@ -60,7 +60,7 @@ const MainNavigator = () => {
       >
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Chat" component={ChatScreen} />
-        <Tab.Screen name="Mining" component={MiningRateScreen} />
+        <Tab.Screen name="Mining" component={PlayRateScreen} />
         <Tab.Screen name="Dispenser" component={WalletScreen} />
         <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>

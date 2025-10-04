@@ -3,10 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { useAuth } from '../../context/UnifiedAuthContext';
 import CoinList from '../market/CoinList';
 import TapToolsService from '../../services/TapToolsService';
 import DispenserTokensService from '../../services/DispenserTokensService';
 import CoinGeckoService from '../../services/CoinGeckoService';
+import MiningSystemService from '../../services/MiningSystemService';
 import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
@@ -18,6 +20,7 @@ const COINS_PER_PAGE = 50;
 
 const MarketSection: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<MarketTab>('all');
   const [dispenserEnabled, setDispenserEnabled] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -31,10 +34,42 @@ const MarketSection: React.FC = () => {
   const [totalVolume, setTotalVolume] = useState(0);
   const [showMarketCapTooltip, setShowMarketCapTooltip] = useState(false);
   const [showVolumeTooltip, setShowVolumeTooltip] = useState(false);
+  const [hasConnected, setHasConnected] = useState(false);
 
   useEffect(() => {
     loadMarketData();
-  }, []);
+    checkConnectionStatus();
+  }, [isAuthenticated]);
+
+  const checkConnectionStatus = async () => {
+    if (!isAuthenticated) {
+      setHasConnected(false);
+      // If user is on PLAY tab and loses authentication, switch to ALL tab
+      if (activeTab === 'play') {
+        setActiveTab('all');
+      }
+      return;
+    }
+
+    try {
+      // Check if user has signed message (Connect base)
+      const miningRates = MiningSystemService.getMiningRates();
+      const isConnected = miningRates.baseRates.connect > 0;
+      setHasConnected(isConnected);
+      
+      // If user loses connection and is on PLAY tab, switch to ALL tab
+      if (!isConnected && activeTab === 'play') {
+        setActiveTab('all');
+      }
+    } catch (error) {
+      console.error('Error checking connection status:', error);
+      setHasConnected(false);
+      // If error occurs and user is on PLAY tab, switch to ALL tab
+      if (activeTab === 'play') {
+        setActiveTab('all');
+      }
+    }
+  };
 
   const loadPlayEarningsData = async () => {
     try {
@@ -344,6 +379,11 @@ const MarketSection: React.FC = () => {
   };
 
   const handleTabChange = (tab: MarketTab) => {
+    // Prevent access to PLAY tab if user hasn't connected
+    if (tab === 'play' && !hasConnected) {
+      return;
+    }
+    
     setActiveTab(tab);
     setCurrentPage(1);
     calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings);
@@ -421,14 +461,16 @@ const MarketSection: React.FC = () => {
             CO
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'play' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('play')}
-        >
-              <Text style={[styles.settingButtonText, activeTab === 'play' && styles.settingButtonTextActive]}>
-            PLAY
-          </Text>
-        </TouchableOpacity>
+        {hasConnected && (
+          <TouchableOpacity
+                style={[styles.settingButton, activeTab === 'play' && styles.settingButtonActive]}
+                onPress={() => handleTabChange('play')}
+          >
+                <Text style={[styles.settingButtonText, activeTab === 'play' && styles.settingButtonTextActive]}>
+              PLAY
+            </Text>
+          </TouchableOpacity>
+        )}
           </View>
 
           <View style={styles.divider} />

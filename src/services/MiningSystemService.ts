@@ -2,6 +2,7 @@ import { getCurrentUser } from 'aws-amplify/auth';
 import { client } from '../aws-config';
 import type { Schema } from '../../amplify/data/resource';
 import OnlineStatusService from './OnlineStatusService';
+import BlockfrostService from './BlockfrostService';
 
 export interface BaseRates {
   connect: number;  // 10 CO for wallet login/signature
@@ -20,15 +21,16 @@ export interface Boosters {
   };
   circleOfTrust: {
     members: number;
-    ratePerMember: number;  // 0.14285714285
-    total: number;          // 1x if exactly 7 members
+    ratePerMember: number;  // 14.285714285% (100% / 7)
+    total: number;          // Progressive scaling up to 100%
   };
   stake: {
     isStaked: boolean;      // Wallet is staked to a Cardano stake pool
-    rate: number;           // 1x if staked
-    total: number;
+    rate: number;           // 100% if staked
+    total: number;          // 100% if staked
     lastCheckedAt?: string;
     stakePoolId?: string;   // Stake pool the wallet is delegated to
+    epoch?: number;         // Epoch when staking was verified
   };
 }
 
@@ -36,19 +38,14 @@ export interface Bonuses {
   connect: number;  // 1.0 (100% baseline)
   bonds: {
     count: number;
-    ratePerBond: number;  // 0.01 (1% per bond)
-    total: number;        // Max 1.0 (100%)
+    ratePerBond: number;  // 1% per bond
+    total: number;        // Max 100%
   };
   chain: {
-    consecutiveWindows: number;
-    ratePerWindow: number;  // 0.01 (1% per window)
-    total: number;          // Max 1.0 (100%)
+    consecutiveDays: number;
+    ratePerDay: number;   // 1% per day
+    total: number;        // Max 100%
     maxBonus: number;
-  };
-  streak: {
-    days: number;
-    ratePerDay: number;  // Could be used for future enhancements
-    total: number;
   };
 }
 
@@ -110,7 +107,7 @@ class MiningSystemService {
         },
         circleOfTrust: {
           members: 0,
-          ratePerMember: 0.14285714285, // ~14.29%
+          ratePerMember: 14.285714285, // 100% / 7
           total: 0
         },
         stake: {
@@ -129,15 +126,10 @@ class MiningSystemService {
           total: 0
         },
         chain: {
-          consecutiveWindows: 0,
-          ratePerWindow: 0.01,  // 1% per window
+          consecutiveDays: 0,
+          ratePerDay: 1,  // 1% per day
           total: 0,
-          maxBonus: 1.0         // 100% cap
-        },
-        streak: {
-          days: 0,
-          ratePerDay: 0.01,  // Could be used for future enhancements
-          total: 0
+          maxBonus: 100   // 100% cap
         }
       }
     };
@@ -237,18 +229,11 @@ class MiningSystemService {
         ...this.miningRates!.bonuses.chain,
         ...updates.chain
       };
-      // Recalculate chain total (capped at maxBonus = 1.0)
-      const calculatedTotal = this.miningRates!.bonuses.chain.consecutiveWindows * 
-        this.miningRates!.bonuses.chain.ratePerWindow;
+      // Recalculate chain total (capped at maxBonus = 100%)
+      const calculatedTotal = this.miningRates!.bonuses.chain.consecutiveDays * 
+        this.miningRates!.bonuses.chain.ratePerDay;
       this.miningRates!.bonuses.chain.total = 
         Math.min(calculatedTotal, this.miningRates!.bonuses.chain.maxBonus);
-    }
-    
-    if (updates.streak) {
-      this.miningRates!.bonuses.streak = {
-        ...this.miningRates!.bonuses.streak,
-        ...updates.streak
-      };
     }
   }
 
@@ -272,19 +257,19 @@ class MiningSystemService {
     // Base total = Connect (10) + Active (10) = 0 to 20 CO
     const baseTotal = baseRates.connect + baseRates.active;
     
-    // Booster multiplier = Connect (1) + Circle of Trust (0 or 1) + Stake (0 or 1) = 1x to 3x
-    const connectBoost = boosters.connect.connected ? boosters.connect.rate : 0;
-    const boosterMultiplier = connectBoost + 
-                             (boosters.circleOfTrust.total || 0) + 
-                             (boosters.stake.total || 0);
+    // Booster multiplier = Connect (100%) + Circle of Trust (0% or 100%) + Stake (0% or 100%) = 100% to 300%
+    const connectBoost = boosters.connect.connected ? 100 : 0;
+    const circleOfTrustBoost = boosters.circleOfTrust.members === 7 ? 100 : 0;
+    const stakeBoost = boosters.stake.isStaked ? 100 : 0;
+    const boosterMultiplier = (connectBoost + circleOfTrustBoost + stakeBoost) / 100; // Convert to multiplier
     
-    // Bonus multiplier = Connect (1) + Bonds (0 to 1) + Chain (0 to 1) = 1x to 3x
-    const bonusMultiplier = bonuses.connect + 
+    // Bonus multiplier = Connect (100%) + Bonds (0-100%) + Chain (0-100%) = 100% to 300%
+    const bonusMultiplier = (bonuses.connect * 100 + 
                            (bonuses.bonds.total || 0) + 
-                           (bonuses.chain.total || 0);
+                           (bonuses.chain.total || 0)) / 100; // Convert to multiplier
     
     // Total = Base × Boosters × Bonuses
-    // Max: 20 × 3 × 3 = 180 CO per window
+    // Max: 20 × 3 × 3 = 180 PLAY per day
     const total = baseTotal * boosterMultiplier * bonusMultiplier;
 
     // Cache the result
@@ -506,20 +491,17 @@ class MiningSystemService {
   }
 
   // Check if wallet is staked to a Cardano stake pool
-  public async checkWalletStaking(walletAddress: string): Promise<{ isStaked: boolean; stakePoolId?: string }> {
+  public async checkWalletStaking(walletAddress: string): Promise<{ isStaked: boolean; stakePoolId?: string; epoch?: number }> {
     try {
-      // This would integrate with Cardano blockchain to check staking status
-      // For now, return mock data - in production this would query the blockchain
       console.log('Checking staking status for wallet:', walletAddress);
       
-      // Mock implementation - in production, this would:
-      // 1. Query the Cardano blockchain for the wallet's delegation status
-      // 2. Check if the wallet is delegated to any stake pool
-      // 3. Return the stake pool ID if delegated
+      // Use Blockfrost API to check delegation status
+      const delegation = await BlockfrostService.getStakeDelegation(walletAddress);
       
       return {
-        isStaked: false, // Mock: assume not staked initially
-        stakePoolId: undefined
+        isStaked: delegation.isDelegated,
+        stakePoolId: delegation.poolId,
+        epoch: delegation.epoch
       };
     } catch (error) {
       console.error('Error checking wallet staking status:', error);
@@ -589,8 +571,8 @@ class MiningSystemService {
     this.updateBoosters({
       circleOfTrust: {
         members,
-        ratePerMember: 0.14285714285,
-        total: members === 7 ? 1 : 0  // Only active at exactly 7
+        ratePerMember: 14.285714285, // 100% / 7
+        total: members === 7 ? 100 : 0 // All-or-nothing: 7 members = 100%, otherwise 0%
       }
     });
   }
@@ -600,20 +582,20 @@ class MiningSystemService {
     this.updateBonuses({
       bonds: {
         count,
-        ratePerBond: 0.01,
-        total: count * 0.01
+        ratePerBond: 1,  // 1% per bond
+        total: Math.min(count * 1, 100)  // Max 100%
       }
     });
   }
 
-  // Update chain (consecutive windows)
-  public async updateChain(consecutiveWindows: number): Promise<void> {
+  // Update chain (consecutive days)
+  public async updateChain(consecutiveDays: number): Promise<void> {
     this.updateBonuses({
       chain: {
-        consecutiveWindows,
-        ratePerWindow: 0.01,  // 1% per window
-        total: Math.min(consecutiveWindows * 0.01, 1.0),  // Max 100%
-        maxBonus: 1.0
+        consecutiveDays,
+        ratePerDay: 1,  // 1% per day
+        total: Math.min(consecutiveDays * 1, 100),  // Max 100%
+        maxBonus: 100
       }
     });
   }

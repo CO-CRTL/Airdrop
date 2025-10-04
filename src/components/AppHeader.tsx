@@ -240,7 +240,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.stepNumberText}>1</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Add Wallet</Text>
+                    <Text style={styles.stepTitle}>Start Playing</Text>
                     <Text style={styles.stepText}>
                       Connect your Cardano wallet (Eternl, Nami, Vespr, Yoroi, or Flint) to get started.
                     </Text>
@@ -252,9 +252,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.stepNumberText}>2</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Sign Message</Text>
+                    <Text style={styles.stepTitle}>Play → AD → Sign</Text>
                     <Text style={styles.stepText}>
-                      Sign a message showing proof of ownership. This verifies you control the wallet.
+                      Click Play, watch an ad, then sign a message to prove wallet ownership.
                     </Text>
                   </View>
                 </View>
@@ -264,9 +264,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.stepNumberText}>3</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Claim via Dispenser</Text>
+                    <Text style={styles.stepTitle}>Play → Sign Again</Text>
                     <Text style={styles.stepText}>
-                      Visit the Dispenser to claim free tokens and airdrops!
+                      Click Play again and sign an on-chain transaction to unlock airdrops.
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.stepContainer}>
+                  <View style={styles.stepNumber}>
+                    <Text style={styles.stepNumberText}>4</Text>
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={styles.stepTitle}>Check Back Tomorrow</Text>
+                    <Text style={styles.stepText}>
+                      Rewards are calculated daily at 00:00 UTC. Check back tomorrow for your airdrops!
                     </Text>
                   </View>
                 </View>

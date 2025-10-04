@@ -30,7 +30,7 @@ import ClaimingProcess from '../components/wallet/ClaimingProcess';
 import WalletBalance from '../components/wallet/WalletBalance';
 import WalletTabs from '../components/wallet/WalletTabs';
 
-type TabType = 'portfolio' | 'airdrop' | 'claim';
+type TabType = 'portfolio' | 'airdrop' | 'claim' | 'stake';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -78,6 +78,21 @@ const WalletScreen: React.FC = () => {
   // Current user ID
   const [currentUserId, setCurrentUserId] = useState<string>('');
   
+  // Stake states
+  const [stakeStatus, setStakeStatus] = useState<{
+    isStaked: boolean;
+    poolId?: string;
+    epoch?: number;
+    lastChecked?: string;
+  }>({ isStaked: false });
+  const [epochInfo, setEpochInfo] = useState<{
+    epoch: number;
+    startTime: number;
+    endTime: number;
+    progress: number;
+  } | null>(null);
+  const [stakeLoading, setStakeLoading] = useState<boolean>(false);
+  
   // Load available wallets on component mount
   useEffect(() => {
     const CardanoBlockchainService = require('../services/CardanoBlockchainService').default;
@@ -89,6 +104,14 @@ const WalletScreen: React.FC = () => {
   useEffect(() => {
     loadUserData();
   }, []);
+
+  // Load epoch info and stake status when stake tab is active
+  useEffect(() => {
+    if (activeTab === 'stake') {
+      loadEpochInfo();
+      loadStakeStatus();
+    }
+  }, [activeTab, claimingAddress]);
 
   const loadUserData = async () => {
     try {
@@ -147,6 +170,48 @@ const WalletScreen: React.FC = () => {
 
   const handleLanguageChange = (language: 'en' | 'es' | 'fr' | 'de' | 'it' | 'pt' | 'ru') => {
     setSelectedLanguage(language);
+  };
+
+  // Stake functions
+  const loadStakeStatus = async () => {
+    if (!claimingAddress) return;
+    
+    setStakeLoading(true);
+    try {
+      const MiningSystemService = require('../services/MiningSystemService').default;
+      const stakeInfo = await MiningSystemService.checkWalletStaking(claimingAddress);
+      setStakeStatus({
+        isStaked: stakeInfo.isStaked,
+        poolId: stakeInfo.stakePoolId,
+        epoch: stakeInfo.epoch,
+        lastChecked: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error loading stake status:', error);
+    } finally {
+      setStakeLoading(false);
+    }
+  };
+
+  const loadEpochInfo = async () => {
+    try {
+      const BlockfrostService = require('../services/BlockfrostService').default;
+      const epoch = await BlockfrostService.getEpochInfo();
+      setEpochInfo(epoch);
+    } catch (error) {
+      console.error('Error loading epoch info:', error);
+    }
+  };
+
+  const handleStakeWallet = (walletId: string) => {
+    // Open external wallet app for staking
+    const WalletDeepLinkService = require('../services/WalletDeepLinkService').default;
+    WalletDeepLinkService.openWalletForStaking(walletId);
+  };
+
+  const handleOAuthStake = (provider: 'google' | 'discord') => {
+    // Handle OAuth staking for Google/Discord users
+    Alert.alert('OAuth Staking', `Staking for ${provider} users - coming soon!`);
   };
 
   const renderPortfolioTab = () => (
@@ -228,6 +293,104 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
+  const renderStakeTab = () => (
+    <View style={styles.tabContent}>
+      <Card title="Stake Your ADA">
+        <View style={styles.stakeContainer}>
+          {/* Epoch Progress Bar */}
+          {epochInfo && (
+            <View style={styles.epochProgressContainer}>
+              <Text style={styles.epochTitle}>Current Epoch: {epochInfo.epoch}</Text>
+              <View style={styles.progressBarContainer}>
+                <View style={[styles.progressBar, { width: `${epochInfo.progress}%` }]} />
+              </View>
+              <Text style={styles.epochProgressText}>
+                {Math.round(epochInfo.progress)}% complete
+              </Text>
+            </View>
+          )}
+
+          {/* Stake Status */}
+          <View style={styles.stakeStatusContainer}>
+            <View style={styles.stakeStatusHeader}>
+              <Ionicons 
+                name={stakeStatus.isStaked ? "checkmark-circle" : "close-circle"} 
+                size={24} 
+                color={stakeStatus.isStaked ? "#10B981" : "#EF4444"} 
+              />
+              <Text style={styles.stakeStatusTitle}>
+                {stakeStatus.isStaked ? "Staked" : "Not Staked"}
+              </Text>
+            </View>
+            
+            {stakeStatus.isStaked && (
+              <View style={styles.stakeDetails}>
+                <Text style={styles.stakeDetailText}>
+                  Pool ID: {stakeStatus.poolId?.substring(0, 20)}...
+                </Text>
+                <Text style={styles.stakeDetailText}>
+                  Epoch: {stakeStatus.epoch}
+                </Text>
+                <Text style={styles.stakeDetailText}>
+                  Last checked: {stakeStatus.lastChecked ? new Date(stakeStatus.lastChecked).toLocaleString() : 'Never'}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* OAuth Staking Options */}
+          <View style={styles.oauthStakeContainer}>
+            <Text style={styles.oauthStakeTitle}>OAuth Staking</Text>
+            <Text style={styles.oauthStakeSubtitle}>
+              Stake using your Google or Discord account
+            </Text>
+            
+            <View style={styles.oauthButtonsContainer}>
+              <Button
+                title="Google Stake"
+                onPress={() => handleOAuthStake('google')}
+                style={[styles.oauthButton, { backgroundColor: '#4285F4' }]}
+              />
+              <Button
+                title="Discord Stake"
+                onPress={() => handleOAuthStake('discord')}
+                style={[styles.oauthButton, { backgroundColor: '#5865F2' }]}
+              />
+            </View>
+          </View>
+
+          {/* Wallet Staking Options */}
+          <View style={styles.walletStakeContainer}>
+            <Text style={styles.walletStakeTitle}>Wallet Staking</Text>
+            <Text style={styles.walletStakeSubtitle}>
+              Stake using external Cardano wallets
+            </Text>
+            
+            <View style={styles.walletButtonsContainer}>
+              {availableWallets.map((wallet) => (
+                <Button
+                  key={wallet.id}
+                  title={wallet.name}
+                  onPress={() => handleStakeWallet(wallet.id)}
+                  style={[styles.walletButton, { opacity: wallet.isAvailable ? 1 : 0.5 }]}
+                  disabled={!wallet.isAvailable}
+                />
+              ))}
+            </View>
+          </View>
+
+          {/* Refresh Button */}
+          <Button
+            title={stakeLoading ? "Checking..." : "Refresh Stake Status"}
+            onPress={loadStakeStatus}
+            style={styles.refreshButton}
+            disabled={stakeLoading}
+          />
+        </View>
+      </Card>
+    </View>
+  );
+
   const renderActiveTab = () => {
     switch (activeTab) {
       case 'portfolio':
@@ -236,6 +399,8 @@ const WalletScreen: React.FC = () => {
         return renderAirdropTab();
       case 'claim':
         return renderClaimTab();
+      case 'stake':
+        return renderStakeTab();
       default:
         return renderPortfolioTab();
     }
@@ -408,6 +573,115 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 16,
     color: '#374151',
+  },
+  // Stake section styles
+  stakeContainer: {
+    padding: 16,
+  },
+  epochProgressContainer: {
+    marginBottom: 20,
+  },
+  epochTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  progressBarContainer: {
+    height: 8,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  progressBar: {
+    height: '100%',
+    backgroundColor: '#10B981',
+    borderRadius: 4,
+  },
+  epochProgressText: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'right',
+  },
+  stakeStatusContainer: {
+    marginBottom: 20,
+  },
+  stakeStatusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  stakeStatusTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginLeft: 8,
+  },
+  stakeDetails: {
+    marginLeft: 32,
+  },
+  stakeDetailText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  oauthStakeContainer: {
+    marginBottom: 20,
+  },
+  oauthStakeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  oauthStakeSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+  },
+  oauthButtonsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  oauthButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  walletStakeContainer: {
+    marginBottom: 20,
+  },
+  walletStakeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  walletStakeSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+  },
+  walletButtonsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  walletButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  refreshButton: {
+    backgroundColor: '#6B7280',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
   },
 });
 

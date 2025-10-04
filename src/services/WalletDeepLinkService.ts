@@ -97,6 +97,16 @@ class WalletDeepLinkService {
     if (!res?.txHash && !res?.signature) throw new Error('No signing result returned');
     return { txHash: res.txHash, signature: res.signature };
   }
+
+  async openWalletForStaking(walletId: MobileWalletId): Promise<void> {
+    if (Platform.OS === 'web') throw new Error('Deep links are mobile-only');
+    const cfg = WALLET_CONFIG[walletId];
+    if (!cfg) throw new Error('Wallet not supported');
+    
+    // Open wallet app for staking delegation
+    const stakeUrl = `${cfg.scheme}stake`;
+    await this.openUrl(stakeUrl);
+  }
 }
 
 export default WalletDeepLinkService.getInstance();

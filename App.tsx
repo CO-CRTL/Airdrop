@@ -19,6 +19,9 @@ import { ThemeProvider } from './src/context/ThemeContext';
 import { EpochProvider } from './src/context/EpochContext';
 import Button from './src/components/Button';
 
+// Import app initialization service
+import AppInitializationService from './src/services/AppInitializationService';
+
 // Import navigation directly
 import AppNavigator from './src/navigation';
 
@@ -130,7 +133,11 @@ export default function App() {
         // AWS is now configured by Amplify Gen 2
         console.log('🔧 AWS configured by Amplify Gen 2');
 
-        // Set ready state after AWS configuration
+        // Initialize app services (including cron job for daily settlement)
+        console.log('App: Initializing services...');
+        await AppInitializationService.initialize();
+
+        // Set ready state after AWS configuration and service initialization
         console.log('App: Setting ready state');
         setIsReady(true);
 

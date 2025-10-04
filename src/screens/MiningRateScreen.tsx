@@ -44,11 +44,11 @@ import type { CircleOfTrustMember, Bond, WalletConnection } from '../services/Mi
 import type { OnlineStatus } from '../services/OnlineStatusService';
 import type { OfflineState, FailedState } from '../services/OfflineStateService';
 
-const MiningRateScreen: React.FC = () => {
+const PlayRateScreen: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
   const [isSharePressed, setIsSharePressed] = useState<boolean>(false);
-  const [miningRates, setMiningRates] = useState<MiningRates | null>(null);
+  const [playingRates, setPlayingRates] = useState<MiningRates | null>(null);
   const [totalRate, setTotalRate] = useState<number>(0);
   const [breakdown, setBreakdown] = useState<any>(null);
   
@@ -56,7 +56,6 @@ const MiningRateScreen: React.FC = () => {
   const [circleOfTrustMembers, setCircleOfTrustMembers] = useState<CircleOfTrustMember[]>([]);
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [walletConnection, setWalletConnection] = useState<WalletConnection | null>(null);
-  const [dailyStreak, setDailyStreak] = useState<number>(0);
   // Legacy inputs removed: clicks/steps not used in crypto-first system
   const [onlineStatus, setOnlineStatus] = useState<OnlineStatus | null>(null);
   
@@ -98,7 +97,7 @@ const MiningRateScreen: React.FC = () => {
       let needsReload = false;
       
       // Check if Connect boost has expired
-      if (miningRates?.boosters.connect.connected && !MiningSystemService.getConnectBoostTimeRemaining().isActive) {
+      if (playingRates?.boosters.connect.connected && !MiningSystemService.getConnectBoostTimeRemaining().isActive) {
         needsReload = true;
       }
       
@@ -117,7 +116,7 @@ const MiningRateScreen: React.FC = () => {
       clearInterval(expirationCheckInterval);
       // no-op
     };
-  }, [miningRates?.boosters.connect.connected, miningRates?.boosters.stake.isStaked]);
+  }, [playingRates?.boosters.connect.connected, playingRates?.boosters.stake.isStaked]);
 
   // No epoch countdown required
 
@@ -160,22 +159,20 @@ const MiningRateScreen: React.FC = () => {
         if (OfflineStateService.hasValidCachedData()) {
           const cachedData = OfflineStateService.getCachedMiningData();
           if (cachedData) {
-            setMiningRates(cachedData.miningRates);
+            setPlayingRates(cachedData.miningRates);
             setTotalRate(cachedData.miningSummary.totalRate);
             setBreakdown(cachedData.miningSummary.breakdown);
             
             // Load cached component data
-            const [members, bondsData, wallet, streak] = await Promise.all([
-              MiningComponentsService.getCircleOfTrustMembers(),
-              MiningComponentsService.getBonds(),
-              MiningComponentsService.getWalletConnection(),
-              MiningComponentsService.getDailyStreak(),
-            ]);
-            
-            setCircleOfTrustMembers(members);
-            setBonds(bondsData);
-            setWalletConnection(wallet);
-            setDailyStreak(streak);
+            const [members, bondsData, wallet] = await Promise.all([
+        MiningComponentsService.getCircleOfTrustMembers(),
+        MiningComponentsService.getBonds(),
+        MiningComponentsService.getWalletConnection(),
+      ]);
+      
+      setCircleOfTrustMembers(members);
+      setBonds(bondsData);
+      setWalletConnection(wallet);
           }
         }
         return;
@@ -191,22 +188,20 @@ const MiningRateScreen: React.FC = () => {
       // Get mining summary
       const summary = await MiningComponentsService.getMiningSummary();
       
-      setMiningRates(summary.miningRates);
+      setPlayingRates(summary.miningRates);
       setTotalRate(summary.totalRate);
       setBreakdown(summary.breakdown);
       
       // Load component data
-      const [members, bondsData, wallet, streak] = await Promise.all([
+            const [members, bondsData, wallet] = await Promise.all([
         MiningComponentsService.getCircleOfTrustMembers(),
         MiningComponentsService.getBonds(),
         MiningComponentsService.getWalletConnection(),
-        MiningComponentsService.getDailyStreak(),
       ]);
       
       setCircleOfTrustMembers(members);
       setBonds(bondsData);
       setWalletConnection(wallet);
-      setDailyStreak(streak);
       
       // Clear failed state on successful load
       OfflineStateService.clearFailedState();
@@ -227,7 +222,7 @@ const MiningRateScreen: React.FC = () => {
       if (OfflineStateService.hasValidCachedData()) {
         const cachedData = OfflineStateService.getCachedMiningData();
         if (cachedData) {
-          setMiningRates(cachedData.miningRates);
+          setPlayingRates(cachedData.miningRates);
           setTotalRate(cachedData.miningSummary.totalRate);
           setBreakdown(cachedData.miningSummary.breakdown);
         }
@@ -427,33 +422,67 @@ const MiningRateScreen: React.FC = () => {
     );
   };
 
-  // Prepare boosters data
+  // Prepare buffs data
   const connectTime = MiningSystemService.getConnectBoostTimeRemaining();
-  const boosters = miningRates ? [
+  const buffs = playingRates ? [
     {
-      name: 'Connect Boost',
-      description: 'Connect your wallet to get a 2x mining rate boost',
-      isActive: miningRates.boosters.connect.connected,
+      name: 'Connect',
+      description: 'Login to AD, verifying the wallet holder to sign proof of ownership to earn PLAY online.',
+      multiplier: 100,
+      boostAmount: 100,
+      isActive: playingRates.boosters.connect.connected,
       timeRemaining: connectTime.isActive ? (connectTime.days * 86400 + connectTime.hours * 3600 + connectTime.minutes * 60) : undefined,
-      boostAmount: 50,
       icon: 'wallet',
       color: '#3154A5',
     },
     {
-      name: 'Circle Boost',
-      description: 'Complete your Circle of Trust for additional rewards',
-      isActive: miningRates.boosters.circleOfTrust.total > 0,
+      name: 'Circle of Trust',
+      description: 'You must have 7 CoT members connected each day. The magic number Snek has cemented in Cardano culture.',
+      multiplier: playingRates.boosters.circleOfTrust.total,
+      boostAmount: playingRates.boosters.circleOfTrust.total,
+      isActive: playingRates.boosters.circleOfTrust.total > 0,
       timeRemaining: undefined,
-      boostAmount: 25,
       icon: 'people',
       color: '#10B981',
     },
     {
-      name: 'Streak Boost',
-      description: 'Maintain your daily streak for continuous bonuses',
-      isActive: miningRates.bonuses.streak.days > 0,
+      name: 'Stake',
+      description: 'Participate in the decentralised Cardano network by delegating your wallet to a stake pool operator.',
+      multiplier: playingRates.boosters.stake.total,
+      boostAmount: playingRates.boosters.stake.total,
+      isActive: playingRates.boosters.stake.isStaked,
       timeRemaining: undefined,
-      boostAmount: 15,
+      icon: 'trending-up',
+      color: '#8B5CF6',
+    },
+  ] : [];
+
+  // Prepare bonuses data
+  const bonuses = playingRates ? [
+    {
+      name: 'Connect',
+      description: 'Connect bonus',
+      percentage: 100,
+      boostAmount: 100,
+      isActive: playingRates.boosters.connect.connected,
+      icon: 'checkmark-circle',
+      color: '#3154A5',
+    },
+    {
+      name: 'Bonds',
+      description: 'Bonds are the platform\'s friends list. Once you have 100 bonds connected each day you receive the max bonus.',
+      percentage: playingRates.bonuses.bonds.total,
+      boostAmount: playingRates.bonuses.bonds.total,
+      isActive: playingRates.bonuses.bonds.total > 0,
+      icon: 'link',
+      color: '#10B981',
+    },
+    {
+      name: 'Chain',
+      description: 'Each consecutive day verified rewards a 1% increase, lost if the chain is broken.',
+      percentage: playingRates.bonuses.chain.total,
+      boostAmount: playingRates.bonuses.chain.total,
+      isActive: playingRates.bonuses.chain.total > 0,
       icon: 'flame',
       color: '#F59E0B',
     },
@@ -503,9 +532,9 @@ const MiningRateScreen: React.FC = () => {
           totalRate={totalRate}
         />
 
-        {/* Live Mining Display */}
+        {/* Live Playing Display */}
         <LiveMiningRateDisplay
-          miningRates={miningRates}
+          miningRates={playingRates}
           totalRate={totalRate}
           breakdown={breakdown}
         />
@@ -518,21 +547,28 @@ const MiningRateScreen: React.FC = () => {
 
         {/* Epoch Progress Card removed; daily settlement at 00:00 UTC */}
 
-        {/* Mining Components */}
+        {/* Playing Components */}
         <MiningComponentsCard
           circleOfTrustMembers={circleOfTrustMembers}
           bonds={bonds}
           walletConnection={walletConnection}
-          dailyStreak={dailyStreak}
+          dailyStreak={0}
           onlineStatus={onlineStatus}
           onManageCircle={handleManageCircle}
           onManageBonds={handleManageBonds}
           onConnectWallet={handleConnectWallet}
         />
 
-        {/* Boosters */}
+        {/* BUFFS */}
         <BoostersCard
-          boosters={boosters}
+          boosters={buffs}
+          onActivateBooster={handleActivateBooster}
+          onViewBoosterDetails={handleViewBoosterDetails}
+        />
+
+        {/* BONUSES */}
+        <BoostersCard
+          boosters={bonuses}
           onActivateBooster={handleActivateBooster}
           onViewBoosterDetails={handleViewBoosterDetails}
         />
@@ -545,16 +581,16 @@ const MiningRateScreen: React.FC = () => {
               return (
                 <>
                   <Text style={{ fontSize: 14, color: '#374151', marginBottom: 4 }}>
-                    Base (Online + Connect): {calc.baseTotal}
+                    BASE: Connect (1 x 10 = 10) + Active (1 x 10 = 10) = {calc.baseTotal}
                   </Text>
                   <Text style={{ fontSize: 14, color: '#374151', marginBottom: 4 }}>
-                    Booster (1 + Circle + Connect): {calc.boosterMultiplier}
+                    BUFFS: Connect + Circle of Trust + Stake = {Math.round(calc.boosterMultiplier * 100)}%
                   </Text>
                   <Text style={{ fontSize: 14, color: '#374151', marginBottom: 8 }}>
-                    Bonuses (1 + Bonds + Chain): {calc.bonusMultiplier}
+                    BONUSES: Connect + Bonds + Chain = {Math.round(calc.bonusMultiplier * 100)}%
                   </Text>
                   <Text style={{ fontSize: 16, fontWeight: '700', color: '#111827' }}>
-                    Total CO this window: {calc.total}
+                    Base x Buffs x Bonuses = {calc.total} PLAY
                   </Text>
                 </>
               );
@@ -563,24 +599,30 @@ const MiningRateScreen: React.FC = () => {
         </Card>
 
         {/* Additional Info */}
-        <Card title="Mining Tips">
+        <Card title="Playing Tips">
           <View style={styles.tipsContainer}>
             <View style={styles.tipItem}>
               <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
               <Text style={styles.tipText}>
-                Complete your Circle of Trust to maximize your mining rate
+                Complete your Circle of Trust (7 members) to maximize your PLAY rate
               </Text>
             </View>
             <View style={styles.tipItem}>
               <Ionicons name="trending-up-outline" size={20} color="#10B981" />
               <Text style={styles.tipText}>
-                Maintain your daily streak for continuous bonuses
+                Maintain your daily chain for continuous bonuses
               </Text>
             </View>
             <View style={styles.tipItem}>
               <Ionicons name="wallet-outline" size={20} color="#3154A5" />
               <Text style={styles.tipText}>
-                Connect your wallet for additional mining rewards
+                Connect your wallet and stake ADA for additional PLAY rewards
+              </Text>
+            </View>
+            <View style={styles.tipItem}>
+              <Ionicons name="link-outline" size={20} color="#8B5CF6" />
+              <Text style={styles.tipText}>
+                Build 100 bonds (friends) to maximize your bonus percentage
               </Text>
             </View>
           </View>
@@ -714,4 +756,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default MiningRateScreen; 
+export default PlayRateScreen; 

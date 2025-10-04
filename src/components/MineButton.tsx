@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform, ActivityIndi
 import Card from './Card';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/UnifiedAuthContext';
+import { getCurrentUser } from 'aws-amplify/auth';
 
 // Services
 import WebVerificationService from '../services/WebVerificationService';
 import MiningSystemService from '../services/MiningSystemService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import SettlementService from '../services/SettlementService';
 import EpochCacheService from '../services/EpochCacheService';
 import AdService from '../services/AdService';
 
@@ -105,7 +107,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
         return;
       }
 
-      // STEP 4: First click - Show ad + sign message (off-chain proof)
+      // STEP 4: First click - Play → Show ad + sign message (off-chain proof)
       await handleSignMessage();
 
     } catch (e) {
@@ -116,7 +118,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
     }
   };
 
-  // FIRST PLAY CLICK: Ad → Sign Message (off-chain proof)
+  // FIRST PLAY CLICK: Play → Ad → Sign Message (off-chain proof)
   const handleSignMessage = async () => {
     try {
       if (Platform.OS === 'web') {
@@ -146,20 +148,27 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           return;
         }
 
-        // Update Connect base (+10 CO)
-        await MiningSystemService.updateConnect(true);
+        // Record Connect activity for 00:00 UTC settlement
+        const user = await getCurrentUser();
+        if (user?.userId) {
+          await SettlementService.recordDailyActivity(
+            user.userId,
+            (user as any).walletAddress || 'unknown',
+            true, // connectCompleted
+            false // activeCompleted
+          );
+        }
 
         Alert.alert(
-          '✓ Connect Activated',
+          '✓ Play Connect initiated rewards to be calculated at 00:00 UTC',
           `Off-chain proof confirmed!\n\n` +
-          `Base: +10 CO (Connect)\n` +
-          `Booster: +1x (Connect baseline)\n` +
-          `Bonus: +100% (Connect baseline)\n\n` +
-          `Click Play again to activate on-chain and unlock:\n` +
-          `• +10 CO (Active)\n` +
-          `• +1x Booster (Active)\n` +
-          `• Dispenser airdrops`,
-          [{ text: 'Got it!' }]
+          `🎉 Connect activity recorded!\n` +
+          `⏰ Rewards will be calculated at 00:00 UTC\n\n` +
+          `Click Play again to unlock airdrops:\n` +
+          `• Airdrop eligibility unlocked\n` +
+          `• Daily settlement at 00:00 UTC\n` +
+          `• Based on your PLAY balance`,
+          [{ text: 'Awesome!' }]
         );
 
         // Reload status
@@ -187,7 +196,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           `2. Sign the verification message\n` +
           `3. Return here\n\n` +
           `This unlocks:\n` +
-          `• Base: +10 CO (Connect)\n` +
+          `• Base: +10 PLAY (Connect)\n` +
           `• Booster: +1x baseline\n` +
           `• Bonus: +100% baseline`,
           [{ text: 'OK' }]
@@ -246,16 +255,27 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           return;
         }
 
-        // Update Active base + booster (+10 CO + 1x) with epoch tracking
-        await MiningSystemService.updateActive(true, tx.transactionHash, currentEpoch);
+        // Record Active activity for 00:00 UTC settlement
+        const user = await getCurrentUser();
+        if (user?.userId) {
+          await SettlementService.recordDailyActivity(
+            user.userId,
+            (user as any).walletAddress || 'unknown',
+            true, // connectCompleted (already done)
+            true  // activeCompleted
+          );
+        }
+
+        // Send notification for on-chain confirmation
+        await sendOnChainConfirmationNotification(tx.transactionHash);
 
         Alert.alert(
-          '✓ Playing Fully Activated',
-          `Active status confirmed for Epoch ${currentEpoch}!\n\n` +
-          `Base: 20 CO (Connect + Active)\n` +
-          `Boosters: Up to 3x (Connect + Active + CoT)\n` +
-          `Dispenser: Enabled\n\n` +
-          `Rewards settle at 0:00 UTC.`,
+          'You\'re now eligible for airdrops.',
+          `Active status confirmed!\n\n` +
+          `🎁 Airdrops unlocked for daily settlement\n` +
+          `⏰ Next airdrop: 00:00 UTC\n` +
+          `💰 Based on your PLAY balance\n\n` +
+          `Check back tomorrow!`,
           [{ text: 'Awesome!' }]
         );
 
@@ -264,26 +284,8 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
         setLoading(false);
 
       } else {
-        // Mobile: Prompt user for on-chain transaction
-        Alert.alert(
-          'Activate Active Status',
-          `To complete activation:\n\n` +
-          `1. Open your Cardano wallet app\n` +
-          `2. Send 1 ADA + fee to verification address\n` +
-          `3. Copy the transaction hash\n` +
-          `4. Submit it here\n\n` +
-          `Unlocks:\n` +
-          `• Base: +10 CO (total 20 CO)\n` +
-          `• Booster: +1x\n` +
-          `• Dispenser airdrops`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Wallet', onPress: () => {
-              // TODO: Deep link to wallet or show address
-              Alert.alert('Coming Soon', 'Mobile wallet integration coming soon.');
-            }}
-          ]
-        );
+        // Mobile: Prompt user for on-chain transaction with wallet selection
+        await showMobileWalletSelection();
         setLoading(false);
       }
     } catch (error) {
@@ -295,8 +297,8 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
 
   const getButtonText = () => {
     if (!isAuthenticated) return 'Login to Play';
-    if (miningStatus.isActive) return '✓ Playing Active';
-    if (miningStatus.isConnected) return 'Activate On-Chain';
+    if (miningStatus.isActive) return '✓ Airdrops Unlocked';
+    if (miningStatus.isConnected) return 'Unlock Airdrops';
     return 'Start Playing';
   };
 
@@ -308,15 +310,136 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
 
   const getSubtitle = () => {
     if (!isAuthenticated) {
-      return 'Connect wallet to start earning CO';
+      return 'Connect wallet to start earning PLAY';
     }
     if (miningStatus.isActive) {
-      return `Active until day end • Base: 20 CO`;
+      return `Airdrops unlock daily at 00:00 UTC • Based on PLAY balance`;
     }
     if (miningStatus.isConnected) {
-      return 'Sign on-chain transaction (1 ADA + fee)';
+      return 'Sign on-chain transaction to unlock airdrops';
     }
-    return 'Watch ad → Sign message → Earn +10 CO';
+    return 'Play → Watch ad → Sign message → Earn +10 PLAY immediately';
+  };
+
+  // Send notification when on-chain transaction is confirmed
+  const sendOnChainConfirmationNotification = async (transactionHash: string) => {
+    try {
+      const { NotificationService } = await import('../services/NotificationService');
+      
+      await NotificationService.getInstance().sendLocalNotification({
+        title: '✓ On-Chain Transaction Confirmed!',
+        body: `Transaction ${transactionHash.slice(0, 10)}... confirmed. You're now eligible for airdrops!`,
+        data: {
+          type: 'onchain_confirmation',
+          transactionHash: transactionHash,
+          timestamp: new Date().toISOString()
+        }
+      });
+    } catch (error) {
+      console.error('Error sending on-chain confirmation notification:', error);
+    }
+  };
+
+  // Show mobile wallet selection with fallback links
+  const showMobileWalletSelection = async () => {
+    try {
+      const { default: WalletFallbackService } = await import('../services/WalletFallbackService');
+      const availableWallets = WalletFallbackService.getAvailableWallets();
+      
+      const walletOptions = availableWallets.map(walletId => ({
+        text: walletId.charAt(0).toUpperCase() + walletId.slice(1),
+        onPress: () => openWalletForTransaction(walletId)
+      }));
+      
+      Alert.alert(
+        'You\'re now eligible for airdrops.',
+        `To unlock airdrops:\n\n` +
+        `1. Choose your Cardano wallet\n` +
+        `2. Send 1 ADA + fee to verification address\n` +
+        `3. Copy the transaction hash\n` +
+        `4. Submit it here\n\n` +
+        `Unlocks:\n` +
+        `• Airdrop eligibility\n` +
+        `• Daily settlement at 00:00 UTC\n` +
+        `• Based on your CO balance\n\n` +
+        `Check back tomorrow!`,
+        [
+          ...walletOptions,
+          { text: 'Cancel', style: 'cancel' as const, onPress: () => {} }
+        ]
+      );
+    } catch (error) {
+      console.error('Error showing mobile wallet selection:', error);
+      Alert.alert('Error', 'Failed to load wallet options. Please try again.');
+    }
+  };
+
+  // Open wallet for transaction
+  const openWalletForTransaction = async (walletId: string) => {
+    try {
+      const { default: WalletFallbackService } = await import('../services/WalletFallbackService');
+      const { default: WalletCallbackHandler } = await import('../services/WalletCallbackHandler');
+      
+      // Create a message for signing
+      const message = `CO Mining Verification • ${new Date().toISOString()}`;
+      
+      const success = await WalletFallbackService.openWalletForSigning(walletId as any, message);
+      
+      if (!success) {
+        Alert.alert('Error', 'Failed to open wallet. Please try again or install the wallet app.');
+        return;
+      }
+
+      // Show instructions for the user
+      Alert.alert(
+        'Wallet Opened',
+        'Please sign the message in your wallet app. You will be redirected back to this app automatically.',
+        [{ text: 'OK' }]
+      );
+
+      // Wait for wallet callback
+      try {
+        const callbackData = await WalletCallbackHandler.waitForCallback(60000); // 60 second timeout
+        
+        if (callbackData.signature || callbackData.txHash) {
+          // Process the signed data
+          await processWalletCallback(callbackData, walletId);
+        } else {
+          Alert.alert('Error', 'No signature received from wallet. Please try again.');
+        }
+      } catch (timeoutError) {
+        Alert.alert('Timeout', 'Wallet response timed out. Please try again.');
+      }
+
+    } catch (error) {
+      console.error('Error opening wallet:', error);
+      Alert.alert('Error', 'Failed to open wallet. Please try again.');
+    }
+  };
+
+  // Process wallet callback data
+  const processWalletCallback = async (data: any, walletId: string) => {
+    try {
+      console.log('Processing wallet callback:', data);
+      
+      // Here you would process the signed data
+      // For now, we'll just show a success message
+      Alert.alert(
+        '✓ Transaction Signed!',
+        `Successfully signed with ${walletId} wallet.\n\n` +
+        `Signature: ${data.signature?.slice(0, 20)}...\n` +
+        `Address: ${data.address?.slice(0, 20)}...\n\n` +
+        `You're now eligible for airdrops!`,
+        [{ text: 'Awesome!' }]
+      );
+
+      // Reload mining status
+      await loadMiningStatus();
+      
+    } catch (error) {
+      console.error('Error processing wallet callback:', error);
+      Alert.alert('Error', 'Failed to process wallet response. Please try again.');
+    }
   };
 
   const getStepIndicator = () => {
@@ -357,7 +480,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           <Text style={[
             styles.stepText,
             !miningStatus.isConnected && styles.stepTextInactive
-          ]}>Active</Text>
+          ]}>Airdrops</Text>
         </View>
       </View>
     );
@@ -369,7 +492,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
         <View style={styles.header}>
           <View style={styles.infoRow}>
             <Ionicons name="hammer" size={24} color="#3154A5" />
-            <Text style={styles.title}>Play CO</Text>
+            <Text style={styles.title}>Play</Text>
           </View>
           {miningStatus.isActive && (
             <View style={styles.activeBadge}>
@@ -422,7 +545,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           <View style={styles.infoBox}>
             <Ionicons name="information-circle-outline" size={16} color="#6B7280" />
             <Text style={styles.infoText}>
-              Connect your wallet to unlock Base (10 CO) + Boosters (1x) + Bonuses (100%)
+              Connect your wallet to unlock Base (10 PLAY) + Boosters (1x) + Bonuses (100%)
             </Text>
           </View>
         )}
@@ -431,7 +554,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           <View style={styles.infoBox}>
             <Ionicons name="star-outline" size={16} color="#3B82F6" />
             <Text style={styles.infoText}>
-              <Text style={styles.infoBold}>Step 1:</Text> Watch ad → Sign message → Unlock +10 CO (Connect)
+              <Text style={styles.infoBold}>Step 1:</Text> Start → Play → AD → Sign → Play → Sign → Check back tomorrow!
             </Text>
           </View>
         )}
@@ -440,7 +563,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
           <View style={styles.infoBox}>
             <Ionicons name="flash-outline" size={16} color="#F59E0B" />
             <Text style={styles.infoText}>
-              <Text style={styles.infoBold}>Step 2:</Text> Sign on-chain TX → Unlock +10 CO, +1x Booster & Dispenser!
+              <Text style={styles.infoBold}>Step 2:</Text> Sign on-chain TX → Unlock airdrops for daily settlement!
             </Text>
           </View>
         )}

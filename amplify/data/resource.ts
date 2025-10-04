@@ -102,6 +102,8 @@ const schema = a.schema({
       s3Key: a.string(),
       transactionHash: a.string(),
       processedAt: a.datetime(),
+      cardanoEpoch: a.integer(), // Track which Cardano epoch this settlement was for
+      epochValidated: a.boolean().default(false), // Whether epoch was validated before settlement
     })
     .authorization((allow) => [
       allow.publicApiKey().to(['read'])
@@ -120,16 +122,6 @@ const schema = a.schema({
       allow.publicApiKey().to(['read'])
     ]),
 
-  // Settlement window metadata to gate claims and enforce min pool
-  SettlementWindow: a
-    .model({
-      id: a.string().required(), // e.g. YYYY-MM-DD
-      isSettled: a.boolean().default(false),
-      settledAt: a.datetime(),
-      totalPoolAda: a.float(), // must be >= 50 ADA
-      eligibleUserIds: a.string().array(), // users with exactly 7/7 CoT at snapshot
-    })
-    .authorization((allow) => [allow.owner()]),
 
   // Per-window airdrop pool submissions (dispenser deposits)
   AirdropPool: a
@@ -238,6 +230,39 @@ const schema = a.schema({
       transactionId: a.string(),
     })
     .authorization((allow) => [allow.owner()]),
+
+  DailyActivity: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      address: a.string().required(),
+      date: a.string().required(), // YYYY-MM-DD format
+      connectCompleted: a.boolean().required(),
+      activeCompleted: a.boolean().required(),
+      timestamp: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('date'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  SettlementWindow: a
+    .model({
+      windowId: a.string().required(),
+      startDate: a.string().required(),
+      endDate: a.string().required(),
+      isSettled: a.boolean().required(),
+      totalPlayDistributed: a.float(),
+      totalUsers: a.integer(),
+      settlementTimestamp: a.datetime(),
+      cardanoEpoch: a.integer(), // Track which Cardano epoch this window was settled in
+      epochValidated: a.boolean().default(false), // Whether epoch was validated before settlement
+    })
+    .secondaryIndexes((index) => [
+      index('windowId'),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

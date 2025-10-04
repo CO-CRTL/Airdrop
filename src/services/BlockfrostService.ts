@@ -52,9 +52,9 @@ class BlockfrostService {
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: {
-        'project_id': this.apiKey,
-        'Content-Type': 'application/json',
+        headers: {
+          'project_id': this.apiKey,
+          'Content-Type': 'application/json',
         ...(init?.headers || {})
       }
     });
@@ -101,6 +101,43 @@ class BlockfrostService {
 
   async getLatestEpoch(): Promise<any> {
     return this.request<any>('/epochs/latest');
+  }
+
+  async getStakeDelegation(address: string): Promise<{ isDelegated: boolean; poolId?: string; epoch?: number }> {
+    try {
+      const account = await this.request<any>(`/accounts/${address}`);
+      return {
+        isDelegated: account.pool_id !== null,
+        poolId: account.pool_id || undefined,
+        epoch: account.epoch
+      };
+    } catch (error) {
+      console.error('Error checking stake delegation:', error);
+      return { isDelegated: false };
+    }
+  }
+
+  async getEpochInfo(epochNumber?: number): Promise<{ epoch: number; startTime: number; endTime: number; progress: number }> {
+    try {
+      const epoch = epochNumber ? 
+        await this.request<any>(`/epochs/${epochNumber}`) :
+        await this.getLatestEpoch();
+      
+      const now = Date.now();
+      const startTime = new Date(epoch.start_time * 1000).getTime();
+      const endTime = new Date(epoch.end_time * 1000).getTime();
+      const progress = Math.min(100, Math.max(0, ((now - startTime) / (endTime - startTime)) * 100));
+      
+          return {
+        epoch: epoch.epoch,
+        startTime,
+        endTime,
+        progress
+      };
+    } catch (error) {
+      console.error('Error getting epoch info:', error);
+      throw error;
+    }
   }
 }
 
