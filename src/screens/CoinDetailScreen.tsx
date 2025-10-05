@@ -6,19 +6,22 @@ import { Ionicons } from '@expo/vector-icons';
 import type { RootStackParamList } from '../navigation/types';
 import CoinGeckoService from '../services/CoinGeckoService';
 import TapToolsService from '../services/TapToolsService';
+import LeaderboardService from '../services/LeaderboardService';
 import DispenserTokensService from '../services/DispenserTokensService';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'CoinDetail'>;
 
 const CoinDetailScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
-  const { coinId, coinData, sourceTab } = route.params as any;
+  const { coinId, coinData, sourceTab, unit } = route.params as any;
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<any>(null);
   const [coStats, setCoStats] = useState<{ past: any[]; future: any[]; dispensedAda: number; claimedAda: number } | null>(null);
   const [chatEnabled, setChatEnabled] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [userAddress] = useState(''); // TODO: Get from wallet context
+  const [lbTab, setLbTab] = useState<'players'|'holders'>('holders');
+  const [leaderboard, setLeaderboard] = useState<Array<{ id: string; addressOrUser: string; value: number }>>([]);
 
   useEffect(() => {
     const run = async () => {
@@ -52,6 +55,23 @@ const CoinDetailScreen: React.FC = () => {
   };
     run();
   }, [coinId, sourceTab]);
+
+  useEffect(() => {
+    const run = async () => {
+      try {
+        if (!unit) { setLeaderboard([]); return; }
+        if (lbTab === 'holders') {
+          const rows = await LeaderboardService.getInstance().getHolders(unit, 100);
+          setLeaderboard(rows);
+        } else {
+          setLeaderboard([]);
+        }
+      } catch (e) {
+        setLeaderboard([]);
+      }
+    };
+    run();
+  }, [unit, lbTab]);
 
   const isCO = sourceTab === 'co';
 
@@ -102,6 +122,36 @@ const CoinDetailScreen: React.FC = () => {
               <View style={styles.chatPlaceholder} />
             ) : (
               <Text style={styles.muted}>Chat unlocks when this coin is queued for future airdrops. End of epoch wipes inactive chats.</Text>
+            )}
+          </View>
+
+          {/* Leaderboard */}
+          <View style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>Leaderboard</Text>
+              <View style={{ flexDirection: 'row' }}>
+                <TouchableOpacity onPress={() => setLbTab('holders')} style={[styles.lbBtn, lbTab==='holders' && styles.lbBtnActive]}>
+                  <Text style={[styles.lbText, lbTab==='holders' && styles.lbTextActive]}>Holders</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setLbTab('players')} style={[styles.lbBtn, lbTab==='players' && styles.lbBtnActive]}>
+                  <Text style={[styles.lbText, lbTab==='players' && styles.lbTextActive]}>Players</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            {leaderboard.length === 0 ? (
+              <Text style={styles.muted}>No data</Text>
+            ) : (
+              leaderboard.map((r) => (
+                <TouchableOpacity key={r.id} style={styles.lbRow} onPress={() => {
+                  // Navigate to profile for Players/Holders
+                  const navigation = require('@react-navigation/native').useNavigation();
+                  // @ts-ignore
+                  navigation.navigate('Wallet');
+                }}>
+                  <Text style={styles.lbCell}>{r.addressOrUser}</Text>
+                  <Text style={styles.lbCell}>{r.value.toLocaleString()}</Text>
+                </TouchableOpacity>
+              ))
             )}
           </View>
 
@@ -197,6 +247,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8 
   },
+  lbBtn: { paddingVertical: 6, paddingHorizontal: 10, backgroundColor: '#F3F4F6', borderRadius: 6, marginLeft: 8 },
+  lbBtnActive: { backgroundColor: '#3154A5' },
+  lbText: { color: '#374151', fontSize: 12, fontWeight: '600' },
+  lbTextActive: { color: '#fff' },
+  lbRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+  lbCell: { color: '#111827' },
   mobileSwapText: { 
     fontSize: 14, 
     color: '#6B7280', 

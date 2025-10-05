@@ -23,6 +23,7 @@ interface BondsSectionProps {
   onRemoveBond: (bondId: string) => void;
   onToggleCircleOfTrust: (bondId: string) => void;
   onViewBond: (bond: Bond) => void;
+  onBlockBond?: (bondId: string) => void;
 }
 
 const BondsSection: React.FC<BondsSectionProps> = ({
@@ -32,6 +33,7 @@ const BondsSection: React.FC<BondsSectionProps> = ({
   onRemoveBond,
   onToggleCircleOfTrust,
   onViewBond,
+  onBlockBond,
 }) => {
   const isInCircleOfTrust = (bondId: string) => circleOfTrust.includes(bondId);
 
@@ -74,6 +76,13 @@ const BondsSection: React.FC<BondsSectionProps> = ({
             size={16}
             color={isInCircleOfTrust(bond.id) ? "#F59E0B" : "#6B7280"}
           />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.blockButton}
+          onPress={() => onBlockBond?.(bond.id)}
+        >
+          <Ionicons name="ban" size={16} color="#EF4444" />
         </TouchableOpacity>
 
         <TouchableOpacity

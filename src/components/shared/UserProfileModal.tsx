@@ -25,7 +25,8 @@ interface UserProfileData {
   totalSteps: number;
   totalClicks: number;
   totalAirdrops: number;
-  totalTimesOnline: number;
+  connectedPlays?: number;
+  activePlays?: number;
   longestStreak: number;
   bio: string;
   circleMembers: Array<{
@@ -136,7 +137,7 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <Text style={styles.statLabel}>Airdrops</Text>
             </View>
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{user.totalTimesOnline}</Text>
+              <Text style={styles.statValue}>{user.connectedPlays ?? 0}</Text>
               <Text style={styles.statLabel}>Online Times</Text>
             </View>
             <View style={styles.statItem}>

@@ -21,9 +21,11 @@ interface ProfileHeaderProps {
       type: string;
       isActive: boolean;
     };
+    donationsCount?: number;
   };
   onEditProfile: () => void;
   onChangeAvatar: () => void;
+  onBondPress?: () => void;
   showNftIndicator?: boolean;
 }
 
@@ -31,8 +33,10 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   user,
   onEditProfile,
   onChangeAvatar,
+  onBondPress,
   showNftIndicator = true,
 }) => {
+  const [showDonTooltip, setShowDonTooltip] = React.useState(false);
   return (
     <View style={styles.container}>
       <View style={styles.avatarContainer}>
@@ -65,19 +69,38 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <View style={styles.nameContainer}>
           <Text style={styles.nickname}>{user.nickname}</Text>
           {user.subscription?.isActive && (
-            <View style={styles.subscriptionBadge}>
+            <View
+              style={styles.subscriptionBadge}
+              onMouseEnter={() => setShowDonTooltip(true)}
+              onMouseLeave={() => setShowDonTooltip(false)}
+            >
               <Ionicons name="star" size={12} color="#F59E0B" />
-              <Text style={styles.subscriptionText}>{user.subscription.type}</Text>
+              <Text style={styles.subscriptionText}>DON</Text>
+              {showDonTooltip && (
+                <View style={styles.tooltip}>
+                  <Text style={styles.tooltipText}>
+                    Donations: {typeof user.donationsCount === 'number' ? user.donationsCount : 0}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
         </View>
         <Text style={styles.email}>{user.email}</Text>
       </View>
 
-      <TouchableOpacity style={styles.editButton} onPress={onEditProfile}>
-        <Ionicons name="create-outline" size={20} color="#3154A5" />
-        <Text style={styles.editButtonText}>Edit</Text>
-      </TouchableOpacity>
+      <View style={styles.actionsRow}>
+        {!!onBondPress && (
+          <TouchableOpacity style={[styles.actionButton, styles.bondButton]} onPress={onBondPress}>
+            <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.bondButtonText}>Bond</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity style={[styles.actionButton, styles.editButton]} onPress={onEditProfile}>
+          <Ionicons name="create-outline" size={18} color="#3154A5" />
+          <Text style={styles.editButtonText}>Edit</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -153,6 +176,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 12,
     marginLeft: 8,
+    position: 'relative',
   },
   subscriptionText: {
     fontSize: 12,
@@ -160,17 +184,25 @@ const styles = StyleSheet.create({
     color: '#F59E0B',
     marginLeft: 4,
   },
+  tooltip: {
+    position: 'absolute',
+    top: -30,
+    left: 0,
+    backgroundColor: '#111827',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  tooltipText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+  },
   email: {
     fontSize: 14,
     color: '#6B7280',
   },
   editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
   },
   editButtonText: {
     fontSize: 14,
@@ -178,6 +210,10 @@ const styles = StyleSheet.create({
     color: '#3154A5',
     marginLeft: 4,
   },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  bondButton: { backgroundColor: '#3154A5' },
+  bondButtonText: { color: '#FFFFFF', marginLeft: 6, fontWeight: '600' },
 });
 
 export default ProfileHeader;

@@ -31,7 +31,8 @@ interface UserProfileData {
   totalSteps: number;
   totalClicks: number;
   totalAirdrops: number;
-  totalTimesOnline: number;
+  connectedPlays?: number;
+  activePlays?: number;
   longestStreak: number;
   bio: string;
   circleMembers: Array<{
@@ -182,7 +183,8 @@ const GroupsScreen: React.FC = () => {
       totalSteps: Math.floor(Math.random() * 2000000) + 1000000,
       totalClicks: Math.floor(Math.random() * 500000) + 100000,
       totalAirdrops: Math.floor(Math.random() * 500) + 50,
-      totalTimesOnline: Math.floor(Math.random() * 300) + 50,
+      connectedPlays: Math.floor(Math.random() * 300) + 50,
+      activePlays: Math.floor(Math.random() * 60) + 5,
       longestStreak: Math.floor(Math.random() * 200) + 50,
       bio: "Circle of Trust member and Cardano enthusiast. Active in the community!",
       circleMembers: circleMembers.slice(0, 5).map(m => ({

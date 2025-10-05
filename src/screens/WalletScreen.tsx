@@ -29,8 +29,15 @@ import PaymentModal from '../components/wallet/PaymentModal';
 import ClaimingProcess from '../components/wallet/ClaimingProcess';
 import WalletBalance from '../components/wallet/WalletBalance';
 import WalletTabs from '../components/wallet/WalletTabs';
+import PortfolioOverview from '../components/wallet/PortfolioOverview';
+import PortfolioDaily from '../components/wallet/PortfolioDaily';
+import DexHunterSwapModal from '../components/wallet/DexHunterSwapModal';
+import PortfolioService, { Timeframe } from '../services/PortfolioService';
+import PortfolioPie from '../components/wallet/PortfolioPie';
+import TapToolsService from '../services/TapToolsService';
+import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
 
-type TabType = 'portfolio' | 'airdrop' | 'claim' | 'stake';
+type TabType = 'portfolio' | 'daily' | 'transactions' | 'airdrop' | 'claim' | 'stake';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -52,6 +59,16 @@ const WalletScreen: React.FC = () => {
   const [coBalance, setCoBalance] = useState<number>(0);
   const [adaBalance, setAdaBalance] = useState<number>(0);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  // Portfolio states
+  const [timeframe, setTimeframe] = useState<Timeframe>('1D');
+  const [hideSwap, setHideSwap] = useState<boolean>(false);
+  const [swapVisible, setSwapVisible] = useState<boolean>(false);
+  const [dailyRows, setDailyRows] = useState<any[]>([]);
+  const [txRows, setTxRows] = useState<any[]>([]);
+  const [pieSlices, setPieSlices] = useState<Array<{ label: string; value: number; color: string }>>([]);
+  const [unclaimedTotalAda, setUnclaimedTotalAda] = useState<number>(0);
+  const [valueSource, setValueSource] = useState<'wallet'|'unclaimed'>('wallet');
   
   // Claiming system states
   const [claimingMode, setClaimingMode] = useState<'native' | 'co' | null>(null);
@@ -99,6 +116,35 @@ const WalletScreen: React.FC = () => {
     const wallets = CardanoBlockchainService.getAvailableWallets();
     setAvailableWallets(wallets);
   }, []);
+
+  // Load portfolio data (pie slices, transactions, unclaimed) when address or source changes
+  useEffect(() => {
+    const run = async () => {
+      try {
+        if (!claimingAddress) return;
+        const portfolio = PortfolioService;
+        const tap = TapToolsService; // default export is an instance
+        const [rawHoldings, txs] = await Promise.all([
+          portfolio.getWalletHoldingsSlices(claimingAddress),
+          tap.getAddressTransactions(claimingAddress, 50),
+        ]);
+        // Filter to CO-earned assets only
+        const holdings = await portfolio.filterToCOAssets(rawHoldings);
+        setPieSlices(holdings.map((h, i) => ({ label: h.label, value: h.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
+        setTxRows(txs);
+
+        const unclaimed = await portfolio.getUnclaimedSlices(currentUserId, claimingAddress);
+        setUnclaimedTotalAda(unclaimed.totalAda);
+        if (valueSource === 'unclaimed') {
+          const coOnly = await portfolio.filterToCOAssets(unclaimed.slices);
+          setPieSlices(coOnly.map((s, i) => ({ label: s.label, value: s.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
+        }
+      } catch (e) {
+        console.error('Portfolio load error', e);
+      }
+    };
+    run();
+  }, [claimingAddress, currentUserId, valueSource]);
 
   // Load user data
   useEffect(() => {
@@ -216,35 +262,54 @@ const WalletScreen: React.FC = () => {
 
   const renderPortfolioTab = () => (
     <View style={styles.tabContent}>
-      <WalletBalance
-        coBalance={coBalance}
-        adaBalance={adaBalance}
-        onRefresh={handleRefresh}
-        refreshing={refreshing}
+      <PortfolioOverview
+        walletType={walletConnected ? 'Cardano' : 'None'}
+        walletAddress={claimingAddress}
+        totalAda={valueSource === 'wallet' ? adaBalance : unclaimedTotalAda}
+        pnlAda={0}
+        lifetimeInterestAda={0}
+        totalPlay={coBalance}
+        timesClaimed={0}
+        timeframe={timeframe}
+        onTimeframeChange={setTimeframe}
+        onStakePress={() => handleStakeWallet(selectedWalletProvider)}
+        valueSource={valueSource}
+        onValueSourceChange={(s) => setValueSource(s)}
       />
-      
-      <Card title="Recent Transactions">
-        <View style={styles.transactionsContainer}>
-          <TransactionItem
-            transaction={{
-              id: '1',
-              type: 'mining',
-              amount: 25.5,
-              date: new Date(),
-              description: 'Daily mining reward'
-            }}
-          />
-          <TransactionItem
-            transaction={{
-              id: '2',
-              type: 'referral',
-              amount: 10.0,
-              date: new Date(Date.now() - 86400000),
-              description: 'Referral bonus'
-            }}
-          />
-        </View>
+
+      <View style={{ height: 12 }} />
+
+      {pieSlices.length > 0 && (
+        <Card title="Portfolio Weighting">
+          <PortfolioPie slices={pieSlices} />
+        </Card>
+      )}
+
+      <View style={{ height: 12 }} />
+
+      <Card title="Tokens">
+        {React.createElement(PortfolioTokenList, {
+          tokens: pieSlices.map(s => ({ id: s.label, symbol: s.label, adaValue: s.value })),
+          onPress: (t: any) => {
+            const navigation = require('@react-navigation/native').useNavigation();
+            // @ts-ignore
+            navigation.navigate('CoinDetail', { coinId: t.id, coinData: { name: t.symbol }, sourceTab: 'cnas', unit: t.id });
+          }
+        })}
       </Card>
+
+      <View style={{ height: 12 }} />
+
+      <Button title="Swap ADA → SNEK" onPress={() => setSwapVisible(true)} />
+
+      <DexHunterSwapModal visible={swapVisible} onClose={() => setSwapVisible(false)} buyerAddress={claimingAddress} />
+
+      <View style={{ height: 16 }} />
+      <Text style={{ textAlign: 'center', color: '#6B7280', marginBottom: 8 }}>Ready to up your Crypto knowledge? Trade like a pro with Cardano's best data dealer, TapTools.</Text>
+      <Button title="Visit TapTools" onPress={() => {
+        const Linking = require('expo-linking');
+        Linking.openURL('https://www.taptools.io/');
+      }} />
     </View>
   );
 
@@ -259,6 +324,34 @@ const WalletScreen: React.FC = () => {
       />
     </View>
   );
+
+  const renderActiveTab = () => {
+    switch (activeTab) {
+      case 'portfolio':
+        return renderPortfolioTab();
+      case 'daily':
+        return (
+          <View style={styles.tabContent}>
+            <PortfolioDaily rows={dailyRows} />
+          </View>
+        );
+      case 'transactions':
+        return (
+          <View style={styles.tabContent}>
+            {/* Lazy import to avoid circular */}
+            {React.createElement(require('../components/wallet/PortfolioTransactions').default, { rows: txRows })}
+          </View>
+        );
+      case 'airdrop':
+        return renderAirdropTab();
+      case 'claim':
+        return renderClaimTab();
+      case 'stake':
+        return renderStakeTab();
+      default:
+        return renderPortfolioTab();
+    }
+  };
 
   const renderClaimTab = () => (
     <View style={styles.tabContent}>
@@ -390,21 +483,6 @@ const WalletScreen: React.FC = () => {
       </Card>
     </View>
   );
-
-  const renderActiveTab = () => {
-    switch (activeTab) {
-      case 'portfolio':
-        return renderPortfolioTab();
-      case 'airdrop':
-        return renderAirdropTab();
-      case 'claim':
-        return renderClaimTab();
-      case 'stake':
-        return renderStakeTab();
-      default:
-        return renderPortfolioTab();
-    }
-  };
 
   // Mock user CO balance
   const userCOBalance = 1250.75;

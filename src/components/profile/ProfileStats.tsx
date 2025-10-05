@@ -13,7 +13,8 @@ interface ProfileStatsProps {
     totalSteps: number;
     totalClicks: number;
     totalAirdrops: number;
-    totalTimesOnline: number;
+    connectedPlays?: number;
+    activePlays?: number;
     longestStreak: number;
   };
   onViewDetailedStats: () => void;
@@ -59,9 +60,15 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
     },
     {
       icon: 'power-outline',
-      label: 'Times Online',
-      value: stats.totalTimesOnline.toString(),
+      label: 'Connected Plays',
+      value: (stats.connectedPlays ?? 0).toString(),
       color: '#EF4444',
+    },
+    {
+      icon: 'flash-outline',
+      label: 'Active Plays',
+      value: (stats.activePlays ?? 0).toString(),
+      color: '#F59E0B',
     },
     {
       icon: 'flame-outline',

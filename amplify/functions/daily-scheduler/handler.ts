@@ -149,9 +149,9 @@ export const handler: Handler = async (event) => {
       }
       const isSettled = totalPoolAda >= 50; // enforce 50 ADA minimum per window
 
-      // Upsert SettlementWindow (id = yesterday)
+      // Upsert SettlementWindow (windowId = yesterday)
       // Upsert via list/update to avoid get() variability across clients
-      const existingList = await client.models.SettlementWindow.list({ filter: { id: { eq: yesterday } } });
+      const existingList = await client.models.SettlementWindow.list({ filter: { windowId: { eq: yesterday } } });
       if ((existingList.data || []).length > 0) {
         await client.models.SettlementWindow.update({
           id: yesterday,
@@ -162,7 +162,9 @@ export const handler: Handler = async (event) => {
         });
       } else {
         await client.models.SettlementWindow.create({
-          id: yesterday,
+          windowId: yesterday,
+          startDate: yesterday,
+          endDate: yesterday,
           isSettled,
           settledAt: new Date().toISOString(),
           totalPoolAda,

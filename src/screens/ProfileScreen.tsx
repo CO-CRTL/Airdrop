@@ -59,6 +59,8 @@ const ProfileScreen: React.FC = () => {
   const [nftData, setNftData] = useState<any>(null);
   const [circleOfTrust, setCircleOfTrust] = useState<string[]>([]);
   const [bonds, setBonds] = useState<Array<{id: string, name: string, avatar?: string, isOnline?: boolean}>>([]);
+  const [blockedBonds, setBlockedBonds] = useState<string[]>([]);
+  const [favouriteBonds, setFavouriteBonds] = useState<string[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   
@@ -210,8 +212,27 @@ const ProfileScreen: React.FC = () => {
   };
 
   const handleAddBond = () => {
-    // Navigate to add bond screen or show modal
-    Alert.alert('Add Bond', 'Add bond functionality would be implemented here');
+    // Enforce inbound cap message if list is full (1000)
+    if (bonds.length >= 1000) {
+      Alert.alert('Bonds list is full', 'You have reached the maximum of 1000 bonds.');
+      return;
+    }
+    // For now, reuse existing modal/flow
+    Alert.alert('Bond', 'Enter username to bond (follow).', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Add',
+        onPress: () => {
+          const newBond = {
+            id: Date.now().toString(),
+            name: `Player ${bonds.length + 1}`,
+            avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
+            isOnline: Math.random() > 0.5,
+          };
+          setBonds(prev => [newBond, ...prev]);
+        }
+      }
+    ]);
   };
 
   const handleRemoveBond = (bondId: string) => {
@@ -240,6 +261,14 @@ const ProfileScreen: React.FC = () => {
         return [...prev, bondId];
       }
     });
+  };
+
+  const handleBlockBond = (bondId: string) => {
+    if (!blockedBonds.includes(bondId)) {
+      setBlockedBonds(prev => [...prev, bondId]);
+    }
+    setBonds(prev => prev.filter(b => b.id !== bondId));
+    setCircleOfTrust(prev => prev.filter(id => id !== bondId));
   };
 
   const handleViewBond = (bond: any) => {
@@ -385,6 +414,7 @@ const ProfileScreen: React.FC = () => {
               isActive: subscription.status === 'active',
             } : undefined,
           }}
+          onBondPress={handleAddBond}
           onEditProfile={() => {}}
           onChangeAvatar={handleChangeAvatar}
           showNftIndicator={true}
@@ -396,7 +426,8 @@ const ProfileScreen: React.FC = () => {
             totalSteps: 15420,
             totalClicks: 3420,
             totalAirdrops: 8,
-            totalTimesOnline: 45,
+            connectedPlays: 45,
+            activePlays: 12,
             longestStreak: 7,
           }}
           onViewDetailedStats={handleViewStats}
@@ -425,6 +456,7 @@ const ProfileScreen: React.FC = () => {
           onRemoveBond={handleRemoveBond}
           onToggleCircleOfTrust={handleToggleCircleOfTrust}
           onViewBond={handleViewBond}
+          onBlockBond={handleBlockBond}
         />
 
         <PrivacySettingsSection onOpenDataDeletion={handleDeleteAccount} />
