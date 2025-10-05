@@ -10,6 +10,13 @@ const schema = a.schema({
       totalCOEarned: a.float(),
       onlineTime: a.integer(),
       cotOnlineCount: a.integer().default(0),
+      walletAddress: a.string(), // User's Cardano wallet address
+      isStaking: a.boolean().default(false), // Whether user is staking
+      stakePoolId: a.string(), // Pool ID they're staking to
+      stakePoolName: a.string(), // Pool name for display
+      stakeAmount: a.float(), // Amount staked in ADA
+      stakeEpochRegistered: a.integer(), // Epoch when staking was registered
+      lastStakingCheck: a.datetime(), // When we last checked their staking status
     })
     .authorization((allow) => [allow.owner()]),
 
@@ -255,12 +262,35 @@ const schema = a.schema({
       isSettled: a.boolean().required(),
       totalPlayDistributed: a.float(),
       totalUsers: a.integer(),
+      totalPoolAda: a.float(), // Total ADA in the pool for this window
+      eligibleUserIds: a.string().array(), // Users eligible for rewards
       settlementTimestamp: a.datetime(),
+      settledAt: a.datetime(), // When the settlement was completed
       cardanoEpoch: a.integer(), // Track which Cardano epoch this window was settled in
       epochValidated: a.boolean().default(false), // Whether epoch was validated before settlement
     })
     .secondaryIndexes((index) => [
       index('windowId'),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // Asset Level System - Token tracking
+  TokenAsset: a
+    .model({
+      policyId: a.string().required(), // Cardano policy ID
+      tokenName: a.string().required(), // Token name
+      currentLevel: a.integer().default(1), // Current asset level (1-7)
+      totalAdaDispensed: a.float().default(0), // Total ADA dispensed
+      totalPlayers: a.integer().default(0), // Total unique players
+      firstDispensedAt: a.datetime(), // When first dispensed
+      lastLevelUnlockedAt: a.datetime(), // When last level was unlocked
+      isActive: a.boolean().default(true), // Whether token is still active
+      minDailyAda: a.float(), // Minimum ADA required per day for current level
+      levelHistory: a.json(), // Array of level unlock history
+    })
+    .secondaryIndexes((index) => [
+      index('policyId'),
+      index('currentLevel'),
     ])
     .authorization((allow) => [allow.publicApiKey()]),
 });

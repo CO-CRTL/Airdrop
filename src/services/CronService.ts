@@ -1,5 +1,6 @@
 import SettlementService from './SettlementService';
 import EpochCacheService from './EpochCacheService';
+import StakingVerificationService from './StakingVerificationService';
 import { client } from '../aws-config';
 
 class CronService {
@@ -170,6 +171,9 @@ class CronService {
       const epochService = EpochCacheService.getInstance();
       const currentEpoch = await epochService.getCurrentEpoch();
       
+      // Verify staking status for all connected users before settlement
+      await this.verifyStakingForConnectedUsers(currentEpoch);
+      
       const result = await SettlementService.processDailySettlement();
       
       // Record settlement with epoch information
@@ -191,6 +195,97 @@ class CronService {
       
       // Send error notification to admins
       await this.sendErrorNotification(error);
+    }
+  }
+
+  /**
+   * Verify staking status for all connected users
+   */
+  private async verifyStakingForConnectedUsers(currentEpoch: number): Promise<void> {
+    try {
+      console.log('Verifying staking status for connected users...');
+      
+      // Get all users who have completed Connect (have wallet addresses)
+      const { data: users } = await client.models.User.list({
+        filter: {
+          // Add filter for users with wallet addresses if you have that field
+        }
+      });
+
+      if (!users || users.length === 0) {
+        console.log('No users found for staking verification');
+        return;
+      }
+
+      let stakingVerifiedCount = 0;
+      let stakeBuffEligibleCount = 0;
+
+      // Verify staking for each user
+      for (const user of users) {
+        try {
+          // Get user's wallet address (you'll need to implement this based on your schema)
+          const walletAddress = (user as any).walletAddress;
+          
+          if (!walletAddress) {
+            console.log(`No wallet address for user ${user.userId}`);
+            continue;
+          }
+
+          // Verify staking status
+          const stakingInfo = await StakingVerificationService.verifyStakingStatus(walletAddress, currentEpoch);
+          
+          // Update user's staking information in database
+          const updateData: any = {
+            id: user.id,
+            isStaking: stakingInfo.isStaking,
+            lastStakingCheck: new Date().toISOString()
+          };
+          
+          if (stakingInfo.poolId) updateData.stakePoolId = stakingInfo.poolId;
+          if (stakingInfo.poolName) updateData.stakePoolName = stakingInfo.poolName;
+          if (stakingInfo.stakeAmount) updateData.stakeAmount = stakingInfo.stakeAmount;
+          if (stakingInfo.epochRegistered) updateData.stakeEpochRegistered = stakingInfo.epochRegistered;
+          
+          await client.models.User.update(updateData);
+          
+          if (stakingInfo.isStaking) {
+            stakingVerifiedCount++;
+            
+            if (stakingInfo.isActivePool) {
+              stakeBuffEligibleCount++;
+              console.log(`User ${user.userId} is eligible for Stake Buff:`, {
+                poolId: stakingInfo.poolId,
+                poolName: stakingInfo.poolName,
+                stakeAmount: stakingInfo.stakeAmount
+              });
+            } else {
+              console.log(`User ${user.userId} is staking but not eligible for Stake Buff:`, {
+                poolId: stakingInfo.poolId,
+                isActivePool: stakingInfo.isActivePool,
+                epochRegistered: stakingInfo.epochRegistered
+              });
+            }
+          } else {
+            console.log(`User ${user.userId} is not staking`);
+          }
+
+          // Add a small delay to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 100));
+
+        } catch (error) {
+          console.error(`Error verifying staking for user ${user.userId}:`, error);
+        }
+      }
+
+      console.log(`Staking verification completed:`, {
+        totalUsers: users.length,
+        stakingVerified: stakingVerifiedCount,
+        stakeBuffEligible: stakeBuffEligibleCount,
+        currentEpoch
+      });
+
+    } catch (error) {
+      console.error('Error verifying staking for connected users:', error);
     }
   }
 
