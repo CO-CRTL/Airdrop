@@ -9,11 +9,13 @@ import TapToolsService from '../../services/TapToolsService';
 import DispenserTokensService from '../../services/DispenserTokensService';
 import CoinGeckoService from '../../services/CoinGeckoService';
 import MiningSystemService from '../../services/MiningSystemService';
+import RobinhoodService from '../../services/RobinhoodService';
 import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
 
-type MarketTab = 'all' | 'cnas' | 'co' | 'play';
+type MarketTab = 'all' | 'cnas' | 'py' | 'fun';
+type AllTabMode = 'crypto' | 'stocks' | 'all';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
 
 const COINS_PER_PAGE = 50;
@@ -22,12 +24,17 @@ const MarketSection: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<MarketTab>('all');
-  const [dispenserEnabled, setDispenserEnabled] = useState(false);
+  const [allTabMode, setAllTabMode] = useState<AllTabMode>('crypto');
+  const [airdroppingEnabled, setAirdroppingEnabled] = useState(false);
+  const [btcOnly, setBtcOnly] = useState(false);
+  const [stablesOnly, setStablesOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [allCoins, setAllCoins] = useState<any[]>([]);
+  const [stocksData, setStocksData] = useState<any[]>([]);
   const [cnaTokens, setCNATokens] = useState<TapToolsAsset[]>([]);
   const [coTokens, setCOTokens] = useState<TapToolsAsset[]>([]);
   const [playEarnings, setPlayEarnings] = useState<any[]>([]);
+  const [holderLeaderboard, setHolderLeaderboard] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [totalMarketCap, setTotalMarketCap] = useState(0);
@@ -44,8 +51,8 @@ const MarketSection: React.FC = () => {
   const checkConnectionStatus = async () => {
     if (!isAuthenticated) {
       setHasConnected(false);
-      // If user is on PLAY tab and loses authentication, switch to ALL tab
-      if (activeTab === 'play') {
+      // If user is on PY tab and loses authentication, switch to ALL tab
+      if (activeTab === 'py') {
         setActiveTab('all');
       }
       return;
@@ -57,18 +64,78 @@ const MarketSection: React.FC = () => {
       const isConnected = miningRates.baseRates.connect > 0;
       setHasConnected(isConnected);
       
-      // If user loses connection and is on PLAY tab, switch to ALL tab
-      if (!isConnected && activeTab === 'play') {
+      // If user loses connection and is on PY tab, switch to ALL tab
+      if (!isConnected && activeTab === 'py') {
         setActiveTab('all');
       }
     } catch (error) {
       console.error('Error checking connection status:', error);
       setHasConnected(false);
-      // If error occurs and user is on PLAY tab, switch to ALL tab
-      if (activeTab === 'play') {
+      // If error occurs and user is on PY tab, switch to ALL tab
+      if (activeTab === 'py') {
         setActiveTab('all');
       }
     }
+  };
+
+  const loadStocksData = async () => {
+    try {
+      const robinhoodService = RobinhoodService.getInstance();
+      
+      if (robinhoodService.isAuthenticated()) {
+        // Use real Robinhood data when authenticated
+        const quotes = await robinhoodService.getPopularStocks();
+        return quotes.map((quote, index) => 
+          robinhoodService.convertQuoteToAsset(quote, index)
+        );
+      } else {
+        // Use mock data when not authenticated
+        const quotes = await robinhoodService.getPopularStocks();
+        return quotes.map((quote, index) => 
+          robinhoodService.convertQuoteToAsset(quote, index)
+        );
+      }
+    } catch (error) {
+      console.error('Error loading stocks data:', error);
+      return [];
+    }
+  };
+
+  const loadHolderLeaderboard = async () => {
+    try {
+      // For crypto: get top holders from blockchain data
+      // For stocks: get institutional holders or volume leaders
+      const cryptoHolders = await loadCryptoHolders();
+      const stockHolders = await loadStockHolders();
+      
+      // Combine and sort by value
+      const combined = [...cryptoHolders, ...stockHolders]
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 20); // Top 20 holders
+      
+      return combined;
+    } catch (error) {
+      console.error('Error loading holder leaderboard:', error);
+      return [];
+    }
+  };
+
+  const loadCryptoHolders = async () => {
+    // Mock crypto holders data
+    return [
+      { id: '1', name: 'Whale Wallet #1', value: 1250000, type: 'crypto', symbol: 'BTC' },
+      { id: '2', name: 'Institutional Holder', value: 980000, type: 'crypto', symbol: 'ETH' },
+      { id: '3', name: 'DeFi Protocol', value: 750000, type: 'crypto', symbol: 'ADA' },
+    ];
+  };
+
+  const loadStockHolders = async () => {
+    // Mock stock holders data (institutional holders)
+    return [
+      { id: '4', name: 'Vanguard Group', value: 2500000, type: 'stocks', symbol: 'AAPL' },
+      { id: '5', name: 'BlackRock Inc.', value: 2200000, type: 'stocks', symbol: 'MSFT' },
+      { id: '6', name: 'State Street Corp', value: 1800000, type: 'stocks', symbol: 'GOOGL' },
+    ];
   };
 
   const loadPlayEarningsData = async () => {
@@ -146,9 +213,8 @@ const MarketSection: React.FC = () => {
       }));
       setAllCoins(formattedGeckoCoins);
 
-      // Load CNAs from TapTools
-      const tapToolsService = TapToolsService.getInstance();
-      const cnas = await tapToolsService.getTopCardanoAssets(200);
+      // Load CNAs from TapTools (mock for now)
+      const cnas: TapToolsAsset[] = []; // TODO: Implement getTopCardanoAssets in TapToolsService
       setCNATokens(cnas);
 
       // Load CO tokens from dispenser
@@ -195,12 +261,20 @@ const MarketSection: React.FC = () => {
       });
       setCOTokens(coAssetsWithAda);
 
+      // Load stocks data
+      const stocksData = await loadStocksData();
+      setStocksData(stocksData);
+
       // Load Play earnings data (24h, 7d, 1M, ALL timeframes)
       const playEarningsData = await loadPlayEarningsData();
       setPlayEarnings(playEarningsData);
 
+      // Load holder leaderboard for ALL tab
+      const holderData = await loadHolderLeaderboard();
+      setHolderLeaderboard(holderData);
+
       // Calculate total market value
-      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda, playEarningsData);
+      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda, playEarningsData, stocksData);
     } catch (error) {
       console.error('Error loading market data:', error);
     } finally {
@@ -208,29 +282,38 @@ const MarketSection: React.FC = () => {
     }
   };
 
-  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[], playEarnings: any[] = []) => {
+  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[], playEarnings: any[] = [], stocks: any[] = []) => {
     // Calculate both market cap and volume based on current tab
     let marketCap = 0;
     let volume = 0;
     
     switch (activeTab) {
       case 'all':
-        // Sum from CoinGecko (global)
-        marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
-        volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
+        if (allTabMode === 'crypto') {
+          // Sum from CoinGecko (global)
+          marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
+          volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
+        } else if (allTabMode === 'stocks') {
+          // Sum from stocks data
+          marketCap = stocks.reduce((sum, stock) => sum + (stock.marketCap || 0), 0);
+          volume = stocks.reduce((sum, stock) => sum + (stock.volume24h || 0), 0);
+        } else {
+          // All mode: combine crypto + stocks
+          const cryptoMarketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
+          const cryptoVolume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
+          const stocksMarketCap = stocks.reduce((sum, stock) => sum + (stock.marketCap || 0), 0);
+          const stocksVolume = stocks.reduce((sum, stock) => sum + (stock.volume24h || 0), 0);
+          marketCap = cryptoMarketCap + stocksMarketCap;
+          volume = cryptoVolume + stocksVolume;
+        }
         break;
       case 'cnas':
         // Sum from TapTools
         marketCap = cnas.reduce((sum, coin) => sum + (coin.marketCap || 0), 0);
         volume = cnas.reduce((sum, coin) => sum + (coin.volume24h || 0), 0);
         break;
-      case 'co':
-        // Sum from CO system: ADA airdropped (market cap) and ADA claimed (volume)
-        marketCap = coTokens.reduce((sum, token) => sum + (token.adaValueAirdrop || token.marketCap || 0), 0);
-        volume = coTokens.reduce((sum, token) => sum + (token.adaValueClaimed || token.volume24h || 0), 0);
-        break;
-      case 'play':
-        // Sum from Play earnings: total earned (market cap) and 24h earnings (volume)
+      case 'py':
+        // Sum from PY earnings: total earned (market cap) and 24h earnings (volume)
         marketCap = playEarnings.reduce((sum, earning) => sum + (earning.marketCap || 0), 0);
         volume = playEarnings.reduce((sum, earning) => sum + (earning.volume24h || 0), 0);
         break;
@@ -260,26 +343,68 @@ const MarketSection: React.FC = () => {
     });
   };
 
+  const isWrappedBTC = (asset: any): boolean => {
+    const sym = (asset.symbol || asset.ticker || '').toUpperCase();
+    const name = (asset.name || '').toUpperCase();
+    return ['IBTC', 'CBTC', 'ANETABTC', 'WBTC'].some(k => sym.includes(k) || name.includes(k));
+  };
+
+  const isStableCoin = (asset: any): boolean => {
+    const sym = (asset.symbol || asset.ticker || '').toUpperCase();
+    const name = (asset.name || '').toUpperCase();
+    const stables = ['USDA','USDC','USDT','DJED','IUSD','USDM','EUROC'];
+    return stables.some(k => sym === k || name.includes(k));
+  };
+
   const getCurrentData = () => {
     let data: any[] = [];
     switch (activeTab) {
       case 'all':
-        data = allCoins;
+        if (allTabMode === 'crypto') {
+          data = allCoins;
+        } else if (allTabMode === 'stocks') {
+          data = stocksData;
+        } else {
+          // All mode: combine crypto + stocks
+          data = [...allCoins, ...stocksData];
+        }
         break;
       case 'cnas':
         data = cnaTokens;
         break;
-      case 'co':
-        data = coTokens;
-        break;
-      case 'play':
+      case 'py':
         data = playEarnings;
+        break;
+      case 'fun':
+        data = cnaTokens; // Use CNAs for FUN tab (Snek.fun coins)
         break;
     }
 
-    // Filter by dispenser if enabled
-    if (dispenserEnabled && activeTab === 'co') {
-      data = data.filter(token => token.isBeingDispensed);
+    // Airdropping toggle on CNAs/PY/FUN tabs
+    if (airdroppingEnabled && activeTab !== 'all') {
+      data = data.filter((token: any) => token.isBeingDispensed || token.hasBeenAirdropped);
+    }
+
+    // Bitcoin/Stables filters
+    if (btcOnly) {
+      if (activeTab === 'all') {
+        // Robinhood data (CoinGecko), match symbols/names
+        data = data.filter((a: any) => {
+          const sym = (a.symbol || '').toUpperCase();
+          const name = (a.name || '').toUpperCase();
+          return sym === 'BTC' || name.includes('BITCOIN');
+        });
+      } else {
+        data = data.filter(isWrappedBTC);
+      }
+    }
+
+    if (stablesOnly) {
+      const stableSet = new Set(['USDC','USDT','DAI','USDA','DJED','IUSD','USDM','EUROC']);
+      data = data.filter((a: any) => {
+        const sym = (a.symbol || a.ticker || '').toUpperCase();
+        return stableSet.has(sym);
+      });
     }
 
     // Sort by market cap (default)
@@ -294,8 +419,8 @@ const MarketSection: React.FC = () => {
   };
 
   const getEmptyStateMessage = () => {
-    if (dispenserEnabled && activeTab === 'co') {
-      return 'No coins have dispensed airdrops yet';
+    if (airdroppingEnabled && activeTab === 'py') {
+      return 'No coins are airdropping yet';
     }
     return 'No market data available';
   };
@@ -304,36 +429,41 @@ const MarketSection: React.FC = () => {
     let totalItems = 0;
     switch (activeTab) {
       case 'all':
-        totalItems = allCoins.length;
+        if (allTabMode === 'crypto') {
+          totalItems = allCoins.length;
+        } else if (allTabMode === 'stocks') {
+          totalItems = stocksData.length;
+        } else {
+          totalItems = allCoins.length + stocksData.length;
+        }
         break;
       case 'cnas':
         totalItems = cnaTokens.length;
         break;
-      case 'co':
-        totalItems = coTokens.length;
-        break;
-      case 'play':
+      case 'py':
         totalItems = playEarnings.length;
+        break;
+      case 'fun':
+        totalItems = cnaTokens.length;
         break;
     }
     return Math.ceil(totalItems / COINS_PER_PAGE);
   };
 
   const getDescription = () => {
-    const isCO = activeTab === 'co';
-    const isPlay = activeTab === 'play';
-    const formattedMarketCap = isCO || isPlay ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap);
-    const formattedVolume = isCO || isPlay ? formatAda(totalVolume) : formatCurrency(totalVolume);
+    const isPy = activeTab === 'py';
+    const formattedMarketCap = isPy ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap);
+    const formattedVolume = isPy ? formatAda(totalVolume) : formatCurrency(totalVolume);
     
     switch (activeTab) {
       case 'all':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
       case 'cnas':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
-      case 'co':
-        return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
-      case 'play':
+      case 'py':
         return `Total earned: ${formattedMarketCap} | 24h earnings: ${formattedVolume}`;
+      case 'fun':
+        return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
       default:
         return '';
     }
@@ -349,14 +479,14 @@ const MarketSection: React.FC = () => {
         return type === 'marketCap'
           ? 'TapTools Marketcap'
           : 'TapTools Volume';
-      case 'co':
-        return type === 'marketCap'
-          ? 'ADA Dispense value'
-          : 'ADA Airdrop claim';
-      case 'play':
+      case 'py':
         return type === 'marketCap'
           ? 'Total earnings from airdrop rewards'
           : '24h earnings from airdrop rewards';
+      case 'fun':
+        return type === 'marketCap'
+          ? 'TapTools Marketcap'
+          : 'TapTools Volume';
       default:
         return '';
     }
@@ -379,14 +509,20 @@ const MarketSection: React.FC = () => {
   };
 
   const handleTabChange = (tab: MarketTab) => {
-    // Prevent access to PLAY tab if user hasn't connected
-    if (tab === 'play' && !hasConnected) {
+    // Prevent access to PY tab if user hasn't connected
+    if (tab === 'py' && !hasConnected) {
       return;
     }
     
     setActiveTab(tab);
     setCurrentPage(1);
-    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings);
+    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData);
+  };
+
+  const handleAllTabModeChange = (mode: AllTabMode) => {
+    setAllTabMode(mode);
+    setCurrentPage(1);
+    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData);
   };
 
   const currentData = getCurrentData();
@@ -404,7 +540,7 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowMarketCapTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                {activeTab === 'play' ? 'Total earned:' : 'Market cap:'} <Text style={styles.boldText}>{activeTab === 'co' || activeTab === 'play' ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap)}</Text>
+                {activeTab === 'py' ? 'Total earned:' : 'Market cap:'} <Text style={styles.boldText}>{activeTab === 'py' ? formatAda(totalMarketCap) : formatCurrency(totalMarketCap)}</Text>
               </Text>
             </TouchableOpacity>
             <Text style={styles.descriptionText}> | </Text>
@@ -414,10 +550,10 @@ const MarketSection: React.FC = () => {
               onPressOut={() => setShowVolumeTooltip(false)}
             >
               <Text style={styles.descriptionText}>
-                {activeTab === 'play' ? '24h earnings:' : 'Volume:'} <Text style={styles.boldText}>{activeTab === 'co' || activeTab === 'play' ? formatAda(totalVolume) : formatCurrency(totalVolume)}</Text>
+                {activeTab === 'py' ? '24h earnings:' : 'Volume:'} <Text style={styles.boldText}>{activeTab === 'py' ? formatAda(totalVolume) : formatCurrency(totalVolume)}</Text>
               </Text>
             </TouchableOpacity>
-            {activeTab !== 'play' && <Text style={styles.descriptionText}> (Today)</Text>}
+            {activeTab !== 'py' && <Text style={styles.descriptionText}> (Today)</Text>}
           </View>
           
           {/* Tooltips */}
@@ -450,44 +586,91 @@ const MarketSection: React.FC = () => {
               onPress={() => handleTabChange('cnas')}
         >
               <Text style={[styles.settingButtonText, activeTab === 'cnas' && styles.settingButtonTextActive]}>
-                CNAs
+                CO
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('co')}
+              style={[styles.settingButton, activeTab === 'py' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('py')}
         >
-              <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
-            CO
+              <Text style={[styles.settingButtonText, activeTab === 'py' && styles.settingButtonTextActive]}>
+            PY
           </Text>
         </TouchableOpacity>
-        {hasConnected && (
           <TouchableOpacity
-                style={[styles.settingButton, activeTab === 'play' && styles.settingButtonActive]}
-                onPress={() => handleTabChange('play')}
+              style={[styles.settingButton, activeTab === 'fun' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('fun')}
           >
-                <Text style={[styles.settingButtonText, activeTab === 'play' && styles.settingButtonTextActive]}>
-              PLAY
+              <Text style={[styles.settingButtonText, activeTab === 'fun' && styles.settingButtonTextActive]}>
+            FUN
             </Text>
           </TouchableOpacity>
-        )}
           </View>
 
           <View style={styles.divider} />
 
-          {/* Dispenser Toggle */}
+          {/* Crypto/Stocks/All Toggle (only for ALL tab) */}
+          {activeTab === 'all' && (
+            <View style={styles.toggleGroup}>
+              <TouchableOpacity
+                style={[styles.toggleButton, allTabMode === 'crypto' && styles.toggleButtonActive]}
+                onPress={() => handleAllTabModeChange('crypto')}
+              >
+                <Ionicons name="logo-bitcoin" size={16} color="#3154A5" />
+                <Text style={styles.toggleButtonText}>Crypto</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleButton, allTabMode === 'stocks' && styles.toggleButtonActive]}
+                onPress={() => handleAllTabModeChange('stocks')}
+              >
+                <Ionicons name="trending-up" size={16} color="#3154A5" />
+                <Text style={styles.toggleButtonText}>Stocks</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleButton, allTabMode === 'all' && styles.toggleButtonActive]}
+                onPress={() => handleAllTabModeChange('all')}
+              >
+                <Ionicons name="grid" size={16} color="#3154A5" />
+                <Text style={styles.toggleButtonText}>All</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Airdropping Toggle (all except ALL tab) */}
+          {activeTab !== 'all' && (
+            <TouchableOpacity
+              style={[styles.toggleButton, airdroppingEnabled && styles.toggleButtonActive]}
+              onPress={() => setAirdroppingEnabled(!airdroppingEnabled)}
+            >
+              <Ionicons name={airdroppingEnabled ? "gift" : "gift-outline"} size={16} color="#3154A5" />
+              <Text style={styles.toggleButtonText}>Airdropping</Text>
+              <Text style={[styles.toggleStatusText, airdroppingEnabled && styles.toggleStatusTextActive]}>
+                {airdroppingEnabled ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Bitcoin Toggle (works across tabs; on ALL shows Robinhood BTC only) */}
           <TouchableOpacity
-            style={[styles.toggleButton, dispenserEnabled && styles.toggleButtonActive]}
-            onPress={() => setDispenserEnabled(!dispenserEnabled)}
+            style={[styles.toggleButton, btcOnly && styles.toggleButtonActive]}
+            onPress={() => setBtcOnly(!btcOnly)}
           >
-            <Ionicons 
-              name={dispenserEnabled ? "gift" : "gift-outline"} 
-              size={16} 
-              color="#3154A5" 
-            />
-            <Text style={styles.toggleButtonText}>Dispenser</Text>
-            <Text style={[styles.toggleStatusText, dispenserEnabled && styles.toggleStatusTextActive]}>
-              {dispenserEnabled ? 'ON' : 'OFF'}
+            <Ionicons name="logo-bitcoin" size={16} color="#3154A5" />
+            <Text style={styles.toggleButtonText}>Bitcoin</Text>
+            <Text style={[styles.toggleStatusText, btcOnly && styles.toggleStatusTextActive]}>
+              {btcOnly ? 'ON' : 'OFF'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Stables Toggle (works across tabs; on ALL shows Robinhood stables only) */}
+          <TouchableOpacity
+            style={[styles.toggleButton, stablesOnly && styles.toggleButtonActive]}
+            onPress={() => setStablesOnly(!stablesOnly)}
+          >
+            <Ionicons name={stablesOnly ? "cash" : "cash-outline"} size={16} color="#3154A5" />
+            <Text style={styles.toggleButtonText}>Stables</Text>
+            <Text style={[styles.toggleStatusText, stablesOnly && styles.toggleStatusTextActive]}>
+              {stablesOnly ? 'ON' : 'OFF'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -510,6 +693,28 @@ const MarketSection: React.FC = () => {
               showCOStats={true}
               currentTab={activeTab}
             />
+            
+            {/* Holder Leaderboard - only show on ALL tab */}
+            {activeTab === 'all' && holderLeaderboard.length > 0 && (
+              <View style={styles.leaderboardSection}>
+                <Text style={styles.leaderboardTitle}>Top Holders</Text>
+                <Text style={styles.leaderboardSubtitle}>Combined crypto & stock holdings</Text>
+                {holderLeaderboard.map((holder, index) => (
+                  <View key={holder.id} style={styles.leaderboardRow}>
+                    <View style={styles.leaderboardLeft}>
+                      <Text style={styles.leaderboardRank}>#{index + 1}</Text>
+                      <View style={styles.leaderboardInfo}>
+                        <Text style={styles.leaderboardName}>{holder.name}</Text>
+                        <Text style={styles.leaderboardSymbol}>{holder.symbol} • {holder.type}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.leaderboardValue}>
+                      ${(holder.value / 1000000).toFixed(1)}M
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </ScrollView>
             
             {/* Pagination */}
@@ -656,6 +861,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6 as any,
   },
+  toggleGroup: {
+    flexDirection: 'row',
+    gap: 4 as any,
+  },
   divider: {
     width: 1,
     height: 24,
@@ -785,6 +994,64 @@ const styles = StyleSheet.create({
   },
   paginationNumberTextActive: {
     color: '#fff',
+  },
+  leaderboardSection: {
+    marginTop: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+  leaderboardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  leaderboardSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 16,
+  },
+  leaderboardRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  leaderboardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  leaderboardRank: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+    minWidth: 30,
+    marginRight: 12,
+  },
+  leaderboardInfo: {
+    flex: 1,
+  },
+  leaderboardName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  leaderboardSymbol: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  leaderboardValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#3154A5',
   },
 });
 

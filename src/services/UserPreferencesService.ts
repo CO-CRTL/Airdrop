@@ -103,6 +103,29 @@ class UserPreferencesService {
       console.error('Error clearing user preferences:', error);
     }
   }
+
+  /**
+   * Get a string value by key
+   */
+  public async getString(key: string): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem(key);
+    } catch (error) {
+      console.error('Error getting string value:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Set a string value by key
+   */
+  public async setString(key: string, value: string): Promise<void> {
+    try {
+      await AsyncStorage.setItem(key, value);
+    } catch (error) {
+      console.error('Error setting string value:', error);
+    }
+  }
 }
 
 export default UserPreferencesService;

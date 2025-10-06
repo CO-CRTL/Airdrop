@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NftIndicator from '../NftIndicator';
@@ -22,11 +23,13 @@ interface ProfileHeaderProps {
       isActive: boolean;
     };
     donationsCount?: number;
+    adaHandle?: string | null;
   };
   onEditProfile: () => void;
   onChangeAvatar: () => void;
   onBondPress?: () => void;
   showNftIndicator?: boolean;
+  onSubmitNickname?: (nickname: string) => void;
 }
 
 const ProfileHeader: React.FC<ProfileHeaderProps> = ({
@@ -35,8 +38,28 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onChangeAvatar,
   onBondPress,
   showNftIndicator = true,
+  onSubmitNickname,
 }) => {
   const [showDonTooltip, setShowDonTooltip] = React.useState(false);
+  const [isEditingName, setIsEditingName] = React.useState(false);
+  const [draftName, setDraftName] = React.useState(user.nickname || '');
+
+  const startEdit = () => {
+    setDraftName(user.nickname || '');
+    setIsEditingName(true);
+  };
+
+  const cancelEdit = () => {
+    setIsEditingName(false);
+    setDraftName(user.nickname || '');
+  };
+
+  const saveEdit = () => {
+    if (typeof onSubmitNickname === 'function') {
+      onSubmitNickname(draftName.trim());
+    }
+    setIsEditingName(false);
+  };
   return (
     <View style={styles.container}>
       <View style={styles.avatarContainer}>
@@ -67,7 +90,27 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
       <View style={styles.userInfo}>
         <View style={styles.nameContainer}>
-          <Text style={styles.nickname}>{user.nickname}</Text>
+          {isEditingName ? (
+            <View style={styles.editNameRow}>
+              <TextInput
+                value={draftName}
+                onChangeText={setDraftName}
+                style={styles.nicknameInput}
+                placeholder="Player123"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={20}
+              />
+              <TouchableOpacity style={[styles.smallBtn, styles.saveBtn]} onPress={saveEdit}>
+                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.smallBtn, styles.cancelBtn]} onPress={cancelEdit}>
+                <Ionicons name="close" size={16} color="#111827" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.nickname}>{user.adaHandle ? `$${user.adaHandle}` : user.nickname}</Text>
+          )}
           {user.subscription?.isActive && (
             <View
               style={styles.subscriptionBadge}
@@ -87,6 +130,9 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           )}
         </View>
         <Text style={styles.email}>{user.email}</Text>
+        {user.adaHandle && (
+          <Text style={styles.email}>Display: {user.nickname} • Rewards: {user.walletAddress && user.walletAddress.substring(0,8)}…{user.walletAddress && user.walletAddress.substring(user.walletAddress.length-8)}</Text>
+        )}
       </View>
 
       <View style={styles.actionsRow}>
@@ -96,10 +142,10 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <Text style={styles.bondButtonText}>Bond</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[styles.actionButton, styles.editButton]} onPress={onEditProfile}>
+        <TouchableOpacity style={[styles.actionButton, styles.editButton]} onPress={isEditingName ? saveEdit : startEdit}>
           <Ionicons name="create-outline" size={18} color="#3154A5" />
-          <Text style={styles.editButtonText}>Edit</Text>
-        </TouchableOpacity>
+        <Text style={styles.editButtonText}>{isEditingName ? 'Save' : 'Edit'}</Text>
+      </TouchableOpacity>
       </View>
     </View>
   );
@@ -168,6 +214,21 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333333',
   },
+  editNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nicknameInput: {
+    minWidth: 160,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 16,
+    color: '#111827',
+    backgroundColor: '#FFFFFF',
+  },
+  smallBtn: { marginLeft: 8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 6 },
+  saveBtn: { backgroundColor: '#10B981' },
+  cancelBtn: { backgroundColor: '#F3F4F6' },
   subscriptionBadge: {
     flexDirection: 'row',
     alignItems: 'center',

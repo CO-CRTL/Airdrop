@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/UnifiedAuthContext';
+import FanService from '../../services/FanService';
+import MiningSystemService from '../../services/MiningSystemService';
 
 interface CoinCardProps {
   asset: any;
@@ -8,7 +11,7 @@ interface CoinCardProps {
   isFavorite?: boolean;
   onToggleFavorite?: (coinId: string) => void;
   showCOStats?: boolean;
-  currentTab?: 'all' | 'cnas' | 'co';
+  currentTab?: 'all' | 'cnas' | 'py' | 'fun';
 }
 
 const CoinCard: React.FC<CoinCardProps> = ({ 
@@ -19,12 +22,43 @@ const CoinCard: React.FC<CoinCardProps> = ({
   showCOStats = false,
   currentTab = 'all'
 }) => {
+  const { isAuthenticated, user } = useAuth();
+  const [isFanned, setIsFanned] = useState(false);
+  const [fanCount, setFanCount] = useState(0);
+  const [isFanning, setIsFanning] = useState(false);
+
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
   const change7d = typeof asset.priceChange7d === 'number' ? asset.priceChange7d : 0;
   const change1D = typeof asset.priceChange1D === 'number' ? asset.priceChange1D : change24h;
 
   const getChangeColor = (val: number) => val > 0 ? '#10B981' : val < 0 ? '#EF4444' : '#6B7280';
+
+  const getCoinTypeFromTab = (tab: string) => {
+    switch (tab) {
+      case 'cnas': return 'defi';
+      case 'py': return 'gaming';
+      case 'fun': return 'meme';
+      default: return 'all';
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && user?.userId && currentTab !== 'all') {
+      loadFanData();
+    }
+  }, [isAuthenticated, user?.userId, currentTab]);
+
+  const loadFanData = async () => {
+    try {
+      const fanService = FanService.getInstance();
+      const coinType = getCoinTypeFromTab(currentTab);
+      const fans = await fanService.getFansToday(user!.userId, coinType);
+      setFanCount(fans);
+    } catch (error) {
+      console.error('Error loading fan data:', error);
+    }
+  };
 
   const handleFavoritePress = (e: any) => {
     e.stopPropagation();
@@ -33,9 +67,84 @@ const CoinCard: React.FC<CoinCardProps> = ({
     }
   };
 
+  const handleFanPress = async (e: any) => {
+    e.stopPropagation();
+    if (isFanned || isFanning || currentTab === 'all') return;
+
+    // Check if user needs to complete login sequence
+    if (!isAuthenticated) {
+      // Show login modal or navigate to login
+      console.log('User needs to LOGIN first');
+      // TODO: Show login modal or navigate to login flow
+      return;
+    }
+
+    if (!user?.userId) {
+      console.log('User needs to complete wallet connection (still LOGIN phase)');
+      // TODO: Show wallet connection modal
+      return;
+    }
+
+    // Check if user has completed Connect (AD + Message sign)
+    try {
+      const miningRates = MiningSystemService.getMiningRates();
+      const hasConnected = miningRates.baseRates.connect > 0;
+      
+      if (!hasConnected) {
+        console.log('User needs to complete CONNECT (AD + Message sign) first');
+        // TODO: Show Connect modal or navigate to Connect flow
+        return;
+      }
+    } catch (error) {
+      console.error('Error checking connection status:', error);
+      return;
+    }
+
+    setIsFanning(true);
+    try {
+      const fanService = FanService.getInstance();
+      const coinType = getCoinTypeFromTab(currentTab);
+      await fanService.addFan(user.userId, coinType);
+      
+      setIsFanned(true);
+      setFanCount(prev => prev + 1);
+    } catch (error) {
+      console.error('Error adding fan:', error);
+    } finally {
+      setIsFanning(false);
+    }
+  };
+
+  // Check if user can fan (has completed Connect = AD + Message sign)
+  const canFan = () => {
+    if (!isAuthenticated || !user?.userId) return false;
+    
+    try {
+      const miningRates = MiningSystemService.getMiningRates();
+      // Connect means AD + Message sign completed (base mining rate > 0)
+      return miningRates.baseRates.connect > 0;
+    } catch (error) {
+      return false;
+    }
+  };
+
+  // Get fan button state text
+  const getFanButtonText = () => {
+    if (!isAuthenticated) return 'LOGIN';
+    if (!user?.userId) return 'LOGIN'; // Still need to complete wallet connection
+    
+    try {
+      const miningRates = MiningSystemService.getMiningRates();
+      const hasConnected = miningRates.baseRates.connect > 0;
+      return hasConnected ? '' : 'CONNECT'; // CONNECT = AD + Message sign completed
+    } catch (error) {
+      return 'CONNECT';
+    }
+  };
+
   return (
     <TouchableOpacity style={styles.container} onPress={() => onPress(asset)}>
-      {/* Left: Star + Rank + Icon + Name */}
+      {/* Left: Star + Fan + Rank + Icon + Name */}
       <View style={styles.leftSection}>
         <TouchableOpacity onPress={handleFavoritePress} style={styles.starButton}>
           <Ionicons 
@@ -44,6 +153,55 @@ const CoinCard: React.FC<CoinCardProps> = ({
             color={isFavorite ? "#F59E0B" : "#D1D5DB"} 
           />
         </TouchableOpacity>
+
+        {/* Fan Button - only show on non-ALL tabs */}
+        {currentTab !== 'all' && (
+          <TouchableOpacity 
+            onPress={handleFanPress} 
+            style={[
+              styles.fanButton, 
+              isFanned && styles.fanButtonFanned,
+              !canFan() && styles.fanButtonDisabled
+            ]}
+            disabled={isFanning}
+          >
+            <Ionicons 
+              name={isFanned ? "heart" : "heart-outline"} 
+              size={16} 
+              color={
+                isFanned ? "#FF6B6B" : 
+                !canFan() ? "#D1D5DB" : 
+                "#6B7280"
+              } 
+            />
+            {fanCount > 0 && (
+              <Text style={styles.fanCount}>{fanCount}</Text>
+            )}
+            {!canFan() && (
+              <Text style={styles.fanLoginText}>
+                {getFanButtonText()}
+              </Text>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {/* Discord CTA Buttons */}
+        <View style={styles.discordButtons}>
+          <TouchableOpacity 
+            style={styles.discordButton}
+            onPress={() => console.log('Join Discord server for', asset.symbol)}
+          >
+            <Ionicons name="logo-discord" size={14} color="#5865F2" />
+            <Text style={styles.discordButtonText}>Join</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.discordButton}
+            onPress={() => console.log('Add Discord for', asset.symbol)}
+          >
+            <Ionicons name="add-circle-outline" size={14} color="#10B981" />
+            <Text style={styles.discordButtonText}>Add</Text>
+          </TouchableOpacity>
+        </View>
         
         {asset.rank && (
           <Text style={styles.rank}>#{asset.rank}</Text>
@@ -181,6 +339,50 @@ const styles = StyleSheet.create({
   },
   starButton: {
     padding: 4,
+  },
+  fanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 4,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+  },
+  fanButtonFanned: {
+    backgroundColor: '#FEF2F2',
+  },
+  fanButtonDisabled: {
+    backgroundColor: '#F9FAFB',
+    opacity: 0.6,
+  },
+  fanCount: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginLeft: 2,
+  },
+  fanLoginText: {
+    fontSize: 8,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    marginLeft: 2,
+  },
+  discordButtons: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  discordButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+    gap: 2,
+  },
+  discordButtonText: {
+    fontSize: 8,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   rank: {
     fontSize: 13,

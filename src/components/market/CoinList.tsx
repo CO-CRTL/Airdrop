@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import CoinCard from './CoinCard';
 import CoinListHeader from './CoinListHeader';
+import KOTLSlot from './KOTLSlot';
 
 interface CoinListProps {
   assets: any[];
@@ -9,7 +10,7 @@ interface CoinListProps {
   favorites?: Set<string>;
   onToggleFavorite?: (coinId: string) => void;
   showCOStats?: boolean;
-  currentTab?: 'all' | 'cnas' | 'co';
+  currentTab?: 'all' | 'cnas' | 'py' | 'fun';
 }
 
 const CoinList: React.FC<CoinListProps> = (props: CoinListProps) => {
@@ -21,9 +22,27 @@ const CoinList: React.FC<CoinListProps> = (props: CoinListProps) => {
     showCOStats = false,
     currentTab = 'all' as const,
   } = props;
+  const getCoinTypeFromTab = (tab: string) => {
+    switch (tab) {
+      case 'cnas': return 'defi';
+      case 'py': return 'gaming';
+      case 'fun': return 'meme';
+      default: return 'all';
+    }
+  };
+
   return (
     <View>
       <CoinListHeader />
+      {currentTab !== 'all' && (
+        <KOTLSlot 
+          coinType={getCoinTypeFromTab(currentTab)} 
+          onPress={() => {
+            // Optional: Navigate to KOTL details or leaderboard
+            console.log('KOTL slot pressed');
+          }}
+        />
+      )}
       {assets.map(a => (
         <CoinCard 
           key={a.id} 

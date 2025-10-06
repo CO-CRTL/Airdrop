@@ -484,23 +484,23 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  // Mock user CO balance
-  const userCOBalance = 1250.75;
+  // Mock user PY balance
+  const userPYBalance = 1250.75;
 
   // Show welcome message for non-authenticated users
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.container}>
-        <AppHeader userCOBalance={userCOBalance} title="Wallet" />
+      <AppHeader userPYBalance={userPYBalance} title="Wallet" />
         <View style={styles.welcomePrompt}>
-          <Text style={styles.welcomeTitle}>CO Wallet</Text>
+          <Text style={styles.welcomeTitle}>Copy (Play): Airdrop Coins Online Wallet</Text>
           <Text style={styles.welcomeText}>
-            Sign in to access your wallet, manage your CO tokens, and track your mining rewards.
+            Sign in to access your wallet, manage your PY tokens, and track your mining rewards.
           </Text>
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
               <Ionicons name="wallet" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Manage your CO tokens</Text>
+              <Text style={styles.featureText}>Manage your PY tokens</Text>
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="trending-up" size={20} color="#10B981" />
@@ -522,7 +522,7 @@ const WalletScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader userCOBalance={userCOBalance} title="Wallet" />
+      <AppHeader userPYBalance={userPYBalance} title="Wallet" />
       <ScrollView style={styles.scrollView}>
 
         <View style={styles.content}>

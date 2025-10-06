@@ -18,6 +18,7 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
   const [selectedUnits, setSelectedUnits] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [platformTotals, setPlatformTotals] = useState<{ pySupply: number; pyBurnt: number; snekSupply: number; snekBurnt: number } | null>(null);
 
   const selectedAssets = useMemo(
     () => [...preselected, ...optional].filter(a => selectedUnits[a.unit]),
@@ -43,6 +44,19 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
       setSettledWindowIds(build.settledWindowIds);
       setPreselected(build.preselected as any);
       setOptional(build.optional as any);
+
+      // Load platform totals (supply/burn) from AirdropService or analytics endpoint
+      if (service.getPlatformTotals) {
+        try {
+          const totals = await (service as any).getPlatformTotals();
+          setPlatformTotals({
+            pySupply: Number(totals?.pySupply || 0),
+            pyBurnt: Number(totals?.pyBurnt || 0),
+            snekSupply: Number(totals?.snekSupply || 0),
+            snekBurnt: Number(totals?.snekBurnt || 0),
+          });
+        } catch {}
+      }
 
       // Default-select all preselected (>= 1 ADA)
       const defaults: Record<string, boolean> = {};
@@ -108,6 +122,28 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
         <div>Loading claimable assets…</div>
       ) : (
         <>
+          {/* Platform Totals */}
+          {platformTotals && (
+            <div style={{ display: 'grid', gap: 6, padding: 10, border: '1px solid #E5E7EB', borderRadius: 8, background: '#F9FAFB' }}>
+              <div style={{ fontWeight: 700 }}>Platform Totals</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Py Supply</span>
+                <span style={{ fontFamily: 'monospace' }}>{platformTotals.pySupply.toLocaleString()}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Py Burnt</span>
+                <span style={{ fontFamily: 'monospace' }}>{platformTotals.pyBurnt.toLocaleString()}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>SNEK Supply</span>
+                <span style={{ fontFamily: 'monospace' }}>{platformTotals.snekSupply.toLocaleString()}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>SNEK Burnt</span>
+                <span style={{ fontFamily: 'monospace' }}>{platformTotals.snekBurnt.toLocaleString()}</span>
+              </div>
+            </div>
+          )}
           <div style={{ display: 'grid', gap: '8px' }}>
             <div style={{ fontWeight: 600 }}>Settled windows</div>
             <div style={{ fontSize: '0.9rem', color: '#555' }}>

@@ -43,7 +43,10 @@ const PortfolioPie: React.FC<Props> = ({ slices }) => {
       <Svg width={120} height={120}>
         <G>{arcs}</G>
       </Svg>
-      <View style={styles.legend}>{legends}</View>
+      <View style={styles.legend}>
+        <Text style={styles.legendTitle}>Py Chart</Text>
+        {legends}
+      </View>
     </View>
   );
 };
@@ -51,6 +54,7 @@ const PortfolioPie: React.FC<Props> = ({ slices }) => {
 const styles = StyleSheet.create({
   container: { flexDirection: 'row', alignItems: 'center' },
   legend: { marginLeft: 12, flex: 1 },
+  legendTitle: { fontSize: 12, fontWeight: '700', color: '#111827', marginBottom: 6 },
   legendRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5, marginRight: 6 },
   legendText: { fontSize: 12, color: '#111827' },

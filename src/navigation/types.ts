@@ -6,8 +6,10 @@ export type RootStackParamList = {
     screen?: keyof MainTabParamList;
     params?: any;
   } | undefined;
-  Mining: undefined;
-  Wallet: undefined;
+  Playrate: undefined;
+  Wallet: {
+    userId?: string;
+  } | undefined;
   AccountDeletion: undefined;
   CoinDetail: {
     coinId: string;
@@ -18,14 +20,10 @@ export type RootStackParamList = {
 // Legacy auth stack removed in favor of header popup
 
 export type MainTabParamList = {
-  Home: undefined;
-  Chat: undefined;
-  Mining: undefined;
-  Dispenser: {
-    activeTab?: 'wallet' | 'airdrop' | 'claim';
-    selectedToken?: string;
-    timeRange?: string;
-  } | undefined;
+  Landing: undefined;
+  Message: undefined;
+  Playrate: undefined;
+  Dispenser: undefined;
   Wallet: undefined;
 };
 

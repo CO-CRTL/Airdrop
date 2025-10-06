@@ -6,10 +6,11 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import MiningComponentsService, { Bond } from '../services/MiningComponentsService';
+import MiningSystemService from '../services/MiningSystemService';
 import WalletConnectionModal from './WalletConnectionModal';
 
 interface AppHeaderProps {
-  userCOBalance?: number;
+  userPYBalance?: number;
   showBackButton?: boolean;
   title?: string;
   onSettingsPress?: () => void;
@@ -17,7 +18,7 @@ interface AppHeaderProps {
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
-  userCOBalance = 0,
+  userPYBalance,
   showBackButton = false,
   title,
   onSettingsPress,
@@ -47,6 +48,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     setShowLoginModal(false);
     // The authentication context will automatically update
     // and the user will be able to access mining features
+    try {
+      // After successful login/connection, navigate to Wallet (Profile)
+      navigation.navigate('Wallet' as never);
+    } catch {}
   };
 
   const handleOAuthConnect = (provider: 'google' | 'apple') => {
@@ -145,16 +150,33 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {isAuthenticated && (
             <TouchableOpacity onPress={handleCOBalancePress} style={styles.balanceButton}>
-              <Text style={styles.coBalance}>{userCOBalance.toFixed(2)} CO</Text>
+              <Text style={styles.coBalance}>{userPYBalance?.toFixed(2) || '0.00'} PY</Text>
             </TouchableOpacity>
           )}
 
           <TouchableOpacity 
-            onPress={() => isAuthenticated ? handleCOBalancePress() : setShowWalletConnectionModal(true)} 
+            onPress={() => {
+              if (!isAuthenticated) {
+                setShowWalletConnectionModal(true);
+                return;
+              }
+              // Already authenticated → go to Wallet/Profile
+              handleCOBalancePress();
+            }} 
             style={[styles.loginButton, isAuthenticated && styles.connectedButton]}
           >
             <Text style={styles.loginButtonText}>
-              {isAuthenticated ? 'Connected' : 'Login'}
+              {(() => {
+                if (!isAuthenticated) return 'Login';
+                try {
+                  const rates = MiningSystemService.getMiningRates();
+                  const isConnectedState = (rates?.baseRates?.connect || 0) > 0;
+                  const isActiveState = (rates?.baseRates?.active || 0) > 0;
+                  if (isActiveState) return 'Active';
+                  if (isConnectedState) return 'Connected';
+                } catch {}
+                return 'Connected';
+              })()}
             </Text>
           </TouchableOpacity>
 
@@ -232,7 +254,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       <Modal visible={showInfoModal} transparent animationType="fade" onRequestClose={() => setShowInfoModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Getting Started with CO</Text>
+            <Text style={styles.modalTitle}>Getting Started with Copy (Play): Airdrop Coins Online</Text>
             <ScrollView style={styles.scrollableContent}>
               <View style={styles.infoContent}>
                 <View style={styles.stepContainer}>
@@ -297,21 +319,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
                 <View style={styles.divider} />
 
-                <Text style={styles.sectionTitle}>Reward Formula: Base × Boosters × Bonuses</Text>
+                <Text style={styles.sectionTitle}>Reward Formula: Base × Boosters × Benefits</Text>
                 
                 <View style={styles.miningInfo}>
-                  <Text style={styles.miningCategory}>Base (20 CO max)</Text>
+                  <Text style={styles.miningCategory}>Base (20 PY max)</Text>
                   <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Connect:</Text> 1 × 10 = 10 CO
+                    <Text style={styles.miningBold}>Connect:</Text> 1 × 10 = 10 PY
                   </Text>
                   <Text style={styles.miningSubtext}>
                     Login with wallet to sign proof of ownership
                   </Text>
                   <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Active:</Text> 1 × 10 = 10 CO
+                    <Text style={styles.miningBold}>Active:</Text> 1 × 10 = 10 PY
                   </Text>
                   <Text style={styles.miningSubtext}>
-                    Sign on-chain transaction (0.2 ADA + fee) via Mine button
+                    Sign on-chain transaction (0.2 ADA + fee) via Play button
                   </Text>
                 </View>
 
@@ -321,7 +343,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.miningBold}>Connect:</Text> 1x (100% baseline)
                   </Text>
                   <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Circle of Trust:</Text> 7 × 0.143 = 1x
+                    <Text style={styles.miningBold}>Party:</Text> 7 × 0.143 = 1x
                   </Text>
                   <Text style={styles.miningSubtext}>
                     Must have exactly 7 members online each day (Snek's magic number!)
@@ -335,7 +357,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </View>
 
                 <View style={styles.miningInfo}>
-                  <Text style={styles.miningCategory}>Bonuses (1x to 3x)</Text>
+                  <Text style={styles.miningCategory}>Benefits (1x to 3x)</Text>
                   <Text style={styles.miningItem}>
                     <Text style={styles.miningBold}>Connect:</Text> 100% (baseline)
                   </Text>
@@ -343,7 +365,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.miningBold}>Bonds:</Text> 100 × 1% = 100%
                   </Text>
                   <Text style={styles.miningSubtext}>
-                    Your friends list - each bond online = +1% bonus
+                    Your friends list - each bond online = +1% benefit
                   </Text>
                   <Text style={styles.miningItem}>
                     <Text style={styles.miningBold}>Chain:</Text> 100 × 1% = 100%
@@ -356,16 +378,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 <View style={styles.exampleCalculation}>
                   <Text style={styles.exampleTitle}>Example: Maximum Rate</Text>
                   <Text style={styles.exampleText}>
-                    Base: 10 (Connect) + 10 (Active) = 20 CO
+                    Base: 10 (Connect) + 10 (Active) = 20 PY
                   </Text>
                   <Text style={styles.exampleText}>
-                    Boosters: 1 + 1 (CoT) + 1 (Stake) = 3x
+                    Boosters: 1 + 1 (Party) + 1 (Stake) = 3x
                   </Text>
                   <Text style={styles.exampleText}>
-                    Bonuses: 1 + 1 (Bonds) + 1 (Chain) = 3x
+                    Benefits: 1 + 1 (Bonds) + 1 (Chain) = 3x
                   </Text>
                   <Text style={styles.exampleResult}>
-                    Total: 20 × 3 × 3 = 180 CO per day
+                    Total: 20 × 3 × 3 = 180 PY per day
                   </Text>
                 </View>
 
@@ -379,7 +401,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <View style={styles.eligibilityTextContainer}>
                       <Text style={styles.eligibilityTitle}>Connected (Required)</Text>
                       <Text style={styles.eligibilityText}>
-                        Wallet signed in with message proof (Base: +10 CO)
+                        Wallet signed in with message proof (Base: +10 PY)
                       </Text>
                     </View>
                   </View>
@@ -388,7 +410,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <View style={styles.eligibilityTextContainer}>
                       <Text style={styles.eligibilityTitle}>Active (Required for Airdrops)</Text>
                       <Text style={styles.eligibilityText}>
-                        On-chain transaction required to earn Dispenser airdrops (Base: +10 CO, Booster: 1x)
+                        On-chain transaction required to earn Dispenser airdrops (Base: +10 PY, Booster: 1x)
                       </Text>
                     </View>
                   </View>
@@ -398,10 +420,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   <Text style={styles.allocationTitle}>How It Works</Text>
                   <View style={styles.allocationSteps}>
                     <Text style={styles.allocationStep}>
-                      1️⃣ <Text style={styles.allocationBold}>Earn CO</Text> - Current day CO counts toward your share
+                      1️⃣ <Text style={styles.allocationBold}>Earn PY</Text> - Current day PY counts toward your share
                     </Text>
                     <Text style={styles.allocationStep}>
-                      2️⃣ <Text style={styles.allocationBold}>Day Ends</Text> - CO settles, allocation calculated
+                      2️⃣ <Text style={styles.allocationBold}>Day Ends</Text> - PY settles, allocation calculated
                     </Text>
                     <Text style={styles.allocationStep}>
                       3️⃣ <Text style={styles.allocationBold}>Claim Next Day</Text> - Your airdrop rewards are ready!
@@ -409,13 +431,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   </View>
                   <View style={styles.formulaBox}>
                     <Text style={styles.allocationFormula}>
-                      Your Share = (Your CO / Total CO) × Airdrop Amount
+                      Your Share = (Your PY / Total PY) × Airdrop Amount
                     </Text>
                   </View>
                   <View style={styles.newUserBanner}>
                     <Ionicons name="star" size={20} color="#10B981" />
                     <Text style={styles.newUserText}>
-                      New users can claim on their first day! If you earn CO and are Active, your rewards will be available next day.
+                      New users can claim on their first day! If you earn PY and are Active, your rewards will be available next day.
                     </Text>
                   </View>
                 </View>
@@ -593,7 +615,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 <View style={styles.termsPoint}>
                   <Ionicons name="checkmark-circle" size={20} color="#10B981" />
                   <Text style={styles.termsPointText}>
-                    Connection enables earning CO rewards
+                    Connection enables earning PY rewards
                   </Text>
                 </View>
               </View>

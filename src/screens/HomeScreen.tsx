@@ -9,7 +9,7 @@ import SettingsModal from '../components/SettingsModal';
 const HomeScreen: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [showSettings, setShowSettings] = useState(false);
-  const userCOBalance = 1250.75; // Mock balance
+  const userPYBalance = 1250.75; // Mock PY balance (replace with live)
 
   const handleLoginRequired = () => {
     // User should use Login button in AppHeader
@@ -19,7 +19,7 @@ const HomeScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <AppHeader 
-        userCOBalance={userCOBalance} 
+        userPYBalance={userPYBalance} 
         onSettingsPress={() => setShowSettings(true)}
         showSettings={isAuthenticated}
       />
@@ -31,7 +31,7 @@ const HomeScreen: React.FC = () => {
       <SettingsModal
         visible={showSettings}
         onClose={() => setShowSettings(false)}
-        user={user}
+        user={user as any}
       />
     </SafeAreaView>
   );

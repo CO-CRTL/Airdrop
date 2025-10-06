@@ -9,12 +9,14 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface ProfileStatsProps {
   stats: {
-    totalCo: number;
+    totalPy: number;
     totalSteps: number;
     totalClicks: number;
     totalAirdrops: number;
     connectedPlays?: number;
     activePlays?: number;
+    chainDays?: number;
+    chainPy?: number;
     longestStreak: number;
   };
   onViewDetailedStats: () => void;
@@ -36,9 +38,21 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
   const statItems = [
     {
       icon: 'wallet-outline',
-      label: 'Total CO',
-      value: stats.totalCo.toFixed(2),
+      label: 'Total Py',
+      value: stats.totalPy.toFixed(2),
       color: '#3154A5',
+    },
+    {
+      icon: 'link-outline',
+      label: 'Chain (days)',
+      value: (stats.chainDays ?? 0).toString(),
+      color: '#0EA5E9',
+    },
+    {
+      icon: 'cash-outline',
+      label: 'Py Roll-over',
+      value: (stats.chainPy ?? 0).toFixed ? (stats.chainPy as number).toFixed(2) : String(stats.chainPy ?? 0),
+      color: '#22C55E',
     },
     {
       icon: 'footsteps-outline',

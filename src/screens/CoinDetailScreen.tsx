@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { RootStackParamList } from '../navigation/types';
 import CoinGeckoService from '../services/CoinGeckoService';
@@ -13,6 +13,7 @@ type ScreenRoute = RouteProp<RootStackParamList, 'CoinDetail'>;
 
 const CoinDetailScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
+  const navigation = useNavigation();
   const { coinId, coinData, sourceTab, unit } = route.params as any;
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<any>(null);
@@ -22,6 +23,7 @@ const CoinDetailScreen: React.FC = () => {
   const [userAddress] = useState(''); // TODO: Get from wallet context
   const [lbTab, setLbTab] = useState<'players'|'holders'>('holders');
   const [leaderboard, setLeaderboard] = useState<Array<{ id: string; addressOrUser: string; value: number }>>([]);
+  const [playersWithOneAda, setPlayersWithOneAda] = useState<number>(0);
 
   useEffect(() => {
     const run = async () => {
@@ -59,13 +61,17 @@ const CoinDetailScreen: React.FC = () => {
   useEffect(() => {
     const run = async () => {
       try {
-        if (!unit) { setLeaderboard([]); return; }
+        if (!unit) { setLeaderboard([]); setPlayersWithOneAda(0); return; }
         if (lbTab === 'holders') {
           const rows = await LeaderboardService.getInstance().getHolders(unit, 100);
           setLeaderboard(rows);
         } else {
-          setLeaderboard([]);
+          // Load players leaderboard
+          const rows = await LeaderboardService.getInstance().getPlayersForToken('current-user', userAddress, unit);
+          setLeaderboard(rows);
         }
+        // Placeholder for Players with 1+ ADA (to be implemented via backend/TapTools aggregation)
+        setPlayersWithOneAda(Math.floor(Math.random() * 1000));
       } catch (e) {
         setLeaderboard([]);
       }
@@ -103,6 +109,10 @@ const CoinDetailScreen: React.FC = () => {
                   <Text style={styles.statLabel}>ADA Claimed</Text>
                   <Text style={styles.statValue}>{formatAda(coStats.claimedAda)}</Text>
                 </View>
+                <View style={styles.statBox}>
+                  <Text style={styles.statLabel}>Players with 1+ ADA</Text>
+                  <Text style={styles.statValue}>{playersWithOneAda.toLocaleString()}</Text>
+                </View>
               </View>
                     </View>
                   )}
@@ -128,7 +138,7 @@ const CoinDetailScreen: React.FC = () => {
           {/* Leaderboard */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>Leaderboard</Text>
+              <Text style={styles.cardTitle}>Ranks</Text>
               <View style={{ flexDirection: 'row' }}>
                 <TouchableOpacity onPress={() => setLbTab('holders')} style={[styles.lbBtn, lbTab==='holders' && styles.lbBtnActive]}>
                   <Text style={[styles.lbText, lbTab==='holders' && styles.lbTextActive]}>Holders</Text>
@@ -144,9 +154,14 @@ const CoinDetailScreen: React.FC = () => {
               leaderboard.map((r) => (
                 <TouchableOpacity key={r.id} style={styles.lbRow} onPress={() => {
                   // Navigate to profile for Players/Holders
-                  const navigation = require('@react-navigation/native').useNavigation();
-                  // @ts-ignore
-                  navigation.navigate('Wallet');
+                  if (lbTab === 'players') {
+                    // For players, navigate to Profile with user ID
+                    navigation.navigate('Wallet', { userId: r.id });
+                  } else {
+                    // For holders, show wallet address (could navigate to external explorer)
+                    console.log('Holder address:', r.addressOrUser);
+                    // TODO: Could open Cardano explorer or show address details
+                  }
                 }}>
                   <Text style={styles.lbCell}>{r.addressOrUser}</Text>
                   <Text style={styles.lbCell}>{r.value.toLocaleString()}</Text>

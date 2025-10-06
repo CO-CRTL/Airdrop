@@ -432,13 +432,13 @@ const ChatScreen = () => {
     }
   };
 
-  // Mock user CO balance
-  const userCOBalance = 1250.75;
+  // Mock user PY balance
+  const userPYBalance = 1250.75;
 
   return (
     <SafeAreaView style={styles.container}>
       <AppHeader 
-        userCOBalance={userCOBalance}
+        userPYBalance={userPYBalance}
         showBackButton={!!selectedChat}
         title={selectedChat ? selectedChat.name : undefined}
           />
@@ -714,5 +714,721 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
 });
+
+export default ChatScreen;
+
+    setReplyingTo(message);
+
+  };
+
+
+
+  const cancelReply = () => {
+
+    setReplyingTo(null);
+
+  };
+
+
+
+  const handleUserProfilePress = (username: string, avatar?: string) => {
+
+    setSelectedUserProfile({ username, avatar });
+
+    setActiveModal('profile');
+
+  };
+
+
+
+  const retryMessage = (messageId: string) => {
+
+    // Implement retry logic
+
+    console.log('Retrying message:', messageId);
+
+  };
+
+
+
+  const loadMoreMessages = async () => {
+
+    if (isLoadingMoreMessages || !hasMoreMessagesToLoad) return;
+
+    
+
+    setIsLoadingMoreMessages(true);
+
+    // Simulate loading more messages
+
+    setTimeout(() => {
+
+      setIsLoadingMoreMessages(false);
+
+    }, 1000);
+
+  };
+
+
+
+  const handleChatSelect = (chat: ChatGroup) => {
+
+    setSelectedChat(chat);
+
+    loadSampleMessages();
+
+  };
+
+
+
+  const handleBackToList = () => {
+
+    setSelectedChat(null);
+
+    setReplyingTo(null);
+
+  };
+
+
+
+  const handleLanguageChange = (language: string) => {
+
+    setSelectedLanguage(language);
+
+  };
+
+
+
+  const handleEmojiSelect = (emoji: string) => {
+
+    setRecentEmojis(prev => [emoji, ...prev.filter(e => e !== emoji)].slice(0, 20));
+
+    setShowEmojiPicker(false);
+
+  };
+
+
+
+  const handleVoiceRecordingComplete = (audioUrl: string) => {
+
+    sendMessage('', 'voice', audioUrl);
+
+    setShowVoiceRecorder(false);
+
+  };
+
+
+
+  const handleFileSelected = (fileUrl: string, fileName: string) => {
+
+    sendMessage(`📎 ${fileName}`, 'file', fileUrl);
+
+    setShowFileUpload(false);
+
+  };
+
+
+
+  const handleMessageSearchSelect = (message: Message) => {
+
+    // Navigate to the message in the chat
+
+    console.log('Message selected:', message);
+
+    setShowMessageSearch(false);
+
+  };
+
+
+
+
+
+  const getCurrentData = () => {
+
+    switch (chatType) {
+
+      case 'direct':
+
+        return directChats;
+
+      case 'announcements':
+
+        return announcements;
+
+      default:
+
+        return [];
+
+    }
+
+  };
+
+
+
+  // Mock user CO balance
+
+  const userCOBalance = 1250.75;
+
+
+
+  return (
+
+    <SafeAreaView style={styles.container}>
+
+      <AppHeader 
+
+        userCOBalance={userCOBalance}
+
+        showBackButton={!!selectedChat}
+
+        title={selectedChat ? selectedChat.name : undefined}
+
+          />
+
+      
+
+      {/* Show welcome message for non-authenticated users */}
+
+      {!isAuthenticated && (
+
+        <View style={styles.welcomePrompt}>
+
+          <Text style={styles.welcomeTitle}>Welcome to CO Community Chat!</Text>
+
+          <Text style={styles.welcomeText}>
+
+            Join the conversation and connect with other CO miners. Sign in to start chatting. Access coin-specific groups by claiming coins from the dispenser!
+
+          </Text>
+
+          <View style={styles.featureList}>
+
+            <View style={styles.featureItem}>
+
+              <Ionicons name="chatbubble" size={20} color="#10B981" />
+
+              <Text style={styles.featureText}>Direct messaging</Text>
+
+            </View>
+
+            <View style={styles.featureItem}>
+
+              <Ionicons name="megaphone" size={20} color="#10B981" />
+
+              <Text style={styles.featureText}>Important announcements</Text>
+
+            </View>
+
+            <View style={styles.featureItem}>
+
+              <Ionicons name="chatbubbles" size={20} color="#10B981" />
+
+              <Text style={styles.featureText}>Coin-specific group chats</Text>
+
+            </View>
+
+          </View>
+
+        </View>
+
+      )}
+
+      
+
+      {/* Only show chat content if authenticated */}
+
+      {isAuthenticated && (
+
+        <>
+
+          {!selectedChat && (
+
+            <ChatTabs
+
+              activeTab={chatType}
+
+              onTabChange={setChatType}
+
+              unreadCounts={unreadCounts}
+
+            />
+
+          )}
+
+      
+
+      <Animated.View 
+
+        style={[
+
+          styles.keyboardAvoidingView,
+
+          {
+
+            opacity: fadeAnimation,
+
+            transform: [{ scale: scaleAnimation }]
+
+          }
+
+        ]}
+
+      >
+
+        <KeyboardAvoidingView
+
+          style={styles.keyboardAvoidingView}
+
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+
+        >
+
+          <Image 
+
+            source={{ uri: 'https://i.imgur.com/example.png' }} // Replace with actual image URL or use proper import
+
+            style={styles.chatBackgroundImage} 
+
+            resizeMode="cover"
+
+          />
+
+          
+
+          {!selectedChat ? (
+
+            <>
+
+              {/* Search Bar for Direct, Groups, and Announcements */}
+
+              <View style={styles.searchContainer}>
+
+                <View style={styles.bondsSearchContainer}>
+
+                  <TextInput
+
+                    style={styles.bondsSearchInput}
+
+                    placeholder={`Search ${chatType}...`}
+
+                    value={searchQuery}
+
+                    onChangeText={setSearchQuery}
+
+                    placeholderTextColor="#6B7280"
+
+                    underlineColorAndroid="transparent"
+
+                    selectionColor="#3154A5"
+
+                    blurOnSubmit={true}
+
+                    autoCorrect={false}
+
+                    autoCapitalize="none"
+
+                  />
+
+                  {searchQuery.length > 0 && (
+
+                    <TouchableOpacity
+
+                      onPress={() => setSearchQuery('')}
+
+                      style={styles.clearButton}
+
+                    >
+
+                      <Ionicons name="close-circle" size={20} color="#6B7280" />
+
+                    </TouchableOpacity>
+
+                  )}
+
+                </View>
+
+              </View>
+
+              
+
+              <ChatList
+
+                data={getCurrentData()}
+
+                chatType={chatType}
+
+                onChatSelect={handleChatSelect}
+
+                onUserProfilePress={handleUserProfilePress}
+
+                isLoading={false}
+
+                hasMore={false}
+
+                onLoadMore={() => {}}
+
+                onRefresh={() => {}}
+
+                refreshing={false}
+
+              />
+
+            </>
+
+          ) : (
+
+            <>
+
+              {showChatDeletionNotice && (
+
+                <ChatDeletionNotice
+
+                  onDismiss={() => setShowChatDeletionNotice(false)}
+
+                  onOpenSettings={() => {
+
+                    // Navigate to privacy settings
+
+                    console.log('Open privacy settings');
+
+                  }}
+
+                />
+
+              )}
+
+              <MessageList
+
+                messages={messages}
+
+                currentUser={currentUser}
+
+                onReact={handleReaction}
+
+                onReply={handleReply}
+
+                onAvatarPress={handleUserProfilePress}
+
+                onRetry={retryMessage}
+
+                onLoadMore={loadMoreMessages}
+
+                isLoadingMore={isLoadingMoreMessages}
+
+                hasMore={hasMoreMessagesToLoad}
+
+                typingUsers={typingUsers}
+
+                onEndReached={() => {}}
+
+                onEndReachedThreshold={0.1}
+
+              />
+
+              
+
+              <AttachmentOptions
+
+                visible={showAttachmentOptions}
+
+                onImagePress={async () => {
+
+                      const imageUrl = 'https://picsum.photos/800/600';
+
+                      await sendMessage('', 'image', imageUrl);
+
+                    }}
+
+                onVoicePress={() => setShowVoiceRecorder(true)}
+
+                onFilePress={() => setShowFileUpload(true)}
+
+                onCancel={() => setShowAttachmentOptions(false)}
+
+              />
+
+
+
+              <MessageInput
+
+                onSendMessage={sendMessage}
+
+                onShowAttachmentOptions={() => setShowAttachmentOptions(!showAttachmentOptions)}
+
+                onShowEmojiPicker={() => setShowEmojiPicker(!showEmojiPicker)}
+
+                disabled={selectedChat ? !RoleService.canSendMessages(currentUser.id, selectedChat) : false}
+
+                placeholder={selectedChat ? `Message ${selectedChat.name}...` : "Type a message..."}
+
+                replyTo={replyingTo ? {
+
+                  id: replyingTo.id,
+
+                  username: replyingTo.sender.username,
+
+                  message: replyingTo.text
+
+                } : null}
+
+                onCancelReply={cancelReply}
+
+              />
+
+            </>
+
+          )}
+
+        </KeyboardAvoidingView>
+
+      </Animated.View>
+
+
+
+      {/* Modals */}
+
+
+
+      <ChatSettings
+
+        visible={activeModal === 'settings'}
+
+        onClose={() => setActiveModal(null)}
+
+        onClearHistory={() => console.log('Clear history')}
+
+        onExportChat={() => console.log('Export chat')}
+
+        onBlockUser={(userId) => console.log('Block user:', userId)}
+
+        onReportUser={(userId) => console.log('Report user:', userId)}
+
+      />
+
+
+
+      <MessageSearch
+
+        isVisible={showMessageSearch}
+
+        onClose={() => setShowMessageSearch(false)}
+
+        onMessageSelect={handleMessageSearchSelect}
+
+        searchService={searchService}
+
+      />
+
+
+
+      <VoiceRecorder
+
+        isVisible={showVoiceRecorder}
+
+        onRecordingComplete={handleVoiceRecordingComplete}
+
+        onCancel={() => setShowVoiceRecorder(false)}
+
+        maxDuration={60}
+
+      />
+
+
+
+      <FileUpload
+
+        isVisible={showFileUpload}
+
+        onClose={() => setShowFileUpload(false)}
+
+        onFileSelected={handleFileSelected}
+
+        performanceService={performanceService}
+
+      />
+
+
+
+          <EnhancedEmojiPicker
+
+            isVisible={showEmojiPicker}
+
+            onEmojiSelect={handleEmojiSelect}
+
+            onClose={() => setShowEmojiPicker(false)}
+
+            recentEmojis={recentEmojis}
+
+          />
+
+        </>
+
+      )}
+
+    </SafeAreaView>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flex: 1,
+
+    backgroundColor: '#F3F4F6',
+
+  },
+
+  keyboardAvoidingView: {
+
+    flex: 1,
+
+  },
+
+  chatBackgroundImage: {
+
+    position: 'absolute',
+
+    width: '100%',
+
+    height: '100%',
+
+    opacity: 0.05,
+
+    backgroundColor: '#F3F4F6',
+
+  },
+
+  searchContainer: {
+
+    padding: 16,
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: '#E5E7EB',
+
+  },
+
+  bondsSearchContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    position: 'relative',
+
+  },
+
+  bondsSearchInput: {
+
+    flex: 1,
+
+    padding: 12,
+
+    borderWidth: 1,
+
+    borderColor: '#E5E7EB',
+
+    borderRadius: 8,
+
+    fontSize: 16,
+
+    color: '#333333',
+
+  },
+
+  clearButton: {
+
+    padding: 4,
+
+    position: 'absolute',
+
+    right: 8,
+
+  },
+
+  welcomePrompt: {
+
+    flex: 1,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    padding: 32,
+
+    backgroundColor: '#F3F4F6',
+
+  },
+
+  welcomeTitle: {
+
+    fontSize: 24,
+
+    fontWeight: 'bold',
+
+    color: '#1F2937',
+
+    marginBottom: 16,
+
+    textAlign: 'center',
+
+  },
+
+  welcomeText: {
+
+    fontSize: 16,
+
+    color: '#6B7280',
+
+    textAlign: 'center',
+
+    lineHeight: 24,
+
+    marginBottom: 24,
+
+  },
+
+  featureList: {
+
+    width: '100%',
+
+    maxWidth: 300,
+
+  },
+
+  featureItem: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginBottom: 12,
+
+    paddingHorizontal: 16,
+
+  },
+
+  featureText: {
+
+    marginLeft: 12,
+
+    fontSize: 16,
+
+    color: '#374151',
+
+  },
+
+});
+
+
 
 export default ChatScreen;

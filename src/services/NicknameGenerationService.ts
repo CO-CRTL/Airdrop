@@ -67,6 +67,39 @@ export default class NicknameGenerationService {
   }
 
   /**
+   * Generate deterministic Player<number> from wallet (preferred format)
+   */
+  generatePlayerNumberFromWallet(walletAddress: string): string {
+    const seed = walletAddress?.replace(/[^0-9a-f]/gi, '').substring(0, 8) || '0';
+    const seedNumber = parseInt(seed, 16) || Math.floor(Math.random() * 999999) + 1;
+    const num = (seedNumber % 999999) + 1; // 1..999999
+    return `Player${num}`;
+  }
+
+  /**
+   * Enforce Player<number> format. Returns normalized value or null if invalid.
+   */
+  enforcePlayerNumberFormat(nickname: string): string | null {
+    if (!nickname) return null;
+    const m = nickname.match(/^Player(\d{1,6})$/);
+    if (m) return nickname;
+    // Attempt to extract trailing digits
+    const digits = nickname.replace(/\D+/g, '').slice(-6);
+    if (digits) return `Player${parseInt(digits, 10)}`;
+    return null;
+  }
+
+  /**
+   * Validate nickname to be strictly Player<number>
+   */
+  validatePlayerNickname(nickname: string): { isValid: boolean; message?: string } {
+    if (!/^Player\d{1,6}$/.test(nickname)) {
+      return { isValid: false, message: 'Name must be Player<number> (e.g., Player1234)' };
+    }
+    return { isValid: true };
+  }
+
+  /**
    * Validate nickname format
    */
   validateNickname(nickname: string): { isValid: boolean; message?: string } {

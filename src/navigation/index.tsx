@@ -8,12 +8,12 @@ import type { RootStackParamList, MainTabParamList } from './types';
 
 // Import screens directly
 import HomeScreen from '../screens/HomeScreen';
-import ChatScreen from '../screens/ChatScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import MiningScreen from '../screens/MiningScreen';
 import PlayRateScreen from '../screens/MiningRateScreen';
+import DispenserScreen from '../screens/DispenserScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
+import ServersScreen from '../screens/ServersScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -37,11 +37,11 @@ const MainNavigator = () => {
           tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
             let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
-              if (route.name === 'Home') {
-                iconName = focused ? 'home' : 'home-outline';
-              } else if (route.name === 'Chat') {
-                iconName = focused ? 'chatbubble' : 'chatbubble-outline';
-              } else if (route.name === 'Mining') {
+              if (route.name === 'Landing') {
+                iconName = focused ? 'rocket' : 'rocket-outline';
+              } else if (route.name === 'Message') {
+                iconName = focused ? 'server' : 'server-outline';
+              } else if (route.name === 'Playrate') {
                 iconName = focused ? 'flash' : 'flash-outline';
               } else if (route.name === 'Dispenser') {
                 iconName = focused ? 'gift' : 'gift-outline';
@@ -58,10 +58,10 @@ const MainNavigator = () => {
           },
         })}
       >
-        <Tab.Screen name="Home" component={HomeScreen} />
-        <Tab.Screen name="Chat" component={ChatScreen} />
-        <Tab.Screen name="Mining" component={PlayRateScreen} />
-        <Tab.Screen name="Dispenser" component={WalletScreen} />
+        <Tab.Screen name="Landing" component={HomeScreen} />
+        <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+        <Tab.Screen name="Playrate" component={PlayRateScreen} />
+        <Tab.Screen name="Dispenser" component={DispenserScreen} />
         <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>
     );
@@ -92,7 +92,7 @@ const AppNavigator = () => {
         {/* Additional screens for authenticated users */}
         {isAuthenticated && (
           <>
-            <Stack.Screen name="Mining" component={MiningScreen} />
+            <Stack.Screen name="Playrate" component={PlayRateScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
           </>
         )}

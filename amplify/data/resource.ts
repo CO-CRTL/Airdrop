@@ -293,6 +293,22 @@ const schema = a.schema({
       index('currentLevel'),
     ])
     .authorization((allow) => [allow.publicApiKey()]),
+
+  DailyFanRecord: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      coinType: a.string().required(), // e.g., 'meme', 'defi', 'nft', 'gaming'
+      fans: a.integer().required(),
+      date: a.string().required(), // YYYY-MM-DD format
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('coinType'),
+      index('date'),
+      index('coinType', 'date'),
+    ])
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
