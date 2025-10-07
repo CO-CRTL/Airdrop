@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import FanService from '../../services/FanService';
+import TickerService from '../../services/TickerService';
 import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface KOTLSlotProps {
@@ -12,10 +12,10 @@ interface KOTLSlotProps {
 
 const KOTLSlot: React.FC<KOTLSlotProps> = ({ coinType, onPress }) => {
   const { isAuthenticated, user } = useAuth();
-  const [kotlData, setKotlData] = useState<{ userId: string; fans: number } | null>(null);
-  const [userFans, setUserFans] = useState(0);
+  const [kotlData, setKotlData] = useState<{ userId: string; tickers: number } | null>(null);
+  const [userTickers, setUserTickers] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [isFanned, setIsFanned] = useState(false);
+  const [isTicked, setIsTicked] = useState(false);
 
   useEffect(() => {
     loadKOTLData();
@@ -24,16 +24,16 @@ const KOTLSlot: React.FC<KOTLSlotProps> = ({ coinType, onPress }) => {
   const loadKOTLData = async () => {
     setLoading(true);
     try {
-      const fanService = FanService.getInstance();
+      const tickerService = TickerService.getInstance();
       
       // Get KOTL for this coin type
-      const kotl = await fanService.getKOTLForType(coinType);
+      const kotl = await tickerService.getKOTLForType(coinType);
       setKotlData(kotl);
 
-      // Get user's fans for this type if authenticated
+      // Get user's tickers for this type if authenticated
       if (isAuthenticated && user?.userId) {
-        const fans = await fanService.getFansToday(user.userId, coinType);
-        setUserFans(fans);
+        const tickers = await tickerService.getTickersToday(user.userId, coinType);
+        setUserTickers(tickers);
       }
     } catch (error) {
       console.error('Error loading KOTL data:', error);
@@ -42,22 +42,22 @@ const KOTLSlot: React.FC<KOTLSlotProps> = ({ coinType, onPress }) => {
     }
   };
 
-  const handleFanPress = async () => {
-    if (!isAuthenticated || !user?.userId || isFanned) return;
+  const handleTickerPress = async () => {
+    if (!isAuthenticated || !user?.userId || isTicked) return;
 
     try {
-      const fanService = FanService.getInstance();
-      await fanService.addFan(user.userId, coinType);
+      const tickerService = TickerService.getInstance();
+      await tickerService.addTicker(user.userId, coinType);
       
-      setIsFanned(true);
-      setUserFans(prev => prev + 1);
+      setIsTicked(true);
+      setUserTickers(prev => prev + 1);
       
       // Reload KOTL data to see if user became KOTL
       setTimeout(() => {
         loadKOTLData();
       }, 1000);
     } catch (error) {
-      console.error('Error adding fan:', error);
+      console.error('Error adding ticker:', error);
     }
   };
 
@@ -88,7 +88,7 @@ const KOTLSlot: React.FC<KOTLSlotProps> = ({ coinType, onPress }) => {
         <View style={styles.emptyContainer}>
           <Ionicons name="trophy-outline" size={24} color="#D1D5DB" />
           <Text style={styles.emptyText}>No KOTL yet</Text>
-          <Text style={styles.emptySubtext}>Be the first to fan a {getCoinTypeDisplayName(coinType)} coin!</Text>
+          <Text style={styles.emptySubtext}>Be the first to tick a {getCoinTypeDisplayName(coinType)} coin!</Text>
         </View>
       </View>
     );
@@ -115,33 +115,33 @@ const KOTLSlot: React.FC<KOTLSlotProps> = ({ coinType, onPress }) => {
           
           <View style={styles.statsContainer}>
             <View style={styles.statItem}>
-              <Text style={styles.statLabel}>Fans Today</Text>
-              <Text style={styles.statValue}>{kotlData.fans}</Text>
+              <Text style={styles.statLabel}>Tickers Today</Text>
+              <Text style={styles.statValue}>{kotlData.tickers}</Text>
             </View>
             
             {isAuthenticated && (
               <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Your Fans</Text>
-                <Text style={styles.statValue}>{userFans}</Text>
+                <Text style={styles.statLabel}>Your Tickers</Text>
+                <Text style={styles.statValue}>{userTickers}</Text>
               </View>
             )}
           </View>
 
-          {isAuthenticated && !isFanned && (
+          {isAuthenticated && !isTicked && (
             <TouchableOpacity 
-              style={styles.fanButton} 
-              onPress={handleFanPress}
+              style={styles.tickerButton} 
+              onPress={handleTickerPress}
               activeOpacity={0.7}
             >
               <Ionicons name="heart" size={16} color="#fff" />
-              <Text style={styles.fanButtonText}>Fan</Text>
+              <Text style={styles.tickerButtonText}>Ticker</Text>
             </TouchableOpacity>
           )}
 
-          {isFanned && (
-            <View style={styles.fannedContainer}>
+          {isTicked && (
+            <View style={styles.tickedContainer}>
               <Ionicons name="heart" size={16} color="#FF6B6B" />
-              <Text style={styles.fannedText}>Fanned!</Text>
+              <Text style={styles.tickedText}>Ticked!</Text>
             </View>
           )}
 
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1F2937',
   },
-  fanButton: {
+  tickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -253,19 +253,19 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginTop: 4,
   },
-  fanButtonText: {
+  tickerButtonText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,
   },
-  fannedContainer: {
+  tickedContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
   },
-  fannedText: {
+  tickedText: {
     color: '#FF6B6B',
     fontSize: 14,
     fontWeight: '600',

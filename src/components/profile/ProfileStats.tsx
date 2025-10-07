@@ -50,7 +50,7 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
     },
     {
       icon: 'cash-outline',
-      label: 'Py Roll-over',
+      label: 'Py Roll',
       value: (stats.chainPy ?? 0).toFixed ? (stats.chainPy as number).toFixed(2) : String(stats.chainPy ?? 0),
       color: '#22C55E',
     },

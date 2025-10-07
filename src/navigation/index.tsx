@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/UnifiedAuthContext';
+import { useConnectStatus } from '../hooks/useConnectStatus';
 import type { RootStackParamList, MainTabParamList } from './types';
 
 // Import screens directly
@@ -30,6 +31,19 @@ const ErrorScreen = ({ error }: { error: string }) => (
 
 // Main tab navigator
 const MainNavigator = () => {
+  const { isConnected, isLoading } = useConnectStatus();
+
+  // Show loading screen while checking connect status
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.loadingText}>Loading...</Text>
+      </View>
+    );
+  }
+
+  // If not connected, only show Landing screen
+  if (!isConnected) {
     return (
       <Tab.Navigator
         screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
@@ -37,19 +51,11 @@ const MainNavigator = () => {
           tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
             let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
-              if (route.name === 'Landing') {
-                iconName = focused ? 'rocket' : 'rocket-outline';
-              } else if (route.name === 'Message') {
-                iconName = focused ? 'server' : 'server-outline';
-              } else if (route.name === 'Playrate') {
-                iconName = focused ? 'flash' : 'flash-outline';
-              } else if (route.name === 'Dispenser') {
-                iconName = focused ? 'gift' : 'gift-outline';
-              } else if (route.name === 'Wallet') {
-                iconName = focused ? 'wallet' : 'wallet-outline';
-              }
+            if (route.name === 'Landing') {
+              iconName = focused ? 'rocket' : 'rocket-outline';
+            }
 
-              return <Ionicons name={iconName} size={size} color={color} />;
+            return <Ionicons name={iconName} size={size} color={color} />;
           },
           tabBarActiveTintColor: '#3154A5',
           tabBarInactiveTintColor: '#6B7280',
@@ -59,12 +65,46 @@ const MainNavigator = () => {
         })}
       >
         <Tab.Screen name="Landing" component={HomeScreen} />
-        <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
-        <Tab.Screen name="Playrate" component={PlayRateScreen} />
-        <Tab.Screen name="Dispenser" component={DispenserScreen} />
-        <Tab.Screen name="Wallet" component={ProfileScreen} />
       </Tab.Navigator>
     );
+  }
+
+  // If connected, show all tabs
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
+        headerShown: false,
+        tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
+          let iconName: keyof typeof Ionicons.glyphMap = 'home';
+
+          if (route.name === 'Landing') {
+            iconName = focused ? 'rocket' : 'rocket-outline';
+          } else if (route.name === 'Message') {
+            iconName = focused ? 'server' : 'server-outline';
+          } else if (route.name === 'Playrate') {
+            iconName = focused ? 'flash' : 'flash-outline';
+          } else if (route.name === 'Dispenser') {
+            iconName = focused ? 'gift' : 'gift-outline';
+          } else if (route.name === 'Wallet') {
+            iconName = focused ? 'wallet' : 'wallet-outline';
+          }
+
+          return <Ionicons name={iconName} size={size} color={color} />;
+        },
+        tabBarActiveTintColor: '#3154A5',
+        tabBarInactiveTintColor: '#6B7280',
+        tabBarLabelStyle: {
+          fontSize: 12,
+        },
+      })}
+    >
+      <Tab.Screen name="Landing" component={HomeScreen} />
+      <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+      <Tab.Screen name="Playrate" component={PlayRateScreen} />
+      <Tab.Screen name="Dispenser" component={DispenserScreen} />
+      <Tab.Screen name="Wallet" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
 };
 
 // Root navigator
@@ -114,6 +154,68 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#EF4444',
     textAlign: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 12,
+  },
+});
+
+export default AppNavigator; 
+        <Stack.Screen name="Main" component={MainNavigator} />
+        
+        {/* Coin Detail Screen - accessible to all */}
+        <Stack.Screen 
+          name="CoinDetail" 
+          component={CoinDetailScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        {/* Additional screens for authenticated users */}
+        {isAuthenticated && (
+          <>
+            <Stack.Screen name="Playrate" component={PlayRateScreen} />
+            <Stack.Screen name="Wallet" component={WalletScreen} />
+          </>
+        )}
+        
+        {/* Auth screens removed; login handled via popup in header */}
+      </Stack.Navigator>
+    );
+};
+
+const styles = StyleSheet.create({
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#fff',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#EF4444',
+    textAlign: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 12,
   },
 });
 

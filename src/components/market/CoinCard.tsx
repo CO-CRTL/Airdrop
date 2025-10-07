@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/UnifiedAuthContext';
-import FanService from '../../services/FanService';
+import TickerService from '../../services/TickerService';
 import MiningSystemService from '../../services/MiningSystemService';
 
 interface CoinCardProps {
   asset: any;
   onPress: (asset: any) => void;
   isFavorite?: boolean;
-  onToggleFavorite?: (coinId: string) => void;
+  onToggleFavorite: (coinId: string) => void;
   showCOStats?: boolean;
   currentTab?: 'all' | 'cnas' | 'py' | 'fun';
 }
@@ -23,9 +23,9 @@ const CoinCard: React.FC<CoinCardProps> = ({
   currentTab = 'all'
 }) => {
   const { isAuthenticated, user } = useAuth();
-  const [isFanned, setIsFanned] = useState(false);
-  const [fanCount, setFanCount] = useState(0);
-  const [isFanning, setIsFanning] = useState(false);
+  const [isTicked, setIsTicked] = useState(false);
+  const [tickerCount, setTickerCount] = useState(0);
+  const [isTicking, setIsTicking] = useState(false);
 
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
@@ -45,18 +45,18 @@ const CoinCard: React.FC<CoinCardProps> = ({
 
   useEffect(() => {
     if (isAuthenticated && user?.userId && currentTab !== 'all') {
-      loadFanData();
+      loadTickerData();
     }
   }, [isAuthenticated, user?.userId, currentTab]);
 
-  const loadFanData = async () => {
+  const loadTickerData = async () => {
     try {
-      const fanService = FanService.getInstance();
+      const tickerService = TickerService.getInstance();
       const coinType = getCoinTypeFromTab(currentTab);
-      const fans = await fanService.getFansToday(user!.userId, coinType);
-      setFanCount(fans);
+      const tickers = await tickerService.getTickersToday(user!.userId, coinType);
+      setTickerCount(tickers);
     } catch (error) {
-      console.error('Error loading fan data:', error);
+      console.error('Error loading ticker data:', error);
     }
   };
 
@@ -67,9 +67,9 @@ const CoinCard: React.FC<CoinCardProps> = ({
     }
   };
 
-  const handleFanPress = async (e: any) => {
+  const handleTickerPress = async (e: any) => {
     e.stopPropagation();
-    if (isFanned || isFanning || currentTab === 'all') return;
+    if (isTicked || isTicking || currentTab === 'all') return;
 
     // Check if user needs to complete login sequence
     if (!isAuthenticated) {
@@ -100,23 +100,23 @@ const CoinCard: React.FC<CoinCardProps> = ({
       return;
     }
 
-    setIsFanning(true);
+    setIsTicking(true);
     try {
-      const fanService = FanService.getInstance();
+      const tickerService = TickerService.getInstance();
       const coinType = getCoinTypeFromTab(currentTab);
-      await fanService.addFan(user.userId, coinType);
+      await tickerService.addTicker(user.userId, coinType);
       
-      setIsFanned(true);
-      setFanCount(prev => prev + 1);
+      setIsTicked(true);
+      setTickerCount(prev => prev + 1);
     } catch (error) {
-      console.error('Error adding fan:', error);
+      console.error('Error adding ticker:', error);
     } finally {
-      setIsFanning(false);
+      setIsTicking(false);
     }
   };
 
-  // Check if user can fan (has completed Connect = AD + Message sign)
-  const canFan = () => {
+  // Check if user can tick (has completed Connect = AD + Message sign)
+  const canTick = () => {
     if (!isAuthenticated || !user?.userId) return false;
     
     try {
@@ -128,15 +128,64 @@ const CoinCard: React.FC<CoinCardProps> = ({
     }
   };
 
-  // Get fan button state text
-  const getFanButtonText = () => {
+  const handleDiscordJoin = async (asset: any) => {
+    try {
+      // Get Discord server invite link for this coin
+      const serverId = getDiscordServerId(asset.symbol);
+      if (serverId) {
+        // Open Discord invite link
+        const inviteLink = `https://discord.gg/${getInviteCode(serverId)}`;
+        // await Linking.openURL(inviteLink);
+        console.log('Opening Discord invite:', inviteLink);
+      } else {
+        console.log('No Discord server found for', asset.symbol);
+      }
+    } catch (error) {
+      console.error('Error joining Discord server:', error);
+    }
+  };
+
+  const handleDiscordAdd = async (asset: any) => {
+    try {
+      // Add coin to Discord watchlist or create server integration
+      console.log('Adding Discord integration for', asset.symbol);
+      // TODO: Implement Discord server creation or watchlist addition
+    } catch (error) {
+      console.error('Error adding Discord integration:', error);
+    }
+  };
+
+  const getDiscordServerId = (symbol: string): string | null => {
+    // Map coin symbols to Discord server IDs
+    const serverMap: { [key: string]: string } = {
+      'SNEK': 'snek-official',
+      'ADA': 'cardano-traders',
+      'CO': 'coins-online',
+      'FUN': 'fun-token'
+    };
+    return serverMap[symbol] || null;
+  };
+
+  const getInviteCode = (serverId: string): string => {
+    // Map server IDs to invite codes
+    const inviteMap: { [key: string]: string } = {
+      'snek-official': 'snek123',
+      'cardano-traders': 'cardano456',
+      'coins-online': 'coins789',
+      'fun-token': 'fun101'
+    };
+    return inviteMap[serverId] || 'default';
+  };
+
+  // Get ticker button state text
+  const getTickerButtonText = () => {
     if (!isAuthenticated) return 'LOGIN';
     if (!user?.userId) return 'LOGIN'; // Still need to complete wallet connection
     
     try {
       const miningRates = MiningSystemService.getMiningRates();
       const hasConnected = miningRates.baseRates.connect > 0;
-      return hasConnected ? '' : 'CONNECT'; // CONNECT = AD + Message sign completed
+      return hasConnected ? 'TICKER' : 'CONNECT'; // CONNECT = AD + Message sign completed
     } catch (error) {
       return 'CONNECT';
     }
@@ -154,32 +203,32 @@ const CoinCard: React.FC<CoinCardProps> = ({
           />
         </TouchableOpacity>
 
-        {/* Fan Button - only show on non-ALL tabs */}
+        {/* Ticker Button - only show on non-ALL tabs */}
         {currentTab !== 'all' && (
           <TouchableOpacity 
-            onPress={handleFanPress} 
+            onPress={handleTickerPress} 
             style={[
-              styles.fanButton, 
-              isFanned && styles.fanButtonFanned,
-              !canFan() && styles.fanButtonDisabled
+              styles.tickerButton, 
+              isTicked && styles.tickerButtonTicked,
+              !canTick() && styles.tickerButtonDisabled
             ]}
-            disabled={isFanning}
+            disabled={isTicking}
           >
             <Ionicons 
-              name={isFanned ? "heart" : "heart-outline"} 
+              name={isTicked ? "heart" : "heart-outline"} 
               size={16} 
               color={
-                isFanned ? "#FF6B6B" : 
-                !canFan() ? "#D1D5DB" : 
+                isTicked ? "#FF6B6B" : 
+                !canTick() ? "#D1D5DB" : 
                 "#6B7280"
               } 
             />
-            {fanCount > 0 && (
-              <Text style={styles.fanCount}>{fanCount}</Text>
+            {tickerCount > 0 && (
+              <Text style={styles.tickerCount}>{tickerCount}</Text>
             )}
-            {!canFan() && (
-              <Text style={styles.fanLoginText}>
-                {getFanButtonText()}
+            {!canTick() && (
+              <Text style={styles.tickerLoginText}>
+                {getTickerButtonText()}
               </Text>
             )}
           </TouchableOpacity>
@@ -189,14 +238,14 @@ const CoinCard: React.FC<CoinCardProps> = ({
         <View style={styles.discordButtons}>
           <TouchableOpacity 
             style={styles.discordButton}
-            onPress={() => console.log('Join Discord server for', asset.symbol)}
+            onPress={() => handleDiscordJoin(asset)}
           >
             <Ionicons name="logo-discord" size={14} color="#5865F2" />
             <Text style={styles.discordButtonText}>Join</Text>
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.discordButton}
-            onPress={() => console.log('Add Discord for', asset.symbol)}
+            onPress={() => handleDiscordAdd(asset)}
           >
             <Ionicons name="add-circle-outline" size={14} color="#10B981" />
             <Text style={styles.discordButtonText}>Add</Text>
@@ -219,10 +268,14 @@ const CoinCard: React.FC<CoinCardProps> = ({
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{asset.name}</Text>
             {asset.isBeingDispensed && (
-              <Ionicons name="chatbubble" size={12} color="#10B981" style={styles.chatIcon} />
+              <View style={styles.chatIcon}>
+              <Ionicons name="chatbubble" size={12} color="#10B981" />
+            </View>
             )}
             {asset.chatUnlocked && !asset.isBeingDispensed && (
-              <Ionicons name="chatbubble-outline" size={12} color="#6B7280" style={styles.chatIcon} />
+              <View style={styles.chatIcon}>
+                <Ionicons name="chatbubble-outline" size={12} color="#6B7280" />
+              </View>
             )}
           </View>
           <Text style={styles.symbol}>{asset.symbol}</Text>
@@ -340,27 +393,27 @@ const styles = StyleSheet.create({
   starButton: {
     padding: 4,
   },
-  fanButton: {
+  tickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 4,
     borderRadius: 4,
     backgroundColor: '#F3F4F6',
   },
-  fanButtonFanned: {
+  tickerButtonTicked: {
     backgroundColor: '#FEF2F2',
   },
-  fanButtonDisabled: {
+  tickerButtonDisabled: {
     backgroundColor: '#F9FAFB',
     opacity: 0.6,
   },
-  fanCount: {
+  tickerCount: {
     fontSize: 10,
     fontWeight: '600',
     color: '#6B7280',
     marginLeft: 2,
   },
-  fanLoginText: {
+  tickerLoginText: {
     fontSize: 8,
     fontWeight: '700',
     color: '#9CA3AF',

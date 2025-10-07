@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+// Clipboard functionality - will be implemented with native modules
 import { useAuth } from '../context/UnifiedAuthContext';
 import AuthenticationService, { AuthUser } from '../services/AuthenticationService';
 import NicknameGenerationService from '../services/NicknameGenerationService';
@@ -41,6 +42,10 @@ import MiningSystemService from '../services/MiningSystemService';
 import AirdropService from '../services/AirdropService';
 import DiscordService, { DiscordUser, DiscordGuild } from '../services/DiscordService';
 import DiscordSection from '../components/profile/DiscordSection';
+import ProfileDataService, { ProfileData } from '../services/ProfileDataService';
+import DailyBreakdownModal from '../components/wallet/DailyBreakdownModal';
+import DexHunterSwapModal from '../components/wallet/DexHunterSwapModal';
+import StakingModal from '../components/wallet/StakingModal';
 import SubscriptionSection from '../components/profile/SubscriptionSection';
 import WalletSection from '../components/profile/WalletSection';
 import SettingsSection from '../components/profile/SettingsSection';
@@ -102,6 +107,15 @@ const ProfileScreen: React.FC = () => {
   const [totalDailyPy, setTotalDailyPy] = useState<number>(0);
   const [totalDailyAda, setTotalDailyAda] = useState<number>(0);
   
+  // Daily breakdown modal states
+  const [showDailyBreakdownModal, setShowDailyBreakdownModal] = useState(false);
+  
+  // DexHunter swap modal states
+  const [showSwapModal, setShowSwapModal] = useState(false);
+  
+  // Staking modal states
+  const [showStakingModal, setShowStakingModal] = useState(false);
+  
   // Discord states
   const [showDiscordModal, setShowDiscordModal] = useState(false);
   const [discordUser, setDiscordUser] = useState<DiscordUser | null>(null);
@@ -113,28 +127,60 @@ const ProfileScreen: React.FC = () => {
   const [miningVerificationMethod, setMiningVerificationMethod] = useState<'online' | 'onchain'>('online');
 
   useEffect(() => {
-    loadUserData();
-    loadUserPreferences();
-    loadMiningChainStats();
-    loadDiscordData();
+    loadProfileData();
   }, []);
 
   const [chainDays, setChainDays] = useState<number>(0);
   const [chainPy, setChainPy] = useState<number>(0);
 
-  const loadMiningChainStats = async () => {
+  /**
+   * OPTIMIZED: Load ALL profile data in ONE batch call
+   * This replaces 8+ individual API calls with 1 coordinated load
+   */
+  const loadProfileData = async () => {
     try {
-      // Ensure mining rates are available
-      const mining = MiningSystemService;
-      const rates = mining.getMiningRates();
-      const totalPerDay = mining.calculateTotalMiningRate();
-      const days = rates.bonuses.chain.consecutiveDays || 0;
-      setChainDays(days);
-      setChainPy(totalPerDay * days);
-    } catch (e) {
-      console.error('Chain stats error', e);
-      setChainDays(0);
-      setChainPy(0);
+      setLoading(true);
+      
+      // Get current user first
+      const currentUser = await authService.getCurrentAuthUser();
+      if (!currentUser?.userId) {
+        setLoading(false);
+        return;
+      }
+
+      // Load ALL data in one optimized batch
+      const profileData = await ProfileDataService.loadProfileData(currentUser.userId);
+      
+      // Set all state from the batch-loaded data
+      setUser(profileData.user);
+      setAdaHandle(profileData.adaHandle);
+      setProfileViews(profileData.profileViews);
+      setTimesClaimed(profileData.timesClaimed);
+      setTotalAdaReward(profileData.totalAdaReward);
+      setBiggestWinAda(profileData.biggestWinAda);
+      setTimeOnline(profileData.timeOnline);
+      setPlaysAda(profileData.playsAda);
+      setHoldingsAda(profileData.holdingsAda);
+      setJoinDateIso(profileData.joinDateIso);
+      setChainDays(profileData.chainDays);
+      setChainPy(profileData.chainPy);
+      setNotificationsEnabled(profileData.notificationsEnabled);
+      setDarkModeEnabled(profileData.darkModeEnabled);
+      setMiningVerificationMethod(profileData.miningVerificationMethod);
+      setDiscordUser(profileData.discordUser);
+      setDiscordGuilds(profileData.discordGuilds);
+      setSubscription(profileData.subscription);
+      setDailyRewards(profileData.dailyRewards);
+      setTotalDailyPy(profileData.totalDailyPy);
+      setTotalDailyAda(profileData.totalDailyAda);
+
+      // Check for daily rewards popup (daily rewards already loaded by ProfileDataService)
+      await checkDailyRewards();
+      
+    } catch (error) {
+      console.error('Error loading profile data:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -144,9 +190,8 @@ const ProfileScreen: React.FC = () => {
       const lastVisitKey = `lastWalletVisit_${user?.userId || 'anonymous'}`;
       const lastVisit = await UserPreferencesService.getInstance().getString(lastVisitKey);
       
-      // Show daily rewards if first visit today
+      // Show daily rewards if first visit today (daily rewards already loaded by ProfileDataService)
       if (lastVisit !== today) {
-        await loadDailyRewards();
         setShowDailyRewardsModal(true);
         // Mark today as visited
         await UserPreferencesService.getInstance().setString(lastVisitKey, today);
@@ -156,100 +201,7 @@ const ProfileScreen: React.FC = () => {
     }
   };
 
-  const loadDailyRewards = async () => {
-    try {
-      if (!user?.userId) return;
-
-      // Get yesterday's data from portfolio service
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split('T')[0];
-
-      // Get daily breakdown for yesterday
-      const dailyBreakdown = await PortfolioService.getDailyBreakdown(user.userId);
-      
-      // Process rewards from yesterday's data
-      const rewards: Array<{
-        id: string;
-        token: string;
-        amount: number;
-        adaValue: number;
-        type: 'mining' | 'airdrop' | 'bonus';
-        description: string;
-      }> = [];
-
-      let totalPy = 0;
-      let totalAda = 0;
-
-      // Process each day's data
-      dailyBreakdown.forEach(day => {
-        day.items.forEach(item => {
-          if (item.label.toLowerCase().includes('mining') || 
-              item.label.toLowerCase().includes('play') || 
-              item.label.toLowerCase().includes('earn')) {
-            
-            // Determine token type and amount
-            const isPy = item.label.toLowerCase().includes('py') || 
-                        item.label.toLowerCase().includes('mining');
-            const token = isPy ? 'Py' : 'CO';
-            const amount = Math.abs(item.adaAmount) * (isPy ? 1 : 0.1); // Convert ADA to Py/CO
-            
-            if (amount > 0) {
-              rewards.push({
-                id: `${token}_${item.label}_${Date.now()}`,
-                token,
-                amount,
-                adaValue: Math.abs(item.adaAmount),
-                type: item.label.toLowerCase().includes('bonus') ? 'bonus' : 
-                      item.label.toLowerCase().includes('airdrop') ? 'airdrop' : 'mining',
-                description: item.label,
-              });
-
-              if (isPy) {
-                totalPy += amount;
-              }
-              totalAda += Math.abs(item.adaAmount);
-            }
-          }
-        });
-      });
-
-      // If no rewards found, create a placeholder
-      if (rewards.length === 0) {
-        rewards.push({
-          id: 'no_rewards',
-          token: 'Py',
-          amount: 0,
-          adaValue: 0,
-          type: 'mining',
-          description: 'No rewards yesterday',
-        });
-      }
-
-      setDailyRewards(rewards);
-      setTotalDailyPy(totalPy);
-      setTotalDailyAda(totalAda);
-    } catch (error) {
-      console.error('Error loading daily rewards:', error);
-      // Set empty rewards on error
-      setDailyRewards([]);
-      setTotalDailyPy(0);
-      setTotalDailyAda(0);
-    }
-  };
-
-  const loadDiscordData = async () => {
-    try {
-      if (DiscordService.isAuthenticated()) {
-        const user = DiscordService.getCurrentUser();
-        const guilds = DiscordService.getUserGuilds();
-        setDiscordUser(user);
-        setDiscordGuilds(guilds);
-      }
-    } catch (error) {
-      console.error('Error loading Discord data:', error);
-    }
-  };
+  // Removed individual loading functions - now handled by ProfileDataService
 
   const handleDiscordConnected = (user: DiscordUser, guilds: DiscordGuild[]) => {
     setDiscordUser(user);
@@ -258,167 +210,31 @@ const ProfileScreen: React.FC = () => {
     Alert.alert('Success', 'Discord account connected successfully!');
   };
 
-  const loadUserPreferences = async () => {
+  const handleCopyWalletAddress = async () => {
+    if (!user?.walletAddress) {
+      Alert.alert('Error', 'No wallet address available');
+      return;
+    }
+
     try {
-      const preferencesService = UserPreferencesService.getInstance();
-      const [verificationMethod, notifications, darkMode] = await Promise.all([
-        preferencesService.getMiningVerificationMethod(),
-        preferencesService.getNotificationsEnabled(),
-        preferencesService.getDarkModeEnabled(),
-      ]);
-      
-      setMiningVerificationMethod(verificationMethod);
-      setNotificationsEnabled(notifications);
-      setDarkModeEnabled(darkMode);
+      // TODO: Implement clipboard functionality with native modules
+      // For now, show the address in an alert
+      Alert.alert(
+        'Wallet Address', 
+        user.walletAddress,
+        [
+          { text: 'OK', style: 'default' }
+        ]
+      );
     } catch (error) {
-      console.error('Error loading user preferences:', error);
+      console.error('Error copying wallet address:', error);
+      Alert.alert('Error', 'Failed to copy wallet address');
     }
   };
 
-  const loadUserData = async () => {
-    try {
-      const currentUser = await authService.getCurrentAuthUser();
-      setUser(currentUser);
-      
-      // Generate nickname if user has wallet address
-      if (currentUser?.walletAddress) {
-        const nickname = nicknameService.generateNicknameFromWallet(currentUser.walletAddress);
-        setCurrentNickname(nickname);
+  // Removed loadUserPreferences - now handled by ProfileDataService
 
-        // Resolve ADA Handle (best-effort)
-        try {
-          const handleSvc = ADAHandleService.getInstance();
-          const handle = await handleSvc.getFirstHandleForAddress(currentUser.walletAddress);
-          if (handle) setAdaHandle(handle);
-        } catch {}
-
-        // Calculate time online today (placeholder - replace with real tracking)
-        try {
-          // For now, estimate based on app usage patterns
-          // TODO: Implement proper online time tracking
-          const estimatedMinutes = Math.floor(Math.random() * 120) + 30; // 30-150 minutes
-          setTimeOnline(estimatedMinutes);
-        } catch {}
-
-        // Calculate Plays ADA (earned from mining/plays)
-        try {
-          const portfolio = PortfolioService;
-          const rows = await portfolio.getDailyBreakdown(currentUser.userId);
-          // Sum ADA from mining/play activities (filter by type if available)
-          const playsTotal = rows.reduce((sum, r) => {
-            const playItems = r.items.filter(item => 
-              item.label.toLowerCase().includes('mining') || 
-              item.label.toLowerCase().includes('play') ||
-              item.label.toLowerCase().includes('earn')
-            );
-            return sum + playItems.reduce((itemSum, item) => itemSum + item.adaAmount, 0);
-          }, 0);
-          setPlaysAda(playsTotal);
-        } catch (e) {
-          console.error('Failed to calculate plays ADA', e);
-          setPlaysAda(0);
-        }
-
-        // Calculate Holdings ADA (current wallet balance)
-        try {
-          // TODO: Implement real wallet balance fetching
-          // For now, use a placeholder based on total rewards
-          setHoldingsAda(totalAdaReward * 0.3); // Assume 30% is held
-        } catch (e) {
-          console.error('Failed to calculate holdings ADA', e);
-          setHoldingsAda(0);
-        }
-      }
-
-      // Load subscription data
-      if (currentUser?.userId) {
-        const userSubscription = await subscriptionService.getUserSubscription(currentUser.userId);
-        setSubscription(userSubscription);
-
-        // Best-effort: load profile views counter and increment
-        try {
-          // Placeholder local counter; replace with backend when available
-          setProfileViews(prev => prev + 1);
-        } catch {}
-
-        // Load Times Claimed and Biggest Win from airdrop claims
-        try {
-          const svc = AirdropService.getInstance();
-          const claims = await svc.getUserAirdropClaims(currentUser.userId);
-          const completedClaims = (claims || []).filter(c => c.status === 'completed');
-          setTimesClaimed(completedClaims.length);
-          
-          // Calculate biggest win (largest single claim amount)
-          const biggestWin = completedClaims.reduce((max, claim) => 
-            Math.max(max, claim.amount || 0), 0
-          );
-          setBiggestWinAda(biggestWin);
-        } catch (e) {
-          console.error('Failed to load airdrop claims', e);
-          setTimesClaimed(0);
-          setBiggestWinAda(0);
-        }
-
-        // Compute Total ADA reward from daily breakdown (claims + PLAY ADA value)
-        try {
-          const portfolio = PortfolioService;
-          const rows = await portfolio.getDailyBreakdown(currentUser.userId);
-          const total = rows.reduce((sum, r) => sum + (r.totalAda || 0), 0);
-          setTotalAdaReward(total);
-        } catch (e) {
-          console.error('Failed to compute total ADA reward', e);
-          setTotalAdaReward(0);
-        }
-
-        // Check for daily rewards popup (first visit today)
-        await checkDailyRewards();
-
-        // Resolve Join Date: first day with Connect completed, then +1 day at 00:00 UTC
-        try {
-          const { data: activities } = await (client as any).models.DailyActivity.list({
-            filter: {
-              userId: { eq: currentUser.userId },
-              connectCompleted: { eq: true },
-            },
-          });
-          if (activities && activities.length > 0) {
-            const firstConnectDate = activities
-              .map((a: any) => a.date || a.timestamp)
-              .filter(Boolean)
-              .sort((a: string, b: string) => (a < b ? -1 : 1))[0];
-            if (firstConnectDate) {
-              // Compute the next day at 00:00 UTC
-              const d = new Date(`${firstConnectDate.slice(0, 10)}T00:00:00Z`);
-              const nextDayMs = d.getTime() + 24 * 60 * 60 * 1000;
-              const nextDay = new Date(nextDayMs);
-              setJoinDateIso(nextDay.toISOString());
-            }
-          }
-        } catch (e) {
-          console.error('Failed to resolve connect-based join date', e);
-        }
-      }
-
-      // Load mock data for now - in production, fetch from API
-      setBonds([
-        { id: '1', name: 'Alice', avatar: 'https://via.placeholder.com/50', isOnline: true },
-        { id: '2', name: 'Bob', avatar: 'https://via.placeholder.com/50', isOnline: false },
-        { id: '3', name: 'Charlie', avatar: 'https://via.placeholder.com/50', isOnline: true },
-        { id: '4', name: 'Diana', avatar: 'https://via.placeholder.com/50', isOnline: false },
-        { id: '5', name: 'Eve', avatar: 'https://via.placeholder.com/50', isOnline: true },
-        { id: '6', name: 'Frank', avatar: 'https://via.placeholder.com/50', isOnline: false },
-        { id: '7', name: 'Grace', avatar: 'https://via.placeholder.com/50', isOnline: true },
-        { id: '8', name: 'Henry', avatar: 'https://via.placeholder.com/50', isOnline: false },
-      ]);
-      
-      // Load circle of trust (first 7 bonds by default)
-      setCircleOfTrust(['1', '2', '3', '4', '5', '6', '7']);
-    } catch (error) {
-      console.error('Error loading user data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Removed loadUserData - now handled by ProfileDataService
 
   const handleSignOut = async () => {
     try {
@@ -884,29 +700,84 @@ const ProfileScreen: React.FC = () => {
           }}
         />
 
-        {/* TapTools CTA */}
-        <View style={styles.tapToolsCTA}>
-          <View style={styles.tapToolsContent}>
-            <Ionicons name="analytics" size={24} color="#3154A5" />
-            <View style={styles.tapToolsText}>
-              <Text style={styles.tapToolsTitle}>Advanced Analytics</Text>
-              <Text style={styles.tapToolsDescription}>
-                Get detailed market insights and portfolio tracking
-              </Text>
-            </View>
+        {/* Copy Wallet Address */}
+        {user?.walletAddress && (
+          <View style={styles.copyWalletCTA}>
+            <TouchableOpacity 
+              style={styles.copyWalletButton}
+              onPress={handleCopyWalletAddress}
+            >
+              <View style={styles.copyWalletContent}>
+                <Ionicons name="copy-outline" size={24} color="#6B7280" />
+                <View style={styles.copyWalletText}>
+                  <Text style={styles.copyWalletTitle}>Copy Wallet Address</Text>
+                  <Text style={styles.copyWalletDescription}>
+                    {user.walletAddress.slice(0, 8)}...{user.walletAddress.slice(-8)}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+            </TouchableOpacity>
           </View>
+        )}
+
+        {/* Daily Breakdown Button */}
+        <View style={styles.dailyBreakdownCTA}>
           <TouchableOpacity 
-            style={styles.tapToolsButton}
-            onPress={() => {
-              // Open TapTools website
-              console.log('Opening TapTools website');
-              // TODO: Open external URL
-            }}
+            style={styles.dailyBreakdownButton}
+            onPress={() => setShowDailyBreakdownModal(true)}
           >
-            <Text style={styles.tapToolsButtonText}>Visit TapTools</Text>
-            <Ionicons name="open-outline" size={16} color="#fff" />
+            <View style={styles.dailyBreakdownContent}>
+              <Ionicons name="calendar-outline" size={24} color="#10B981" />
+              <View style={styles.dailyBreakdownText}>
+                <Text style={styles.dailyBreakdownTitle}>Daily Breakdown</Text>
+                <Text style={styles.dailyBreakdownDescription}>
+                  View detailed daily rewards and transactions
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#10B981" />
           </TouchableOpacity>
         </View>
+
+        {/* Swap Button */}
+        <View style={styles.swapCTA}>
+          <TouchableOpacity 
+            style={styles.swapButton}
+            onPress={() => setShowSwapModal(true)}
+          >
+            <View style={styles.swapContent}>
+              <Ionicons name="swap-horizontal" size={24} color="#8B5CF6" />
+              <View style={styles.swapText}>
+                <Text style={styles.swapTitle}>DexHunter Swap</Text>
+                <Text style={styles.swapDescription}>
+                  Swap ADA for SNEK and other tokens
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#8B5CF6" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Staking Button */}
+        <View style={styles.stakingCTA}>
+          <TouchableOpacity 
+            style={styles.stakingButton}
+            onPress={() => setShowStakingModal(true)}
+          >
+            <View style={styles.stakingContent}>
+              <Ionicons name="trending-up" size={24} color="#10B981" />
+              <View style={styles.stakingText}>
+                <Text style={styles.stakingTitle}>ADA Staking</Text>
+                <Text style={styles.stakingDescription}>
+                  Earn rewards by staking your ADA
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#10B981" />
+          </TouchableOpacity>
+        </View>
+
 
         <WalletSection
           walletAddress={user.walletAddress}
@@ -1007,6 +878,31 @@ const ProfileScreen: React.FC = () => {
         isVisible={showDiscordModal}
         onClose={() => setShowDiscordModal(false)}
         onConnected={handleDiscordConnected}
+      />
+
+      <DailyBreakdownModal
+        isVisible={showDailyBreakdownModal}
+        onClose={() => setShowDailyBreakdownModal(false)}
+        userId={user?.userId || ''}
+      />
+
+      <DexHunterSwapModal
+        isVisible={showSwapModal}
+        onClose={() => setShowSwapModal(false)}
+        onSwapComplete={(transaction) => {
+          console.log('Swap completed:', transaction);
+          // TODO: Refresh wallet data or show success message
+        }}
+      />
+
+      <StakingModal
+        isVisible={showStakingModal}
+        onClose={() => setShowStakingModal(false)}
+        walletAddress={user?.walletAddress}
+        onStakeComplete={(stakeData) => {
+          console.log('Staking completed:', stakeData);
+          // TODO: Refresh wallet data or show success message
+        }}
       />
     </SafeAreaView>
   );
@@ -1113,6 +1009,151 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     textAlign: 'center',
+  },
+  dailyBreakdownCTA: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  dailyBreakdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  dailyBreakdownContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  dailyBreakdownText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  dailyBreakdownTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  dailyBreakdownDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  swapCTA: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  swapButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  swapContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  swapText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  swapTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  swapDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  stakingCTA: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  stakingButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  stakingContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  stakingText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  stakingTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  stakingDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  copyWalletCTA: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  copyWalletButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  copyWalletContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  copyWalletText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  copyWalletTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  copyWalletDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontFamily: 'monospace',
   },
   tapToolsCTA: {
     backgroundColor: '#fff',

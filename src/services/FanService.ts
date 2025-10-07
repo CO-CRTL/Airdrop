@@ -1,31 +1,31 @@
 import { client } from '../aws-config';
 
-export interface FanCount {
+export interface TickerCount {
   userId: string;
   coinType: string;
-  fansToday: number;
-  totalFans: number;
+  tickersToday: number;
+  totalTickers: number;
   lastUpdated: string;
 }
 
-export interface DailyFanRecord {
+export interface DailyTickerRecord {
   userId: string;
   coinType: string;
-  fans: number;
+  tickers: number;
   date: string; // YYYY-MM-DD format
 }
 
-class FanService {
-  private static instance: FanService;
-  private fanCache: Map<string, FanCount> = new Map();
+class TickerService {
+  private static instance: TickerService;
+  private tickerCache: Map<string, TickerCount> = new Map();
   private readonly DEBOUNCE_MS = 1000;
   private debounceTimers: Map<string, NodeJS.Timeout> = new Map();
 
-  static getInstance(): FanService {
-    if (!FanService.instance) {
-      FanService.instance = new FanService();
+  static getInstance(): TickerService {
+    if (!TickerService.instance) {
+      TickerService.instance = new TickerService();
     }
-    return FanService.instance;
+    return TickerService.instance;
   }
 
   private getCacheKey(userId: string, coinType: string): string {
@@ -36,21 +36,21 @@ class FanService {
     return new Date().toISOString().split('T')[0];
   }
 
-  private async getOrCreateFanCount(userId: string, coinType: string): Promise<FanCount> {
+  private async getOrCreateTickerCount(userId: string, coinType: string): Promise<TickerCount> {
     const cacheKey = this.getCacheKey(userId, coinType);
     const today = this.getTodayUTC();
 
     // Check cache first
-    if (this.fanCache.has(cacheKey)) {
-      const cached = this.fanCache.get(cacheKey)!;
+    if (this.tickerCache.has(cacheKey)) {
+      const cached = this.tickerCache.get(cacheKey)!;
       if (cached.lastUpdated.startsWith(today)) {
         return cached;
       }
     }
 
     try {
-      // Get today's fan record
-      const { data: todayRecords } = await (client as any).models.DailyFanRecord.list({
+      // Get today's ticker record
+      const { data: todayRecords } = await (client as any).models.DailyTickerRecord.list({
         filter: {
           userId: { eq: userId },
           coinType: { eq: coinType },
@@ -59,34 +59,34 @@ class FanService {
         limit: 1
       });
 
-      // Get total fans from all historical records
-      const { data: allRecords } = await (client as any).models.DailyFanRecord.list({
+      // Get total tickers from all historical records
+      const { data: allRecords } = await (client as any).models.DailyTickerRecord.list({
         filter: {
           userId: { eq: userId },
           coinType: { eq: coinType }
         }
       });
 
-      const fansToday = todayRecords && todayRecords.length > 0 ? todayRecords[0].fans : 0;
-      const totalFans = allRecords ? allRecords.reduce((sum: number, record: any) => sum + record.fans, 0) : 0;
+      const tickersToday = todayRecords && todayRecords.length > 0 ? todayRecords[0].tickers : 0;
+      const totalTickers = allRecords ? allRecords.reduce((sum: number, record: any) => sum + record.tickers, 0) : 0;
 
-      const fanCount: FanCount = {
+      const tickerCount: TickerCount = {
         userId,
         coinType,
-        fansToday,
-        totalFans,
+        tickersToday,
+        totalTickers,
         lastUpdated: new Date().toISOString()
       };
 
-      this.fanCache.set(cacheKey, fanCount);
-      return fanCount;
+      this.tickerCache.set(cacheKey, tickerCount);
+      return tickerCount;
     } catch (error) {
-      console.error('Error fetching fan count:', error);
+      console.error('Error fetching ticker count:', error);
       return {
         userId,
         coinType,
-        fansToday: 0,
-        totalFans: 0,
+        tickersToday: 0,
+        totalTickers: 0,
         lastUpdated: new Date().toISOString()
       };
     }

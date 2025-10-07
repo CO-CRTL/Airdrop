@@ -309,6 +309,210 @@ class DiscordService {
       return false;
     }
   }
+
+  /**
+   * Verify user has access to official token channel
+   */
+  public async verifyTokenChannelAccess(tokenSymbol: string): Promise<boolean> {
+    try {
+      if (!this.accessToken) return false;
+
+      // Get user's guilds to check if they have access to official channels
+      const guilds = await this.getUserGuilds();
+      
+      // Check if user is in the official server for this token
+      const officialServerId = this.getOfficialServerId(tokenSymbol);
+      if (!officialServerId) return false;
+
+      const hasAccess = guilds.some(guild => guild.id === officialServerId);
+      
+      if (hasAccess) {
+        // Record verification for analytics
+        await this.recordTokenVerification(tokenSymbol, this.user?.id || '');
+      }
+
+      return hasAccess;
+    } catch (error) {
+      console.error('Error verifying token channel access:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Get official server ID for a token symbol
+   */
+  private getOfficialServerId(tokenSymbol: string): string | null {
+    const officialServers: { [key: string]: string } = {
+      'SNEK': 'snek-official',
+      'ADA': 'cardano-official',
+      'CO': 'coins-online',
+      'FUN': 'fun-token'
+    };
+    return officialServers[tokenSymbol] || null;
+  }
+
+  /**
+   * Record token verification for analytics
+   */
+  private async recordTokenVerification(tokenSymbol: string, userId: string): Promise<void> {
+    try {
+      // TODO: Implement verification recording to backend
+      console.log(`User ${userId} verified for ${tokenSymbol} official channel`);
+    } catch (error) {
+      console.error('Error recording token verification:', error);
+    }
+  }
+
+  /**
+   * Get verification status for multiple tokens
+   */
+  public async getVerificationStatus(tokenSymbols: string[]): Promise<{ [key: string]: boolean }> {
+    const status: { [key: string]: boolean } = {};
+    
+    for (const symbol of tokenSymbols) {
+      status[symbol] = await this.verifyTokenChannelAccess(symbol);
+    }
+    
+    return status;
+  }
+
+  /**
+   * Join official token server
+   */
+  public async joinOfficialTokenServer(tokenSymbol: string): Promise<boolean> {
+    try {
+      const serverId = this.getOfficialServerId(tokenSymbol);
+      if (!serverId) return false;
+
+      // Generate invite link for the official server
+      const inviteLink = this.generateInviteLink(serverId);
+      
+      // TODO: Open invite link in browser
+      console.log(`Opening invite link for ${tokenSymbol}: ${inviteLink}`);
+      
+      return true;
+    } catch (error) {
+      console.error('Error joining official token server:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Generate invite link for a server
+   */
+  private generateInviteLink(serverId: string): string {
+    const inviteCodes: { [key: string]: string } = {
+      'snek-official': 'snek123',
+      'cardano-official': 'cardano456',
+      'coins-online': 'coins789',
+      'fun-token': 'fun101'
+    };
+    
+    const inviteCode = inviteCodes[serverId] || 'default';
+    return `https://discord.gg/${inviteCode}`;
+  }
+}
+
+export default DiscordService.getInstance();
+
+  public async verifyTokenChannelAccess(tokenSymbol: string): Promise<boolean> {
+    try {
+      if (!this.accessToken) return false;
+
+      // Get user's guilds to check if they have access to official channels
+      const guilds = await this.getUserGuilds();
+      
+      // Check if user is in the official server for this token
+      const officialServerId = this.getOfficialServerId(tokenSymbol);
+      if (!officialServerId) return false;
+
+      const hasAccess = guilds.some(guild => guild.id === officialServerId);
+      
+      if (hasAccess) {
+        // Record verification for analytics
+        await this.recordTokenVerification(tokenSymbol, this.user?.id || '');
+      }
+
+      return hasAccess;
+    } catch (error) {
+      console.error('Error verifying token channel access:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Get official server ID for a token symbol
+   */
+  private getOfficialServerId(tokenSymbol: string): string | null {
+    const officialServers: { [key: string]: string } = {
+      'SNEK': 'snek-official',
+      'ADA': 'cardano-official',
+      'CO': 'coins-online',
+      'FUN': 'fun-token'
+    };
+    return officialServers[tokenSymbol] || null;
+  }
+
+  /**
+   * Record token verification for analytics
+   */
+  private async recordTokenVerification(tokenSymbol: string, userId: string): Promise<void> {
+    try {
+      // TODO: Implement verification recording to backend
+      console.log(`User ${userId} verified for ${tokenSymbol} official channel`);
+    } catch (error) {
+      console.error('Error recording token verification:', error);
+    }
+  }
+
+  /**
+   * Get verification status for multiple tokens
+   */
+  public async getVerificationStatus(tokenSymbols: string[]): Promise<{ [key: string]: boolean }> {
+    const status: { [key: string]: boolean } = {};
+    
+    for (const symbol of tokenSymbols) {
+      status[symbol] = await this.verifyTokenChannelAccess(symbol);
+    }
+    
+    return status;
+  }
+
+  /**
+   * Join official token server
+   */
+  public async joinOfficialTokenServer(tokenSymbol: string): Promise<boolean> {
+    try {
+      const serverId = this.getOfficialServerId(tokenSymbol);
+      if (!serverId) return false;
+
+      // Generate invite link for the official server
+      const inviteLink = this.generateInviteLink(serverId);
+      
+      // TODO: Open invite link in browser
+      console.log(`Opening invite link for ${tokenSymbol}: ${inviteLink}`);
+      
+      return true;
+    } catch (error) {
+      console.error('Error joining official token server:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Generate invite link for a server
+   */
+  private generateInviteLink(serverId: string): string {
+    const inviteCodes: { [key: string]: string } = {
+      'snek-official': 'snek123',
+      'cardano-official': 'cardano456',
+      'coins-online': 'coins789',
+      'fun-token': 'fun101'
+    };
+    
+    const inviteCode = inviteCodes[serverId] || 'default';
+    return `https://discord.gg/${inviteCode}`;
+  }
 }
 
 export default DiscordService.getInstance();
