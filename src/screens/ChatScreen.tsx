@@ -120,7 +120,7 @@ const ChatScreen = () => {
     // Set initial unread counts
     setUnreadCounts({
       direct: 0,
-      announcements: 2 // Only CO and Snek announcements have unread messages
+      announcements: 1 // Only Snek announcements have unread messages (CO announcements removed)
     });
     
     // Start pulse animation for online indicator
@@ -441,6 +441,7 @@ const ChatScreen = () => {
         userPYBalance={userPYBalance}
         showBackButton={!!selectedChat}
         title={selectedChat ? selectedChat.name : undefined}
+        showBondsChip={isAuthenticated}
           />
       
       {/* Show welcome message for non-authenticated users */}

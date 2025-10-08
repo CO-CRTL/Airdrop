@@ -114,23 +114,23 @@ const GroupsScreen: React.FC = () => {
       },
     ]);
     
-    // Load announcements
+    // Load announcements (Snek only - CO announcements removed)
     setAnnouncements([
       {
         id: '1',
-        title: 'New Mining Update',
-        content: 'We have increased the mining rate for all users by 15%. This change will take effect immediately.',
-        author: 'CO Team',
+        title: 'Snek Community Update',
+        content: 'The Snek community continues to grow! New features and rewards are being added regularly.',
+        author: 'Snek Team',
         timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
         priority: 'high',
         isRead: false,
-        category: 'System',
+        category: 'Community',
       },
       {
         id: '2',
-        title: 'Circle of Trust Benefits',
-        content: 'Learn about the new benefits available to Circle of Trust members, including increased rewards and special features.',
-        author: 'Community Manager',
+        title: 'Snek Token Features',
+        content: 'Learn about the new benefits available to Snek token holders, including increased rewards and special features.',
+        author: 'Snek Community Manager',
         timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
         priority: 'medium',
         isRead: true,
@@ -138,13 +138,13 @@ const GroupsScreen: React.FC = () => {
       },
       {
         id: '3',
-        title: 'Weekly Maintenance',
-        content: 'Scheduled maintenance will occur on Sunday from 2-4 AM UTC. Some features may be temporarily unavailable.',
-        author: 'Dev Team',
+        title: 'Snek Community Events',
+        content: 'Join our weekly Snek community events and earn exclusive rewards. Check the Discord for updates.',
+        author: 'Snek Events Team',
         timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
         priority: 'low',
         isRead: true,
-        category: 'Maintenance',
+        category: 'Events',
       },
     ]);
   };

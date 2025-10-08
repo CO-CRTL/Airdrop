@@ -23,6 +23,11 @@ export default {
       EXPO_APPLE_TEAM_ID: process.env.EXPO_APPLE_TEAM_ID,
       DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID,
       DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET,
+      UNITY_CLIENT_ID: process.env.UNITY_CLIENT_ID,
+      UNITY_CLIENT_SECRET: process.env.UNITY_CLIENT_SECRET,
+      UNITY_PROJECT_ID: process.env.UNITY_PROJECT_ID,
+      DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL,
+      BLOCKFROST_PROJECT_ID: process.env.BLOCKFROST_PROJECT_ID,
       
     },
     developmentClient: {

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
+import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import OAuthWalletBackupModal from './OAuthWalletBackupModal';
 import { useOAuthWalletBackup } from '../hooks/useOAuthWalletBackup';
 
@@ -29,16 +30,18 @@ const OAuthIntegrationExample: React.FC = () => {
     }
   };
 
-  const handleAppleSignIn = async () => {
+  const handleUnitySignIn = async () => {
     try {
       const oauthService = OAuthService.getInstance();
-      const result = await oauthService.signInWithApple();
+      const result = await oauthService.signInWithUnity();
       handleOAuthSignIn(result);
     } catch (error) {
-      console.error('Apple sign in error:', error);
-      Alert.alert('Error', 'Failed to sign in with Apple');
+      console.error('Unity sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Unity');
     }
   };
+
+  // Apple sign-in removed - using Google, Discord, Outlook, Twitch, Reddit only
 
   return (
     <View style={styles.container}>
@@ -48,15 +51,34 @@ const OAuthIntegrationExample: React.FC = () => {
       </Text>
 
       <View style={styles.buttonContainer}>
-        <TouchableOpacity style={styles.googleButton} onPress={handleGoogleSignIn}>
-          <Ionicons name="logo-google" size={20} color="#FFFFFF" />
-          <Text style={styles.buttonText}>Sign in with Google</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.appleButton} onPress={handleAppleSignIn}>
-          <Ionicons name="logo-apple" size={20} color="#FFFFFF" />
-          <Text style={styles.buttonText}>Sign in with Apple</Text>
-        </TouchableOpacity>
+        {OAUTH_PROVIDERS.map((provider) => {
+          return (
+            <TouchableOpacity 
+              key={provider.id}
+              style={[
+                styles.oauthButton,
+                { backgroundColor: provider.color }
+              ]} 
+              onPress={() => {
+                if (provider.id === 'google') {
+                  handleGoogleSignIn();
+                } else if (provider.id === 'discord') {
+                  // TODO: Implement Discord sign-in
+                } else if (provider.id === 'unity') {
+                  handleUnitySignIn();
+                }
+              }}
+            >
+              <Ionicons name={provider.icon as any} size={20} color="#FFFFFF" />
+              <Text style={styles.buttonText}>Sign in with {provider.displayName}</Text>
+              {provider.recommended && (
+                <View style={styles.recommendedIcon}>
+                  <Ionicons name="star" size={12} color="#FFD700" />
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <View style={styles.infoContainer}>
@@ -105,8 +127,7 @@ const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 32,
   },
-  googleButton: {
-    backgroundColor: '#4285f4',
+  oauthButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -114,16 +135,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 12,
     gap: 12,
+    marginBottom: 12,
   },
-  appleButton: {
-    backgroundColor: '#000000',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    gap: 12,
+  recommendedIcon: {
+    marginLeft: 8,
   },
   buttonText: {
     color: '#FFFFFF',

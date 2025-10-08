@@ -114,7 +114,7 @@ class ProfileDataService {
         discordGuilds: discordData.guilds,
         subscription,
         dailyRewards: this.processDailyRewards(portfolioData.dailyBreakdown),
-        totalDailyPy: this.calculateTotalPy(portfolioData.dailyBreakdown),
+        totalDailyPy: await this.calculateTotalPy(userId),
         totalDailyAda: this.calculateTotalAda(portfolioData.dailyBreakdown)
       };
 
@@ -376,12 +376,17 @@ class ProfileDataService {
   }
 
   /**
-   * Calculate total Py from daily rewards
+   * Calculate total Py from daily rewards using standardized service
    */
-  private calculateTotalPy(dailyBreakdown: any[]): number {
-    return this.processDailyRewards(dailyBreakdown)
-      .filter((reward: any) => reward.token === 'Py')
-      .reduce((sum: number, reward: any) => sum + reward.amount, 0);
+  private async calculateTotalPy(userId: string): Promise<number> {
+    try {
+      const PyBalanceService = require('./PyBalanceService').default;
+      const pyBalance = await PyBalanceService.getUserPyBalance(userId);
+      return pyBalance.totalPy;
+    } catch (error) {
+      console.error('Error calculating total Py:', error);
+      return 0;
+    }
   }
 
   /**

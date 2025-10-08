@@ -1,4 +1,5 @@
-import DiscordEmbedService, { DiscordEmbed } from './DiscordEmbedService';
+// Optional embed service; implement when available
+// import DiscordEmbedService, { DiscordEmbed } from './DiscordEmbedService';
 
 export interface WebhookConfig {
   url: string;
@@ -45,6 +46,55 @@ class DiscordWebhookService {
   }
 
   /**
+   * Secure webhook handler stub for on-chain tx confirmations.
+   * Expects headers: x-signature, x-timestamp, x-nonce; body contains { userId, txHash, confirmations }
+   */
+  async handleOnChainWebhook(request: { headers: Record<string, string>, body: any }): Promise<{ ok: boolean; status: number; message: string }> {
+    try {
+      const signature = request.headers['x-signature'];
+      const timestamp = request.headers['x-timestamp'];
+      const nonce = request.headers['x-nonce'];
+      if (!signature || !timestamp || !nonce) {
+        return { ok: false, status: 400, message: 'Missing auth headers' };
+      }
+
+      // TODO: verify HMAC(signature) with shared secret and canonicalized body + timestamp + nonce
+      // TODO: enforce timestamp freshness and single-use nonce
+
+      const { userId, txHash, confirmations } = request.body || {};
+      if (!userId || !txHash) {
+        return { ok: false, status: 400, message: 'Missing userId or txHash' };
+      }
+
+      const RewardsLedgerService = (await import('./RewardsLedgerService')).default as any;
+      const TxVerificationService = (await import('./TxVerificationService')).default as any;
+
+      if (RewardsLedgerService.hasAward(userId, 'active')) {
+        return { ok: true, status: 200, message: 'Already completed' };
+      }
+      if (RewardsLedgerService.hasTxBeenUsed(txHash)) {
+        return { ok: false, status: 409, message: 'Duplicate txHash' };
+      }
+
+      const result = await TxVerificationService.verifyActiveTx(userId, txHash, 5);
+      if (!result.ok) {
+        return { ok: false, status: 202, message: `Pending/Failed: ${result.reason || 'unknown'}` };
+      }
+
+      const recorded = RewardsLedgerService.recordAward({ userId, step: 'active', awardedPy: 10, txHash, createdAt: new Date().toISOString() });
+      if (!recorded) {
+        return { ok: false, status: 409, message: 'Duplicate award' };
+      }
+
+      // Optionally post a Discord message via webhook acknowledging success
+      return { ok: true, status: 200, message: 'Recorded Active and awarded +10 Py' };
+    } catch (error) {
+      console.error('On-chain webhook error:', error);
+      return { ok: false, status: 500, message: 'Internal error' };
+    }
+  }
+
+  /**
    * Register a webhook configuration
    */
   registerWebhook(config: WebhookConfig): void {
@@ -62,19 +112,24 @@ class DiscordWebhookService {
         return false;
       }
 
-      const embedService = DiscordEmbedService.getInstance();
-      const embed = embedService.createAirdropNotificationEmbed({
+      const embedService: any = undefined as any; // placeholder
+      const embed = {
+        title: `🎁 Airdrop: ${notification.tokenName}`,
+        description: `Claim ${notification.amount} ${notification.tokenSymbol} (₳${notification.valueADA.toFixed(2)})`,
+        url: notification.claimUrl,
+        timestamp: new Date().toISOString(),
         tokenName: notification.tokenName,
         tokenSymbol: notification.tokenSymbol,
         amount: notification.amount,
         valueADA: notification.valueADA,
         claimUrl: notification.claimUrl,
-        expiresAt: notification.expiresAt
-      });
+        expiresAt: notification.expiresAt,
+      };
 
-      const payload = embedService.createWebhookPayload([embed], 
-        `🎁 **New Airdrop Alert!** ${notification.tokenName} is now available for claiming!`
-      );
+      const payload = {
+        content: `🎁 **New Airdrop Alert!** ${notification.tokenName} is now available for claiming!`,
+        embeds: [embed],
+      };
 
       const response = await fetch(webhookUrl, {
         method: 'POST',
@@ -108,8 +163,8 @@ class DiscordWebhookService {
         return false;
       }
 
-      const embedService = DiscordEmbedService.getInstance();
-      const embed = embedService.createCoinAnnouncementEmbed({
+      const embedService: any = undefined as any; // placeholder
+      const embed = {
         coinName: announcement.coinName,
         symbol: announcement.symbol,
         price: announcement.price,
@@ -119,14 +174,16 @@ class DiscordWebhookService {
         imageUrl: announcement.imageUrl,
         description: announcement.description,
         isNew: announcement.isNew,
-        isAirdrop: announcement.isAirdrop
-      });
+        isAirdrop: announcement.isAirdrop,
+        title: `${announcement.symbol} ${announcement.isNew ? 'New Listing' : 'Update'}`,
+        timestamp: new Date().toISOString(),
+      };
 
       const content = announcement.isNew 
         ? `🆕 **New Coin Added!** ${announcement.coinName} is now available for trading!`
         : `💰 **Price Update** for ${announcement.coinName}`;
 
-      const payload = embedService.createWebhookPayload([embed], content);
+      const payload = { content, embeds: [embed] };
 
       const response = await fetch(webhookUrl, {
         method: 'POST',
@@ -166,12 +223,10 @@ class DiscordWebhookService {
         return false;
       }
 
-      const embedService = DiscordEmbedService.getInstance();
-      const embed = embedService.createTrendingCoinsEmbed(coins);
+      const embedService: any = undefined as any; // placeholder
+      const embed = { title: 'Trending Coins', fields: coins.map(c => ({ name: `${c.name} (${c.symbol})`, value: `₳${c.price} • ${c.change24h}% • Vol ${c.volume24h}` })) };
 
-      const payload = embedService.createWebhookPayload([embed], 
-        '🔥 **Hourly Trending Update** - Top performing coins right now!'
-      );
+      const payload = { content: '🔥 **Hourly Trending Update** - Top performing coins right now!', embeds: [embed] };
 
       const response = await fetch(webhookUrl, {
         method: 'POST',
@@ -206,12 +261,10 @@ class DiscordWebhookService {
         return false;
       }
 
-      const embedService = DiscordEmbedService.getInstance();
-      const embed = embedService.createPriceAlertEmbed(alertData);
+      const embedService: any = undefined as any; // placeholder
+      const embed = { title: `Price Alert: ${alertData.coinName}`, fields: [{ name: 'Target', value: `${alertData.alertType}` }, { name: 'Current', value: `${alertData.currentPrice}` }, { name: 'Change', value: `${alertData.changePercent}%` }] };
 
-      const payload = embedService.createWebhookPayload([embed], 
-        `🚨 **Price Alert!** ${alertData.coinName} ${alertData.alertType === 'above' ? 'rose above' : 'dropped below'} your target!`
-      );
+      const payload = { content: `🚨 **Price Alert!** ${alertData.coinName} ${alertData.alertType === 'above' ? 'rose above' : 'dropped below'} your target!`, embeds: [embed] };
 
       const response = await fetch(webhookUrl, {
         method: 'POST',
@@ -239,10 +292,10 @@ class DiscordWebhookService {
         return false;
       }
 
-      const embedService = DiscordEmbedService.getInstance();
-      const payload = embedService.createWebhookPayload([adEmbed], 
-        '📺 **Sponsored Content** • This helps support the bot!'
-      );
+      const payload = {
+        content: '📺 **Sponsored Content** • This helps support the bot!',
+        embeds: [adEmbed],
+      };
 
       const response = await fetch(webhookUrl, {
         method: 'POST',

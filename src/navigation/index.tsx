@@ -15,6 +15,7 @@ import PlayRateScreen from '../screens/MiningRateScreen';
 import DispenserScreen from '../screens/DispenserScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
 import ServersScreen from '../screens/ServersScreen';
+import DeveloperScreen from '../screens/DeveloperScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -134,6 +135,7 @@ const AppNavigator = () => {
           <>
             <Stack.Screen name="Playrate" component={PlayRateScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
+            <Stack.Screen name="Developer" component={DeveloperScreen} />
           </>
         )}
         
@@ -185,6 +187,7 @@ export default AppNavigator;
           <>
             <Stack.Screen name="Playrate" component={PlayRateScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
+            <Stack.Screen name="Developer" component={DeveloperScreen} />
           </>
         )}
         

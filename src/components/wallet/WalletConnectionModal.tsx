@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { OAUTH_PROVIDERS, getProviderConfig } from '../../config/OAuthProviderConfig';
 import * as RN from 'react-native';
 import OAuthService from '../../services/OAuthService';
 const Linking = (RN as any).Linking;
@@ -140,6 +141,22 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     }
   };
 
+  const handleUnitySignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithUnity();
+      if (result.success && onOAuthConnect) {
+        onOAuthConnect('unity');
+        onClose();
+      } else if (!result.success) {
+        Alert.alert('Unity Sign-In Error', result.error || 'Failed to sign in with Unity');
+      }
+    } catch (error) {
+      console.error('Unity sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Unity');
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -168,27 +185,39 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
             <View style={styles.oauthSection}>
               <Text style={styles.sectionTitle}>Quick Start with OAuth</Text>
               <Text style={styles.oauthDescription}>
-                Create a secure Cardano wallet instantly with Google or Discord
+                Create a secure Cardano wallet instantly with Google, Discord, or Unity
               </Text>
               
               <View style={styles.oauthButtons}>
-                <TouchableOpacity 
-                  style={styles.googleButton} 
-                  onPress={handleGoogleSignIn}
-                  disabled={loading}
-                >
-                  <Ionicons name="logo-google" size={20} color="#FFFFFF" />
-                  <Text style={styles.oauthButtonText}>Google</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={styles.discordButton} 
-                  onPress={handleDiscordSignIn}
-                  disabled={loading}
-                >
-                  <Ionicons name="logo-discord" size={20} color="#FFFFFF" />
-                  <Text style={styles.oauthButtonText}>Discord</Text>
-                </TouchableOpacity>
+                {OAUTH_PROVIDERS.map((provider) => {
+                  return (
+                    <TouchableOpacity 
+                      key={provider.id}
+                      style={[
+                        styles.oauthButton,
+                        { backgroundColor: provider.color }
+                      ]} 
+                      onPress={() => {
+                        if (provider.id === 'google') {
+                          handleGoogleSignIn();
+                        } else if (provider.id === 'discord') {
+                          handleDiscordSignIn();
+                        } else if (provider.id === 'unity') {
+                          handleUnitySignIn();
+                        }
+                      }}
+                      disabled={loading}
+                    >
+                      <Ionicons name={provider.icon as any} size={20} color="#FFFFFF" />
+                      <Text style={styles.oauthButtonText}>{provider.displayName}</Text>
+                      {provider.recommended && (
+                        <View style={styles.recommendedIcon}>
+                          <Ionicons name="star" size={12} color="#FFD700" />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
               <View style={styles.divider}>
@@ -404,12 +433,12 @@ const styles = StyleSheet.create({
   },
   oauthButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     marginBottom: 20,
   },
-  googleButton: {
+  oauthButton: {
     flex: 1,
-    backgroundColor: '#4285f4',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -417,17 +446,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 8,
     gap: 8,
+    minHeight: 48,
   },
-  discordButton: {
-    flex: 1,
-    backgroundColor: '#5865F2',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    gap: 8,
+  recommendedIcon: {
+    marginLeft: 4,
   },
   oauthButtonText: {
     color: '#FFFFFF',

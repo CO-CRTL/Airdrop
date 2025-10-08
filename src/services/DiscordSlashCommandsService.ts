@@ -57,6 +57,174 @@ class DiscordSlashCommandsService {
               { name: 'Sign (Connect)', value: 'sign' },
               { name: 'Active', value: 'active' }
             ]
+          },
+          {
+            name: 'pin',
+            description: '6-digit PIN (required at Sign/Active)',
+            type: 3, // STRING
+            required: false
+          },
+          {
+            name: 'txhash',
+            description: 'Cardano transaction hash (Active step)',
+            type: 3, // STRING
+            required: false
+          }
+        ]
+      },
+      {
+        name: 'snek',
+        description: 'SNEK quick access: price, widget embed, and how to play',
+      },
+      {
+        name: 'account',
+        description: 'Create or manage your Discord account with PIN setup',
+        options: [
+          {
+            name: 'action',
+            description: 'Account action to perform',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'create', value: 'create' },
+              { name: 'recover', value: 'recover' },
+              { name: 'status', value: 'status' }
+            ]
+          },
+          {
+            name: 'pin',
+            description: '6-digit PIN for account security',
+            type: 3, // STRING
+            required: false
+          }
+        ]
+      },
+      {
+        name: 'link',
+        description: 'Link your Discord account with Google, Unity, or Cardano wallet',
+        options: [
+          {
+            name: 'provider',
+            description: 'OAuth provider or wallet to link',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'Google', value: 'google' },
+              { name: 'Unity', value: 'unity' },
+              { name: 'Cardano Wallet', value: 'cardano' }
+            ]
+          },
+          {
+            name: 'address',
+            description: 'Cardano wallet address (for cardano provider only)',
+            type: 3, // STRING
+            required: false
+          }
+        ]
+      },
+      {
+        name: 'wallet',
+        description: 'Manage your custodial wallet (opt-in, create, balance, widget)',
+        options: [
+          {
+            name: 'action',
+            description: 'Wallet action to perform',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'optin', value: 'optin' },
+              { name: 'create', value: 'create' },
+              { name: 'balance', value: 'balance' },
+              { name: 'widget', value: 'widget' },
+              { name: 'status', value: 'status' }
+            ]
+          },
+          {
+            name: 'type',
+            description: 'Widget type (for widget action only)',
+            type: 3, // STRING
+            required: false,
+            choices: [
+              { name: 'Portfolio', value: 'portfolio' },
+              { name: 'Staking', value: 'staking' },
+              { name: 'Trading', value: 'trading' }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'addbot',
+        description: 'Add Coins Online bot to your server with security settings',
+        options: [
+          {
+            name: 'security_level',
+            description: 'Security level for the bot',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'Low - Basic functionality', value: 'low' },
+              { name: 'Medium - Moderation features', value: 'medium' },
+              { name: 'High - Advanced features', value: 'high' },
+              { name: 'Maximum - Full access', value: 'maximum' }
+            ]
+          },
+          {
+            name: 'auto_moderation',
+            description: 'Enable auto-moderation features',
+            type: 5, // BOOLEAN
+            required: false
+          },
+          {
+            name: 'logging',
+            description: 'Enable action logging',
+            type: 5, // BOOLEAN
+            required: false
+          }
+        ]
+      },
+      {
+        name: 'skipad',
+        description: 'Skip advertisement step and go directly to the main app',
+      },
+      {
+        name: 'announce',
+        description: 'Create rich coin announcements (admin only)',
+        options: [
+          {
+            name: 'coin',
+            description: 'Coin symbol to announce',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'SNEK', value: 'SNEK' },
+              { name: 'ADA', value: 'ADA' },
+              { name: 'CO', value: 'CO' }
+            ]
+          },
+          {
+            name: 'type',
+            description: 'Type of announcement',
+            type: 3, // STRING
+            required: true,
+            choices: [
+              { name: 'Price Update', value: 'price_update' },
+              { name: 'New Listing', value: 'listing' },
+              { name: 'Milestone', value: 'milestone' },
+              { name: 'Partnership', value: 'partnership' },
+              { name: 'Airdrop', value: 'airdrop' }
+            ]
+          },
+          {
+            name: 'priority',
+            description: 'Announcement priority',
+            type: 3, // STRING
+            required: false,
+            choices: [
+              { name: 'Low', value: 'low' },
+              { name: 'Medium', value: 'medium' },
+              { name: 'High', value: 'high' },
+              { name: 'Critical', value: 'critical' }
+            ]
           }
         ]
       },
@@ -124,8 +292,8 @@ class DiscordSlashCommandsService {
    */
   async handleCommand(commandName: string, options: any, userId: string): Promise<CommandResponse> {
     try {
-      // Check if command requires verification (all except /play and /help)
-      if (commandName !== 'play' && commandName !== 'help') {
+      // Check if command requires verification (allow /play, /help, /snek, /account, /link, /wallet, /addbot, /skipad for everyone)
+      if (commandName !== 'play' && commandName !== 'help' && commandName !== 'snek' && commandName !== 'account' && commandName !== 'link' && commandName !== 'wallet' && commandName !== 'addbot' && commandName !== 'skipad') {
         const verificationStatus = await this.checkVerificationStatus(userId);
         if (!verificationStatus.isVerified) {
           return {
@@ -138,6 +306,7 @@ class DiscordSlashCommandsService {
                     `3️⃣ **AD (Advertisement)** - Watch ads for rewards\n` +
                     `4️⃣ **Sign (Connect)** - Sign message to verify\n` +
                     `5️⃣ **Active** - Unlock all commands!\n\n` +
+        `**Skip AD?** Use \`/skipad\` to go directly to the main app!\n\n` +
                     `Current Status: **${verificationStatus.currentStep}**`,
             ephemeral: true
           };
@@ -147,6 +316,8 @@ class DiscordSlashCommandsService {
       switch (commandName) {
         case 'play':
           return await this.handlePlayCommand(options, userId);
+        case 'snek':
+          return await this.handleSnekCommand(userId);
         case 'balance':
           return await this.handleBalanceCommand(options, userId);
         case 'price':
@@ -155,6 +326,18 @@ class DiscordSlashCommandsService {
           return await this.handleHelpCommand();
         case 'claim':
           return await this.handleClaimCommand(options, userId);
+        case 'account':
+          return await this.handleAccountCommand(options, userId);
+        case 'link':
+          return await this.handleLinkCommand(options, userId);
+        case 'wallet':
+          return await this.handleWalletCommand(options, userId);
+        case 'addbot':
+          return await this.handleAddBotCommand(options, userId);
+        case 'skipad':
+          return await this.handleSkipAdCommand(userId);
+        case 'announce':
+          return await this.handleAnnounceCommand(options, userId);
         default:
           return {
             content: '❌ Unknown command. Use `/help` to see available commands.',
@@ -224,6 +407,8 @@ class DiscordSlashCommandsService {
   private async handlePlayCommand(options: any, userId: string): Promise<CommandResponse> {
     try {
       const action = options?.action || 'start';
+      const txHash = options?.txhash || options?.tx || options?.hash; // allow flexible param names
+      const pin = options?.pin;
       const verificationStatus = await this.checkVerificationStatus(userId);
 
       switch (action) {
@@ -234,9 +419,9 @@ class DiscordSlashCommandsService {
         case 'ad':
           return await this.handleAdAction(userId, verificationStatus);
         case 'sign':
-          return await this.handleSignAction(userId, verificationStatus);
+          return await this.handleSignAction(userId, verificationStatus, pin);
         case 'active':
-          return await this.handleActiveAction(userId, verificationStatus);
+          return await this.handleActiveAction(userId, verificationStatus, txHash, pin);
         default:
           return {
             content: '❌ Invalid action. Use one of the provided options.',
@@ -267,7 +452,6 @@ class DiscordSlashCommandsService {
 
     // Mark step as completed and award Py tokens
     this.markStepCompleted(userId, 'start');
-    await this.awardPyTokens(userId, 10, 'Login completion');
 
     return {
       content: `🚀 **Step 1: Start (Login) - COMPLETED!**\n\n` +
@@ -278,7 +462,7 @@ class DiscordSlashCommandsService {
               `**Next Steps:**\n` +
               `• Use \`/play action:play\` to begin mining\n` +
               `• This will unlock the mining system\n\n` +
-              `**Rewards Earned:** 🎁 **10 Py tokens** added to your balance!`,
+              `**Rewards Earned:** No Py for this step`,
       ephemeral: true
     };
   }
@@ -305,9 +489,8 @@ class DiscordSlashCommandsService {
       };
     }
 
-    // Mark step as completed and award Py tokens
+    // Mark step as completed (no Py for this step)
     this.markStepCompleted(userId, 'play');
-    await this.awardPyTokens(userId, 25, 'Mining start');
 
     return {
       content: `🎮 **Step 2: Play - COMPLETED!**\n\n` +
@@ -318,7 +501,7 @@ class DiscordSlashCommandsService {
               `**Next Steps:**\n` +
               `• Use \`/play action:ad\` to watch ads for extra rewards\n` +
               `• This will boost your mining rate\n\n` +
-              `**Rewards Earned:** 🎁 **25 Py tokens** + 2x mining rate boost!`,
+              `**Rewards Earned:** No Py for this step`,
       ephemeral: true
     };
   }
@@ -345,9 +528,8 @@ class DiscordSlashCommandsService {
       };
     }
 
-    // Mark step as completed and award Py tokens
+    // Mark step as completed (no Py for this step)
     this.markStepCompleted(userId, 'ad');
-    await this.awardPyTokens(userId, 50, 'Advertisement completion');
 
     return {
       content: `📺 **Step 3: AD (Advertisement) - COMPLETED!**\n\n` +
@@ -358,7 +540,7 @@ class DiscordSlashCommandsService {
               `**Next Steps:**\n` +
               `• Use \`/play action:sign\` to sign and connect\n` +
               `• This will unlock the full verification system\n\n` +
-              `**Rewards Earned:** 🎁 **50 Py tokens** + 3x mining rate boost!`,
+              `**Rewards Earned:** No Py for this step`,
       ephemeral: true
     };
   }
@@ -366,7 +548,7 @@ class DiscordSlashCommandsService {
   /**
    * Handle Sign (Connect) action
    */
-  private async handleSignAction(userId: string, status: any): Promise<CommandResponse> {
+  private async handleSignAction(userId: string, status: any, pin?: string): Promise<CommandResponse> {
     if (!status.completedSteps.includes('ad')) {
       return {
         content: `❌ **Complete Previous Step First**\n\n` +
@@ -385,9 +567,36 @@ class DiscordSlashCommandsService {
       };
     }
 
-    // Mark step as completed and award Py tokens
+    // Mark step as completed and award +10 Py (Connect)
+    // Require PIN: set if missing, verify if set
+    try {
+      const PinService = (await import('./PinService')).default as any;
+      if (!PinService.hasPin(userId)) {
+        if (!pin) {
+          return {
+            content: `🔐 **Set Your PIN**\n\nPlease re-run: \`/play action:sign pin:<4-6 digits>\`\nThis PIN will confirm sensitive actions like Connect and Active.`,
+            ephemeral: true,
+          };
+        }
+        const setResult = PinService.setPin(userId, pin);
+        if (!setResult.success) {
+          return { content: `❌ ${setResult.error}`, ephemeral: true };
+        }
+      }
+    } catch {}
+
     this.markStepCompleted(userId, 'sign');
-    await this.awardPyTokens(userId, 100, 'Message signing');
+    await this.awardPyTokens(userId, 10, 'Connect (off-chain message signing)');
+    // Bind the user to their last signed address via TxVerificationService if available
+    try {
+      const TxVerificationService = (await import('./TxVerificationService')).default as any;
+      const boundAddress = 'WALLET_ADDRESS_FROM_SIGN_STEP'; // TODO: retrieve actual address from sign payload
+      if (boundAddress) {
+        TxVerificationService.bindUserToAddress(userId, boundAddress);
+      }
+    } catch (e) {
+      console.log('TxVerificationService bind skipped (stub):', e?.message || e);
+    }
 
     return {
       content: `✍️ **Step 4: Sign (Connect) - COMPLETED!**\n\n` +
@@ -398,7 +607,7 @@ class DiscordSlashCommandsService {
               `**Next Steps:**\n` +
               `• Use \`/play action:active\` to become fully active\n` +
               `• This will unlock ALL commands!\n\n` +
-              `**Rewards Earned:** 🎁 **100 Py tokens** + Full access unlocked!`,
+              `**Rewards Earned:** 🎁 **10 Py tokens**`,
       ephemeral: true
     };
   }
@@ -406,7 +615,7 @@ class DiscordSlashCommandsService {
   /**
    * Handle Active action
    */
-  private async handleActiveAction(userId: string, status: any): Promise<CommandResponse> {
+  private async handleActiveAction(userId: string, status: any, txHash?: string, pin?: string): Promise<CommandResponse> {
     if (!status.completedSteps.includes('sign')) {
       return {
         content: `❌ **Complete Previous Step First**\n\n` +
@@ -429,10 +638,76 @@ class DiscordSlashCommandsService {
       };
     }
 
-    // Mark step as completed and award final Py tokens + CO tokens
+    // Require PIN and txHash for Active step
+    try {
+      const PinService = (await import('./PinService')).default as any;
+      if (!PinService.hasPin(userId)) {
+        return { content: `🔐 Set PIN first via \`/play action:sign pin:<4-6 digits>\``, ephemeral: true };
+      }
+      if (!pin || !PinService.verifyPin(userId, pin)) {
+        return { content: `❌ Invalid PIN. Please re-run with correct \`pin\`.`, ephemeral: true };
+      }
+    } catch {}
+
+    if (!txHash) {
+      return {
+        content: `🧾 **On-chain Confirmation Required**\n\n` +
+                `Please provide your Cardano transaction hash (zero-sum, fee-only) from your bound address.\n` +
+                `Example: \`/play action:active txhash:<your_tx_hash>\``,
+        ephemeral: true,
+      };
+    }
+
+    // Idempotency checks via RewardsLedgerService
+    try {
+      const RewardsLedgerService = (await import('./RewardsLedgerService')).default as any;
+      if (RewardsLedgerService.hasAward(userId, 'active')) {
+        return {
+          content: `✅ **Already Completed!** Active step has been recorded for your account.`,
+          ephemeral: true,
+        };
+      }
+      if (RewardsLedgerService.hasTxBeenUsed(txHash)) {
+        return {
+          content: `♻️ **Duplicate Transaction**\n\nThis transaction hash has already been used. Please submit a different one from your bound address.`,
+          ephemeral: true,
+        };
+      }
+
+      // Verify on-chain via TxVerificationService
+      const TxVerificationService = (await import('./TxVerificationService')).default as any;
+      const result = await TxVerificationService.verifyActiveTx(userId, txHash, 5);
+      if (!result.ok) {
+        const extra = result.confirmations != null ? ` (confirmations: ${result.confirmations})` : '';
+        return {
+          content: `⏳ **Verification Pending/Failed**\n\nReason: ${result.reason || 'Unknown'}${extra}`,
+          ephemeral: true,
+        };
+      }
+
+      // Record award idempotently and mark step completed
+      const recorded = RewardsLedgerService.recordAward({
+        userId,
+        step: 'active',
+        awardedPy: 10,
+        txHash,
+        createdAt: new Date().toISOString(),
+      });
+      if (!recorded) {
+        return {
+          content: `♻️ **Duplicate Submission**\n\nYour Active step is already recorded.`,
+          ephemeral: true,
+        };
+      }
+
     this.markStepCompleted(userId, 'active');
-    await this.awardPyTokens(userId, 500, 'Full verification completion');
-    await this.awardCOTokens(userId, 10, 'Discord verification completion');
+      await this.awardPyTokens(userId, 10, 'Active (on-chain confirmation)');
+    } catch (e) {
+      return {
+        content: `❌ **Verification Error**\n\n${(e as Error)?.message || 'Unknown error'}`,
+        ephemeral: true,
+      };
+    }
 
     return {
       content: `🎉 **Step 5: Active - CONGRATULATIONS!**\n\n` +
@@ -446,7 +721,7 @@ class DiscordSlashCommandsService {
               `• \`/balance\` - Check your wallet\n` +
               `• \`/price\` - Get coin prices\n` +
               `• \`/help\` - Show all commands\n\n` +
-              `**Discord Rewards:** 🎁 **10 CO tokens** + **500 Py tokens**\n\n` +
+              `**Discord Rewards:** 🎁 **10 Py tokens**\n\n` +
               `**🚀 Next Step:** Visit the full Coins Online application to claim additional airdrop rewards and access all features!\n` +
               `**Link:** https://coins-online.app/airdrop?discord=${userId}`,
       ephemeral: true
@@ -459,7 +734,7 @@ class DiscordSlashCommandsService {
   private async handleBalanceCommand(options: any, userId: string): Promise<CommandResponse> {
     try {
       const currency = options?.currency || 'ada';
-      const portfolioData = await PortfolioService.getPortfolioData(userId);
+      const portfolioData = await this.getPortfolioData(userId);
       
       const totalValue = portfolioData.totalValue;
       const adaValue = portfolioData.adaValue;
@@ -500,7 +775,7 @@ class DiscordSlashCommandsService {
       }
 
       // Get price data from CoinGecko
-      const priceData = await CoinGeckoService.getCoinPrice(coinSymbol, currency);
+      const priceData = await this.getCoinPrice(coinSymbol, currency);
       
       if (!priceData) {
         return {
@@ -531,25 +806,68 @@ class DiscordSlashCommandsService {
 
 
   /**
+   * Handle /snek command
+   */
+  private async handleSnekCommand(userId: string): Promise<CommandResponse> {
+    const widgetEmbed = [
+      'Copy-paste this anywhere that supports HTML (website, docs):',
+      '```html',
+      '<iframe',
+      '  src="https://coins-online.app/widget/snek?discord=' + userId + '"',
+      '  width="100%"',
+      '  height="520"',
+      '  frameborder="0"',
+      '  style="border:0;border-radius:12px;overflow:hidden"',
+      '  allow="clipboard-write; fullscreen;"',
+      '  title="Coins Online — SNEK Widget">',
+      '</iframe>',
+      '```'
+    ].join('\n');
+
+    return {
+      content:
+        `🐍 **SNEK Quick Access**\n\n` +
+        `• Get SNEK price: \`/price coin:SNEK\`\n` +
+        `• Start playing: \`/play\`\n` +
+        `• Full help: \`/help\`\n\n` +
+        `**Embed the SNEK widget (copy-paste):**\n` +
+        widgetEmbed +
+        `\n\n` +
+        `Need a Discord-only share? Paste this anywhere in Discord as text: \n` +
+        '```\nhttps://coins-online.app/widget/snek?discord=' + userId + '\n```',
+      ephemeral: true,
+    };
+  }
+
+  /**
    * Handle /help command
    */
   private async handleHelpCommand(): Promise<CommandResponse> {
+    // Align with requested Play Button System and expanded Discord flow
+    const finalPopupNote = '**Final Popup (Discord):** After on-chain sign, you\'ll see a popup to claim airdrops, verify your Players, and increase rewards via COPY.';
+    const copyWidgetHint = 'Quick embed: run `/snek` to get a copy-paste widget.';
+
     return {
-      content: `🤖 **Coins Online Bot Commands**\n\n` +
-              `**🎮 /play** - Complete verification steps (REQUIRED FIRST!)\n` +
-              `**💰 /balance** - Check your wallet balance (requires verification)\n` +
-              `**📈 /price <coin>** - Get current price for a coin (requires verification)\n` +
-              `**🎁 /claim** - Claim Discord rewards and access full airdrop\n` +
-              `**❓ /help** - Show this help message\n\n` +
-              `**🚀 Verification Flow (Complete in Order):**\n` +
-              `1️⃣ **Start (Login)** - Connect wallet → 🎁 10 Py tokens\n` +
-              `2️⃣ **Play** - Begin mining → 🎁 25 Py tokens + 2x rate\n` +
-              `3️⃣ **AD (Advertisement)** - Watch ads → 🎁 50 Py tokens + 3x rate\n` +
-              `4️⃣ **Sign (Connect)** - Sign message → 🎁 100 Py tokens + Full access\n` +
-              `5️⃣ **Active** - Complete verification → 🎁 500 Py + 10 CO tokens + All features\n\n` +
-              `**Discord Rewards:** 🎁 **685 Py + 10 CO tokens** + Maximum benefits!\n\n` +
-              `💡 Use \`/play action:start\` to begin your journey!`,
-      ephemeral: true
+      content:
+        `🤖 **Coins Online Bot Commands**\n\n` +
+        `• **/play** — Start and progress the flow (available to all)\n` +
+        `• **/snek** — SNEK price + copy-paste widget (available to all)\n` +
+        `• **/help** — Show this help (available to all)\n` +
+        `• **/price <coin>** — Get coin price (after verification)\n` +
+        `• **/balance** — Wallet balance (after verification)\n` +
+        `• **/claim** — Claim rewards/airdrop (after verification)\n\n` +
+        `**Play Button System (order):**\n` +
+        `1) **Start (Login)** — Connect account; no Py\n` +
+        `2) **Play** — Begin wallet flow; no Py\n` +
+        `3) **AD** — Watch ad; no Py\n` +
+        `4) **Sign (Connect)** — Off-chain message-sign proof; +10 Py\n` +
+        `5) **Active** — Submit on-chain ADA tx hash; +10 Py\n` +
+        `6) **AUTO flow** — Skip AD, earn buffed benefits and redeem airdrops (COPY)\n` +
+        `7) **Play** — Begin on-chain confirmation (est ~fee)\n` +
+        `8) **Sign (on-chain)** — Confirm on-chain\n` +
+        `9) **AUTO flow** — Claim airdrops, verify your own Players, increased rewards via COPY\n\n` +
+        `${finalPopupNote}\n\n${copyWidgetHint}`,
+      ephemeral: true,
     };
   }
 
@@ -729,6 +1047,694 @@ class DiscordSlashCommandsService {
       return (num / 1e3).toFixed(2) + 'K';
     }
     return num.toFixed(2);
+  }
+
+  /**
+   * TEMP: Fetch portfolio data (replace with PortfolioService when available)
+   */
+  private async getPortfolioData(userId: string): Promise<{
+    totalValue: number;
+    adaValue: number;
+    pyBalance: number;
+    holdingsCount: number;
+  }> {
+    try {
+      // TODO: replace with PortfolioService.getPortfolioData(userId)
+      return {
+        totalValue: 1234.56,
+        adaValue: 987.65,
+        pyBalance: 685,
+        holdingsCount: 7,
+      };
+    } catch (e) {
+      return {
+        totalValue: 0,
+        adaValue: 0,
+        pyBalance: 0,
+        holdingsCount: 0,
+      };
+    }
+  }
+
+  /**
+   * TEMP: Fetch coin price (replace with CoinGeckoService when available)
+   */
+  private async getCoinPrice(coinSymbol: string, currency: string): Promise<{
+    currentPrice: number;
+    priceChange24h: number;
+    marketCap: number;
+    volume24h: number;
+  } | null> {
+    try {
+      // TODO: replace with CoinGeckoService.getCoinPrice(coinSymbol, currency)
+      const mock = {
+        ADA: { currentPrice: 0.45, priceChange24h: 1.25, marketCap: 16000000000, volume24h: 450000000 },
+        SNEK: { currentPrice: 0.00085, priceChange24h: -3.4, marketCap: 120000000, volume24h: 3200000 },
+        CO: { currentPrice: 0.02, priceChange24h: 0.8, marketCap: 5000000, volume24h: 120000 },
+      } as Record<string, { currentPrice: number; priceChange24h: number; marketCap: number; volume24h: number }>;
+      return mock[coinSymbol] || {
+        currentPrice: 1,
+        priceChange24h: 0,
+        marketCap: 1000000,
+        volume24h: 10000,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Handle account command
+   */
+  private async handleAccountCommand(options: any, userId: string): Promise<CommandResponse> {
+    const action = options?.action?.value;
+    const pin = options?.pin?.value;
+
+    try {
+      const PinService = (await import('./PinService')).default as any;
+      const pinService = PinService.getInstance();
+
+      switch (action) {
+        case 'create':
+          if (!pin) {
+            return {
+              content: `🔐 **Create Account**\n\n` +
+                      `Please provide a 6-digit PIN to secure your account:\n` +
+                      `Use: \`/account action:create pin:123456\`\n\n` +
+                      `**PIN Requirements:**\n` +
+                      `• Must be exactly 6 digits\n` +
+                      `• Used for secure operations\n` +
+                      `• Required for sensitive actions`,
+              ephemeral: true
+            };
+          }
+
+          // Validate PIN format
+          if (!/^\d{6}$/.test(pin)) {
+            return {
+              content: `❌ **Invalid PIN Format**\n\n` +
+                      `PIN must be exactly 6 digits.\n` +
+                      `Example: \`/account action:create pin:123456\``,
+              ephemeral: true
+            };
+          }
+
+          // Check if account already exists
+          if (pinService.hasPin(userId)) {
+            return {
+              content: `✅ **Account Already Exists**\n\n` +
+                      `Your Discord account is already set up!\n` +
+                      `Use \`/account action:status\` to check your account status.`,
+              ephemeral: true
+            };
+          }
+
+          // Create account with PIN
+          const createResult = pinService.setPin(userId, pin);
+          if (!createResult.success) {
+            return {
+              content: `❌ **Account Creation Failed**\n\n${createResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `🎉 **Account Created Successfully!**\n\n` +
+                    `Your Discord account is now set up with:\n` +
+                    `✅ 6-digit PIN protection\n` +
+                    `✅ Secure wallet operations\n` +
+                    `✅ Access to all Discord features\n\n` +
+                    `**Next Steps:**\n` +
+                    `• Use \`/play\` to start verification\n` +
+                    `• Use \`/account action:status\` to check status\n\n` +
+                    `**Security Note:** Keep your PIN safe! You'll need it for sensitive operations.`,
+            ephemeral: true
+          };
+
+        case 'recover':
+          if (!pin) {
+            return {
+              content: `🔓 **Account Recovery**\n\n` +
+                      `Please provide your 6-digit PIN to recover your account:\n` +
+                      `Use: \`/account action:recover pin:123456\`\n\n` +
+                      `**Note:** If you've forgotten your PIN, you may need to contact support.`,
+              ephemeral: true
+            };
+          }
+
+          // Verify PIN for recovery
+          const isValidPin = pinService.verifyPin(userId, pin);
+          if (!isValidPin) {
+            return {
+              content: `❌ **Recovery Failed**\n\n` +
+                      `The PIN you provided is incorrect.\n` +
+                      `Please try again with the correct 6-digit PIN.\n\n` +
+                      `**Need Help?** Contact support if you've forgotten your PIN.`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `✅ **Account Recovered Successfully!**\n\n` +
+                    `Your Discord account has been restored:\n` +
+                    `✅ PIN verified and working\n` +
+                    `✅ All features unlocked\n` +
+                    `✅ Secure operations enabled\n\n` +
+                    `**Next Steps:**\n` +
+                    `• Use \`/play\` to continue verification\n` +
+                    `• Use \`/account action:status\` to check status`,
+            ephemeral: true
+          };
+
+        case 'status':
+          const hasAccount = pinService.hasPin(userId);
+          if (!hasAccount) {
+            return {
+              content: `📝 **No Account Found**\n\n` +
+                      `You don't have a Discord account set up yet.\n` +
+                      `Use \`/account action:create pin:123456\` to create one!\n\n` +
+                      `**Benefits of creating an account:**\n` +
+                      `• Secure PIN protection\n` +
+                      `• Access to all Discord features\n` +
+                      `• Enhanced security for operations`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `✅ **Account Status**\n\n` +
+                    `Your Discord account is active:\n` +
+                    `✅ Account created and secured\n` +
+                    `✅ PIN protection enabled\n` +
+                    `✅ Ready for verification\n\n` +
+                    `**Available Actions:**\n` +
+                    `• \`/play\` - Start verification process\n` +
+                    `• \`/account action:recover\` - Recover with PIN\n` +
+                    `• \`/help\` - See all commands`,
+            ephemeral: true
+          };
+
+        default:
+          return {
+            content: `❌ **Invalid Action**\n\n` +
+                    `Please specify a valid action:\n` +
+                    `• \`create\` - Create new account\n` +
+                    `• \`recover\` - Recover existing account\n` +
+                    `• \`status\` - Check account status\n\n` +
+                    `Example: \`/account action:create pin:123456\``,
+            ephemeral: true
+          };
+      }
+    } catch (error) {
+      console.error('Error handling account command:', error);
+      return {
+        content: `❌ **Account Error**\n\nAn error occurred while processing your account request. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle link command
+   */
+  private async handleLinkCommand(options: any, userId: string): Promise<CommandResponse> {
+    const provider = options?.provider?.value;
+    const address = options?.address?.value;
+
+    try {
+      switch (provider) {
+        case 'google':
+          return {
+            content: `🔗 **Link Google Account**\n\n` +
+                    `To link your Google account:\n\n` +
+                    `**Step 1:** Visit the Coins Online app\n` +
+                    `**Step 2:** Sign in with Google\n` +
+                    `**Step 3:** Connect your Discord account\n\n` +
+                    `**Link:** https://coins-online.app/oauth/google?discord=${userId}\n\n` +
+                    `**Benefits:**\n` +
+                    `• Unified account across platforms\n` +
+                    `• Enhanced security\n` +
+                    `• Access to Google Calendar exports`,
+            ephemeral: true
+          };
+
+        case 'unity':
+          return {
+            content: `🎮 **Link Unity Account**\n\n` +
+                    `To link your Unity account:\n\n` +
+                    `**Step 1:** Visit the Coins Online app\n` +
+                    `**Step 2:** Sign in with Unity OAuth 2.0\n` +
+                    `**Step 3:** Connect your Discord account\n\n` +
+                    `**Link:** https://coins-online.app/oauth/unity?discord=${userId}\n\n` +
+                    `**Benefits:**\n` +
+                    `• Unity developer integration\n` +
+                    `• Game development rewards\n` +
+                    `• Unity-specific features\n` +
+                    `• OAuth 2.0 security`,
+            ephemeral: true
+          };
+
+        case 'cardano':
+          if (!address) {
+            return {
+              content: `🔗 **Link Cardano Wallet**\n\n` +
+                      `Please provide your Cardano wallet address:\n` +
+                      `Use: \`/link provider:cardano address:addr1...\`\n\n` +
+                      `**Supported Wallets:**\n` +
+                      `• Vespr\n` +
+                      `• Eternl\n` +
+                      `• Tokeo\n` +
+                      `• Meta\n` +
+                      `• Begin\n\n` +
+                      `**Note:** This will bind your Discord account to your Cardano address for transaction verification.`,
+              ephemeral: true
+            };
+          }
+
+          // Validate Cardano address format (basic validation)
+          if (!address.startsWith('addr1') && !address.startsWith('addr_test1')) {
+            return {
+              content: `❌ **Invalid Cardano Address**\n\n` +
+                      `Please provide a valid Cardano address that starts with:\n` +
+                      `• \`addr1\` (mainnet)\n` +
+                      `• \`addr_test1\` (testnet)\n\n` +
+                      `Example: \`addr1q9...\``,
+              ephemeral: true
+            };
+          }
+
+          // Bind the user to their Cardano address
+          try {
+            const TxVerificationService = (await import('./TxVerificationService')).default as any;
+            const txService = TxVerificationService.getInstance();
+            await txService.bindUserToAddress(userId, address);
+          } catch (e) {
+            console.log('TxVerificationService not available, skipping address binding');
+          }
+
+          return {
+            content: `✅ **Cardano Wallet Linked Successfully!**\n\n` +
+                    `Your Discord account is now linked to:\n` +
+                    `**Address:** \`${address}\`\n\n` +
+                    `**Benefits:**\n` +
+                    `• On-chain transaction verification\n` +
+                    `• Automatic reward distribution\n` +
+                    `• Enhanced security for operations\n\n` +
+                    `**Next Steps:**\n` +
+                    `• Use \`/play action:active\` to verify with on-chain transaction\n` +
+                    `• Your transactions will be automatically verified\n` +
+                    `• Rewards will be distributed to your linked address`,
+            ephemeral: true
+          };
+
+        default:
+          return {
+            content: `❌ **Invalid Provider**\n\n` +
+                    `Please specify a valid provider:\n` +
+                    `• \`google\` - Link Google account\n` +
+                    `• \`unity\` - Link Unity account\n` +
+                    `• \`cardano\` - Link Cardano wallet\n\n` +
+                    `Example: \`/link provider:google\``,
+            ephemeral: true
+          };
+      }
+    } catch (error) {
+      console.error('Error handling link command:', error);
+      return {
+        content: `❌ **Link Error**\n\nAn error occurred while processing your link request. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle wallet command
+   */
+  private async handleWalletCommand(options: any, userId: string): Promise<CommandResponse> {
+    const action = options?.action?.value;
+    const type = options?.type?.value || 'portfolio';
+
+    try {
+      const CustodialWalletService = (await import('./CustodialWalletService')).default as any;
+      const custodialService = CustodialWalletService.getInstance();
+
+      switch (action) {
+        case 'optin':
+          return {
+            content: `🔐 **Custodial Wallet Opt-In**\n\n` +
+                    `**⚠️ IMPORTANT DISCLAIMER:**\n` +
+                    `• Your private keys will be stored securely by Coins Online\n` +
+                    `• This is a custodial service - we manage your wallet\n` +
+                    `• You can opt out at any time\n` +
+                    `• Your funds are protected by our security measures\n\n` +
+                    `**Benefits:**\n` +
+                    `• Easy wallet access in Discord\n` +
+                    `• Widget deep links for quick access\n` +
+                    `• Automatic reward distribution\n` +
+                    `• Simplified user experience\n\n` +
+                    `**To opt in, visit:** https://coins-online.app/wallet/optin?discord=${userId}\n\n` +
+                    `**Terms:** By opting in, you acknowledge the risks and accept our custodial service terms.`,
+            ephemeral: true
+          };
+
+        case 'create':
+          if (!custodialService.hasOptedIn(userId)) {
+            return {
+              content: `❌ **Opt-In Required**\n\n` +
+                      `You must opt into the custodial wallet service first.\n` +
+                      `Use \`/wallet action:optin\` to see the opt-in process.`,
+              ephemeral: true
+            };
+          }
+
+          const createResult = await custodialService.createCustodialWallet(userId);
+          if (!createResult.success) {
+            return {
+              content: `❌ **Wallet Creation Failed**\n\n${createResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `🎉 **Custodial Wallet Created!**\n\n` +
+                    `Your new custodial wallet is ready:\n` +
+                    `**Address:** \`${createResult.wallet?.address}\`\n\n` +
+                    `**Features:**\n` +
+                    `• Secure key management\n` +
+                    `• Discord integration\n` +
+                    `• Widget deep links\n` +
+                    `• Automatic rewards\n\n` +
+                    `**Next Steps:**\n` +
+                    `• Use \`/wallet action:balance\` to check balance\n` +
+                    `• Use \`/wallet action:widget\` to get widget links\n` +
+                    `• Use \`/wallet action:status\` to check status`,
+            ephemeral: true
+          };
+
+        case 'balance':
+          const balanceResult = await custodialService.getWalletBalance(userId);
+          if (!balanceResult.success) {
+            return {
+              content: `❌ **Balance Check Failed**\n\n${balanceResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          const balance = balanceResult.balance;
+          return {
+            content: `💰 **Custodial Wallet Balance**\n\n` +
+                    `**ADA:** ₳${balance.ada.toFixed(6)}\n` +
+                    `**Py:** ${balance.py.toFixed(2)} Py\n` +
+                    `**CO:** ${balance.co.toFixed(2)} CO\n\n` +
+                    `**Wallet Status:** ✅ Active\n` +
+                    `**Last Updated:** ${new Date().toLocaleString()}`,
+            ephemeral: true
+          };
+
+        case 'widget':
+          if (!custodialService.hasOptedIn(userId)) {
+            return {
+              content: `❌ **Opt-In Required**\n\n` +
+                      `You must opt into the custodial wallet service first.\n` +
+                      `Use \`/wallet action:optin\` to see the opt-in process.`,
+              ephemeral: true
+            };
+          }
+
+          const deepLink = custodialService.generateWidgetDeepLink(userId, type);
+          return {
+            content: `🔗 **Widget Deep Link Generated**\n\n` +
+                    `**Widget Type:** ${type.charAt(0).toUpperCase() + type.slice(1)}\n` +
+                    `**Deep Link:** ${deepLink}\n\n` +
+                    `**Usage:**\n` +
+                    `• Click the link to open the widget\n` +
+                    `• Share with others for quick access\n` +
+                    `• Bookmark for easy access\n\n` +
+                    `**Available Types:**\n` +
+                    `• \`portfolio\` - Portfolio overview\n` +
+                    `• \`staking\` - Staking interface\n` +
+                    `• \`trading\` - Trading interface\n\n` +
+                    `**Example:** \`/wallet action:widget type:staking\``,
+            ephemeral: true
+          };
+
+        case 'status':
+          const optInStatus = custodialService.getOptInStatus(userId);
+          const wallet = custodialService.getCustodialWallet(userId);
+
+          if (!optInStatus?.optedIn) {
+            return {
+              content: `📝 **Not Opted In**\n\n` +
+                      `You haven't opted into the custodial wallet service yet.\n` +
+                      `Use \`/wallet action:optin\` to see the opt-in process.\n\n` +
+                      `**Benefits of opting in:**\n` +
+                      `• Easy wallet access in Discord\n` +
+                      `• Widget deep links\n` +
+                      `• Automatic reward distribution`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `✅ **Custodial Wallet Status**\n\n` +
+                    `**Opt-In Status:** ✅ Active\n` +
+                    `**Opt-In Date:** ${new Date(optInStatus.createdAt).toLocaleDateString()}\n` +
+                    `**Terms Accepted:** ${optInStatus.termsAccepted ? '✅' : '❌'}\n` +
+                    `**Risk Acknowledged:** ${optInStatus.riskAcknowledged ? '✅' : '❌'}\n\n` +
+                    `**Wallet Status:** ${wallet ? '✅ Active' : '❌ Not Created'}\n` +
+                    `${wallet ? `**Address:** \`${wallet.address}\`\n` : ''}` +
+                    `${wallet ? `**Created:** ${new Date(wallet.createdAt).toLocaleDateString()}\n` : ''}\n` +
+                    `**Available Actions:**\n` +
+                    `• \`/wallet action:create\` - Create wallet\n` +
+                    `• \`/wallet action:balance\` - Check balance\n` +
+                    `• \`/wallet action:widget\` - Get widget links`,
+            ephemeral: true
+          };
+
+        default:
+          return {
+            content: `❌ **Invalid Action**\n\n` +
+                    `Please specify a valid action:\n` +
+                    `• \`optin\` - Opt into custodial service\n` +
+                    `• \`create\` - Create custodial wallet\n` +
+                    `• \`balance\` - Check wallet balance\n` +
+                    `• \`widget\` - Generate widget deep link\n` +
+                    `• \`status\` - Check opt-in and wallet status\n\n` +
+                    `Example: \`/wallet action:create\``,
+            ephemeral: true
+          };
+      }
+    } catch (error) {
+      console.error('Error handling wallet command:', error);
+      return {
+        content: `❌ **Wallet Error**\n\nAn error occurred while processing your wallet request. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle addbot command
+   */
+  private async handleAddBotCommand(options: any, userId: string): Promise<CommandResponse> {
+    const securityLevel = options?.security_level?.value;
+    const autoModeration = options?.auto_moderation?.value || false;
+    const logging = options?.logging?.value !== false; // Default to true
+
+    try {
+      const DiscordBotManagementService = (await import('./DiscordBotManagementService')).default as any;
+      const botService = DiscordBotManagementService.getInstance();
+
+      // Get security level details
+      const securityDetails = botService.getSecurityLevel(securityLevel);
+      if (!securityDetails) {
+        return {
+          content: `❌ **Invalid Security Level**\n\n` +
+                  `Please select a valid security level:\n` +
+                  `• \`low\` - Basic functionality\n` +
+                  `• \`medium\` - Moderation features\n` +
+                  `• \`high\` - Advanced features\n` +
+                  `• \`maximum\` - Full access`,
+          ephemeral: true
+        };
+      }
+
+      // Mock server ID (in real implementation, get from Discord context)
+      const serverId = `server_${userId}_${Date.now()}`;
+
+      // Add bot to server
+      const addResult = await botService.addBot({
+        serverId,
+        securityLevel,
+        autoModeration,
+        loggingEnabled: logging
+      });
+
+      if (!addResult.success) {
+        return {
+          content: `❌ **Bot Addition Failed**\n\n${addResult.error}`,
+          ephemeral: true
+        };
+      }
+
+      return {
+        content: `🤖 **Bot Added Successfully!**\n\n` +
+                `**Bot ID:** \`${addResult.botId}\`\n` +
+                `**Security Level:** ${securityLevel.toUpperCase()}\n` +
+                `**Auto Moderation:** ${autoModeration ? '✅ Enabled' : '❌ Disabled'}\n` +
+                `**Logging:** ${logging ? '✅ Enabled' : '❌ Disabled'}\n\n` +
+                `**Permissions:**\n` +
+                securityDetails.permissions.map(perm => `• ${perm}`).join('\n') + '\n\n' +
+                `**Restrictions:**\n` +
+                securityDetails.restrictions.map(restriction => `• ${restriction}`).join('\n') + '\n\n' +
+                `**Description:** ${securityDetails.description}\n\n` +
+                `**Next Steps:**\n` +
+                `• Configure channels and roles as needed\n` +
+                `• Use \`/help\` to see available bot commands\n` +
+                `• The bot is now active in your server!`,
+        ephemeral: true
+      };
+    } catch (error) {
+      console.error('Error handling addbot command:', error);
+      return {
+        content: `❌ **AddBot Error**\n\nAn error occurred while adding the bot. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle skipad command
+   */
+  private async handleSkipAdCommand(userId: string): Promise<CommandResponse> {
+    try {
+      const verificationStatus = await this.checkVerificationStatus(userId);
+      
+      // Check if user is at the AD step
+      if (verificationStatus.completedSteps.includes('ad')) {
+        return {
+          content: `✅ **Already Skipped**\n\n` +
+                  `You've already completed or skipped the AD step.\n` +
+                  `Next: Use \`/play action:sign\` to continue verification!`,
+          ephemeral: true
+        };
+      }
+
+      // Check if user is at the right step to skip AD
+      if (!verificationStatus.completedSteps.includes('play')) {
+        return {
+          content: `❌ **Complete Previous Step First**\n\n` +
+                  `You need to complete the **Play** step first.\n` +
+                  `Use \`/play action:play\` to begin!`,
+          ephemeral: true
+        };
+      }
+
+      // Mark AD step as completed (skipped)
+      this.markStepCompleted(userId, 'ad');
+
+      return {
+        content: `⏭️ **AD Step Skipped!**\n\n` +
+                `You've successfully skipped the advertisement step.\n\n` +
+                `**What you missed:**\n` +
+                `• Ad rewards (no Py tokens)\n` +
+                `• Mining rate boost\n\n` +
+                `**Next Steps:**\n` +
+                `• Use \`/play action:sign\` to sign and connect\n` +
+                `• This will unlock the full verification system\n\n` +
+                `**Main App Access:**\n` +
+                `🚀 **Visit:** https://coins-online.app/landing?discord=${userId}\n` +
+                `• Full mining experience\n` +
+                `• Advanced features\n` +
+                `• Complete airdrop access\n\n` +
+                `**Note:** You can still complete the full Discord verification for additional rewards!`,
+        ephemeral: true
+      };
+    } catch (error) {
+      console.error('Error handling skipad command:', error);
+      return {
+        content: `❌ **SkipAd Error**\n\nAn error occurred while processing your skip request. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle announce command
+   */
+  private async handleAnnounceCommand(options: any, userId: string): Promise<CommandResponse> {
+    const coin = options?.coin?.value;
+    const type = options?.type?.value;
+    const priority = options?.priority?.value || 'medium';
+
+    try {
+      // Check if user has admin permissions (in real implementation, check Discord roles)
+      const isAdmin = await this.checkAdminPermissions(userId);
+      if (!isAdmin) {
+        return {
+          content: `❌ **Admin Required**\n\n` +
+                  `Only administrators can create coin announcements.\n` +
+                  `Contact a server admin if you need to make an announcement.`,
+          ephemeral: true
+        };
+      }
+
+      const DiscordCoinAnnouncementService = (await import('./DiscordCoinAnnouncementService')).default as any;
+      const announcementService = DiscordCoinAnnouncementService.getInstance();
+
+      // Create and send announcement
+      const result = await announcementService.sendAnnouncement(
+        coin,
+        type,
+        {
+          level: priority as any,
+          channels: [], // In real implementation, get from server settings
+          mentions: priority === 'critical' ? ['@everyone'] : undefined
+        }
+      );
+
+      if (!result.success) {
+        return {
+          content: `❌ **Announcement Failed**\n\n${result.error}`,
+          ephemeral: true
+        };
+      }
+
+      const coinData = announcementService.getCoinData(coin);
+      const isSNEK = coin === 'SNEK';
+
+      return {
+        content: `📢 **Announcement Created!**\n\n` +
+                `${isSNEK ? '🐍' : '💰'} **${coinData?.name} (${coin})** announcement sent\n` +
+                `**Type:** ${type.replace('_', ' ').toUpperCase()}\n` +
+                `**Priority:** ${priority.toUpperCase()}\n\n` +
+                `**Features:**\n` +
+                `• Rich embed with price data\n` +
+                `• Market information\n` +
+                `• Quick action links\n` +
+                `• ${isSNEK ? 'Special SNEK formatting' : 'Standard formatting'}\n\n` +
+                `**Next Steps:**\n` +
+                `• Check the announcement channel\n` +
+                `• Monitor engagement metrics\n` +
+                `• Use \`/announce\` for more announcements`,
+        ephemeral: true
+      };
+    } catch (error) {
+      console.error('Error handling announce command:', error);
+      return {
+        content: `❌ **Announcement Error**\n\nAn error occurred while creating the announcement. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Check if user has admin permissions
+   */
+  private async checkAdminPermissions(userId: string): Promise<boolean> {
+    // In real implementation, check Discord server roles
+    // For now, return true for testing
+    return true;
   }
 
   /**

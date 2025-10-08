@@ -573,7 +573,7 @@ const ProfileScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader userPYBalance={userPYBalance} title="Profile" />
+      <AppHeader userPYBalance={userPYBalance} title="Profile" showBondsChip={true} />
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <ProfileHeader
           user={{

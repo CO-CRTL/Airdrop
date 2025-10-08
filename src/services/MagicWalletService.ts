@@ -41,7 +41,7 @@ export default class MagicWalletService {
    * Create or retrieve Magic Wallet for OAuth user
    */
   async getOrCreateMagicWallet(
-    provider: 'google' | 'apple',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<MagicWalletResult> {
@@ -92,7 +92,7 @@ export default class MagicWalletService {
    * Create new Magic Wallet
    */
   private async createNewMagicWallet(
-    provider: 'google' | 'apple',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<MagicWalletResult> {
@@ -422,7 +422,7 @@ export default class MagicWalletService {
    * Export seed phrase for user (emergency recovery)
    */
   async exportSeedPhrase(
-    provider: 'google' | 'apple',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; mnemonic?: string; error?: string }> {
@@ -455,7 +455,7 @@ export default class MagicWalletService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'apple',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string
   ): Promise<boolean> {
     try {

@@ -22,6 +22,7 @@ const HomeScreen: React.FC = () => {
         userPYBalance={userPYBalance} 
         onSettingsPress={() => setShowSettings(true)}
         showSettings={isAuthenticated}
+        showBondsChip={isAuthenticated}
       />
       <ScrollView style={styles.content}>
         <PlayButton onLoginRequired={handleLoginRequired} />

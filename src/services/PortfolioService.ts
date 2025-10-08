@@ -4,6 +4,7 @@ import DailyEarningsService from './DailyEarningsService';
 import DispenserTokensService from './DispenserTokensService';
 
 export type Timeframe = '1D' | '7D' | '1M' | 'ALL';
+export type PortfolioFilterType = 'CO' | 'PY' | 'FUN';
 
 export interface PortfolioOverviewData {
   adaPrice: number;
@@ -162,6 +163,77 @@ class PortfolioService {
       // Fallback: return as-is if dispenser list not available
       return slices;
     }
+  }
+
+  /**
+   * Filter portfolio tokens by type (CO/PY/FUN)
+   */
+  public filterTokensByType(tokens: Array<{ label: string; value: number }>, filterType: PortfolioFilterType): Array<{ label: string; value: number }> {
+    return tokens.filter(token => {
+      const symbol = token.label.toLowerCase();
+      
+      switch (filterType) {
+        case 'CO':
+          // Cardano Native Assets - all tokens held in wallet (excluding Py and snek.fun tokens)
+          return !symbol.includes('py') && 
+                 !symbol.includes('snek') && 
+                 !symbol.includes('fun') &&
+                 !symbol.includes('play');
+        
+        case 'PY':
+          // Airdropped tokens - Py and other airdropped tokens
+          return symbol.includes('py') || 
+                 symbol.includes('play') ||
+                 this.isAirdroppedToken(symbol);
+        
+        case 'FUN':
+          // snek.fun tokens
+          return symbol.includes('snek') || 
+                 symbol.includes('fun') ||
+                 this.isSnekFunToken(symbol);
+        
+        default:
+          return true;
+      }
+    });
+  }
+
+  /**
+   * Check if token is airdropped (earned via platform)
+   */
+  private isAirdroppedToken(symbol: string): boolean {
+    const airdroppedTokens = ['py', 'play', 'reward', 'bonus', 'claim'];
+    return airdroppedTokens.some(token => symbol.includes(token));
+  }
+
+  /**
+   * Check if token is from snek.fun
+   */
+  private isSnekFunToken(symbol: string): boolean {
+    const snekFunTokens = ['snek', 'fun', 'meme'];
+    return snekFunTokens.some(token => symbol.includes(token));
+  }
+
+  /**
+   * Get filtered wallet holdings by type
+   */
+  public async getFilteredWalletHoldings(address: string, filterType: PortfolioFilterType): Promise<Array<{ label: string; value: number }>> {
+    const allHoldings = await this.getWalletHoldingsSlices(address);
+    return this.filterTokensByType(allHoldings, filterType);
+  }
+
+  /**
+   * Get filtered unclaimed assets by type
+   */
+  public async getFilteredUnclaimedAssets(userId: string, address: string, filterType: PortfolioFilterType): Promise<{ totalAda: number; slices: Array<{ label: string; value: number }> }> {
+    const unclaimed = await this.getUnclaimedSlices(userId, address);
+    const filteredSlices = this.filterTokensByType(unclaimed.slices, filterType);
+    const filteredTotal = filteredSlices.reduce((sum, slice) => sum + slice.value, 0);
+    
+    return {
+      totalAda: filteredTotal,
+      slices: filteredSlices
+    };
   }
 }
 

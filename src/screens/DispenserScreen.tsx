@@ -4,11 +4,14 @@ import AppHeader from '../components/AppHeader';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import ClaimingProcess from '../components/wallet/ClaimingProcess';
+import DispenserStats from '../components/DispenserStats';
+import { useAuth } from '../context/UnifiedAuthContext';
 
 const DispenserScreen: React.FC = () => {
   const [active, setActive] = useState<'airdrop'|'redeem'>('airdrop');
-  const userId = '';
-  const walletAddress = '';
+  const { user } = useAuth();
+  const userId = user?.userId || '';
+  const walletAddress = user?.walletAddress || '';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -23,7 +26,9 @@ const DispenserScreen: React.FC = () => {
       </View>
       <ScrollView style={styles.content}>
         {active === 'airdrop' ? (
-          <View style={{ padding: 16 }}>
+          <View>
+            <DispenserStats userId={userId} />
+            <View style={{ height: 12 }} />
             <WindowRewardsPanel userId={userId} />
             <View style={{ height: 12 }} />
             <ClaimAirdropPanel userId={userId} userAddress={walletAddress} />

@@ -684,6 +684,23 @@ const MarketSection: React.FC = () => {
           </View>
         ) : currentData.length > 0 ? (
           <>
+            {/* Snekx Button - Only show in Stocks mode */}
+            {activeTab === 'all' && allTabMode === 'stocks' && (
+              <View style={styles.snekxContainer}>
+                <TouchableOpacity
+                  style={styles.snekxButton}
+                  onPress={() => {
+                    const Linking = require('expo-linking');
+                    Linking.openURL('https://snekx.io/');
+                  }}
+                >
+                  <Ionicons name="create-outline" size={20} color="#FFFFFF" />
+                  <Text style={styles.snekxButtonText}>Mint with Snekx</Text>
+                  <Ionicons name="open-outline" size={16} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            )}
+            
             <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollContent}>
             <CoinList 
               assets={currentData} 
@@ -1052,6 +1069,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#3154A5',
+  },
+  snekxContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  snekxButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#8B5CF6',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    gap: 8,
+  },
+  snekxButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

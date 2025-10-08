@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Timeframe } from '../../services/PortfolioService';
+import { buildGoogleCalendarUrl, buildOutlookCalendarUrl, generateIcs } from '../../services/CalendarExportService';
 
 interface Props {
   walletType: 'Cardano' | 'OAuth' | 'None';
@@ -9,6 +10,8 @@ interface Props {
   totalAda: number;
   pnlAda: number;
   lifetimeInterestAda: number;
+  lastEpochReward?: number; // New: reward from last epoch
+  currentEpoch?: number; // New: current epoch number
   totalPlay: number;
   timesClaimed: number;
   timeframe: Timeframe;
@@ -27,6 +30,8 @@ const PortfolioOverview: React.FC<Props> = ({
   totalAda,
   pnlAda,
   lifetimeInterestAda,
+  lastEpochReward = 0,
+  currentEpoch,
   totalPlay,
   timesClaimed,
   timeframe,
@@ -38,6 +43,49 @@ const PortfolioOverview: React.FC<Props> = ({
   const pnlColor = useMemo(() => (pnlAda >= 0 ? '#10B981' : '#EF4444'), [pnlAda]);
 
   const displayValue = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  const addMinutes = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60000);
+
+  const onAddGoogleCalendar = () => {
+    const start = new Date();
+    const end = addMinutes(start, 30);
+    const url = buildGoogleCalendarUrl({
+      title: 'Portfolio Review — Coins Online',
+      description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
+      location: 'Coins Online Wallet',
+      start,
+      end,
+    });
+    Linking.openURL(url).catch(() => {});
+  };
+
+  const onDownloadIcs = () => {
+    const start = new Date();
+    const end = addMinutes(start, 30);
+    const ics = generateIcs({
+      title: 'Portfolio Review — Coins Online',
+      description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
+      location: 'Coins Online Wallet',
+      start,
+      end,
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    Linking.openURL(url).catch(() => {});
+  };
+
+  const onAddOutlook = () => {
+    const start = new Date();
+    const end = addMinutes(start, 30);
+    const url = buildOutlookCalendarUrl({
+      title: 'Portfolio Review — Coins Online',
+      description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
+      location: 'Coins Online Wallet',
+      start,
+      end,
+    });
+    Linking.openURL(url).catch(() => {});
+  };
 
   return (
     <View>
@@ -78,9 +126,12 @@ const PortfolioOverview: React.FC<Props> = ({
       </View>
 
       <View style={styles.metricsRow}>
-        <View style={styles.metric}>
-          <Text style={styles.metricLabel}>Lifetime Interest</Text>
-          <Text style={styles.metricValue}>{displayValue(lifetimeInterestAda)} ADA</Text>
+        <View style={styles.lifetimeInterestCard}>
+          <Text style={styles.lifetimeInterestLabel}>Life time interest in ADA</Text>
+          <Text style={styles.lifetimeInterestValue}>‡{displayValue(lifetimeInterestAda)}</Text>
+          <Text style={styles.lastEpochText}>
+            Last Epoch: ‡{displayValue(lastEpochReward)}
+          </Text>
         </View>
         <TouchableOpacity style={[styles.metric, styles.stakeBtn]} onPress={onStakePress}>
           <Ionicons name="trending-up-outline" size={16} color="#fff" />
@@ -97,6 +148,21 @@ const PortfolioOverview: React.FC<Props> = ({
           <Text style={styles.metricLabel}>Times Claimed</Text>
           <Text style={styles.metricValue}>{timesClaimed}</Text>
         </View>
+      </View>
+
+      <View style={styles.metricsRow}>
+        <TouchableOpacity style={[styles.metric, styles.exportBtn]} onPress={onAddGoogleCalendar}>
+          <Ionicons name="logo-google" size={16} color="#EA4335" />
+          <Text style={styles.exportText}>Add to Google Calendar</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.metric, styles.exportBtn]} onPress={onAddOutlook}>
+          <Ionicons name="logo-microsoft" size={16} color="#2563EB" />
+          <Text style={styles.exportText}>Add to Outlook</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.metric, styles.exportBtn]} onPress={onDownloadIcs}>
+          <Ionicons name="calendar" size={16} color="#2563EB" />
+          <Text style={styles.exportText}>Download .ics</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -125,6 +191,37 @@ const styles = StyleSheet.create({
   metricValue: { fontSize: 16, fontWeight: '600', color: '#111827' },
   stakeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3154A5' },
   stakeText: { color: '#fff', marginLeft: 6, fontWeight: '600' },
+  exportBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  exportText: { marginLeft: 6, color: '#111827', fontWeight: '600' },
+  lifetimeInterestCard: {
+    flex: 1,
+    padding: 16,
+    backgroundColor: '#000000',
+    borderRadius: 12,
+    marginRight: 8,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lifetimeInterestLabel: {
+    fontSize: 12,
+    color: '#FFFFFF',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  lifetimeInterestValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  lastEpochText: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
 });
 
 export default PortfolioOverview;

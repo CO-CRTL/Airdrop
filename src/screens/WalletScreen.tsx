@@ -7,9 +7,12 @@ import {
   ScrollView,
   Alert,
   Platform,
+  Modal,
+  TouchableOpacity,
 } from 'react-native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import { useNavigation } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
@@ -32,12 +35,13 @@ import WalletTabs from '../components/wallet/WalletTabs';
 import PortfolioOverview from '../components/wallet/PortfolioOverview';
 import PortfolioDaily from '../components/wallet/PortfolioDaily';
 import DexHunterSwapModal from '../components/wallet/DexHunterSwapModal';
-import PortfolioService, { Timeframe } from '../services/PortfolioService';
+import PortfolioService, { Timeframe, PortfolioFilterType } from '../services/PortfolioService';
 import PortfolioPie from '../components/wallet/PortfolioPie';
 import TapToolsService from '../services/TapToolsService';
 import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
+import PortfolioFilter from '../components/wallet/PortfolioFilter';
 
-type TabType = 'portfolio' | 'daily' | 'transactions' | 'airdrop' | 'claim' | 'stake';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'robinhood';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -69,6 +73,24 @@ const WalletScreen: React.FC = () => {
   const [pieSlices, setPieSlices] = useState<Array<{ label: string; value: number; color: string }>>([]);
   const [unclaimedTotalAda, setUnclaimedTotalAda] = useState<number>(0);
   const [valueSource, setValueSource] = useState<'wallet'|'unclaimed'>('wallet');
+  const [portfolioFilter, setPortfolioFilter] = useState<PortfolioFilterType>('CO');
+  const [isRobinhoodConnected, setIsRobinhoodConnected] = useState(false);
+  const [epochNumber, setEpochNumber] = useState<number>(0);
+  
+  // Py window popup states
+  const [showPyWindow, setShowPyWindow] = useState(false);
+  const [pyWindowData, setPyWindowData] = useState<{
+    totalPy: number;
+    totalAda: number;
+    rewards: Array<{
+      id: string;
+      token: string;
+      amount: number;
+      adaValue: number;
+      type: 'mining' | 'airdrop' | 'bonus';
+      description: string;
+    }>;
+  } | null>(null);
   
   // Claiming system states
   const [claimingMode, setClaimingMode] = useState<'native' | 'co' | null>(null);
@@ -117,7 +139,42 @@ const WalletScreen: React.FC = () => {
     setAvailableWallets(wallets);
   }, []);
 
-  // Load portfolio data (pie slices, transactions, unclaimed) when address or source changes
+  // Check Robinhood connection status
+  useEffect(() => {
+    const checkRobinhoodConnection = async () => {
+      try {
+        const RobinhoodAuthService = require('../services/RobinhoodAuthService').default;
+        const authService = RobinhoodAuthService.getInstance();
+        const isConnected = await authService.isConnected();
+        setIsRobinhoodConnected(isConnected);
+      } catch (error) {
+        console.error('Error checking Robinhood connection:', error);
+        setIsRobinhoodConnected(false);
+      }
+    };
+
+    if (isAuthenticated) {
+      checkRobinhoodConnection();
+    }
+  }, [isAuthenticated]);
+
+  // Load epoch number
+  useEffect(() => {
+    const loadEpochInfo = async () => {
+      try {
+        const BlockfrostService = require('../services/BlockfrostService').default;
+        const epoch = await BlockfrostService.getEpochInfo();
+        setEpochNumber(epoch.epoch);
+      } catch (error) {
+        console.error('Error loading epoch info:', error);
+        setEpochNumber(0);
+      }
+    };
+
+    loadEpochInfo();
+  }, []);
+
+  // Load portfolio data (pie slices, transactions, unclaimed) when address, source, or filter changes
   useEffect(() => {
     const run = async () => {
       try {
@@ -128,28 +185,116 @@ const WalletScreen: React.FC = () => {
           portfolio.getWalletHoldingsSlices(claimingAddress),
           tap.getAddressTransactions(claimingAddress, 50),
         ]);
-        // Filter to CO-earned assets only
-        const holdings = await portfolio.filterToCOAssets(rawHoldings);
-        setPieSlices(holdings.map((h, i) => ({ label: h.label, value: h.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
+        
+        // Apply portfolio filter based on selected type
+        let filteredHoldings;
+        if (portfolioFilter === 'CO') {
+          // CO: Cardano Native Assets (filter to CO-earned assets only)
+          filteredHoldings = await portfolio.filterToCOAssets(rawHoldings);
+        } else {
+          // PY or FUN: Use the new filtering system
+          filteredHoldings = await portfolio.getFilteredWalletHoldings(claimingAddress, portfolioFilter);
+        }
+        
+        setPieSlices(filteredHoldings.map((h, i) => ({ label: h.label, value: h.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
         setTxRows(txs);
 
         const unclaimed = await portfolio.getUnclaimedSlices(currentUserId, claimingAddress);
         setUnclaimedTotalAda(unclaimed.totalAda);
         if (valueSource === 'unclaimed') {
-          const coOnly = await portfolio.filterToCOAssets(unclaimed.slices);
-          setPieSlices(coOnly.map((s, i) => ({ label: s.label, value: s.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
+          let filteredUnclaimed;
+          if (portfolioFilter === 'CO') {
+            filteredUnclaimed = await portfolio.filterToCOAssets(unclaimed.slices);
+          } else {
+            const filtered = await portfolio.getFilteredUnclaimedAssets(currentUserId, claimingAddress, portfolioFilter);
+            filteredUnclaimed = filtered.slices;
+          }
+          setPieSlices(filteredUnclaimed.map((s, i) => ({ label: s.label, value: s.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
         }
       } catch (e) {
         console.error('Portfolio load error', e);
       }
     };
     run();
-  }, [claimingAddress, currentUserId, valueSource]);
+  }, [claimingAddress, currentUserId, valueSource, portfolioFilter]);
 
   // Load user data
   useEffect(() => {
     loadUserData();
   }, []);
+
+  // Check for Py window popup on first daily wallet visit
+  useEffect(() => {
+    const checkPyWindow = async () => {
+      if (!isAuthenticated || !currentUserId) return;
+      
+      try {
+        // Check if user has completed Connect verification
+        const miningRates = require('../services/MiningSystemService').default.getMiningRates();
+        const hasConnected = miningRates?.baseRates?.connect > 0;
+        
+        if (!hasConnected) return; // Only show for connected users
+        
+        // Check if this is the first wallet visit today
+        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+        const lastWalletVisitKey = `lastWalletVisit_${currentUserId}`;
+        const UserPreferencesService = require('../services/UserPreferencesService').default;
+        const lastVisit = await UserPreferencesService.getInstance().getString(lastWalletVisitKey);
+        
+        if (lastVisit !== today) {
+          // First visit today - show Py window
+          await loadPyWindowData();
+          setShowPyWindow(true);
+          // Mark today as visited
+          await UserPreferencesService.getInstance().setString(lastWalletVisitKey, today);
+        }
+      } catch (error) {
+        console.error('Error checking Py window:', error);
+      }
+    };
+    
+    checkPyWindow();
+  }, [isAuthenticated, currentUserId]);
+
+  const loadPyWindowData = async () => {
+    try {
+      if (!currentUserId) return;
+      
+      const PyBalanceService = require('../services/PyBalanceService').default;
+      const pyBalance = await PyBalanceService.getUserPyBalance(currentUserId);
+      
+      // Get yesterday's rewards for display
+      const yesterday = new Date();
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const yesterdayStr = yesterday.toISOString().split('T')[0];
+      
+      const pyRewards = await PyBalanceService.getPyRewards(currentUserId, yesterdayStr, yesterdayStr);
+      
+      const rewards = pyRewards.map(reward => ({
+        id: reward.id,
+        token: 'Py',
+        amount: reward.amount,
+        adaValue: reward.adaValue,
+        type: reward.type,
+        description: reward.description,
+      }));
+      
+      setPyWindowData({
+        totalPy: pyBalance.totalPy,
+        totalAda: pyBalance.totalPy, // Py and ADA are 1:1 in our system
+        rewards: rewards.length > 0 ? rewards : [{
+          id: 'no_rewards',
+          token: 'Py',
+          amount: 0,
+          adaValue: 0,
+          type: 'mining',
+          description: 'No rewards yesterday',
+        }]
+      });
+    } catch (error) {
+      console.error('Error loading Py window data:', error);
+    }
+  };
 
   // Load epoch info and stake status when stake tab is active
   useEffect(() => {
@@ -255,19 +400,30 @@ const WalletScreen: React.FC = () => {
     WalletDeepLinkService.openWalletForStaking(walletId);
   };
 
-  const handleOAuthStake = (provider: 'google' | 'discord') => {
-    // Handle OAuth staking for Google/Discord users
-    Alert.alert('OAuth Staking', `Staking for ${provider} users - coming soon!`);
+  const handleOAuthStake = (provider: 'google' | 'discord' | 'unity') => {
+    // Handle OAuth staking for all supported providers
+    if (provider === 'unity') {
+      Alert.alert('Unity Staking', 'Unity OAuth 2.0 staking integration - coming soon!');
+    } else {
+      Alert.alert('OAuth Staking', `Staking for ${provider} users - coming soon!`);
+    }
   };
 
   const renderPortfolioTab = () => (
     <View style={styles.tabContent}>
+      <PortfolioFilter
+        activeFilter={portfolioFilter}
+        onFilterChange={setPortfolioFilter}
+      />
+
       <PortfolioOverview
         walletType={walletConnected ? 'Cardano' : 'None'}
         walletAddress={claimingAddress}
         totalAda={valueSource === 'wallet' ? adaBalance : unclaimedTotalAda}
         pnlAda={0}
-        lifetimeInterestAda={0}
+        lifetimeInterestAda={125.50} // Mock lifetime interest
+        lastEpochReward={2.35} // Mock last epoch reward
+        currentEpoch={epochNumber}
         totalPlay={coBalance}
         timesClaimed={0}
         timeframe={timeframe}
@@ -302,7 +458,7 @@ const WalletScreen: React.FC = () => {
 
       <Button title="Swap ADA → SNEK" onPress={() => setSwapVisible(true)} />
 
-      <DexHunterSwapModal visible={swapVisible} onClose={() => setSwapVisible(false)} buyerAddress={claimingAddress} />
+      <DexHunterSwapModal isVisible={swapVisible} onClose={() => setSwapVisible(false)} />
 
       <View style={{ height: 16 }} />
       <Text style={{ textAlign: 'center', color: '#6B7280', marginBottom: 8 }}>Ready to up your Crypto knowledge? Trade like a pro with Cardano's best data dealer, TapTools.</Text>
@@ -335,7 +491,7 @@ const WalletScreen: React.FC = () => {
             <PortfolioDaily rows={dailyRows} />
           </View>
         );
-      case 'transactions':
+      case 'onchain':
         return (
           <View style={styles.tabContent}>
             {/* Lazy import to avoid circular */}
@@ -348,6 +504,8 @@ const WalletScreen: React.FC = () => {
         return renderClaimTab();
       case 'stake':
         return renderStakeTab();
+      case 'robinhood':
+        return renderRobinhoodTab();
       default:
         return renderPortfolioTab();
     }
@@ -435,20 +593,23 @@ const WalletScreen: React.FC = () => {
           <View style={styles.oauthStakeContainer}>
             <Text style={styles.oauthStakeTitle}>OAuth Staking</Text>
             <Text style={styles.oauthStakeSubtitle}>
-              Stake using your Google or Discord account
+              Stake using your Google, Discord, or Unity account
             </Text>
             
             <View style={styles.oauthButtonsContainer}>
-              <Button
-                title="Google Stake"
-                onPress={() => handleOAuthStake('google')}
-                style={[styles.oauthButton, { backgroundColor: '#4285F4' }]}
-              />
-              <Button
-                title="Discord Stake"
-                onPress={() => handleOAuthStake('discord')}
-                style={[styles.oauthButton, { backgroundColor: '#5865F2' }]}
-              />
+              {OAUTH_PROVIDERS.map((provider) => {
+                return (
+                  <Button
+                    key={provider.id}
+                    title={`${provider.displayName} Stake`}
+                    onPress={() => handleOAuthStake(provider.id as any)}
+                    style={[
+                      styles.oauthButton, 
+                      { backgroundColor: provider.color }
+                    ]}
+                  />
+                );
+              })}
             </View>
           </View>
 
@@ -481,6 +642,47 @@ const WalletScreen: React.FC = () => {
           />
         </View>
       </Card>
+    </View>
+  );
+
+  const renderRobinhoodTab = () => (
+    <View style={styles.tabContent}>
+      <View style={styles.robinhoodContainer}>
+        <Text style={styles.robinhoodTitle}>Robinhood Portfolio</Text>
+        <Text style={styles.robinhoodSubtitle}>
+          View your Robinhood holdings, orders, and market data
+        </Text>
+        
+        <View style={styles.robinhoodStats}>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Total Value</Text>
+            <Text style={styles.statValue}>$0.00</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Day Change</Text>
+            <Text style={styles.statValue}>$0.00</Text>
+          </View>
+        </View>
+
+        <View style={styles.robinhoodActions}>
+          <Button
+            title="View Holdings"
+            onPress={() => {
+              // TODO: Implement Robinhood holdings view
+              Alert.alert('Coming Soon', 'Robinhood holdings view is in development.');
+            }}
+            style={styles.robinhoodButton}
+          />
+          <Button
+            title="View Orders"
+            onPress={() => {
+              // TODO: Implement Robinhood orders view
+              Alert.alert('Coming Soon', 'Robinhood orders view is in development.');
+            }}
+            style={styles.robinhoodButton}
+          />
+        </View>
+      </View>
     </View>
   );
 
@@ -531,6 +733,7 @@ const WalletScreen: React.FC = () => {
               <WalletTabs
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
+                showRobinhoodTab={isRobinhoodConnected}
               />
               
               {renderActiveTab()}
@@ -556,6 +759,53 @@ const WalletScreen: React.FC = () => {
         timeRemaining={timeRemaining}
         onPaymentComplete={handleClaimingComplete}
       />
+
+      {/* Py Window Modal */}
+      {showPyWindow && pyWindowData && (
+        <Modal visible={showPyWindow} transparent animationType="fade" onRequestClose={() => setShowPyWindow(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.pyWindowHeader}>
+                <Text style={styles.pyWindowTitle}>🎉 Daily Py Rewards</Text>
+                <Text style={styles.pyWindowSubtitle}>Your mining rewards from yesterday</Text>
+              </View>
+              
+              <View style={styles.pyWindowStats}>
+                <View style={styles.pyStat}>
+                  <Text style={styles.pyStatValue}>{pyWindowData.totalPy.toFixed(2)}</Text>
+                  <Text style={styles.pyStatLabel}>Total Py</Text>
+                </View>
+                <View style={styles.pyStat}>
+                  <Text style={styles.pyStatValue}>{pyWindowData.totalAda.toFixed(2)}</Text>
+                  <Text style={styles.pyStatLabel}>ADA Value</Text>
+                </View>
+              </View>
+
+              <View style={styles.pyRewardsList}>
+                {pyWindowData.rewards.map((reward) => (
+                  <View key={reward.id} style={styles.pyRewardItem}>
+                    <View style={styles.pyRewardInfo}>
+                      <Text style={styles.pyRewardToken}>{reward.token}</Text>
+                      <Text style={styles.pyRewardDescription}>{reward.description}</Text>
+                    </View>
+                    <View style={styles.pyRewardAmounts}>
+                      <Text style={styles.pyRewardAmount}>{reward.amount.toFixed(2)} {reward.token}</Text>
+                      <Text style={styles.pyRewardAda}>{reward.adaValue.toFixed(2)} ADA</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              <TouchableOpacity 
+                onPress={() => setShowPyWindow(false)} 
+                style={styles.pyWindowButton}
+              >
+                <Text style={styles.pyWindowButtonText}>Continue</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 };
@@ -760,6 +1010,154 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
+  },
+  // Py Window Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    width: '90%',
+    maxWidth: 400,
+    maxHeight: '80%',
+  },
+  pyWindowHeader: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  pyWindowTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  pyWindowSubtitle: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  pyWindowStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 20,
+    paddingVertical: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+  },
+  pyStat: {
+    alignItems: 'center',
+  },
+  pyStatValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  pyStatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  pyRewardsList: {
+    marginBottom: 20,
+  },
+  pyRewardItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  pyRewardInfo: {
+    flex: 1,
+  },
+  pyRewardToken: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  pyRewardDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  pyRewardAmounts: {
+    alignItems: 'flex-end',
+  },
+  pyRewardAmount: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  pyRewardAda: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  pyWindowButton: {
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  pyWindowButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  robinhoodContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  robinhoodTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#00C853',
+    marginBottom: 8,
+  },
+  robinhoodSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  robinhoodStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginBottom: 24,
+  },
+  statCard: {
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 120,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  robinhoodActions: {
+    width: '100%',
+    gap: 12,
+  },
+  robinhoodButton: {
+    backgroundColor: '#00C853',
   },
 });
 

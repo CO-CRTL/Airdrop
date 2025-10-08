@@ -15,6 +15,7 @@ export type RootStackParamList = {
     coinId: string;
     coinData?: any;
   };
+  Developer: undefined;
 };
 
 // Legacy auth stack removed in favor of header popup

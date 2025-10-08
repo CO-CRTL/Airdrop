@@ -2768,3 +2768,4563 @@ const styles = StyleSheet.create({
 
 
 export default ChatBubble;
+
+
+                  disabled={isRetrying}
+
+                >
+
+                  {isRetrying ? (
+
+                    <View style={styles.retryingContainer}>
+
+                      <Text style={styles.retryingText}>Retrying</Text>
+
+                      <View style={styles.loadingDots}>
+
+                        <View style={styles.loadingDot} />
+
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+
+                        <View style={styles.loadingDot} />
+
+                      </View>
+
+                    </View>
+
+                  ) : (
+
+                    <>
+
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+
+                    </>
+
+                  )}
+
+                </TouchableOpacity>
+
+              ) : isRead ? (
+
+                <View style={styles.readStatus}>
+
+                <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+
+                  <Text style={styles.readText}>Read</Text>
+
+                </View>
+
+              ) : isDelivered ? (
+
+                <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
+
+              ) : (
+
+                <Ionicons name="checkmark" size={14} color="#9CA3AF" />
+
+              )}
+
+            </View>
+
+          )}
+
+        </View>
+
+        
+
+        <View style={styles.messageActions}>
+
+        {onReply && (
+
+            <TouchableOpacity 
+
+              style={[
+
+                styles.messageAction,
+
+                styles.replyAction
+
+              ]} 
+
+              onPress={onReply}
+
+            >
+
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+
+            </TouchableOpacity>
+
+          )}
+
+          
+
+          <TouchableOpacity 
+
+            style={styles.messageAction}
+
+            onPress={() => setShowReactions(!showReactions)}
+
+          >
+
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+          
+
+          <TouchableOpacity style={styles.messageAction}>
+
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+
+    </Animated.View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flexDirection: 'row',
+
+    marginVertical: 8,
+
+    paddingHorizontal: 16,
+
+    width: '100%',
+
+  },
+
+  currentUserContainer: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  otherUserContainer: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  avatarContainer: {
+
+    marginRight: 8,
+
+    position: 'relative',
+
+  },
+
+  avatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+  },
+
+  defaultAvatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+    backgroundColor: '#E5E7EB',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+  },
+
+  avatarText: {
+
+    color: '#6B7280',
+
+    fontWeight: 'bold',
+
+  },
+
+  onlineIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    right: 0,
+
+    width: 10,
+
+    height: 10,
+
+    borderRadius: 5,
+
+    backgroundColor: '#10B981',
+
+    borderWidth: 2,
+
+    borderColor: '#FFFFFF',
+
+  },
+
+  contentContainer: {
+
+    maxWidth: '80%',
+
+  },
+
+  username: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    color: '#6B7280',
+
+    marginBottom: 2,
+
+  },
+
+  bubble: {
+
+    padding: 12,
+
+    borderRadius: 16,
+
+    maxWidth: '100%',
+
+    marginBottom: 2,
+
+  },
+
+  currentUserBubble: {
+
+    backgroundColor: '#3154A5',
+
+    borderBottomRightRadius: 4,
+
+    alignSelf: 'flex-end',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(255,255,255,0.1)',
+
+  },
+
+  otherUserBubble: {
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomLeftRadius: 4,
+
+    alignSelf: 'flex-start',
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 1 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 2,
+
+    elevation: 2,
+
+  },
+
+  message: {
+
+    fontSize: 16,
+
+    lineHeight: 22,
+
+  },
+
+  messageLink: {
+
+    color: '#3B82F6',
+
+    textDecorationLine: 'underline',
+
+  },
+
+  currentUserMessage: {
+
+    color: '#FFFFFF',
+
+  },
+
+  otherUserMessage: {
+
+    color: '#333333',
+
+  },
+
+  currentUserSubtext: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  otherUserSubtext: {
+
+    color: '#6B7280',
+
+  },
+
+  messageFooter: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginTop: 4,
+
+  },
+
+  messageFooterRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  messageFooterLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  timestamp: {
+
+    fontSize: 12,
+
+    color: '#6B7280',
+
+  },
+
+  messageStatus: {
+
+    marginLeft: 4,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readStatus: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readText: {
+
+    fontSize: 10,
+
+    color: '#3154A5',
+
+    marginLeft: 2,
+
+  },
+
+  retryButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginLeft: 4,
+
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+
+    paddingVertical: 2,
+
+    paddingHorizontal: 6,
+
+    borderRadius: 12,
+
+  },
+
+  retryText: {
+
+    fontSize: 11,
+
+    color: '#EF4444',
+
+    marginLeft: 4,
+
+  },
+
+  retryingContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  retryingText: {
+
+    fontSize: 11,
+
+    color: '#6B7280',
+
+    fontStyle: 'italic',
+
+  },
+
+  loadingDots: {
+
+    flexDirection: 'row',
+
+    marginLeft: 4,
+
+  },
+
+  loadingDot: {
+
+    width: 3,
+
+    height: 3,
+
+    borderRadius: 1.5,
+
+    backgroundColor: '#6B7280',
+
+    marginHorizontal: 1,
+
+  },
+
+  loadingDotMiddle: {
+
+    marginTop: -2,
+
+  },
+
+  // Reaction styles
+
+  reactionsContainer: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    marginTop: 4,
+
+  },
+
+  reactionsContainerRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  reactionsContainerLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  reactionBubble: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: '#F3F4F6',
+
+    borderRadius: 12,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 2,
+
+    marginRight: 4,
+
+    marginBottom: 2,
+
+  },
+
+  userReacted: {
+
+    backgroundColor: '#EBF5FF',
+
+    borderColor: '#3154A5',
+
+    borderWidth: 1,
+
+  },
+
+  userReactedText: {
+
+    color: '#3154A5',
+
+    fontWeight: 'bold',
+
+  },
+
+  reactionEmoji: {
+
+    fontSize: 12,
+
+    marginRight: 2,
+
+  },
+
+  reactionCount: {
+
+    fontSize: 10,
+
+    color: '#6B7280',
+
+    fontWeight: '500',
+
+  },
+
+  // Quick reactions overlay
+
+  quickReactionsContainer: {
+
+    position: 'absolute',
+
+    top: -50,
+
+    flexDirection: 'row',
+
+    backgroundColor: '#FFFFFF',
+
+    borderRadius: 25,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 4,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 4,
+
+    elevation: 5,
+
+    zIndex: 1000,
+
+  },
+
+  quickReactionsRight: {
+
+    right: 0,
+
+  },
+
+  quickReactionsLeft: {
+
+    left: 0,
+
+  },
+
+  quickReactionButton: {
+
+    paddingHorizontal: 6,
+
+    paddingVertical: 4,
+
+  },
+
+  quickReactionEmoji: {
+
+    fontSize: 18,
+
+  },
+
+  // Reply styles
+
+  replyToContainer: {
+
+    flexDirection: 'row',
+
+    marginBottom: 8,
+
+    paddingLeft: 8,
+
+  },
+
+  replyLine: {
+
+    width: 3,
+
+    borderRadius: 2,
+
+    marginRight: 8,
+
+  },
+
+  replyLineCurrentUser: {
+
+    backgroundColor: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyLineOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  replyContent: {
+
+    flex: 1,
+
+  },
+
+  replyUsername: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  replyUsernameCurrentUser: {
+
+    color: 'rgba(255,255,255,0.9)',
+
+  },
+
+  replyUsernameOtherUser: {
+
+    color: '#3154A5',
+
+  },
+
+  replyMessage: {
+
+    fontSize: 12,
+
+    fontStyle: 'italic',
+
+  },
+
+  replyMessageCurrentUser: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyMessageOtherUser: {
+
+    color: '#6B7280',
+
+  },
+
+  // Message actions
+
+  messageActions: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'flex-end',
+
+    marginTop: 4,
+
+    opacity: 0.7,
+
+  },
+
+  messageAction: {
+
+    padding: 4,
+
+    marginLeft: 8,
+
+    borderRadius: 12,
+
+    backgroundColor: 'rgba(0,0,0,0.05)',
+
+  },
+
+  replyAction: {
+
+    backgroundColor: 'rgba(49,84,165,0.1)',
+
+  },
+
+  // Media message styles
+
+  imageContainer: {
+
+    position: 'relative',
+
+    marginBottom: 4,
+
+  },
+
+  imageMessage: {
+
+    width: 220,
+
+    height: 180,
+
+    borderRadius: 8,
+
+  },
+
+  imageOverlay: {
+
+    position: 'absolute',
+
+    bottom: 8,
+
+    right: 8,
+
+    flexDirection: 'row',
+
+  },
+
+  imageAction: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.5)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 8,
+
+  },
+
+  voiceIcon: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 8,
+
+  },
+
+  voiceWaveform: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    height: 24,
+
+    flex: 1,
+
+  },
+
+  voiceBar: {
+
+    width: 3,
+
+    borderRadius: 1.5,
+
+    marginHorizontal: 1,
+
+  },
+
+  voicePlayButton: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceDuration: {
+
+    fontSize: 12,
+
+    marginLeft: 8,
+
+  },
+
+  fileMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+  },
+
+  fileIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: 8,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 12,
+
+  },
+
+  fileIconCurrentUser: {
+
+    backgroundColor: '#FFFFFF',
+
+  },
+
+  fileIconOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  fileInfo: {
+
+    flex: 1,
+
+  },
+
+  fileName: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginBottom: 2,
+
+  },
+
+  fileSize: {
+
+    fontSize: 12,
+
+  },
+
+  fileDownload: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+});
+
+
+
+export default ChatBubble;
+
+                  disabled={isRetrying}
+
+                >
+
+                  {isRetrying ? (
+
+                    <View style={styles.retryingContainer}>
+
+                      <Text style={styles.retryingText}>Retrying</Text>
+
+                      <View style={styles.loadingDots}>
+
+                        <View style={styles.loadingDot} />
+
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+
+                        <View style={styles.loadingDot} />
+
+                      </View>
+
+                    </View>
+
+                  ) : (
+
+                    <>
+
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+
+                    </>
+
+                  )}
+
+                </TouchableOpacity>
+
+              ) : isRead ? (
+
+                <View style={styles.readStatus}>
+
+                <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+
+                  <Text style={styles.readText}>Read</Text>
+
+                </View>
+
+              ) : isDelivered ? (
+
+                <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
+
+              ) : (
+
+                <Ionicons name="checkmark" size={14} color="#9CA3AF" />
+
+              )}
+
+            </View>
+
+          )}
+
+        </View>
+
+        
+
+        <View style={styles.messageActions}>
+
+        {onReply && (
+
+            <TouchableOpacity 
+
+              style={[
+
+                styles.messageAction,
+
+                styles.replyAction
+
+              ]} 
+
+              onPress={onReply}
+
+            >
+
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+
+            </TouchableOpacity>
+
+          )}
+
+          
+
+          <TouchableOpacity 
+
+            style={styles.messageAction}
+
+            onPress={() => setShowReactions(!showReactions)}
+
+          >
+
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+          
+
+          <TouchableOpacity style={styles.messageAction}>
+
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+
+    </Animated.View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flexDirection: 'row',
+
+    marginVertical: 8,
+
+    paddingHorizontal: 16,
+
+    width: '100%',
+
+  },
+
+  currentUserContainer: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  otherUserContainer: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  avatarContainer: {
+
+    marginRight: 8,
+
+    position: 'relative',
+
+  },
+
+  avatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+  },
+
+  defaultAvatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+    backgroundColor: '#E5E7EB',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+  },
+
+  avatarText: {
+
+    color: '#6B7280',
+
+    fontWeight: 'bold',
+
+  },
+
+  onlineIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    right: 0,
+
+    width: 10,
+
+    height: 10,
+
+    borderRadius: 5,
+
+    backgroundColor: '#10B981',
+
+    borderWidth: 2,
+
+    borderColor: '#FFFFFF',
+
+  },
+
+  contentContainer: {
+
+    maxWidth: '80%',
+
+  },
+
+  username: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    color: '#6B7280',
+
+    marginBottom: 2,
+
+  },
+
+  bubble: {
+
+    padding: 12,
+
+    borderRadius: 16,
+
+    maxWidth: '100%',
+
+    marginBottom: 2,
+
+  },
+
+  currentUserBubble: {
+
+    backgroundColor: '#3154A5',
+
+    borderBottomRightRadius: 4,
+
+    alignSelf: 'flex-end',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(255,255,255,0.1)',
+
+  },
+
+  otherUserBubble: {
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomLeftRadius: 4,
+
+    alignSelf: 'flex-start',
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 1 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 2,
+
+    elevation: 2,
+
+  },
+
+  message: {
+
+    fontSize: 16,
+
+    lineHeight: 22,
+
+  },
+
+  messageLink: {
+
+    color: '#3B82F6',
+
+    textDecorationLine: 'underline',
+
+  },
+
+  currentUserMessage: {
+
+    color: '#FFFFFF',
+
+  },
+
+  otherUserMessage: {
+
+    color: '#333333',
+
+  },
+
+  currentUserSubtext: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  otherUserSubtext: {
+
+    color: '#6B7280',
+
+  },
+
+  messageFooter: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginTop: 4,
+
+  },
+
+  messageFooterRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  messageFooterLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  timestamp: {
+
+    fontSize: 12,
+
+    color: '#6B7280',
+
+  },
+
+  messageStatus: {
+
+    marginLeft: 4,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readStatus: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readText: {
+
+    fontSize: 10,
+
+    color: '#3154A5',
+
+    marginLeft: 2,
+
+  },
+
+  retryButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginLeft: 4,
+
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+
+    paddingVertical: 2,
+
+    paddingHorizontal: 6,
+
+    borderRadius: 12,
+
+  },
+
+  retryText: {
+
+    fontSize: 11,
+
+    color: '#EF4444',
+
+    marginLeft: 4,
+
+  },
+
+  retryingContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  retryingText: {
+
+    fontSize: 11,
+
+    color: '#6B7280',
+
+    fontStyle: 'italic',
+
+  },
+
+  loadingDots: {
+
+    flexDirection: 'row',
+
+    marginLeft: 4,
+
+  },
+
+  loadingDot: {
+
+    width: 3,
+
+    height: 3,
+
+    borderRadius: 1.5,
+
+    backgroundColor: '#6B7280',
+
+    marginHorizontal: 1,
+
+  },
+
+  loadingDotMiddle: {
+
+    marginTop: -2,
+
+  },
+
+  // Reaction styles
+
+  reactionsContainer: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    marginTop: 4,
+
+  },
+
+  reactionsContainerRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  reactionsContainerLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  reactionBubble: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: '#F3F4F6',
+
+    borderRadius: 12,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 2,
+
+    marginRight: 4,
+
+    marginBottom: 2,
+
+  },
+
+  userReacted: {
+
+    backgroundColor: '#EBF5FF',
+
+    borderColor: '#3154A5',
+
+    borderWidth: 1,
+
+  },
+
+  userReactedText: {
+
+    color: '#3154A5',
+
+    fontWeight: 'bold',
+
+  },
+
+  reactionEmoji: {
+
+    fontSize: 12,
+
+    marginRight: 2,
+
+  },
+
+  reactionCount: {
+
+    fontSize: 10,
+
+    color: '#6B7280',
+
+    fontWeight: '500',
+
+  },
+
+  // Quick reactions overlay
+
+  quickReactionsContainer: {
+
+    position: 'absolute',
+
+    top: -50,
+
+    flexDirection: 'row',
+
+    backgroundColor: '#FFFFFF',
+
+    borderRadius: 25,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 4,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 4,
+
+    elevation: 5,
+
+    zIndex: 1000,
+
+  },
+
+  quickReactionsRight: {
+
+    right: 0,
+
+  },
+
+  quickReactionsLeft: {
+
+    left: 0,
+
+  },
+
+  quickReactionButton: {
+
+    paddingHorizontal: 6,
+
+    paddingVertical: 4,
+
+  },
+
+  quickReactionEmoji: {
+
+    fontSize: 18,
+
+  },
+
+  // Reply styles
+
+  replyToContainer: {
+
+    flexDirection: 'row',
+
+    marginBottom: 8,
+
+    paddingLeft: 8,
+
+  },
+
+  replyLine: {
+
+    width: 3,
+
+    borderRadius: 2,
+
+    marginRight: 8,
+
+  },
+
+  replyLineCurrentUser: {
+
+    backgroundColor: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyLineOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  replyContent: {
+
+    flex: 1,
+
+  },
+
+  replyUsername: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  replyUsernameCurrentUser: {
+
+    color: 'rgba(255,255,255,0.9)',
+
+  },
+
+  replyUsernameOtherUser: {
+
+    color: '#3154A5',
+
+  },
+
+  replyMessage: {
+
+    fontSize: 12,
+
+    fontStyle: 'italic',
+
+  },
+
+  replyMessageCurrentUser: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyMessageOtherUser: {
+
+    color: '#6B7280',
+
+  },
+
+  // Message actions
+
+  messageActions: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'flex-end',
+
+    marginTop: 4,
+
+    opacity: 0.7,
+
+  },
+
+  messageAction: {
+
+    padding: 4,
+
+    marginLeft: 8,
+
+    borderRadius: 12,
+
+    backgroundColor: 'rgba(0,0,0,0.05)',
+
+  },
+
+  replyAction: {
+
+    backgroundColor: 'rgba(49,84,165,0.1)',
+
+  },
+
+  // Media message styles
+
+  imageContainer: {
+
+    position: 'relative',
+
+    marginBottom: 4,
+
+  },
+
+  imageMessage: {
+
+    width: 220,
+
+    height: 180,
+
+    borderRadius: 8,
+
+  },
+
+  imageOverlay: {
+
+    position: 'absolute',
+
+    bottom: 8,
+
+    right: 8,
+
+    flexDirection: 'row',
+
+  },
+
+  imageAction: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.5)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 8,
+
+  },
+
+  voiceIcon: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 8,
+
+  },
+
+  voiceWaveform: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    height: 24,
+
+    flex: 1,
+
+  },
+
+  voiceBar: {
+
+    width: 3,
+
+    borderRadius: 1.5,
+
+    marginHorizontal: 1,
+
+  },
+
+  voicePlayButton: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceDuration: {
+
+    fontSize: 12,
+
+    marginLeft: 8,
+
+  },
+
+  fileMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+  },
+
+  fileIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: 8,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 12,
+
+  },
+
+  fileIconCurrentUser: {
+
+    backgroundColor: '#FFFFFF',
+
+  },
+
+  fileIconOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  fileInfo: {
+
+    flex: 1,
+
+  },
+
+  fileName: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginBottom: 2,
+
+  },
+
+  fileSize: {
+
+    fontSize: 12,
+
+  },
+
+  fileDownload: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+});
+
+
+
+export default ChatBubble;
+
+                  disabled={isRetrying}
+
+                >
+
+                  {isRetrying ? (
+
+                    <View style={styles.retryingContainer}>
+
+                      <Text style={styles.retryingText}>Retrying</Text>
+
+                      <View style={styles.loadingDots}>
+
+                        <View style={styles.loadingDot} />
+
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+
+                        <View style={styles.loadingDot} />
+
+                      </View>
+
+                    </View>
+
+                  ) : (
+
+                    <>
+
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+
+                    </>
+
+                  )}
+
+                </TouchableOpacity>
+
+              ) : isRead ? (
+
+                <View style={styles.readStatus}>
+
+                <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+
+                  <Text style={styles.readText}>Read</Text>
+
+                </View>
+
+              ) : isDelivered ? (
+
+                <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
+
+              ) : (
+
+                <Ionicons name="checkmark" size={14} color="#9CA3AF" />
+
+              )}
+
+            </View>
+
+          )}
+
+        </View>
+
+        
+
+        <View style={styles.messageActions}>
+
+        {onReply && (
+
+            <TouchableOpacity 
+
+              style={[
+
+                styles.messageAction,
+
+                styles.replyAction
+
+              ]} 
+
+              onPress={onReply}
+
+            >
+
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+
+            </TouchableOpacity>
+
+          )}
+
+          
+
+          <TouchableOpacity 
+
+            style={styles.messageAction}
+
+            onPress={() => setShowReactions(!showReactions)}
+
+          >
+
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+          
+
+          <TouchableOpacity style={styles.messageAction}>
+
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+
+    </Animated.View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flexDirection: 'row',
+
+    marginVertical: 8,
+
+    paddingHorizontal: 16,
+
+    width: '100%',
+
+  },
+
+  currentUserContainer: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  otherUserContainer: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  avatarContainer: {
+
+    marginRight: 8,
+
+    position: 'relative',
+
+  },
+
+  avatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+  },
+
+  defaultAvatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+    backgroundColor: '#E5E7EB',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+  },
+
+  avatarText: {
+
+    color: '#6B7280',
+
+    fontWeight: 'bold',
+
+  },
+
+  onlineIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    right: 0,
+
+    width: 10,
+
+    height: 10,
+
+    borderRadius: 5,
+
+    backgroundColor: '#10B981',
+
+    borderWidth: 2,
+
+    borderColor: '#FFFFFF',
+
+  },
+
+  contentContainer: {
+
+    maxWidth: '80%',
+
+  },
+
+  username: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    color: '#6B7280',
+
+    marginBottom: 2,
+
+  },
+
+  bubble: {
+
+    padding: 12,
+
+    borderRadius: 16,
+
+    maxWidth: '100%',
+
+    marginBottom: 2,
+
+  },
+
+  currentUserBubble: {
+
+    backgroundColor: '#3154A5',
+
+    borderBottomRightRadius: 4,
+
+    alignSelf: 'flex-end',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(255,255,255,0.1)',
+
+  },
+
+  otherUserBubble: {
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomLeftRadius: 4,
+
+    alignSelf: 'flex-start',
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 1 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 2,
+
+    elevation: 2,
+
+  },
+
+  message: {
+
+    fontSize: 16,
+
+    lineHeight: 22,
+
+  },
+
+  messageLink: {
+
+    color: '#3B82F6',
+
+    textDecorationLine: 'underline',
+
+  },
+
+  currentUserMessage: {
+
+    color: '#FFFFFF',
+
+  },
+
+  otherUserMessage: {
+
+    color: '#333333',
+
+  },
+
+  currentUserSubtext: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  otherUserSubtext: {
+
+    color: '#6B7280',
+
+  },
+
+  messageFooter: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginTop: 4,
+
+  },
+
+  messageFooterRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  messageFooterLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  timestamp: {
+
+    fontSize: 12,
+
+    color: '#6B7280',
+
+  },
+
+  messageStatus: {
+
+    marginLeft: 4,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readStatus: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readText: {
+
+    fontSize: 10,
+
+    color: '#3154A5',
+
+    marginLeft: 2,
+
+  },
+
+  retryButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginLeft: 4,
+
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+
+    paddingVertical: 2,
+
+    paddingHorizontal: 6,
+
+    borderRadius: 12,
+
+  },
+
+  retryText: {
+
+    fontSize: 11,
+
+    color: '#EF4444',
+
+    marginLeft: 4,
+
+  },
+
+  retryingContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  retryingText: {
+
+    fontSize: 11,
+
+    color: '#6B7280',
+
+    fontStyle: 'italic',
+
+  },
+
+  loadingDots: {
+
+    flexDirection: 'row',
+
+    marginLeft: 4,
+
+  },
+
+  loadingDot: {
+
+    width: 3,
+
+    height: 3,
+
+    borderRadius: 1.5,
+
+    backgroundColor: '#6B7280',
+
+    marginHorizontal: 1,
+
+  },
+
+  loadingDotMiddle: {
+
+    marginTop: -2,
+
+  },
+
+  // Reaction styles
+
+  reactionsContainer: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    marginTop: 4,
+
+  },
+
+  reactionsContainerRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  reactionsContainerLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  reactionBubble: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: '#F3F4F6',
+
+    borderRadius: 12,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 2,
+
+    marginRight: 4,
+
+    marginBottom: 2,
+
+  },
+
+  userReacted: {
+
+    backgroundColor: '#EBF5FF',
+
+    borderColor: '#3154A5',
+
+    borderWidth: 1,
+
+  },
+
+  userReactedText: {
+
+    color: '#3154A5',
+
+    fontWeight: 'bold',
+
+  },
+
+  reactionEmoji: {
+
+    fontSize: 12,
+
+    marginRight: 2,
+
+  },
+
+  reactionCount: {
+
+    fontSize: 10,
+
+    color: '#6B7280',
+
+    fontWeight: '500',
+
+  },
+
+  // Quick reactions overlay
+
+  quickReactionsContainer: {
+
+    position: 'absolute',
+
+    top: -50,
+
+    flexDirection: 'row',
+
+    backgroundColor: '#FFFFFF',
+
+    borderRadius: 25,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 4,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 4,
+
+    elevation: 5,
+
+    zIndex: 1000,
+
+  },
+
+  quickReactionsRight: {
+
+    right: 0,
+
+  },
+
+  quickReactionsLeft: {
+
+    left: 0,
+
+  },
+
+  quickReactionButton: {
+
+    paddingHorizontal: 6,
+
+    paddingVertical: 4,
+
+  },
+
+  quickReactionEmoji: {
+
+    fontSize: 18,
+
+  },
+
+  // Reply styles
+
+  replyToContainer: {
+
+    flexDirection: 'row',
+
+    marginBottom: 8,
+
+    paddingLeft: 8,
+
+  },
+
+  replyLine: {
+
+    width: 3,
+
+    borderRadius: 2,
+
+    marginRight: 8,
+
+  },
+
+  replyLineCurrentUser: {
+
+    backgroundColor: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyLineOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  replyContent: {
+
+    flex: 1,
+
+  },
+
+  replyUsername: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  replyUsernameCurrentUser: {
+
+    color: 'rgba(255,255,255,0.9)',
+
+  },
+
+  replyUsernameOtherUser: {
+
+    color: '#3154A5',
+
+  },
+
+  replyMessage: {
+
+    fontSize: 12,
+
+    fontStyle: 'italic',
+
+  },
+
+  replyMessageCurrentUser: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyMessageOtherUser: {
+
+    color: '#6B7280',
+
+  },
+
+  // Message actions
+
+  messageActions: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'flex-end',
+
+    marginTop: 4,
+
+    opacity: 0.7,
+
+  },
+
+  messageAction: {
+
+    padding: 4,
+
+    marginLeft: 8,
+
+    borderRadius: 12,
+
+    backgroundColor: 'rgba(0,0,0,0.05)',
+
+  },
+
+  replyAction: {
+
+    backgroundColor: 'rgba(49,84,165,0.1)',
+
+  },
+
+  // Media message styles
+
+  imageContainer: {
+
+    position: 'relative',
+
+    marginBottom: 4,
+
+  },
+
+  imageMessage: {
+
+    width: 220,
+
+    height: 180,
+
+    borderRadius: 8,
+
+  },
+
+  imageOverlay: {
+
+    position: 'absolute',
+
+    bottom: 8,
+
+    right: 8,
+
+    flexDirection: 'row',
+
+  },
+
+  imageAction: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.5)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 8,
+
+  },
+
+  voiceIcon: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 8,
+
+  },
+
+  voiceWaveform: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    height: 24,
+
+    flex: 1,
+
+  },
+
+  voiceBar: {
+
+    width: 3,
+
+    borderRadius: 1.5,
+
+    marginHorizontal: 1,
+
+  },
+
+  voicePlayButton: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceDuration: {
+
+    fontSize: 12,
+
+    marginLeft: 8,
+
+  },
+
+  fileMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+  },
+
+  fileIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: 8,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 12,
+
+  },
+
+  fileIconCurrentUser: {
+
+    backgroundColor: '#FFFFFF',
+
+  },
+
+  fileIconOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  fileInfo: {
+
+    flex: 1,
+
+  },
+
+  fileName: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginBottom: 2,
+
+  },
+
+  fileSize: {
+
+    fontSize: 12,
+
+  },
+
+  fileDownload: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+});
+
+
+
+export default ChatBubble;
+
+                  disabled={isRetrying}
+
+                >
+
+                  {isRetrying ? (
+
+                    <View style={styles.retryingContainer}>
+
+                      <Text style={styles.retryingText}>Retrying</Text>
+
+                      <View style={styles.loadingDots}>
+
+                        <View style={styles.loadingDot} />
+
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+
+                        <View style={styles.loadingDot} />
+
+                      </View>
+
+                    </View>
+
+                  ) : (
+
+                    <>
+
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+
+                    </>
+
+                  )}
+
+                </TouchableOpacity>
+
+              ) : isRead ? (
+
+                <View style={styles.readStatus}>
+
+                <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+
+                  <Text style={styles.readText}>Read</Text>
+
+                </View>
+
+              ) : isDelivered ? (
+
+                <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
+
+              ) : (
+
+                <Ionicons name="checkmark" size={14} color="#9CA3AF" />
+
+              )}
+
+            </View>
+
+          )}
+
+        </View>
+
+        
+
+        <View style={styles.messageActions}>
+
+        {onReply && (
+
+            <TouchableOpacity 
+
+              style={[
+
+                styles.messageAction,
+
+                styles.replyAction
+
+              ]} 
+
+              onPress={onReply}
+
+            >
+
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+
+            </TouchableOpacity>
+
+          )}
+
+          
+
+          <TouchableOpacity 
+
+            style={styles.messageAction}
+
+            onPress={() => setShowReactions(!showReactions)}
+
+          >
+
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+          
+
+          <TouchableOpacity style={styles.messageAction}>
+
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+
+    </Animated.View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flexDirection: 'row',
+
+    marginVertical: 8,
+
+    paddingHorizontal: 16,
+
+    width: '100%',
+
+  },
+
+  currentUserContainer: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  otherUserContainer: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  avatarContainer: {
+
+    marginRight: 8,
+
+    position: 'relative',
+
+  },
+
+  avatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+  },
+
+  defaultAvatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+    backgroundColor: '#E5E7EB',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+  },
+
+  avatarText: {
+
+    color: '#6B7280',
+
+    fontWeight: 'bold',
+
+  },
+
+  onlineIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    right: 0,
+
+    width: 10,
+
+    height: 10,
+
+    borderRadius: 5,
+
+    backgroundColor: '#10B981',
+
+    borderWidth: 2,
+
+    borderColor: '#FFFFFF',
+
+  },
+
+  contentContainer: {
+
+    maxWidth: '80%',
+
+  },
+
+  username: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    color: '#6B7280',
+
+    marginBottom: 2,
+
+  },
+
+  bubble: {
+
+    padding: 12,
+
+    borderRadius: 16,
+
+    maxWidth: '100%',
+
+    marginBottom: 2,
+
+  },
+
+  currentUserBubble: {
+
+    backgroundColor: '#3154A5',
+
+    borderBottomRightRadius: 4,
+
+    alignSelf: 'flex-end',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(255,255,255,0.1)',
+
+  },
+
+  otherUserBubble: {
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomLeftRadius: 4,
+
+    alignSelf: 'flex-start',
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 1 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 2,
+
+    elevation: 2,
+
+  },
+
+  message: {
+
+    fontSize: 16,
+
+    lineHeight: 22,
+
+  },
+
+  messageLink: {
+
+    color: '#3B82F6',
+
+    textDecorationLine: 'underline',
+
+  },
+
+  currentUserMessage: {
+
+    color: '#FFFFFF',
+
+  },
+
+  otherUserMessage: {
+
+    color: '#333333',
+
+  },
+
+  currentUserSubtext: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  otherUserSubtext: {
+
+    color: '#6B7280',
+
+  },
+
+  messageFooter: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginTop: 4,
+
+  },
+
+  messageFooterRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  messageFooterLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  timestamp: {
+
+    fontSize: 12,
+
+    color: '#6B7280',
+
+  },
+
+  messageStatus: {
+
+    marginLeft: 4,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readStatus: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readText: {
+
+    fontSize: 10,
+
+    color: '#3154A5',
+
+    marginLeft: 2,
+
+  },
+
+  retryButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginLeft: 4,
+
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+
+    paddingVertical: 2,
+
+    paddingHorizontal: 6,
+
+    borderRadius: 12,
+
+  },
+
+  retryText: {
+
+    fontSize: 11,
+
+    color: '#EF4444',
+
+    marginLeft: 4,
+
+  },
+
+  retryingContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  retryingText: {
+
+    fontSize: 11,
+
+    color: '#6B7280',
+
+    fontStyle: 'italic',
+
+  },
+
+  loadingDots: {
+
+    flexDirection: 'row',
+
+    marginLeft: 4,
+
+  },
+
+  loadingDot: {
+
+    width: 3,
+
+    height: 3,
+
+    borderRadius: 1.5,
+
+    backgroundColor: '#6B7280',
+
+    marginHorizontal: 1,
+
+  },
+
+  loadingDotMiddle: {
+
+    marginTop: -2,
+
+  },
+
+  // Reaction styles
+
+  reactionsContainer: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    marginTop: 4,
+
+  },
+
+  reactionsContainerRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  reactionsContainerLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  reactionBubble: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: '#F3F4F6',
+
+    borderRadius: 12,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 2,
+
+    marginRight: 4,
+
+    marginBottom: 2,
+
+  },
+
+  userReacted: {
+
+    backgroundColor: '#EBF5FF',
+
+    borderColor: '#3154A5',
+
+    borderWidth: 1,
+
+  },
+
+  userReactedText: {
+
+    color: '#3154A5',
+
+    fontWeight: 'bold',
+
+  },
+
+  reactionEmoji: {
+
+    fontSize: 12,
+
+    marginRight: 2,
+
+  },
+
+  reactionCount: {
+
+    fontSize: 10,
+
+    color: '#6B7280',
+
+    fontWeight: '500',
+
+  },
+
+  // Quick reactions overlay
+
+  quickReactionsContainer: {
+
+    position: 'absolute',
+
+    top: -50,
+
+    flexDirection: 'row',
+
+    backgroundColor: '#FFFFFF',
+
+    borderRadius: 25,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 4,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 4,
+
+    elevation: 5,
+
+    zIndex: 1000,
+
+  },
+
+  quickReactionsRight: {
+
+    right: 0,
+
+  },
+
+  quickReactionsLeft: {
+
+    left: 0,
+
+  },
+
+  quickReactionButton: {
+
+    paddingHorizontal: 6,
+
+    paddingVertical: 4,
+
+  },
+
+  quickReactionEmoji: {
+
+    fontSize: 18,
+
+  },
+
+  // Reply styles
+
+  replyToContainer: {
+
+    flexDirection: 'row',
+
+    marginBottom: 8,
+
+    paddingLeft: 8,
+
+  },
+
+  replyLine: {
+
+    width: 3,
+
+    borderRadius: 2,
+
+    marginRight: 8,
+
+  },
+
+  replyLineCurrentUser: {
+
+    backgroundColor: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyLineOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  replyContent: {
+
+    flex: 1,
+
+  },
+
+  replyUsername: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  replyUsernameCurrentUser: {
+
+    color: 'rgba(255,255,255,0.9)',
+
+  },
+
+  replyUsernameOtherUser: {
+
+    color: '#3154A5',
+
+  },
+
+  replyMessage: {
+
+    fontSize: 12,
+
+    fontStyle: 'italic',
+
+  },
+
+  replyMessageCurrentUser: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyMessageOtherUser: {
+
+    color: '#6B7280',
+
+  },
+
+  // Message actions
+
+  messageActions: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'flex-end',
+
+    marginTop: 4,
+
+    opacity: 0.7,
+
+  },
+
+  messageAction: {
+
+    padding: 4,
+
+    marginLeft: 8,
+
+    borderRadius: 12,
+
+    backgroundColor: 'rgba(0,0,0,0.05)',
+
+  },
+
+  replyAction: {
+
+    backgroundColor: 'rgba(49,84,165,0.1)',
+
+  },
+
+  // Media message styles
+
+  imageContainer: {
+
+    position: 'relative',
+
+    marginBottom: 4,
+
+  },
+
+  imageMessage: {
+
+    width: 220,
+
+    height: 180,
+
+    borderRadius: 8,
+
+  },
+
+  imageOverlay: {
+
+    position: 'absolute',
+
+    bottom: 8,
+
+    right: 8,
+
+    flexDirection: 'row',
+
+  },
+
+  imageAction: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.5)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 8,
+
+  },
+
+  voiceIcon: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 8,
+
+  },
+
+  voiceWaveform: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    height: 24,
+
+    flex: 1,
+
+  },
+
+  voiceBar: {
+
+    width: 3,
+
+    borderRadius: 1.5,
+
+    marginHorizontal: 1,
+
+  },
+
+  voicePlayButton: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceDuration: {
+
+    fontSize: 12,
+
+    marginLeft: 8,
+
+  },
+
+  fileMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+  },
+
+  fileIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: 8,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 12,
+
+  },
+
+  fileIconCurrentUser: {
+
+    backgroundColor: '#FFFFFF',
+
+  },
+
+  fileIconOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  fileInfo: {
+
+    flex: 1,
+
+  },
+
+  fileName: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginBottom: 2,
+
+  },
+
+  fileSize: {
+
+    fontSize: 12,
+
+  },
+
+  fileDownload: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+});
+
+
+
+
+                  disabled={isRetrying}
+
+                >
+
+                  {isRetrying ? (
+
+                    <View style={styles.retryingContainer}>
+
+                      <Text style={styles.retryingText}>Retrying</Text>
+
+                      <View style={styles.loadingDots}>
+
+                        <View style={styles.loadingDot} />
+
+                        <View style={[styles.loadingDot, styles.loadingDotMiddle]} />
+
+                        <View style={styles.loadingDot} />
+
+                      </View>
+
+                    </View>
+
+                  ) : (
+
+                    <>
+
+                      <Ionicons name="alert-circle" size={14} color="#EF4444" />
+
+                      <Text style={styles.retryText}>Failed. Tap to retry</Text>
+
+                    </>
+
+                  )}
+
+                </TouchableOpacity>
+
+              ) : isRead ? (
+
+                <View style={styles.readStatus}>
+
+                <Ionicons name="checkmark-done" size={14} color="#3154A5" />
+
+                  <Text style={styles.readText}>Read</Text>
+
+                </View>
+
+              ) : isDelivered ? (
+
+                <Ionicons name="checkmark-done" size={14} color="#9CA3AF" />
+
+              ) : (
+
+                <Ionicons name="checkmark" size={14} color="#9CA3AF" />
+
+              )}
+
+            </View>
+
+          )}
+
+        </View>
+
+        
+
+        <View style={styles.messageActions}>
+
+        {onReply && (
+
+            <TouchableOpacity 
+
+              style={[
+
+                styles.messageAction,
+
+                styles.replyAction
+
+              ]} 
+
+              onPress={onReply}
+
+            >
+
+              <Ionicons name="arrow-undo-outline" size={16} color="#6B7280" />
+
+            </TouchableOpacity>
+
+          )}
+
+          
+
+          <TouchableOpacity 
+
+            style={styles.messageAction}
+
+            onPress={() => setShowReactions(!showReactions)}
+
+          >
+
+            <Ionicons name="happy-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+          
+
+          <TouchableOpacity style={styles.messageAction}>
+
+            <Ionicons name="share-outline" size={16} color="#6B7280" />
+
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+
+    </Animated.View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flexDirection: 'row',
+
+    marginVertical: 8,
+
+    paddingHorizontal: 16,
+
+    width: '100%',
+
+  },
+
+  currentUserContainer: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  otherUserContainer: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  avatarContainer: {
+
+    marginRight: 8,
+
+    position: 'relative',
+
+  },
+
+  avatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+  },
+
+  defaultAvatar: {
+
+    width: 36,
+
+    height: 36,
+
+    borderRadius: 18,
+
+    backgroundColor: '#E5E7EB',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+  },
+
+  avatarText: {
+
+    color: '#6B7280',
+
+    fontWeight: 'bold',
+
+  },
+
+  onlineIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    right: 0,
+
+    width: 10,
+
+    height: 10,
+
+    borderRadius: 5,
+
+    backgroundColor: '#10B981',
+
+    borderWidth: 2,
+
+    borderColor: '#FFFFFF',
+
+  },
+
+  contentContainer: {
+
+    maxWidth: '80%',
+
+  },
+
+  username: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    color: '#6B7280',
+
+    marginBottom: 2,
+
+  },
+
+  bubble: {
+
+    padding: 12,
+
+    borderRadius: 16,
+
+    maxWidth: '100%',
+
+    marginBottom: 2,
+
+  },
+
+  currentUserBubble: {
+
+    backgroundColor: '#3154A5',
+
+    borderBottomRightRadius: 4,
+
+    alignSelf: 'flex-end',
+
+    borderWidth: 1,
+
+    borderColor: 'rgba(255,255,255,0.1)',
+
+  },
+
+  otherUserBubble: {
+
+    backgroundColor: '#FFFFFF',
+
+    borderBottomLeftRadius: 4,
+
+    alignSelf: 'flex-start',
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 1 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 2,
+
+    elevation: 2,
+
+  },
+
+  message: {
+
+    fontSize: 16,
+
+    lineHeight: 22,
+
+  },
+
+  messageLink: {
+
+    color: '#3B82F6',
+
+    textDecorationLine: 'underline',
+
+  },
+
+  currentUserMessage: {
+
+    color: '#FFFFFF',
+
+  },
+
+  otherUserMessage: {
+
+    color: '#333333',
+
+  },
+
+  currentUserSubtext: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  otherUserSubtext: {
+
+    color: '#6B7280',
+
+  },
+
+  messageFooter: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginTop: 4,
+
+  },
+
+  messageFooterRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  messageFooterLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  timestamp: {
+
+    fontSize: 12,
+
+    color: '#6B7280',
+
+  },
+
+  messageStatus: {
+
+    marginLeft: 4,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readStatus: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  readText: {
+
+    fontSize: 10,
+
+    color: '#3154A5',
+
+    marginLeft: 2,
+
+  },
+
+  retryButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginLeft: 4,
+
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+
+    paddingVertical: 2,
+
+    paddingHorizontal: 6,
+
+    borderRadius: 12,
+
+  },
+
+  retryText: {
+
+    fontSize: 11,
+
+    color: '#EF4444',
+
+    marginLeft: 4,
+
+  },
+
+  retryingContainer: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+  },
+
+  retryingText: {
+
+    fontSize: 11,
+
+    color: '#6B7280',
+
+    fontStyle: 'italic',
+
+  },
+
+  loadingDots: {
+
+    flexDirection: 'row',
+
+    marginLeft: 4,
+
+  },
+
+  loadingDot: {
+
+    width: 3,
+
+    height: 3,
+
+    borderRadius: 1.5,
+
+    backgroundColor: '#6B7280',
+
+    marginHorizontal: 1,
+
+  },
+
+  loadingDotMiddle: {
+
+    marginTop: -2,
+
+  },
+
+  // Reaction styles
+
+  reactionsContainer: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    marginTop: 4,
+
+  },
+
+  reactionsContainerRight: {
+
+    justifyContent: 'flex-end',
+
+  },
+
+  reactionsContainerLeft: {
+
+    justifyContent: 'flex-start',
+
+  },
+
+  reactionBubble: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: '#F3F4F6',
+
+    borderRadius: 12,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 2,
+
+    marginRight: 4,
+
+    marginBottom: 2,
+
+  },
+
+  userReacted: {
+
+    backgroundColor: '#EBF5FF',
+
+    borderColor: '#3154A5',
+
+    borderWidth: 1,
+
+  },
+
+  userReactedText: {
+
+    color: '#3154A5',
+
+    fontWeight: 'bold',
+
+  },
+
+  reactionEmoji: {
+
+    fontSize: 12,
+
+    marginRight: 2,
+
+  },
+
+  reactionCount: {
+
+    fontSize: 10,
+
+    color: '#6B7280',
+
+    fontWeight: '500',
+
+  },
+
+  // Quick reactions overlay
+
+  quickReactionsContainer: {
+
+    position: 'absolute',
+
+    top: -50,
+
+    flexDirection: 'row',
+
+    backgroundColor: '#FFFFFF',
+
+    borderRadius: 25,
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 4,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 4,
+
+    elevation: 5,
+
+    zIndex: 1000,
+
+  },
+
+  quickReactionsRight: {
+
+    right: 0,
+
+  },
+
+  quickReactionsLeft: {
+
+    left: 0,
+
+  },
+
+  quickReactionButton: {
+
+    paddingHorizontal: 6,
+
+    paddingVertical: 4,
+
+  },
+
+  quickReactionEmoji: {
+
+    fontSize: 18,
+
+  },
+
+  // Reply styles
+
+  replyToContainer: {
+
+    flexDirection: 'row',
+
+    marginBottom: 8,
+
+    paddingLeft: 8,
+
+  },
+
+  replyLine: {
+
+    width: 3,
+
+    borderRadius: 2,
+
+    marginRight: 8,
+
+  },
+
+  replyLineCurrentUser: {
+
+    backgroundColor: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyLineOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  replyContent: {
+
+    flex: 1,
+
+  },
+
+  replyUsername: {
+
+    fontSize: 12,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  replyUsernameCurrentUser: {
+
+    color: 'rgba(255,255,255,0.9)',
+
+  },
+
+  replyUsernameOtherUser: {
+
+    color: '#3154A5',
+
+  },
+
+  replyMessage: {
+
+    fontSize: 12,
+
+    fontStyle: 'italic',
+
+  },
+
+  replyMessageCurrentUser: {
+
+    color: 'rgba(255,255,255,0.7)',
+
+  },
+
+  replyMessageOtherUser: {
+
+    color: '#6B7280',
+
+  },
+
+  // Message actions
+
+  messageActions: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'flex-end',
+
+    marginTop: 4,
+
+    opacity: 0.7,
+
+  },
+
+  messageAction: {
+
+    padding: 4,
+
+    marginLeft: 8,
+
+    borderRadius: 12,
+
+    backgroundColor: 'rgba(0,0,0,0.05)',
+
+  },
+
+  replyAction: {
+
+    backgroundColor: 'rgba(49,84,165,0.1)',
+
+  },
+
+  // Media message styles
+
+  imageContainer: {
+
+    position: 'relative',
+
+    marginBottom: 4,
+
+  },
+
+  imageMessage: {
+
+    width: 220,
+
+    height: 180,
+
+    borderRadius: 8,
+
+  },
+
+  imageOverlay: {
+
+    position: 'absolute',
+
+    bottom: 8,
+
+    right: 8,
+
+    flexDirection: 'row',
+
+  },
+
+  imageAction: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.5)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: 8,
+
+  },
+
+  voiceIcon: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 8,
+
+  },
+
+  voiceWaveform: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    height: 24,
+
+    flex: 1,
+
+  },
+
+  voiceBar: {
+
+    width: 3,
+
+    borderRadius: 1.5,
+
+    marginHorizontal: 1,
+
+  },
+
+  voicePlayButton: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+  voiceDuration: {
+
+    fontSize: 12,
+
+    marginLeft: 8,
+
+  },
+
+  fileMessage: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+  },
+
+  fileIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: 8,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginRight: 12,
+
+  },
+
+  fileIconCurrentUser: {
+
+    backgroundColor: '#FFFFFF',
+
+  },
+
+  fileIconOtherUser: {
+
+    backgroundColor: '#3154A5',
+
+  },
+
+  fileInfo: {
+
+    flex: 1,
+
+  },
+
+  fileName: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginBottom: 2,
+
+  },
+
+  fileSize: {
+
+    fontSize: 12,
+
+  },
+
+  fileDownload: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+    backgroundColor: 'rgba(0,0,0,0.1)',
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    marginLeft: 8,
+
+  },
+
+});
+
+
+
+export default ChatBubble;

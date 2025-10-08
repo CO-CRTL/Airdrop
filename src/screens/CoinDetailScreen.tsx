@@ -144,7 +144,7 @@ const CoinDetailScreen: React.FC = () => {
                   <Text style={[styles.lbText, lbTab==='holders' && styles.lbTextActive]}>Holders</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => setLbTab('players')} style={[styles.lbBtn, lbTab==='players' && styles.lbBtnActive]}>
-                  <Text style={[styles.lbText, lbTab==='players' && styles.lbTextActive]}>Players</Text>
+                  <Text style={[styles.lbText, lbTab==='players' && styles.lbTextActive]}>Multiplayer</Text>
                 </TouchableOpacity>
               </View>
             </View>

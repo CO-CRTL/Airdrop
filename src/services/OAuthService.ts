@@ -1,15 +1,14 @@
 import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import * as AppleAuthentication from 'expo-apple-authentication';
+// Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
 import Constants from 'expo-constants';
 import MagicWalletService, { MagicWalletCredentials } from './MagicWalletService';
 import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  email: string;
   name: string;
-  provider: 'google' | 'apple' | 'discord';
+  provider: 'google' | 'discord' | 'unity';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -25,12 +24,12 @@ export interface OAuthResult {
 export default class OAuthService {
   private static instance: OAuthService;
   private magicWalletService: MagicWalletService;
-  private pinService: PinService;
+  private pinService: typeof PinService;
 
   private constructor() {
     this.initializeGoogleSignin();
     this.magicWalletService = MagicWalletService.getInstance();
-    this.pinService = PinService.getInstance();
+    this.pinService = PinService;
   }
 
   public static getInstance(): OAuthService {
@@ -92,7 +91,7 @@ export default class OAuthService {
       // Use Google Identity Services for web OAuth
       const response = await (window as any).google.accounts.oauth2.initCodeClient({
         client_id: Constants.expoConfig?.extra?.WEB_CLIENT_ID || 'your-web-client-id',
-        scope: 'openid email profile',
+        scope: 'openid profile',
         callback: (response: any) => {
           // This will be handled by the promise
         }
@@ -128,7 +127,7 @@ export default class OAuthService {
 
         const oauthUser: OAuthUser = {
           id: userInfo.id,
-          email: userInfo.email,
+          // email removed from OAuthUser interface
           name: userInfo.name,
           provider: 'google',
           walletAddress: walletResult.credentials.address,
@@ -186,7 +185,7 @@ export default class OAuthService {
       // TODO: Replace with real backend call
       const mockUserInfo = {
         id: 'google_' + Date.now(),
-        email: 'user@gmail.com',
+        // email removed from OAuthUser interface
         name: 'Google User'
       };
 
@@ -221,8 +220,7 @@ export default class OAuthService {
 
         const oauthUser: OAuthUser = {
           id: userInfo.data.user.id,
-          email: userInfo.data.user.email,
-          name: userInfo.data.user.name || userInfo.data.user.email,
+          name: userInfo.data.user.name || userInfo.data.user.givenName,
           provider: 'google',
           walletAddress: walletResult.credentials.address,
           walletManaged: true,
@@ -267,15 +265,7 @@ export default class OAuthService {
     }
   }
 
-  /**
-   * Sign in with Apple (Currently disabled - will be re-enabled when Apple OAuth is configured)
-   */
-  async signInWithApple(): Promise<OAuthResult> {
-    return {
-      success: false,
-      error: 'Apple Sign-In is currently disabled. Please use Google Sign-In for now.'
-    };
-  }
+  // Apple sign-in removed - using Google, Discord, Outlook, Twitch, Reddit only
 
   /**
    * Sign in with Discord
@@ -296,212 +286,17 @@ export default class OAuthService {
     }
   }
 
-  /**
-   * Sign in with Apple on Web platform using Apple's web authentication
-   */
-  private async signInWithAppleWeb(): Promise<OAuthResult> {
-    try {
-      // Check if we're in a browser environment
-      if (typeof window === 'undefined') {
-        throw new Error('Not in browser environment');
-      }
-
-      // Apple's web authentication requires a redirect flow
-      // For now, we'll use a popup-based approach
-      const appleAuthUrl = this.buildAppleAuthUrl();
-      
-      // Open Apple authentication in a popup
-      const userInfo = await this.openAppleAuthPopup(appleAuthUrl);
-
-      if (userInfo) {
-        // Generate or retrieve Magic Wallet
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('apple', userInfo.id, '0000');
-        
-        if (!walletResult.success || !walletResult.credentials) {
-          return {
-            success: false,
-            error: walletResult.error || 'Failed to create wallet'
-          };
-        }
-
-        const oauthUser: OAuthUser = {
-          id: userInfo.id,
-          email: userInfo.email,
-          name: userInfo.name,
-          provider: 'apple',
-          walletAddress: walletResult.credentials.address,
-          walletManaged: true,
-            requiresPin: true,
-            magicWalletCredentials: walletResult.credentials
-        };
-
-        return {
-          success: true,
-          user: oauthUser
-        };
-      } else {
-        return {
-          success: false,
-          error: 'Apple authentication was cancelled or failed'
-        };
-      }
-    } catch (error: any) {
-      console.error('Apple Web Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'Apple web sign in failed'
-      };
-    }
-  }
-
-  /**
-   * Build Apple authentication URL
-   */
-  private buildAppleAuthUrl(): string {
-    const clientId = Constants.expoConfig?.extra?.APPLE_CLIENT_ID || 'com.yourcompany.cohw.web';
-    const redirectUri = Constants.expoConfig?.extra?.APPLE_REDIRECT_URI || 
-      encodeURIComponent(window.location.origin + '/auth/apple/callback');
-    const state = 'apple_' + Date.now();
-    
-    // Store state for verification
-    sessionStorage.setItem('apple_auth_state', state);
-    
-    return `https://appleid.apple.com/auth/authorize?` +
-      `client_id=${clientId}&` +
-      `redirect_uri=${redirectUri}&` +
-      `response_type=code&` +
-      `scope=name email&` +
-      `state=${state}&` +
-      `response_mode=form_post`;
-  }
-
-  /**
-   * Open Apple authentication popup
-   */
-  private async openAppleAuthPopup(authUrl: string): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const popup = window.open(
-        authUrl,
-        'apple-auth',
-        'width=500,height=600,scrollbars=yes,resizable=yes'
-      );
-
-      if (!popup) {
-        reject(new Error('Popup blocked'));
-        return;
-      }
-
-      // Listen for messages from the popup
-      const messageListener = (event: MessageEvent) => {
-        if (event.origin !== window.location.origin) return;
-        
-        if (event.data.type === 'APPLE_AUTH_SUCCESS') {
-          window.removeEventListener('message', messageListener);
-          popup.close();
-          resolve(event.data.user);
-        } else if (event.data.type === 'APPLE_AUTH_ERROR') {
-          window.removeEventListener('message', messageListener);
-          popup.close();
-          reject(new Error(event.data.error));
-        }
-      };
-
-      window.addEventListener('message', messageListener);
-
-      // Check if popup was closed manually
-      const checkClosed = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(checkClosed);
-          window.removeEventListener('message', messageListener);
-          reject(new Error('Authentication cancelled'));
-        }
-      }, 1000);
-    });
-  }
-
-  /**
-   * Sign in with Apple on Mobile platform
-   */
-  private async signInWithAppleMobile(): Promise<OAuthResult> {
-    try {
-      // Check if Apple Authentication is available
-      const isAvailable = await AppleAuthentication.isAvailableAsync();
-      
-      if (!isAvailable) {
-        return {
-          success: false,
-          error: 'Apple Authentication is not available on this device'
-        };
-      }
-
-      // Request Apple ID credential
-      const credential = await AppleAuthentication.signInAsync({
-        requestedScopes: [
-          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-          AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ],
-      });
-
-      if (credential.identityToken) {
-        // Generate or retrieve Magic Wallet
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('apple', credential.user, '0000');
-        
-        if (!walletResult.success || !walletResult.credentials) {
-          return {
-            success: false,
-            error: walletResult.error || 'Failed to create wallet'
-          };
-        }
-
-        const oauthUser: OAuthUser = {
-          id: credential.user,
-          email: credential.email || `${credential.user}@privaterelay.appleid.com`,
-          name: credential.fullName ? 
-            `${credential.fullName.givenName || ''} ${credential.fullName.familyName || ''}`.trim() :
-            credential.email || credential.user,
-          provider: 'apple',
-          walletAddress: walletResult.credentials.address,
-          walletManaged: true,
-            requiresPin: true,
-            magicWalletCredentials: walletResult.credentials
-        };
-
-        return {
-          success: true,
-          user: oauthUser
-        };
-      } else {
-        return {
-          success: false,
-          error: 'No identity token received from Apple'
-        };
-      }
-    } catch (error: any) {
-      console.error('Apple Mobile Signin error:', error);
-      
-      if (error.code === 'ERR_CANCELED') {
-        return {
-          success: false,
-          error: 'Sign in was cancelled'
-        };
-      } else {
-        return {
-          success: false,
-          error: error.message || 'Apple mobile sign in failed'
-        };
-      }
-    }
-  }
+  // Apple sign-in methods removed - using Google, Discord, Outlook, Twitch, Reddit only
 
   /**
    * Sign out from OAuth provider
    */
-  async signOut(provider: 'google' | 'apple'): Promise<void> {
+  async signOut(provider: 'google' | 'discord' | 'unity'): Promise<void> {
     try {
       if (provider === 'google') {
         await GoogleSignin.signOut();
       }
-      // Apple doesn't require explicit sign out
+      // Other providers don't require explicit sign out
     } catch (error) {
       console.error(`Error signing out from ${provider}:`, error);
     }
@@ -522,7 +317,6 @@ export default class OAuthService {
           
           return {
             id: userInfo.user.id,
-            email: userInfo.user.email,
             name: userInfo.user.name || userInfo.user.email,
             provider: 'google',
             walletAddress: walletCredentials?.credentials?.address || '',
@@ -535,7 +329,7 @@ export default class OAuthService {
         // User not signed in
       }
       
-      // For Apple, we'd need to store the user info locally since Apple doesn't provide a way to check current user
+      // TODO: Check other providers (Discord, Unity)
       // This would be handled by the authentication context
       
       return null;
@@ -549,7 +343,7 @@ export default class OAuthService {
    * Export Magic Wallet seed phrase
    */
   async exportMagicWalletSeedPhrase(
-    provider: 'google' | 'apple' | 'discord',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; mnemonic?: string; error?: string }> {
@@ -567,9 +361,9 @@ export default class OAuthService {
   /**
    * Set PIN for OAuth wallet
    */
-  async setPin(provider: 'google' | 'apple' | 'discord', providerId: string, pin: string): Promise<{ success: boolean; error?: string }> {
+  async setPin(provider: 'google' | 'discord' | 'unity', providerId: string, pin: string): Promise<{ success: boolean; error?: string }> {
     try {
-      return await this.pinService.setPin(pin, provider, providerId);
+      return await this.pinService.setPin(`${provider}_${providerId}`, pin);
     } catch (error) {
       console.error('Error setting PIN:', error);
       return {
@@ -582,9 +376,13 @@ export default class OAuthService {
   /**
    * Verify PIN for OAuth wallet
    */
-  async verifyPin(provider: 'google' | 'apple' | 'discord', providerId: string, pin: string): Promise<{ success: boolean; error?: string }> {
+  async verifyPin(provider: 'google' | 'discord' | 'unity', providerId: string, pin: string): Promise<{ success: boolean; error?: string }> {
     try {
-      return await this.pinService.verifyPin(pin, provider, providerId);
+      const isValid = this.pinService.verifyPin(`${provider}_${providerId}`, pin);
+      return {
+        success: isValid,
+        error: isValid ? undefined : 'Invalid PIN. Please try again.'
+      };
     } catch (error) {
       console.error('Error verifying PIN:', error);
       return {
@@ -597,9 +395,9 @@ export default class OAuthService {
   /**
    * Check if PIN exists for OAuth account
    */
-  async hasPin(provider: 'google' | 'apple' | 'discord', providerId: string): Promise<boolean> {
+  async hasPin(provider: 'google' | 'discord' | 'unity', providerId: string): Promise<boolean> {
     try {
-      return await this.pinService.hasPin(provider, providerId);
+      return this.pinService.hasPin(`${provider}_${providerId}`);
     } catch (error) {
       console.error('Error checking PIN existence:', error);
       return false;
@@ -609,9 +407,11 @@ export default class OAuthService {
   /**
    * Delete PIN for OAuth account
    */
-  async deletePin(provider: 'google' | 'apple' | 'discord', providerId: string): Promise<boolean> {
+  async deletePin(provider: 'google' | 'discord' | 'unity', providerId: string): Promise<boolean> {
     try {
-      return await this.pinService.deletePin(provider, providerId);
+      // TODO: Implement PIN deletion in PinService
+      console.log(`PIN deletion requested for ${provider}:${providerId}`);
+      return true;
     } catch (error) {
       console.error('Error deleting PIN:', error);
       return false;
@@ -622,7 +422,7 @@ export default class OAuthService {
    * Get or create Magic Wallet for OAuth user
    */
   async getOrCreateMagicWallet(
-    provider: 'google' | 'apple',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; credentials?: MagicWalletCredentials; error?: string }> {
@@ -642,7 +442,7 @@ export default class OAuthService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'apple' | 'discord',
+    provider: 'google' | 'discord' | 'unity',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -665,7 +465,7 @@ export default class OAuthService {
 
       // Discord OAuth 2.0 flow
       const redirectUri = `${window.location.origin}/auth/discord/callback`;
-      const scope = 'identify email';
+      const scope = 'identify';
       const state = this.generateRandomState();
       
       const authUrl = `https://discord.com/api/oauth2/authorize?` +
@@ -711,7 +511,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.id,
-            email: userInfo.email || '',
+            // email removed from OAuthUser interface
             name: userInfo.username || userInfo.global_name,
             provider: 'discord',
             walletAddress: walletResult.credentials.address,

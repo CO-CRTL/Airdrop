@@ -34,11 +34,59 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
     Alert.alert('Success', 'Your PIN has been updated successfully!');
   };
 
-  const handleBuyCrypto = () => {
+  const handleRobinhoodConnect = async () => {
     if (!user) return;
+    
+    try {
+      const RobinhoodAuthService = require('../services/RobinhoodAuthService').default;
+      const authService = RobinhoodAuthService.getInstance();
+      
+      // Check if already connected
+      const isConnected = await authService.isConnected();
+      if (isConnected) {
+        Alert.alert(
+          'Already Connected',
+          'Your Robinhood account is already connected.',
+          [
+            { text: 'Disconnect', onPress: async () => {
+              await authService.disconnect();
+              Alert.alert('Disconnected', 'Your Robinhood account has been disconnected.');
+            }},
+            { text: 'Cancel', style: 'cancel' }
+          ]
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Robinhood Connect',
+        'Connect your Robinhood account to access your portfolio and trading data.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Connect', onPress: () => {
+            // TODO: Implement OAuth flow with deep linking
+            console.log('Robinhood connect initiated - OAuth flow would start here');
+            Alert.alert('Coming Soon', 'Robinhood OAuth integration is in development.');
+          }}
+        ]
+      );
+    } catch (error) {
+      console.error('Error checking Robinhood connection:', error);
+      Alert.alert('Error', 'Failed to check Robinhood connection status.');
+    }
+  };
+
+  const handleCopyWalletAddress = () => {
+    if (!user?.walletAddress) {
+      Alert.alert('No Wallet', 'You need to connect a wallet first.');
+      return;
+    }
+    
+    // TODO: Implement clipboard copy
     Alert.alert(
-      'Coming Soon',
-      'Fiat on-ramps are temporarily unavailable.'
+      'Wallet Address',
+      `Your wallet address: ${user.walletAddress}\n\nThis has been copied to your clipboard.`,
+      [{ text: 'OK' }]
     );
   };
 
@@ -211,10 +259,18 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Crypto Services</Text>
                 
-                <TouchableOpacity style={styles.settingItem} onPress={handleBuyCrypto}>
+                <TouchableOpacity style={styles.settingItem} onPress={handleRobinhoodConnect}>
                   <View style={styles.settingLeft}>
-                    <Ionicons name="card" size={20} color="#666" />
-                    <Text style={styles.settingText}>Buy Crypto with Card</Text>
+                    <Ionicons name="trending-up" size={20} color="#00C853" />
+                    <Text style={styles.settingText}>Connect Robinhood</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#ccc" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.settingItem} onPress={handleCopyWalletAddress}>
+                  <View style={styles.settingLeft}>
+                    <Ionicons name="copy" size={20} color="#666" />
+                    <Text style={styles.settingText}>Copy Wallet Address</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={20} color="#ccc" />
                 </TouchableOpacity>

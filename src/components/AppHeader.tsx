@@ -8,6 +8,8 @@ import BlockfrostService from '../services/BlockfrostService';
 import MiningComponentsService, { Bond } from '../services/MiningComponentsService';
 import MiningSystemService from '../services/MiningSystemService';
 import WalletConnectionModal from './WalletConnectionModal';
+import RewardsHistoryModal from './wallet/RewardsHistoryModal';
+import RobinhoodDataService from '../services/RobinhoodDataService';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -15,6 +17,7 @@ interface AppHeaderProps {
   title?: string;
   onSettingsPress?: () => void;
   showSettings?: boolean;
+  showBondsChip?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -23,6 +26,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   title,
   onSettingsPress,
   showSettings = false,
+  showBondsChip = false,
 }) => {
   const navigation = useNavigation();
   const { isAuthenticated } = useAuth();
@@ -33,6 +37,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showAddBondModal, setShowAddBondModal] = useState(false);
+  const [showRewardsHistoryModal, setShowRewardsHistoryModal] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -40,6 +45,39 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [bondsLoading, setBondsLoading] = useState(false);
   const [newBondUsername, setNewBondUsername] = useState('');
   const [skipAdsEnabled, setSkipAdsEnabled] = useState(false);
+  const [adaPrice, setAdaPrice] = useState<number>(0);
+  const [loadingPrice, setLoadingPrice] = useState(false);
+
+  // Load ADA price from Robinhood
+  useEffect(() => {
+    const loadAdaPrice = async () => {
+      try {
+        setLoadingPrice(true);
+        const robinhoodService = RobinhoodDataService.getInstance();
+        const quotes = await robinhoodService.getQuotes(['ADA']);
+        if (quotes.length > 0) {
+          setAdaPrice(quotes[0].lastTradePrice);
+        }
+      } catch (error) {
+        console.error('Error loading ADA price from Robinhood:', error);
+        // Fallback to TapTools if Robinhood fails
+        try {
+          const TapToolsService = require('../services/TapToolsService').default;
+          const price = await TapToolsService.getAdaPrice();
+          setAdaPrice(typeof price === 'number' ? price : (price?.usd ?? 0));
+        } catch (fallbackError) {
+          console.error('Fallback price loading failed:', fallbackError);
+        }
+      } finally {
+        setLoadingPrice(false);
+      }
+    };
+
+    loadAdaPrice();
+    // Refresh price every 30 seconds
+    const interval = setInterval(loadAdaPrice, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Removed epoch countdown; rewards settle at 00:00 UTC
 
@@ -154,6 +192,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </TouchableOpacity>
           )}
 
+          {/* ADA Price Display */}
+          <View style={styles.priceContainer}>
+            <Text style={styles.priceLabel}>ADA = </Text>
+            <Text style={styles.priceValue}>
+              {loadingPrice ? '...' : `$${adaPrice.toFixed(2)}`}
+            </Text>
+          </View>
+
           <TouchableOpacity 
             onPress={() => {
               if (!isAuthenticated) {
@@ -180,14 +226,34 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleBondsModalOpen} style={styles.iconButton}>
-            <Ionicons name="people" size={24} color="#6B7280" />
-            {bonds.length > 0 && (
-              <View style={styles.bondsBadge}>
-                <Text style={styles.bondsBadgeText}>{bonds.length}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          {showBondsChip && (
+            <TouchableOpacity onPress={handleBondsModalOpen} style={styles.iconButton}>
+              <Ionicons name="git-commit" size={24} color="#6B7280" />
+              {bonds.length > 0 && (
+                <View style={styles.bondsBadge}>
+                  <Text style={styles.bondsBadgeText}>{bonds.length}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {/* Rewards History Button - Only show for connected users */}
+          {isAuthenticated && (() => {
+            try {
+              const miningRates = MiningSystemService.getMiningRates();
+              const hasConnected = miningRates?.baseRates?.connect > 0;
+              return hasConnected;
+            } catch {
+              return false;
+            }
+          })() && (
+            <TouchableOpacity 
+              onPress={() => setShowRewardsHistoryModal(true)} 
+              style={styles.iconButton}
+            >
+              <Ionicons name="pie-chart" size={24} color="#6B7280" />
+            </TouchableOpacity>
+          )}
 
           {showSettings && onSettingsPress && (
             <TouchableOpacity onPress={onSettingsPress} style={styles.iconButton}>
@@ -741,6 +807,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         visible={showWalletConnectionModal}
         onClose={() => setShowWalletConnectionModal(false)}
         onSuccess={handleWalletConnectionSuccess}
+      />
+
+      {/* Rewards History Modal */}
+      <RewardsHistoryModal
+        isVisible={showRewardsHistoryModal}
+        onClose={() => setShowRewardsHistoryModal(false)}
+        userId={(() => {
+          try {
+            const authService = AuthenticationService.getInstance();
+            return authService.getCurrentAuthUser()?.userId || '';
+          } catch {
+            return '';
+          }
+        })()}
       />
     </View>
   );
@@ -1438,6 +1518,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  priceContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginLeft: 8,
+  },
+  priceLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  priceValue: {
+    fontSize: 12,
+    color: '#111827',
+    fontWeight: '600',
   },
 });
 
