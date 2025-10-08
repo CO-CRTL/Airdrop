@@ -85,6 +85,21 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
     setSelectedUnits(next);
   };
 
+  const handlePumpPy = async () => {
+    try {
+      setSubmitting(true);
+      setError(null);
+      // PUMP Py by committing to smart contract, binding with player account
+      const service = AirdropService.getInstance();
+      const result = await service.pumpPy(userId, userAddress);
+      alert(`Py pumped successfully! Transaction: ${result.txHash}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to pump Py');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const submit = async () => {
     try {
       setSubmitting(true);
@@ -193,7 +208,7 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
                 checked={burnMode === 'ASSETS_ONLY'}
                 onChange={() => setBurnMode('ASSETS_ONLY')}
               />
-              Assets only (burn 50% CO; keep 50%)
+              Assets only (burn 50% Py; keep 50%)
             </label>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input
@@ -202,7 +217,7 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
                 checked={burnMode === 'CO_AND_ASSETS'}
                 onChange={() => setBurnMode('CO_AND_ASSETS')}
               />
-              CO & Assets (burn 50% CO, withdraw remaining 50% → CO = 0)
+              Py & Assets (burn 50% Py, withdraw remaining 50% → Py = 0)
             </label>
           </div>
 
@@ -218,6 +233,20 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
           )}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button 
+              onClick={handlePumpPy} 
+              disabled={submitting}
+              style={{ 
+                backgroundColor: '#10B981', 
+                color: 'white', 
+                border: 'none', 
+                padding: '8px 16px', 
+                borderRadius: '6px',
+                fontWeight: '600'
+              }}
+            >
+              🚀 PUMP
+            </button>
             <button onClick={submit} disabled={submitting || selectedAssets.length === 0}>
               {submitting ? 'Submitting…' : `Claim ₳${totalSelectedValue.toFixed(6)}`}
             </button>
@@ -225,7 +254,7 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
           </div>
 
           <div style={{ marginTop: 8, color: '#6B7280', fontSize: '0.85rem' }}>
-            Note: We don’t take a cut. You may incur CO burn penalties per your selected mode and
+            Note: We don't take a cut. You may incur Py burn penalties per your selected mode and
             on-chain network fees that are outside of our control.
           </div>
 

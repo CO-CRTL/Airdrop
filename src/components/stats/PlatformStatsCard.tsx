@@ -55,11 +55,11 @@ const PlatformStatsCard: React.FC<PlatformStatsCardProps> = ({
         </Text>
       </View>
       <View style={styles.statsRow}>
-        <Text style={styles.statText}>Tokens dispensed - SNEK Burnt - CO Burnt -</Text>
+        <Text style={styles.statText}>Tokens dispensed - SNEK Burnt - Py Burnt -</Text>
       </View>
       <View style={styles.statsRow}>
         <Text style={styles.statText}>
-          {formatNumber(onChainStats.tokensDispensed)} - {formatNumber(onChainStats.snekBurnt)} - {formatNumber(onChainStats.coBurnt)} -
+          {formatNumber(onChainStats.tokensDispensed)} - {formatNumber(onChainStats.snekBurnt)} - {formatNumber(onChainStats.pyBurnt)} -
         </Text>
       </View>
       <View style={styles.statsRow}>

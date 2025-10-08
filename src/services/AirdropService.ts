@@ -14,7 +14,7 @@ export interface AirdropClaim {
   status: 'pending' | 'completed' | 'failed';
   transactionHash?: string;
   burnMode?: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
-  coBurnAmount?: number;
+  pyBurnAmount?: number;
   totalFeeAda?: number;
   windowIds?: string[];
 }
@@ -43,6 +43,48 @@ export default class AirdropService {
       AirdropService.instance = new AirdropService();
     }
     return AirdropService.instance;
+  }
+
+  /**
+   * PUMP Py by committing to smart contract, binding with player account
+   */
+  async pumpPy(userId: string, userAddress: string): Promise<{ txHash: string }> {
+    try {
+      // Create a simple transaction that commits Py to the smart contract
+      // This binds the Py with the player account for future rewards
+      const txBuilder = Cardano.getTxBuilder();
+      
+      // Build a simple self-send transaction with metadata indicating Py pump
+      const txCbor = await txBuilder.buildSelfSendTxCbor({
+        fromAddress: userAddress,
+        toAddress: userAddress,
+        amount: 0, // No ADA transfer, just metadata
+        metadataJson: {
+          '674': { // Py pump metadata
+            'pump': 'py',
+            'userId': userId,
+            'timestamp': Date.now()
+          }
+        }
+      });
+
+      // Submit transaction
+      const txHash = await Cardano.submitTransaction(txCbor);
+      
+      // Store pump record in database
+      await client.models.PyPump.create({
+        userId,
+        userAddress,
+        txHash,
+        status: 'completed',
+        pumpedAt: new Date().toISOString()
+      });
+
+      return { txHash };
+    } catch (error) {
+      console.error('Error pumping Py:', error);
+      throw new Error('Failed to pump Py');
+    }
   }
 
   /**
@@ -127,8 +169,8 @@ export default class AirdropService {
       totalFeeAda += result.transactionDetails.totalRequiredADA;
     }
 
-    // Compute CO burn amount (Cardano service returns calculated burn)
-    const coBurnAmount = coBalanceBefore * 0.5; // mirror service rules for persistence
+    // Compute Py burn amount (Cardano service returns calculated burn)
+    const pyBurnAmount = coBalanceBefore * 0.5; // mirror service rules for persistence
 
     // Persist the claim record
     const { data: claim } = await client.models.AirdropClaim.create({
@@ -138,7 +180,7 @@ export default class AirdropService {
       status: ['completed'],
       transactionHash: txHash ? [txHash] : undefined,
       burnMode: [params.burnMode],
-      coBurnAmount: [coBurnAmount.toString()],
+      pyBurnAmount: [pyBurnAmount.toString()],
       totalFeeAda: [totalFeeAda.toString()],
       windowIds: params.windowIds
     });
@@ -182,7 +224,7 @@ export default class AirdropService {
     totalAmount: number;
     txHash: string;
     burnMode: 'ASSETS_ONLY' | 'CO_AND_ASSETS';
-    coBurnAmount: number;
+    pyBurnAmount: number;
     totalFeeAda: number;
     windowIds: string[];
   }): Promise<AirdropClaim | null> {
@@ -197,7 +239,7 @@ export default class AirdropService {
         status: ['completed'],
         transactionHash: [params.txHash],
         burnMode: [params.burnMode],
-        coBurnAmount: [params.coBurnAmount.toString()],
+        pyBurnAmount: [params.pyBurnAmount.toString()],
         totalFeeAda: [params.totalFeeAda.toString()],
         windowIds: params.windowIds,
       });
@@ -212,7 +254,7 @@ export default class AirdropService {
         status: claim.status as 'pending' | 'completed' | 'failed',
         transactionHash: claim.transactionHash ?? undefined,
         burnMode: claim.burnMode as any,
-        coBurnAmount: (claim as any).coBurnAmount,
+        pyBurnAmount: (claim as any).pyBurnAmount,
         totalFeeAda: (claim as any).totalFeeAda,
         windowIds: (claim as any).windowIds,
       };

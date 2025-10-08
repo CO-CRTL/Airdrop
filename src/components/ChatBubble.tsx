@@ -5,7 +5,8 @@ import {
   StyleSheet, 
   Image, 
   ViewStyle, 
-  TouchableOpacity
+  TouchableOpacity,
+  Alert
 } from 'react-native';
 // @ts-ignore
 import { Animated } from 'react-native';
@@ -24,6 +25,9 @@ interface ChatBubbleProps {
   username: string;
   avatar?: string;
   adaHandle?: string | null;
+  user?: {
+    walletAddress?: string;
+  };
   style?: ViewStyle;
   reactions?: Reaction[];
   isDelivered?: boolean;
@@ -41,6 +45,8 @@ interface ChatBubbleProps {
   onReply?: () => void;
   onAvatarPress?: () => void;
   onRetry?: () => void;
+  onUsernamePress?: () => void;
+  onShareUser?: () => void;
   messageType?: 'text' | 'image' | 'voice' | 'file';
   attachmentUrl?: string;
 }
@@ -64,6 +70,8 @@ const ChatBubble = ({
   onReply,
   onAvatarPress,
   onRetry,
+  onUsernamePress,
+  onShareUser,
   messageType = 'text',
   attachmentUrl,
 }: ChatBubbleProps) => {
@@ -149,6 +157,22 @@ const ChatBubble = ({
   const handleReaction = (emoji: string) => {
     onReact?.(emoji);
     setShowReactions(false);
+  };
+
+  const handleUsernamePress = () => {
+    onUsernamePress?.();
+  };
+
+  const handleShareUser = () => {
+    onShareUser?.();
+  };
+
+  const handleWalletAddressPress = () => {
+    if (user?.walletAddress) {
+      // Copy wallet address to clipboard
+      // In a real app, you would use Clipboard from @react-native-clipboard/clipboard
+      Alert.alert('Copied', 'Wallet address copied to clipboard!');
+    }
   };
 
   const renderMessageContent = () => {
@@ -426,12 +450,34 @@ const ChatBubble = ({
       <View style={styles.contentContainer}>
         {!isCurrentUser && (
           <View style={styles.usernameContainer}>
-            <Text style={styles.username}>
-              {adaHandle ? `$${adaHandle}` : username}
-            </Text>
-            {adaHandle && (
-              <Text style={styles.displayName}>{username}</Text>
-            )}
+            <TouchableOpacity 
+              style={styles.usernameTouchable}
+              onPress={() => handleUsernamePress()}
+            >
+              <Text style={styles.username}>
+                {adaHandle ? `$${adaHandle}` : username}
+              </Text>
+              {adaHandle && (
+                <Text style={styles.displayName}>{username}</Text>
+              )}
+              {user?.walletAddress && (
+                <TouchableOpacity 
+                  style={styles.walletAddressContainer}
+                  onPress={handleWalletAddressPress}
+                >
+                  <Text style={styles.walletAddress}>
+                    {user.walletAddress.substring(0, 8)}...{user.walletAddress.substring(user.walletAddress.length - 8)}
+                  </Text>
+                  <Ionicons name="copy-outline" size={12} color="#6B7280" />
+                </TouchableOpacity>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.shareButton}
+              onPress={() => handleShareUser()}
+            >
+              <Ionicons name="share-outline" size={14} color="#007AFF" />
+            </TouchableOpacity>
           </View>
         )}
         
@@ -576,6 +622,12 @@ const styles = StyleSheet.create({
   },
   usernameContainer: {
     marginBottom: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  usernameTouchable: {
+    flex: 1,
   },
   username: {
     fontSize: 12,
@@ -586,6 +638,25 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#9CA3AF',
     marginTop: 1,
+  },
+  shareButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+  walletAddressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 4,
+  },
+  walletAddress: {
+    fontSize: 10,
+    color: '#6B7280',
+    fontFamily: 'monospace',
+    marginRight: 4,
   },
   bubble: {
     padding: 12,

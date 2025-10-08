@@ -97,6 +97,40 @@ const DashboardTab: React.FC = () => {
         ))}
       </View>
 
+      <View style={styles.profitStatsContainer}>
+        <Text style={styles.profitStatsTitle}>📊 Profit Generation Stats</Text>
+        <View style={styles.profitStatsCard}>
+          <View style={styles.profitStatsRow}>
+            <View style={styles.profitStatItem}>
+              <Ionicons name="dollar-sign" size={20} color="#34C759" />
+              <Text style={styles.profitStatLabel}>AD Revenue</Text>
+              <Text style={styles.profitStatValue}>$1,234.56</Text>
+              <Text style={styles.profitStatSubtext}>This month</Text>
+            </View>
+            <View style={styles.profitStatItem}>
+              <Ionicons name="logo-bitcoin" size={20} color="#F7931A" />
+              <Text style={styles.profitStatLabel}>DON Revenue</Text>
+              <Text style={styles.profitStatValue}>2,456.78 ADA</Text>
+              <Text style={styles.profitStatSubtext}>This month</Text>
+            </View>
+          </View>
+          <View style={styles.profitStatsRow}>
+            <View style={styles.profitStatItem}>
+              <Ionicons name="trending-up" size={20} color="#007AFF" />
+              <Text style={styles.profitStatLabel}>Total Generated</Text>
+              <Text style={styles.profitStatValue}>$3,456.78</Text>
+              <Text style={styles.profitStatSubtext}>All time</Text>
+            </View>
+            <View style={styles.profitStatItem}>
+              <Ionicons name="calendar" size={20} color="#FF9500" />
+              <Text style={styles.profitStatLabel}>Next Payout</Text>
+              <Text style={styles.profitStatValue}>Dec 7, 2024</Text>
+              <Text style={styles.profitStatSubtext}>Your share: $1,728.39</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
       <View style={styles.costContainer}>
         <Text style={styles.costTitle}>Cost Breakdown</Text>
         <View style={styles.costCard}>
@@ -156,6 +190,55 @@ const DashboardTab: React.FC = () => {
               <View style={[styles.usageBarFill, { width: '1.6%' }]} />
             </View>
           </View>
+        </View>
+      </View>
+
+      <View style={styles.payoutContainer}>
+        <Text style={styles.payoutTitle}>💰 Profit Sharing</Text>
+        <View style={styles.payoutCard}>
+          <View style={styles.payoutHeader}>
+            <Ionicons name="calendar" size={20} color="#007AFF" />
+            <Text style={styles.payoutSubtitle}>Monthly Payouts</Text>
+          </View>
+          <Text style={styles.payoutDate}>📅 7th of each month</Text>
+          <Text style={styles.payoutDescription}>
+            Automatic distribution of widget and bot profits
+          </Text>
+          
+          <View style={styles.payoutSplit}>
+            <View style={styles.splitItem}>
+              <Text style={styles.splitLabel}>You (50%)</Text>
+              <Text style={styles.splitValue}>50%</Text>
+            </View>
+            <View style={styles.splitItem}>
+              <Text style={styles.splitLabel}>Snek (25%)</Text>
+              <Text style={styles.splitValue}>25%</Text>
+            </View>
+            <View style={styles.splitItem}>
+              <Text style={styles.splitLabel}>Platform (25%)</Text>
+              <Text style={styles.splitValue}>25%</Text>
+            </View>
+          </View>
+          
+          <View style={styles.payoutSources}>
+            <Text style={styles.sourcesTitle}>Revenue Sources:</Text>
+            <Text style={styles.sourcesText}>• Widget DON fees</Text>
+            <Text style={styles.sourcesText}>• Discord bot DON fees</Text>
+            <Text style={styles.sourcesText}>• AD revenue sharing (50:25:25)</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.treasuryContainer}>
+        <Text style={styles.treasuryTitle}>🏛️ Treasury System</Text>
+        <View style={styles.treasuryCard}>
+          <Text style={styles.treasuryDescription}>
+            Unclaimed profits automatically go to ADA airdrops for players
+          </Text>
+          <Text style={styles.treasuryNote}>
+            If combined widget + bot profits don't meet minimum requirements, 
+            funds are saved until next month's payout.
+          </Text>
         </View>
       </View>
 
@@ -355,6 +438,140 @@ const styles = StyleSheet.create({
     color: '#E65100',
     marginLeft: 8,
     flex: 1,
+  },
+  payoutContainer: {
+    marginBottom: 24,
+  },
+  payoutTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+    marginBottom: 12,
+  },
+  payoutCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 8,
+    padding: 16,
+  },
+  payoutHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  payoutSubtitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#000',
+    marginLeft: 8,
+  },
+  payoutDate: {
+    fontSize: 14,
+    color: '#007AFF',
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  payoutDescription: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginBottom: 16,
+  },
+  payoutSplit: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  splitItem: {
+    alignItems: 'center',
+  },
+  splitLabel: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginBottom: 4,
+  },
+  splitValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  payoutSources: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 6,
+    padding: 12,
+  },
+  sourcesTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#000',
+    marginBottom: 8,
+  },
+  sourcesText: {
+    fontSize: 11,
+    color: '#8E8E93',
+    marginBottom: 2,
+  },
+  treasuryContainer: {
+    marginBottom: 24,
+  },
+  treasuryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+    marginBottom: 12,
+  },
+  treasuryCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 8,
+    padding: 16,
+  },
+  treasuryDescription: {
+    fontSize: 14,
+    color: '#000',
+    marginBottom: 8,
+  },
+  treasuryNote: {
+    fontSize: 12,
+    color: '#8E8E93',
+    fontStyle: 'italic',
+  },
+  profitStatsContainer: {
+    marginBottom: 24,
+  },
+  profitStatsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+    marginBottom: 12,
+  },
+  profitStatsCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 8,
+    padding: 16,
+  },
+  profitStatsRow: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  profitStatItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  profitStatLabel: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 4,
+    marginBottom: 2,
+  },
+  profitStatValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+    marginBottom: 2,
+  },
+  profitStatSubtext: {
+    fontSize: 10,
+    color: '#8E8E93',
+    textAlign: 'center',
   },
 });
 

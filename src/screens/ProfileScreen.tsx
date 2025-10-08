@@ -278,6 +278,14 @@ const ProfileScreen: React.FC = () => {
     }
   };
 
+  const handleShareProfile = () => {
+    const profileUrl = `https://coins-online.app/profile/${user?.userId}`;
+    const shareText = `Check out my profile on COPY (Play): Airdrop! @${currentNickname || user?.username} ${profileUrl}`;
+    
+    // In a real app, you would use Share from react-native
+    Alert.alert('Share Profile', `Share text: ${shareText}`);
+  };
+
   const handleConnect = async () => {
     try {
       if ((require('react-native') as any).Platform.OS === 'web') {
@@ -590,6 +598,7 @@ const ProfileScreen: React.FC = () => {
             } : undefined,
           }}
           onBondPress={handleAddBond}
+          onShareProfile={handleShareProfile}
           onEditProfile={() => {}}
           onChangeAvatar={handleChangeAvatar}
           showNftIndicator={true}

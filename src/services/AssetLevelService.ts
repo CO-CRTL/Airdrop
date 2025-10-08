@@ -25,75 +25,76 @@ export interface TokenAsset {
 class AssetLevelService {
   private static instance: AssetLevelService;
   
-  // Asset Level Definitions
-  private readonly ASSET_LEVELS: AssetLevel[] = [
-    {
-      level: 1,
-      name: "Level 1",
-      minAdaRequired: 10000,
-      totalAdaDispensed: 10000,
-      minPlayers: 1,
-      maxPlayers: 1,
-      isHidden: false,
-      description: "10,000+ ADA / 10k ADA Dispensed / 1 Player"
-    },
-    {
-      level: 2,
-      name: "Level 2", 
-      minAdaRequired: 2500,
-      totalAdaDispensed: 25000,
-      minPlayers: 1,
-      maxPlayers: 7,
-      isHidden: false,
-      description: "2,500+ ADA / 25k ADA Dispensed / 1-7 Players"
-    },
-    {
-      level: 3,
-      name: "Level 3",
-      minAdaRequired: 500,
-      totalAdaDispensed: 50000,
-      minPlayers: 1,
-      maxPlayers: 32,
-      isHidden: false,
-      description: "500+ ADA / 50k ADA Dispensed / 1-32 Players"
-    },
-    {
-      level: 4,
-      name: "Level 4",
-      minAdaRequired: 250,
-      totalAdaDispensed: 250000,
-      minPlayers: 1,
-      isHidden: false,
-      description: "250+ ADA / 250k ADA Dispensed / 1-∞ Players"
-    },
-    {
-      level: 5,
-      name: "Level 5",
-      minAdaRequired: 100,
-      totalAdaDispensed: 500000,
-      minPlayers: 1,
-      isHidden: false,
-      description: "100+ ADA / 500k ADA Dispensed / 1-∞ Players"
-    },
-    {
-      level: 6,
-      name: "Level 6",
-      minAdaRequired: 50,
-      totalAdaDispensed: 1000000,
-      minPlayers: 1,
-      isHidden: false,
-      description: "50+ ADA / 1 Million ADA Dispensed / 1-∞ Players"
-    },
-    {
-      level: 7,
-      name: "PLAYFUL",
-      minAdaRequired: 10,
-      totalAdaDispensed: 10000000,
-      minPlayers: 1,
-      isHidden: false,
-      description: "10+ ADA / 10 Million ADA Dispensed / 1-∞ Players"
-    },
-  ];
+  // Asset Level Definitions - Updated to follow exponential curve
+  // Formula: V = 10,000 × (1.2215)^(L-1)
+  // Allows over $1T for ordering but max level is 100
+  private readonly ASSET_LEVELS: AssetLevel[] = this.generateExponentialLevels();
+
+  /**
+   * Generate exponential leveling system
+   * V = 10,000 × (1.2215)^(L-1)
+   */
+  private generateExponentialLevels(): AssetLevel[] {
+    const levels: AssetLevel[] = [];
+    const startingValue = 10000;
+    const growthRate = 1.2215;
+    const maxLevel = 100;
+
+    for (let level = 1; level <= maxLevel; level++) {
+      const totalAdaDispensed = Math.floor(startingValue * Math.pow(growthRate, level - 1));
+      const minAdaRequired = Math.floor(totalAdaDispensed * 0.1); // 10% of total value
+      
+      // Player scaling: 1-10 players for early levels, unlimited for high levels
+      const minPlayers = Math.max(1, Math.floor(level / 10));
+      const maxPlayers = level >= 50 ? undefined : Math.floor(level * 2);
+      
+      // Hide intermediate levels (show every 5th level and key milestones)
+      const isHidden = level > 10 && level % 5 !== 0 && level !== 25 && level !== 50 && level !== 75 && level !== 100;
+      
+      // Simple numeric level names
+      const name = `Level ${level}`;
+      
+      // Format description based on value size
+      let description = this.formatLevelDescription(totalAdaDispensed, minPlayers, maxPlayers);
+      
+      levels.push({
+        level,
+        name,
+        minAdaRequired,
+        totalAdaDispensed,
+        minPlayers,
+        maxPlayers,
+        isHidden,
+        description
+      });
+    }
+    
+    return levels;
+  }
+
+  /**
+   * Format level description based on value size
+   */
+  private formatLevelDescription(totalAda: number, minPlayers: number, maxPlayers?: number): string {
+    let adaText: string;
+    
+    if (totalAda >= 1e12) {
+      adaText = `${(totalAda / 1e12).toFixed(1)}T ADA`;
+    } else if (totalAda >= 1e9) {
+      adaText = `${(totalAda / 1e9).toFixed(1)}B ADA`;
+    } else if (totalAda >= 1e6) {
+      adaText = `${(totalAda / 1e6).toFixed(1)}M ADA`;
+    } else if (totalAda >= 1e3) {
+      adaText = `${(totalAda / 1e3).toFixed(0)}K ADA`;
+    } else {
+      adaText = `${totalAda} ADA`;
+    }
+    
+    const minAdaText = totalAda >= 1e6 ? `${Math.floor(totalAda * 0.1 / 1e6)}M+` : `${Math.floor(totalAda * 0.1)}+`;
+    const playerText = maxPlayers ? `${minPlayers}-${maxPlayers}` : `${minPlayers}-∞`;
+    
+    return `${minAdaText} ADA / ${adaText} Dispensed / ${playerText} Players`;
+  }
 
   private constructor() {}
 

@@ -60,12 +60,36 @@ class DiscordWidgetService {
     
     const widgetUrl = `${baseUrl}?${params.toString()}`;
     
+    // Track widget usage for profit sharing
+    this.trackWidgetUsage(config);
+    
     return {
       html: this.generateHTMLCode(widgetUrl, config),
       react: this.generateReactCode(widgetUrl, config),
       iframe: widgetUrl,
       markdown: this.generateMarkdownCode(widgetUrl, config)
     };
+  }
+
+  /**
+   * Track widget usage for profit sharing
+   */
+  private async trackWidgetUsage(config: WidgetConfig): Promise<void> {
+    try {
+      if (config.userId && config.userId !== 'current_user') {
+        const WidgetProfitSharingService = (await import('./WidgetProfitSharingService')).default;
+        const profitService = WidgetProfitSharingService.getInstance();
+        
+        await profitService.trackWidgetUsage(
+          config.userId,
+          config.projectName || 'default-widget',
+          'verification', // Default widget type
+          1.0 // 1 ADA DON fee
+        );
+      }
+    } catch (error) {
+      console.error('Error tracking widget usage:', error);
+    }
   }
 
   /**

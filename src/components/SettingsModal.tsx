@@ -59,11 +59,11 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
       }
 
       Alert.alert(
-        'Robinhood Connect',
-        'Connect your Robinhood account to access your portfolio and trading data.',
+        'External Link Warning',
+        'You\'re about to go to "Robinhood" to connect your account. This will open an external website.',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Connect', onPress: () => {
+          { text: 'Continue', onPress: () => {
             // TODO: Implement OAuth flow with deep linking
             console.log('Robinhood connect initiated - OAuth flow would start here');
             Alert.alert('Coming Soon', 'Robinhood OAuth integration is in development.');

@@ -28,6 +28,7 @@ interface ProfileHeaderProps {
   onEditProfile: () => void;
   onChangeAvatar: () => void;
   onBondPress?: () => void;
+  onShareProfile?: () => void;
   showNftIndicator?: boolean;
   onSubmitNickname?: (nickname: string) => void;
 }
@@ -37,6 +38,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onEditProfile,
   onChangeAvatar,
   onBondPress,
+  onShareProfile,
   showNftIndicator = true,
   onSubmitNickname,
 }) => {
@@ -140,6 +142,12 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <TouchableOpacity style={[styles.actionButton, styles.bondButton]} onPress={onBondPress}>
             <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
             <Text style={styles.bondButtonText}>Bond</Text>
+          </TouchableOpacity>
+        )}
+        {!!onShareProfile && (
+          <TouchableOpacity style={[styles.actionButton, styles.shareButton]} onPress={onShareProfile}>
+            <Ionicons name="share-outline" size={18} color="#10B981" />
+            <Text style={styles.shareButtonText}>Share</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity style={[styles.actionButton, styles.editButton]} onPress={isEditingName ? saveEdit : startEdit}>
@@ -275,6 +283,8 @@ const styles = StyleSheet.create({
   actionButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   bondButton: { backgroundColor: '#3154A5' },
   bondButtonText: { color: '#FFFFFF', marginLeft: 6, fontWeight: '600' },
+  shareButton: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981' },
+  shareButtonText: { color: '#10B981', marginLeft: 6, fontWeight: '600' },
 });
 
 export default ProfileHeader;
