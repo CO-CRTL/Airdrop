@@ -1,7 +1,13 @@
 /* eslint-disable */
 "use client";
 import * as React from "react";
-import { Button, Flex, Grid, TextField } from "@aws-amplify/ui-react";
+import {
+  Button,
+  Flex,
+  Grid,
+  SwitchField,
+  TextField,
+} from "@aws-amplify/ui-react";
 import { fetchByPath, getOverrideProps, validateField } from "./utils";
 import { generateClient } from "aws-amplify/api";
 import { getUser } from "./graphql/queries";
@@ -27,6 +33,13 @@ export default function UserUpdateForm(props) {
     totalCOEarned: "",
     onlineTime: "",
     cotOnlineCount: "",
+    walletAddress: "",
+    isStaking: false,
+    stakePoolId: "",
+    stakePoolName: "",
+    stakeAmount: "",
+    stakeEpochRegistered: "",
+    lastStakingCheck: "",
   };
   const [owner, setOwner] = React.useState(initialValues.owner);
   const [email, setEmail] = React.useState(initialValues.email);
@@ -41,6 +54,25 @@ export default function UserUpdateForm(props) {
   const [cotOnlineCount, setCotOnlineCount] = React.useState(
     initialValues.cotOnlineCount
   );
+  const [walletAddress, setWalletAddress] = React.useState(
+    initialValues.walletAddress
+  );
+  const [isStaking, setIsStaking] = React.useState(initialValues.isStaking);
+  const [stakePoolId, setStakePoolId] = React.useState(
+    initialValues.stakePoolId
+  );
+  const [stakePoolName, setStakePoolName] = React.useState(
+    initialValues.stakePoolName
+  );
+  const [stakeAmount, setStakeAmount] = React.useState(
+    initialValues.stakeAmount
+  );
+  const [stakeEpochRegistered, setStakeEpochRegistered] = React.useState(
+    initialValues.stakeEpochRegistered
+  );
+  const [lastStakingCheck, setLastStakingCheck] = React.useState(
+    initialValues.lastStakingCheck
+  );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
     const cleanValues = userRecord
@@ -53,6 +85,13 @@ export default function UserUpdateForm(props) {
     setTotalCOEarned(cleanValues.totalCOEarned);
     setOnlineTime(cleanValues.onlineTime);
     setCotOnlineCount(cleanValues.cotOnlineCount);
+    setWalletAddress(cleanValues.walletAddress);
+    setIsStaking(cleanValues.isStaking);
+    setStakePoolId(cleanValues.stakePoolId);
+    setStakePoolName(cleanValues.stakePoolName);
+    setStakeAmount(cleanValues.stakeAmount);
+    setStakeEpochRegistered(cleanValues.stakeEpochRegistered);
+    setLastStakingCheck(cleanValues.lastStakingCheck);
     setErrors({});
   };
   const [userRecord, setUserRecord] = React.useState(userModelProp);
@@ -79,6 +118,13 @@ export default function UserUpdateForm(props) {
     totalCOEarned: [],
     onlineTime: [],
     cotOnlineCount: [],
+    walletAddress: [],
+    isStaking: [],
+    stakePoolId: [],
+    stakePoolName: [],
+    stakeAmount: [],
+    stakeEpochRegistered: [],
+    lastStakingCheck: [],
   };
   const runValidationTasks = async (
     fieldName,
@@ -97,6 +143,23 @@ export default function UserUpdateForm(props) {
     setErrors((errors) => ({ ...errors, [fieldName]: validationResponse }));
     return validationResponse;
   };
+  const convertToLocal = (date) => {
+    const df = new Intl.DateTimeFormat("default", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+    });
+    const parts = df.formatToParts(date).reduce((acc, part) => {
+      acc[part.type] = part.value;
+      return acc;
+    }, {});
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  };
   return (
     <Grid
       as="form"
@@ -113,6 +176,13 @@ export default function UserUpdateForm(props) {
           totalCOEarned: totalCOEarned ?? null,
           onlineTime: onlineTime ?? null,
           cotOnlineCount: cotOnlineCount ?? null,
+          walletAddress: walletAddress ?? null,
+          isStaking: isStaking ?? null,
+          stakePoolId: stakePoolId ?? null,
+          stakePoolName: stakePoolName ?? null,
+          stakeAmount: stakeAmount ?? null,
+          stakeEpochRegistered: stakeEpochRegistered ?? null,
+          lastStakingCheck: lastStakingCheck ?? null,
         };
         const validationResponses = await Promise.all(
           Object.keys(validations).reduce((promises, fieldName) => {
@@ -180,6 +250,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.owner ?? value;
@@ -210,6 +287,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.email ?? value;
@@ -240,6 +324,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.username ?? value;
@@ -270,6 +361,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.profilePicture ?? value;
@@ -304,6 +402,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned: value,
               onlineTime,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.totalCOEarned ?? value;
@@ -338,6 +443,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime: value,
               cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.onlineTime ?? value;
@@ -372,6 +484,13 @@ export default function UserUpdateForm(props) {
               totalCOEarned,
               onlineTime,
               cotOnlineCount: value,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
             };
             const result = onChange(modelFields);
             value = result?.cotOnlineCount ?? value;
@@ -385,6 +504,277 @@ export default function UserUpdateForm(props) {
         errorMessage={errors.cotOnlineCount?.errorMessage}
         hasError={errors.cotOnlineCount?.hasError}
         {...getOverrideProps(overrides, "cotOnlineCount")}
+      ></TextField>
+      <TextField
+        label="Wallet address"
+        isRequired={false}
+        isReadOnly={false}
+        value={walletAddress}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress: value,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.walletAddress ?? value;
+          }
+          if (errors.walletAddress?.hasError) {
+            runValidationTasks("walletAddress", value);
+          }
+          setWalletAddress(value);
+        }}
+        onBlur={() => runValidationTasks("walletAddress", walletAddress)}
+        errorMessage={errors.walletAddress?.errorMessage}
+        hasError={errors.walletAddress?.hasError}
+        {...getOverrideProps(overrides, "walletAddress")}
+      ></TextField>
+      <SwitchField
+        label="Is staking"
+        defaultChecked={false}
+        isDisabled={false}
+        isChecked={isStaking}
+        onChange={(e) => {
+          let value = e.target.checked;
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking: value,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.isStaking ?? value;
+          }
+          if (errors.isStaking?.hasError) {
+            runValidationTasks("isStaking", value);
+          }
+          setIsStaking(value);
+        }}
+        onBlur={() => runValidationTasks("isStaking", isStaking)}
+        errorMessage={errors.isStaking?.errorMessage}
+        hasError={errors.isStaking?.hasError}
+        {...getOverrideProps(overrides, "isStaking")}
+      ></SwitchField>
+      <TextField
+        label="Stake pool id"
+        isRequired={false}
+        isReadOnly={false}
+        value={stakePoolId}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId: value,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.stakePoolId ?? value;
+          }
+          if (errors.stakePoolId?.hasError) {
+            runValidationTasks("stakePoolId", value);
+          }
+          setStakePoolId(value);
+        }}
+        onBlur={() => runValidationTasks("stakePoolId", stakePoolId)}
+        errorMessage={errors.stakePoolId?.errorMessage}
+        hasError={errors.stakePoolId?.hasError}
+        {...getOverrideProps(overrides, "stakePoolId")}
+      ></TextField>
+      <TextField
+        label="Stake pool name"
+        isRequired={false}
+        isReadOnly={false}
+        value={stakePoolName}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName: value,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.stakePoolName ?? value;
+          }
+          if (errors.stakePoolName?.hasError) {
+            runValidationTasks("stakePoolName", value);
+          }
+          setStakePoolName(value);
+        }}
+        onBlur={() => runValidationTasks("stakePoolName", stakePoolName)}
+        errorMessage={errors.stakePoolName?.errorMessage}
+        hasError={errors.stakePoolName?.hasError}
+        {...getOverrideProps(overrides, "stakePoolName")}
+      ></TextField>
+      <TextField
+        label="Stake amount"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={stakeAmount}
+        onChange={(e) => {
+          let value = isNaN(parseFloat(e.target.value))
+            ? e.target.value
+            : parseFloat(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount: value,
+              stakeEpochRegistered,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.stakeAmount ?? value;
+          }
+          if (errors.stakeAmount?.hasError) {
+            runValidationTasks("stakeAmount", value);
+          }
+          setStakeAmount(value);
+        }}
+        onBlur={() => runValidationTasks("stakeAmount", stakeAmount)}
+        errorMessage={errors.stakeAmount?.errorMessage}
+        hasError={errors.stakeAmount?.hasError}
+        {...getOverrideProps(overrides, "stakeAmount")}
+      ></TextField>
+      <TextField
+        label="Stake epoch registered"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={stakeEpochRegistered}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered: value,
+              lastStakingCheck,
+            };
+            const result = onChange(modelFields);
+            value = result?.stakeEpochRegistered ?? value;
+          }
+          if (errors.stakeEpochRegistered?.hasError) {
+            runValidationTasks("stakeEpochRegistered", value);
+          }
+          setStakeEpochRegistered(value);
+        }}
+        onBlur={() =>
+          runValidationTasks("stakeEpochRegistered", stakeEpochRegistered)
+        }
+        errorMessage={errors.stakeEpochRegistered?.errorMessage}
+        hasError={errors.stakeEpochRegistered?.hasError}
+        {...getOverrideProps(overrides, "stakeEpochRegistered")}
+      ></TextField>
+      <TextField
+        label="Last staking check"
+        isRequired={false}
+        isReadOnly={false}
+        type="datetime-local"
+        value={lastStakingCheck && convertToLocal(new Date(lastStakingCheck))}
+        onChange={(e) => {
+          let value =
+            e.target.value === "" ? "" : new Date(e.target.value).toISOString();
+          if (onChange) {
+            const modelFields = {
+              owner,
+              email,
+              username,
+              profilePicture,
+              totalCOEarned,
+              onlineTime,
+              cotOnlineCount,
+              walletAddress,
+              isStaking,
+              stakePoolId,
+              stakePoolName,
+              stakeAmount,
+              stakeEpochRegistered,
+              lastStakingCheck: value,
+            };
+            const result = onChange(modelFields);
+            value = result?.lastStakingCheck ?? value;
+          }
+          if (errors.lastStakingCheck?.hasError) {
+            runValidationTasks("lastStakingCheck", value);
+          }
+          setLastStakingCheck(value);
+        }}
+        onBlur={() => runValidationTasks("lastStakingCheck", lastStakingCheck)}
+        errorMessage={errors.lastStakingCheck?.errorMessage}
+        hasError={errors.lastStakingCheck?.hasError}
+        {...getOverrideProps(overrides, "lastStakingCheck")}
       ></TextField>
       <Flex
         justifyContent="space-between"

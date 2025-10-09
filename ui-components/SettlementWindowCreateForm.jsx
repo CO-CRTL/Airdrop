@@ -185,40 +185,76 @@ export default function SettlementWindowCreateForm(props) {
     ...rest
   } = props;
   const initialValues = {
-    id: "",
+    windowId: "",
+    startDate: "",
+    endDate: "",
     isSettled: false,
-    settledAt: "",
+    totalPlayDistributed: "",
+    totalUsers: "",
     totalPoolAda: "",
     eligibleUserIds: [],
+    settlementTimestamp: "",
+    settledAt: "",
+    cardanoEpoch: "",
+    epochValidated: false,
   };
-  const [id, setId] = React.useState(initialValues.id);
+  const [windowId, setWindowId] = React.useState(initialValues.windowId);
+  const [startDate, setStartDate] = React.useState(initialValues.startDate);
+  const [endDate, setEndDate] = React.useState(initialValues.endDate);
   const [isSettled, setIsSettled] = React.useState(initialValues.isSettled);
-  const [settledAt, setSettledAt] = React.useState(initialValues.settledAt);
+  const [totalPlayDistributed, setTotalPlayDistributed] = React.useState(
+    initialValues.totalPlayDistributed
+  );
+  const [totalUsers, setTotalUsers] = React.useState(initialValues.totalUsers);
   const [totalPoolAda, setTotalPoolAda] = React.useState(
     initialValues.totalPoolAda
   );
   const [eligibleUserIds, setEligibleUserIds] = React.useState(
     initialValues.eligibleUserIds
   );
+  const [settlementTimestamp, setSettlementTimestamp] = React.useState(
+    initialValues.settlementTimestamp
+  );
+  const [settledAt, setSettledAt] = React.useState(initialValues.settledAt);
+  const [cardanoEpoch, setCardanoEpoch] = React.useState(
+    initialValues.cardanoEpoch
+  );
+  const [epochValidated, setEpochValidated] = React.useState(
+    initialValues.epochValidated
+  );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
-    setId(initialValues.id);
+    setWindowId(initialValues.windowId);
+    setStartDate(initialValues.startDate);
+    setEndDate(initialValues.endDate);
     setIsSettled(initialValues.isSettled);
-    setSettledAt(initialValues.settledAt);
+    setTotalPlayDistributed(initialValues.totalPlayDistributed);
+    setTotalUsers(initialValues.totalUsers);
     setTotalPoolAda(initialValues.totalPoolAda);
     setEligibleUserIds(initialValues.eligibleUserIds);
     setCurrentEligibleUserIdsValue("");
+    setSettlementTimestamp(initialValues.settlementTimestamp);
+    setSettledAt(initialValues.settledAt);
+    setCardanoEpoch(initialValues.cardanoEpoch);
+    setEpochValidated(initialValues.epochValidated);
     setErrors({});
   };
   const [currentEligibleUserIdsValue, setCurrentEligibleUserIdsValue] =
     React.useState("");
   const eligibleUserIdsRef = React.createRef();
   const validations = {
-    id: [{ type: "Required" }],
-    isSettled: [],
-    settledAt: [],
+    windowId: [{ type: "Required" }],
+    startDate: [{ type: "Required" }],
+    endDate: [{ type: "Required" }],
+    isSettled: [{ type: "Required" }],
+    totalPlayDistributed: [],
+    totalUsers: [],
     totalPoolAda: [],
     eligibleUserIds: [],
+    settlementTimestamp: [],
+    settledAt: [],
+    cardanoEpoch: [],
+    epochValidated: [],
   };
   const runValidationTasks = async (
     fieldName,
@@ -263,11 +299,18 @@ export default function SettlementWindowCreateForm(props) {
       onSubmit={async (event) => {
         event.preventDefault();
         let modelFields = {
-          id,
+          windowId,
+          startDate,
+          endDate,
           isSettled,
-          settledAt,
+          totalPlayDistributed,
+          totalUsers,
           totalPoolAda,
           eligibleUserIds,
+          settlementTimestamp,
+          settledAt,
+          cardanoEpoch,
+          epochValidated,
         };
         const validationResponses = await Promise.all(
           Object.keys(validations).reduce((promises, fieldName) => {
@@ -322,32 +365,109 @@ export default function SettlementWindowCreateForm(props) {
       {...rest}
     >
       <TextField
-        label="Id"
+        label="Window id"
         isRequired={true}
         isReadOnly={false}
-        value={id}
+        value={windowId}
         onChange={(e) => {
           let { value } = e.target;
           if (onChange) {
             const modelFields = {
-              id: value,
+              windowId: value,
+              startDate,
+              endDate,
               isSettled,
-              settledAt,
+              totalPlayDistributed,
+              totalUsers,
               totalPoolAda,
               eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
-            value = result?.id ?? value;
+            value = result?.windowId ?? value;
           }
-          if (errors.id?.hasError) {
-            runValidationTasks("id", value);
+          if (errors.windowId?.hasError) {
+            runValidationTasks("windowId", value);
           }
-          setId(value);
+          setWindowId(value);
         }}
-        onBlur={() => runValidationTasks("id", id)}
-        errorMessage={errors.id?.errorMessage}
-        hasError={errors.id?.hasError}
-        {...getOverrideProps(overrides, "id")}
+        onBlur={() => runValidationTasks("windowId", windowId)}
+        errorMessage={errors.windowId?.errorMessage}
+        hasError={errors.windowId?.hasError}
+        {...getOverrideProps(overrides, "windowId")}
+      ></TextField>
+      <TextField
+        label="Start date"
+        isRequired={true}
+        isReadOnly={false}
+        value={startDate}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate: value,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.startDate ?? value;
+          }
+          if (errors.startDate?.hasError) {
+            runValidationTasks("startDate", value);
+          }
+          setStartDate(value);
+        }}
+        onBlur={() => runValidationTasks("startDate", startDate)}
+        errorMessage={errors.startDate?.errorMessage}
+        hasError={errors.startDate?.hasError}
+        {...getOverrideProps(overrides, "startDate")}
+      ></TextField>
+      <TextField
+        label="End date"
+        isRequired={true}
+        isReadOnly={false}
+        value={endDate}
+        onChange={(e) => {
+          let { value } = e.target;
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate: value,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.endDate ?? value;
+          }
+          if (errors.endDate?.hasError) {
+            runValidationTasks("endDate", value);
+          }
+          setEndDate(value);
+        }}
+        onBlur={() => runValidationTasks("endDate", endDate)}
+        errorMessage={errors.endDate?.errorMessage}
+        hasError={errors.endDate?.hasError}
+        {...getOverrideProps(overrides, "endDate")}
       ></TextField>
       <SwitchField
         label="Is settled"
@@ -358,11 +478,18 @@ export default function SettlementWindowCreateForm(props) {
           let value = e.target.checked;
           if (onChange) {
             const modelFields = {
-              id,
+              windowId,
+              startDate,
+              endDate,
               isSettled: value,
-              settledAt,
+              totalPlayDistributed,
+              totalUsers,
               totalPoolAda,
               eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.isSettled ?? value;
@@ -378,34 +505,84 @@ export default function SettlementWindowCreateForm(props) {
         {...getOverrideProps(overrides, "isSettled")}
       ></SwitchField>
       <TextField
-        label="Settled at"
+        label="Total play distributed"
         isRequired={false}
         isReadOnly={false}
-        type="datetime-local"
-        value={settledAt && convertToLocal(new Date(settledAt))}
+        type="number"
+        step="any"
+        value={totalPlayDistributed}
         onChange={(e) => {
-          let value =
-            e.target.value === "" ? "" : new Date(e.target.value).toISOString();
+          let value = isNaN(parseFloat(e.target.value))
+            ? e.target.value
+            : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
-              id,
+              windowId,
+              startDate,
+              endDate,
               isSettled,
-              settledAt: value,
+              totalPlayDistributed: value,
+              totalUsers,
               totalPoolAda,
               eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
-            value = result?.settledAt ?? value;
+            value = result?.totalPlayDistributed ?? value;
           }
-          if (errors.settledAt?.hasError) {
-            runValidationTasks("settledAt", value);
+          if (errors.totalPlayDistributed?.hasError) {
+            runValidationTasks("totalPlayDistributed", value);
           }
-          setSettledAt(value);
+          setTotalPlayDistributed(value);
         }}
-        onBlur={() => runValidationTasks("settledAt", settledAt)}
-        errorMessage={errors.settledAt?.errorMessage}
-        hasError={errors.settledAt?.hasError}
-        {...getOverrideProps(overrides, "settledAt")}
+        onBlur={() =>
+          runValidationTasks("totalPlayDistributed", totalPlayDistributed)
+        }
+        errorMessage={errors.totalPlayDistributed?.errorMessage}
+        hasError={errors.totalPlayDistributed?.hasError}
+        {...getOverrideProps(overrides, "totalPlayDistributed")}
+      ></TextField>
+      <TextField
+        label="Total users"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={totalUsers}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers: value,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.totalUsers ?? value;
+          }
+          if (errors.totalUsers?.hasError) {
+            runValidationTasks("totalUsers", value);
+          }
+          setTotalUsers(value);
+        }}
+        onBlur={() => runValidationTasks("totalUsers", totalUsers)}
+        errorMessage={errors.totalUsers?.errorMessage}
+        hasError={errors.totalUsers?.hasError}
+        {...getOverrideProps(overrides, "totalUsers")}
       ></TextField>
       <TextField
         label="Total pool ada"
@@ -420,11 +597,18 @@ export default function SettlementWindowCreateForm(props) {
             : parseFloat(e.target.value);
           if (onChange) {
             const modelFields = {
-              id,
+              windowId,
+              startDate,
+              endDate,
               isSettled,
-              settledAt,
+              totalPlayDistributed,
+              totalUsers,
               totalPoolAda: value,
               eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.totalPoolAda ?? value;
@@ -444,11 +628,18 @@ export default function SettlementWindowCreateForm(props) {
           let values = items;
           if (onChange) {
             const modelFields = {
-              id,
+              windowId,
+              startDate,
+              endDate,
               isSettled,
-              settledAt,
+              totalPlayDistributed,
+              totalUsers,
               totalPoolAda,
               eligibleUserIds: values,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             values = result?.eligibleUserIds ?? values;
@@ -493,6 +684,158 @@ export default function SettlementWindowCreateForm(props) {
           {...getOverrideProps(overrides, "eligibleUserIds")}
         ></TextField>
       </ArrayField>
+      <TextField
+        label="Settlement timestamp"
+        isRequired={false}
+        isReadOnly={false}
+        type="datetime-local"
+        value={
+          settlementTimestamp && convertToLocal(new Date(settlementTimestamp))
+        }
+        onChange={(e) => {
+          let value =
+            e.target.value === "" ? "" : new Date(e.target.value).toISOString();
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp: value,
+              settledAt,
+              cardanoEpoch,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.settlementTimestamp ?? value;
+          }
+          if (errors.settlementTimestamp?.hasError) {
+            runValidationTasks("settlementTimestamp", value);
+          }
+          setSettlementTimestamp(value);
+        }}
+        onBlur={() =>
+          runValidationTasks("settlementTimestamp", settlementTimestamp)
+        }
+        errorMessage={errors.settlementTimestamp?.errorMessage}
+        hasError={errors.settlementTimestamp?.hasError}
+        {...getOverrideProps(overrides, "settlementTimestamp")}
+      ></TextField>
+      <TextField
+        label="Settled at"
+        isRequired={false}
+        isReadOnly={false}
+        type="datetime-local"
+        value={settledAt && convertToLocal(new Date(settledAt))}
+        onChange={(e) => {
+          let value =
+            e.target.value === "" ? "" : new Date(e.target.value).toISOString();
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt: value,
+              cardanoEpoch,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.settledAt ?? value;
+          }
+          if (errors.settledAt?.hasError) {
+            runValidationTasks("settledAt", value);
+          }
+          setSettledAt(value);
+        }}
+        onBlur={() => runValidationTasks("settledAt", settledAt)}
+        errorMessage={errors.settledAt?.errorMessage}
+        hasError={errors.settledAt?.hasError}
+        {...getOverrideProps(overrides, "settledAt")}
+      ></TextField>
+      <TextField
+        label="Cardano epoch"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={cardanoEpoch}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch: value,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.cardanoEpoch ?? value;
+          }
+          if (errors.cardanoEpoch?.hasError) {
+            runValidationTasks("cardanoEpoch", value);
+          }
+          setCardanoEpoch(value);
+        }}
+        onBlur={() => runValidationTasks("cardanoEpoch", cardanoEpoch)}
+        errorMessage={errors.cardanoEpoch?.errorMessage}
+        hasError={errors.cardanoEpoch?.hasError}
+        {...getOverrideProps(overrides, "cardanoEpoch")}
+      ></TextField>
+      <SwitchField
+        label="Epoch validated"
+        defaultChecked={false}
+        isDisabled={false}
+        isChecked={epochValidated}
+        onChange={(e) => {
+          let value = e.target.checked;
+          if (onChange) {
+            const modelFields = {
+              windowId,
+              startDate,
+              endDate,
+              isSettled,
+              totalPlayDistributed,
+              totalUsers,
+              totalPoolAda,
+              eligibleUserIds,
+              settlementTimestamp,
+              settledAt,
+              cardanoEpoch,
+              epochValidated: value,
+            };
+            const result = onChange(modelFields);
+            value = result?.epochValidated ?? value;
+          }
+          if (errors.epochValidated?.hasError) {
+            runValidationTasks("epochValidated", value);
+          }
+          setEpochValidated(value);
+        }}
+        onBlur={() => runValidationTasks("epochValidated", epochValidated)}
+        errorMessage={errors.epochValidated?.errorMessage}
+        hasError={errors.epochValidated?.hasError}
+        {...getOverrideProps(overrides, "epochValidated")}
+      ></SwitchField>
       <Flex
         justifyContent="space-between"
         {...getOverrideProps(overrides, "CTAFlex")}

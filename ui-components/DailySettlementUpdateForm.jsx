@@ -6,6 +6,7 @@ import {
   Flex,
   Grid,
   SelectField,
+  SwitchField,
   TextField,
 } from "@aws-amplify/ui-react";
 import { fetchByPath, getOverrideProps, validateField } from "./utils";
@@ -34,6 +35,8 @@ export default function DailySettlementUpdateForm(props) {
     s3Key: "",
     transactionHash: "",
     processedAt: "",
+    cardanoEpoch: "",
+    epochValidated: false,
   };
   const [date, setDate] = React.useState(initialValues.date);
   const [totalUsers, setTotalUsers] = React.useState(initialValues.totalUsers);
@@ -51,6 +54,12 @@ export default function DailySettlementUpdateForm(props) {
   const [processedAt, setProcessedAt] = React.useState(
     initialValues.processedAt
   );
+  const [cardanoEpoch, setCardanoEpoch] = React.useState(
+    initialValues.cardanoEpoch
+  );
+  const [epochValidated, setEpochValidated] = React.useState(
+    initialValues.epochValidated
+  );
   const [errors, setErrors] = React.useState({});
   const resetStateValues = () => {
     const cleanValues = dailySettlementRecord
@@ -64,6 +73,8 @@ export default function DailySettlementUpdateForm(props) {
     setS3Key(cleanValues.s3Key);
     setTransactionHash(cleanValues.transactionHash);
     setProcessedAt(cleanValues.processedAt);
+    setCardanoEpoch(cleanValues.cardanoEpoch);
+    setEpochValidated(cleanValues.epochValidated);
     setErrors({});
   };
   const [dailySettlementRecord, setDailySettlementRecord] = React.useState(
@@ -93,6 +104,8 @@ export default function DailySettlementUpdateForm(props) {
     s3Key: [],
     transactionHash: [],
     processedAt: [],
+    cardanoEpoch: [],
+    epochValidated: [],
   };
   const runValidationTasks = async (
     fieldName,
@@ -145,6 +158,8 @@ export default function DailySettlementUpdateForm(props) {
           s3Key: s3Key ?? null,
           transactionHash: transactionHash ?? null,
           processedAt: processedAt ?? null,
+          cardanoEpoch: cardanoEpoch ?? null,
+          epochValidated: epochValidated ?? null,
         };
         const validationResponses = await Promise.all(
           Object.keys(validations).reduce((promises, fieldName) => {
@@ -214,6 +229,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.date ?? value;
@@ -249,6 +266,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.totalUsers ?? value;
@@ -284,6 +303,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.totalCOEarned ?? value;
@@ -315,6 +336,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.settlementStatus ?? value;
@@ -367,6 +390,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.s3Bucket ?? value;
@@ -398,6 +423,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key: value,
               transactionHash,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.s3Key ?? value;
@@ -429,6 +456,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash: value,
               processedAt,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.transactionHash ?? value;
@@ -462,6 +491,8 @@ export default function DailySettlementUpdateForm(props) {
               s3Key,
               transactionHash,
               processedAt: value,
+              cardanoEpoch,
+              epochValidated,
             };
             const result = onChange(modelFields);
             value = result?.processedAt ?? value;
@@ -476,6 +507,76 @@ export default function DailySettlementUpdateForm(props) {
         hasError={errors.processedAt?.hasError}
         {...getOverrideProps(overrides, "processedAt")}
       ></TextField>
+      <TextField
+        label="Cardano epoch"
+        isRequired={false}
+        isReadOnly={false}
+        type="number"
+        step="any"
+        value={cardanoEpoch}
+        onChange={(e) => {
+          let value = isNaN(parseInt(e.target.value))
+            ? e.target.value
+            : parseInt(e.target.value);
+          if (onChange) {
+            const modelFields = {
+              date,
+              totalUsers,
+              totalCOEarned,
+              settlementStatus,
+              s3Bucket,
+              s3Key,
+              transactionHash,
+              processedAt,
+              cardanoEpoch: value,
+              epochValidated,
+            };
+            const result = onChange(modelFields);
+            value = result?.cardanoEpoch ?? value;
+          }
+          if (errors.cardanoEpoch?.hasError) {
+            runValidationTasks("cardanoEpoch", value);
+          }
+          setCardanoEpoch(value);
+        }}
+        onBlur={() => runValidationTasks("cardanoEpoch", cardanoEpoch)}
+        errorMessage={errors.cardanoEpoch?.errorMessage}
+        hasError={errors.cardanoEpoch?.hasError}
+        {...getOverrideProps(overrides, "cardanoEpoch")}
+      ></TextField>
+      <SwitchField
+        label="Epoch validated"
+        defaultChecked={false}
+        isDisabled={false}
+        isChecked={epochValidated}
+        onChange={(e) => {
+          let value = e.target.checked;
+          if (onChange) {
+            const modelFields = {
+              date,
+              totalUsers,
+              totalCOEarned,
+              settlementStatus,
+              s3Bucket,
+              s3Key,
+              transactionHash,
+              processedAt,
+              cardanoEpoch,
+              epochValidated: value,
+            };
+            const result = onChange(modelFields);
+            value = result?.epochValidated ?? value;
+          }
+          if (errors.epochValidated?.hasError) {
+            runValidationTasks("epochValidated", value);
+          }
+          setEpochValidated(value);
+        }}
+        onBlur={() => runValidationTasks("epochValidated", epochValidated)}
+        errorMessage={errors.epochValidated?.errorMessage}
+        hasError={errors.epochValidated?.hasError}
+        {...getOverrideProps(overrides, "epochValidated")}
+      ></SwitchField>
       <Flex
         justifyContent="space-between"
         {...getOverrideProps(overrides, "CTAFlex")}

@@ -117,13 +117,35 @@ export const onCreateCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const onCreateDailyActivity = /* GraphQL */ `
+  subscription OnCreateDailyActivity(
+    $filter: ModelSubscriptionDailyActivityFilterInput
+    $owner: String
+  ) {
+    onCreateDailyActivity(filter: $filter, owner: $owner) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onCreateDailySettlement = /* GraphQL */ `
   subscription OnCreateDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
   ) {
     onCreateDailySettlement(filter: $filter) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -281,16 +303,44 @@ export const onCreateReferralReward = /* GraphQL */ `
 export const onCreateSettlementWindow = /* GraphQL */ `
   subscription OnCreateSettlementWindow(
     $filter: ModelSubscriptionSettlementWindowFilterInput
-    $owner: String
   ) {
-    onCreateSettlementWindow(filter: $filter, owner: $owner) {
+    onCreateSettlementWindow(filter: $filter) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const onCreateTokenAsset = /* GraphQL */ `
+  subscription OnCreateTokenAsset(
+    $filter: ModelSubscriptionTokenAssetFilterInput
+  ) {
+    onCreateTokenAsset(filter: $filter) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -306,12 +356,19 @@ export const onCreateUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }
@@ -473,13 +530,35 @@ export const onDeleteCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteDailyActivity = /* GraphQL */ `
+  subscription OnDeleteDailyActivity(
+    $filter: ModelSubscriptionDailyActivityFilterInput
+    $owner: String
+  ) {
+    onDeleteDailyActivity(filter: $filter, owner: $owner) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onDeleteDailySettlement = /* GraphQL */ `
   subscription OnDeleteDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
   ) {
     onDeleteDailySettlement(filter: $filter) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -637,16 +716,44 @@ export const onDeleteReferralReward = /* GraphQL */ `
 export const onDeleteSettlementWindow = /* GraphQL */ `
   subscription OnDeleteSettlementWindow(
     $filter: ModelSubscriptionSettlementWindowFilterInput
-    $owner: String
   ) {
-    onDeleteSettlementWindow(filter: $filter, owner: $owner) {
+    onDeleteSettlementWindow(filter: $filter) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const onDeleteTokenAsset = /* GraphQL */ `
+  subscription OnDeleteTokenAsset(
+    $filter: ModelSubscriptionTokenAssetFilterInput
+  ) {
+    onDeleteTokenAsset(filter: $filter) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -662,12 +769,19 @@ export const onDeleteUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }
@@ -829,13 +943,35 @@ export const onUpdateCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateDailyActivity = /* GraphQL */ `
+  subscription OnUpdateDailyActivity(
+    $filter: ModelSubscriptionDailyActivityFilterInput
+    $owner: String
+  ) {
+    onUpdateDailyActivity(filter: $filter, owner: $owner) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onUpdateDailySettlement = /* GraphQL */ `
   subscription OnUpdateDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
   ) {
     onUpdateDailySettlement(filter: $filter) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -993,16 +1129,44 @@ export const onUpdateReferralReward = /* GraphQL */ `
 export const onUpdateSettlementWindow = /* GraphQL */ `
   subscription OnUpdateSettlementWindow(
     $filter: ModelSubscriptionSettlementWindowFilterInput
-    $owner: String
   ) {
-    onUpdateSettlementWindow(filter: $filter, owner: $owner) {
+    onUpdateSettlementWindow(filter: $filter) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const onUpdateTokenAsset = /* GraphQL */ `
+  subscription OnUpdateTokenAsset(
+    $filter: ModelSubscriptionTokenAssetFilterInput
+  ) {
+    onUpdateTokenAsset(filter: $filter) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -1018,12 +1182,19 @@ export const onUpdateUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }

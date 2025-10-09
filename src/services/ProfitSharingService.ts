@@ -37,22 +37,16 @@ export interface MonthlyPayoutRecord {
 class ProfitSharingService {
   private static instance: ProfitSharingService;
   
-  // Wallet addresses for profit distribution
-  private readonly SNEK_WALLET = process.env.SNEK_WALLET_ADDRESS || 'addr1q9...'; // Snek wallet
-  private readonly PLATFORM_WALLET = process.env.PLATFORM_WALLET_ADDRESS || 'addr1q9...'; // Your wallet
+  // Donation split wallets (10%/90%)
+  private readonly BURNSNEK_WALLET = process.env.DONATION_BURNSNEK_WALLET || '';
+  private readonly TREASURY_WALLET = process.env.DONATION_TREASURY_WALLET || '';
   
-  // Profit split: 25% Snek, 25% Platform, 50% Developer
-  private readonly PROFIT_SPLITS = {
-    SNEK: 0.25,
-    PLATFORM: 0.25,
-    DEVELOPER: 0.50
-  };
+  // Old profit/AD systems removed. Donations only.
 
-  // AD Revenue split: 50% Customer, 25% Snek, 25% Platform
-  private readonly AD_REVENUE_SPLITS = {
-    CUSTOMER: 0.50,
-    SNEK: 0.25,
-    PLATFORM: 0.25
+  // Donation split: 10% BurnSnek, 90% Cardano Treasury
+  private readonly DONATION_SPLITS = {
+    BURNSNEK: 0.10,
+    TREASURY: 0.90,
   };
 
   private constructor() {}
@@ -67,154 +61,15 @@ class ProfitSharingService {
   /**
    * Calculate monthly profits for widget and Discord bot developers
    */
-  public async calculateMonthlyProfits(month: string): Promise<{
-    totalWidgetProfits: number;
-    totalDiscordBotProfits: number;
-    totalProfits: number;
-    developerShares: DeveloperProfitShare[];
-  }> {
-    try {
-      // Get all widget and Discord bot usage for the month
-      const { data: widgetUsage } = await client.models.WidgetUsage.list({
-        filter: {
-          month: { eq: month },
-          isActive: { eq: true }
-        }
-      });
-
-      const { data: discordBotUsage } = await client.models.DiscordBotUsage.list({
-        filter: {
-          month: { eq: month },
-          isActive: { eq: true }
-        }
-      });
-
-      // Calculate widget profits (DON fees from widget usage)
-      const totalWidgetProfits = widgetUsage?.reduce((sum, usage) => {
-        return sum + (usage.subscribeFees || 0);
-      }, 0) || 0;
-
-      // Calculate Discord bot profits (DON fees from bot usage)
-      const totalDiscordBotProfits = discordBotUsage?.reduce((sum, usage) => {
-        return sum + (usage.subscribeFees || 0);
-      }, 0) || 0;
-
-      const totalProfits = totalWidgetProfits + totalDiscordBotProfits;
-
-      // Get all developers with custom wallet addresses
-      const { data: developers } = await client.models.DeveloperProfile.list({
-        filter: {
-          hasCustomWallet: { eq: true }
-        }
-      });
-
-      // Calculate each developer's share
-      const developerShares: DeveloperProfitShare[] = developers?.map(dev => {
-        const widgetProfits = (dev.widgetUsage || 0) * (totalWidgetProfits / (widgetUsage?.length || 1));
-        const discordBotProfits = (dev.discordBotUsage || 0) * (totalDiscordBotProfits / (discordBotUsage?.length || 1));
-        const totalDevProfits = widgetProfits + discordBotProfits;
-        
-        return {
-          userId: dev.userId,
-          developerWallet: dev.customWalletAddress || '',
-          widgetProfits,
-          discordBotProfits,
-          totalProfits: totalDevProfits,
-          snekShare: totalDevProfits * this.PROFIT_SPLITS.SNEK,
-          platformShare: totalDevProfits * this.PROFIT_SPLITS.PLATFORM,
-          developerShare: totalDevProfits * this.PROFIT_SPLITS.DEVELOPER,
-          lastPayout: dev.lastPayout || '',
-          nextPayout: this.getNextPayoutDate()
-        };
-      }) || [];
-
-      return {
-        totalWidgetProfits,
-        totalDiscordBotProfits,
-        totalProfits,
-        developerShares
-      };
-    } catch (error) {
-      console.error('Error calculating monthly profits:', error);
-      throw error;
-    }
+  public async calculateMonthlyProfits(): Promise<never> {
+    throw new Error('Deprecated: Profit calculation removed. Use donation flow only.');
   }
 
   /**
    * Process monthly payout on the 7th of each month
    */
-  public async processMonthlyPayout(month: string): Promise<MonthlyPayoutRecord> {
-    try {
-      const profits = await this.calculateMonthlyProfits(month);
-      
-      // Create payout record
-      const payoutRecord: MonthlyPayoutRecord = {
-        id: `payout-${month}-${Date.now()}`,
-        month,
-        totalProfits: profits.totalProfits,
-        snekAmount: profits.totalProfits * this.PROFIT_SPLITS.SNEK,
-        platformAmount: profits.totalProfits * this.PROFIT_SPLITS.PLATFORM,
-        developerAmount: profits.totalProfits * this.PROFIT_SPLITS.DEVELOPER,
-        payoutDate: new Date().toISOString(),
-        status: 'processing',
-        transactionHashes: {
-          snek: '',
-          platform: '',
-          developer: ''
-        }
-      };
-
-      // Process Snek payout (25%)
-      if (payoutRecord.snekAmount > 0) {
-        const snekTxHash = await this.sendPayout(
-          this.SNEK_WALLET,
-          payoutRecord.snekAmount,
-          `Monthly profit share - Snek (${month})`
-        );
-        payoutRecord.transactionHashes.snek = snekTxHash;
-      }
-
-      // Process Platform payout (25%)
-      if (payoutRecord.platformAmount > 0) {
-        const platformTxHash = await this.sendPayout(
-          this.PLATFORM_WALLET,
-          payoutRecord.platformAmount,
-          `Monthly profit share - Platform (${month})`
-        );
-        payoutRecord.transactionHashes.platform = platformTxHash;
-      }
-
-      // Process Developer payouts (50% total, distributed to individual developers)
-      for (const developer of profits.developerShares) {
-        if (developer.developerShare > 0 && developer.developerWallet) {
-          const devTxHash = await this.sendPayout(
-            developer.developerWallet,
-            developer.developerShare,
-            `Monthly profit share - Developer (${month})`
-          );
-          
-          // Update developer's last payout
-          await this.updateDeveloperPayout(developer.userId, devTxHash);
-        }
-      }
-
-      payoutRecord.status = 'completed';
-      
-      // Store payout record
-      await this.storePayoutRecord(payoutRecord);
-      
-      console.log(`Monthly payout completed for ${month}:`, {
-        total: payoutRecord.totalProfits,
-        snek: payoutRecord.snekAmount,
-        platform: payoutRecord.platformAmount,
-        developer: payoutRecord.developerAmount
-      });
-
-      return payoutRecord;
-    } catch (error) {
-      console.error('Error processing monthly payout:', error);
-      throw error;
-    }
+  public async processMonthlyPayout(): Promise<never> {
+    throw new Error('Deprecated: Monthly payout removed. Donations only.');
   }
 
   /**
@@ -242,6 +97,31 @@ class ProfitSharingService {
       console.error('Error sending payout:', error);
       throw error;
     }
+  }
+
+  /**
+   * Process a 1 ADA donation: 10% to BurnSnek, 90% to Cardano Treasury
+   */
+  public async processOneAdaDonation(): Promise<{ burnTx: string; treasuryTx: string }> {
+    if (!this.BURNSNEK_WALLET || !this.TREASURY_WALLET) {
+      throw new Error('Donation wallets not configured (DONATION_BURNSNEK_WALLET, DONATION_TREASURY_WALLET)');
+    }
+    const total = 1.0;
+    const burnAmount = parseFloat((total * this.DONATION_SPLITS.BURNSNEK).toFixed(6));
+    const treasuryAmount = parseFloat((total * this.DONATION_SPLITS.TREASURY).toFixed(6));
+
+    const burnTx = await this.sendPayout(
+      this.BURNSNEK_WALLET,
+      burnAmount,
+      'DON donation - BurnSnek 10%'
+    );
+    const treasuryTx = await this.sendPayout(
+      this.TREASURY_WALLET,
+      treasuryAmount,
+      'DON donation - Cardano Treasury 90%'
+    );
+
+    return { burnTx, treasuryTx };
   }
 
   /**
@@ -290,69 +170,15 @@ class ProfitSharingService {
   /**
    * Track AD revenue sharing
    */
-  public async trackADRevenue(
-    userId: string,
-    adRevenue: number,
-    widgetId?: string,
-    botId?: string
-  ): Promise<{
-    customerShare: number;
-    snekShare: number;
-    platformShare: number;
-  }> {
-    try {
-      const customerShare = adRevenue * this.AD_REVENUE_SPLITS.CUSTOMER;
-      const snekShare = adRevenue * this.AD_REVENUE_SPLITS.SNEK;
-      const platformShare = adRevenue * this.AD_REVENUE_SPLITS.PLATFORM;
-
-      // Store AD revenue share record
-      await client.models.ADRevenueShare.create({
-        userId,
-        widgetId,
-        botId,
-        adRevenue,
-        customerShare,
-        snekShare,
-        platformShare,
-        month: new Date().toISOString().slice(0, 7),
-        createdAt: new Date().toISOString()
-      });
-
-      console.log(`AD revenue tracked: ${adRevenue} ADA for user ${userId}`);
-      return { customerShare, snekShare, platformShare };
-    } catch (error) {
-      console.error('Error tracking AD revenue:', error);
-      throw error;
-    }
+  public async trackADRevenue(): Promise<never> {
+    throw new Error('Deprecated: AD revenue tracking handled externally.');
   }
 
   /**
    * Get developer's profit history
    */
-  public async getDeveloperProfitHistory(userId: string): Promise<DeveloperProfitShare[]> {
-    try {
-      const { data: payouts } = await client.models.DeveloperPayout.list({
-        filter: {
-          userId: { eq: userId }
-        }
-      });
-
-      return payouts?.map(payout => ({
-        userId: payout.userId,
-        developerWallet: payout.developerWallet,
-        widgetProfits: payout.widgetProfits || 0,
-        discordBotProfits: payout.discordBotProfits || 0,
-        totalProfits: payout.totalProfits || 0,
-        snekShare: payout.snekShare || 0,
-        platformShare: payout.platformShare || 0,
-        developerShare: payout.developerShare || 0,
-        lastPayout: payout.payoutDate || '',
-        nextPayout: this.getNextPayoutDate()
-      })) || [];
-    } catch (error) {
-      console.error('Error getting developer profit history:', error);
-      return [];
-    }
+  public async getDeveloperProfitHistory(): Promise<never> {
+    throw new Error('Deprecated: Developer profit history removed.');
   }
 }
 

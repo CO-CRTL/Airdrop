@@ -1,5 +1,5 @@
 import * as React from "react";
-import { GridProps, SelectFieldProps, TextFieldProps } from "@aws-amplify/ui-react";
+import { GridProps, SelectFieldProps, SwitchFieldProps, TextFieldProps } from "@aws-amplify/ui-react";
 import { DailySettlement } from "./graphql/types";
 export declare type EscapeHatchProps = {
     [elementHierarchy: string]: Record<string, unknown>;
@@ -25,6 +25,8 @@ export declare type DailySettlementUpdateFormInputValues = {
     s3Key?: string;
     transactionHash?: string;
     processedAt?: string;
+    cardanoEpoch?: number;
+    epochValidated?: boolean;
 };
 export declare type DailySettlementUpdateFormValidationValues = {
     date?: ValidationFunction<string>;
@@ -35,6 +37,8 @@ export declare type DailySettlementUpdateFormValidationValues = {
     s3Key?: ValidationFunction<string>;
     transactionHash?: ValidationFunction<string>;
     processedAt?: ValidationFunction<string>;
+    cardanoEpoch?: ValidationFunction<number>;
+    epochValidated?: ValidationFunction<boolean>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type DailySettlementUpdateFormOverridesProps = {
@@ -47,6 +51,8 @@ export declare type DailySettlementUpdateFormOverridesProps = {
     s3Key?: PrimitiveOverrideProps<TextFieldProps>;
     transactionHash?: PrimitiveOverrideProps<TextFieldProps>;
     processedAt?: PrimitiveOverrideProps<TextFieldProps>;
+    cardanoEpoch?: PrimitiveOverrideProps<TextFieldProps>;
+    epochValidated?: PrimitiveOverrideProps<SwitchFieldProps>;
 } & EscapeHatchProps;
 export declare type DailySettlementUpdateFormProps = React.PropsWithChildren<{
     overrides?: DailySettlementUpdateFormOverridesProps | undefined | null;

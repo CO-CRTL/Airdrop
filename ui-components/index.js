@@ -16,8 +16,6 @@ export { default as DailySettlementCreateForm } from "./DailySettlementCreateFor
 export { default as DailySettlementUpdateForm } from "./DailySettlementUpdateForm";
 export { default as GlobalStatsCreateForm } from "./GlobalStatsCreateForm";
 export { default as GlobalStatsUpdateForm } from "./GlobalStatsUpdateForm";
-export { default as SettlementWindowCreateForm } from "./SettlementWindowCreateForm";
-export { default as SettlementWindowUpdateForm } from "./SettlementWindowUpdateForm";
 export { default as AirdropPoolCreateForm } from "./AirdropPoolCreateForm";
 export { default as AirdropPoolUpdateForm } from "./AirdropPoolUpdateForm";
 export { default as CircleOfTrustMemberCreateForm } from "./CircleOfTrustMemberCreateForm";
@@ -34,3 +32,9 @@ export { default as MiningRewardCreateForm } from "./MiningRewardCreateForm";
 export { default as MiningRewardUpdateForm } from "./MiningRewardUpdateForm";
 export { default as UserSubscriptionCreateForm } from "./UserSubscriptionCreateForm";
 export { default as UserSubscriptionUpdateForm } from "./UserSubscriptionUpdateForm";
+export { default as DailyActivityCreateForm } from "./DailyActivityCreateForm";
+export { default as DailyActivityUpdateForm } from "./DailyActivityUpdateForm";
+export { default as SettlementWindowCreateForm } from "./SettlementWindowCreateForm";
+export { default as SettlementWindowUpdateForm } from "./SettlementWindowUpdateForm";
+export { default as TokenAssetCreateForm } from "./TokenAssetCreateForm";
+export { default as TokenAssetUpdateForm } from "./TokenAssetUpdateForm";

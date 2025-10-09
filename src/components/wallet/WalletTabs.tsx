@@ -7,18 +7,17 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'robinhood';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap';
 
 interface WalletTabsProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
-  showRobinhoodTab?: boolean;
 }
 
 const WalletTabs: React.FC<WalletTabsProps> = ({
   activeTab,
   onTabChange,
-  showRobinhoodTab = false,
+  
 }) => {
   const baseTabs = [
     {
@@ -51,15 +50,14 @@ const WalletTabs: React.FC<WalletTabsProps> = ({
       label: 'Stake',
       icon: 'trending-up-outline',
     },
+    {
+      id: 'zap' as TabType,
+      label: 'ZAP',
+      icon: 'water-outline',
+    },
   ];
 
-  const robinhoodTab = {
-    id: 'robinhood' as TabType,
-    label: 'Robinhood',
-    icon: 'trending-up',
-  };
-
-  const tabs = showRobinhoodTab ? [...baseTabs, robinhoodTab] : baseTabs;
+  const tabs = baseTabs;
 
   return (
     <View style={styles.tabContainer}>

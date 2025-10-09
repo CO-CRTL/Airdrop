@@ -40,8 +40,10 @@ import PortfolioPie from '../components/wallet/PortfolioPie';
 import TapToolsService from '../services/TapToolsService';
 import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
 import PortfolioFilter from '../components/wallet/PortfolioFilter';
+import ZapInModal from '../components/wallet/ZapInModal';
+import ZapPositions from '../components/wallet/ZapPositions';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'robinhood';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -74,7 +76,7 @@ const WalletScreen: React.FC = () => {
   const [unclaimedTotalAda, setUnclaimedTotalAda] = useState<number>(0);
   const [valueSource, setValueSource] = useState<'wallet'|'unclaimed'>('wallet');
   const [portfolioFilter, setPortfolioFilter] = useState<PortfolioFilterType>('CO');
-  const [isRobinhoodConnected, setIsRobinhoodConnected] = useState(false);
+  
   const [epochNumber, setEpochNumber] = useState<number>(0);
   
   // Py window popup states
@@ -132,6 +134,15 @@ const WalletScreen: React.FC = () => {
   } | null>(null);
   const [stakeLoading, setStakeLoading] = useState<boolean>(false);
   
+  // ZAP states
+  const [showZapModal, setShowZapModal] = useState<boolean>(false);
+  const [userTokens, setUserTokens] = useState<Array<{
+    id: string;
+    symbol: string;
+    balance: number;
+    adaValue: number;
+  }>>([]);
+  
   // Load available wallets on component mount
   useEffect(() => {
     const CardanoBlockchainService = require('../services/CardanoBlockchainService').default;
@@ -139,24 +150,7 @@ const WalletScreen: React.FC = () => {
     setAvailableWallets(wallets);
   }, []);
 
-  // Check Robinhood connection status
-  useEffect(() => {
-    const checkRobinhoodConnection = async () => {
-      try {
-        const RobinhoodAuthService = require('../services/RobinhoodAuthService').default;
-        const authService = RobinhoodAuthService.getInstance();
-        const isConnected = await authService.isConnected();
-        setIsRobinhoodConnected(isConnected);
-      } catch (error) {
-        console.error('Error checking Robinhood connection:', error);
-        setIsRobinhoodConnected(false);
-      }
-    };
-
-    if (isAuthenticated) {
-      checkRobinhoodConnection();
-    }
-  }, [isAuthenticated]);
+  // Robinhood integration removed
 
   // Load epoch number
   useEffect(() => {
@@ -186,6 +180,19 @@ const WalletScreen: React.FC = () => {
           tap.getAddressTransactions(claimingAddress, 50),
         ]);
         
+        // Load ZAP transactions
+        const ZapService = require('../services/ZapService').default;
+        const zapService = ZapService.getInstance();
+        const zapTxs = zapService.getUserTransactions(claimingAddress);
+        
+        // Combine regular and ZAP transactions
+        const allTxs = [...txs, ...zapTxs.map(zapTx => ({
+          id: zapTx.id,
+          type: zapTx.type,
+          adaAmount: zapTx.amountA + zapTx.amountB, // Approximate ADA value
+          timestamp: zapTx.timestamp
+        }))].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        
         // Apply portfolio filter based on selected type
         let filteredHoldings;
         if (portfolioFilter === 'CO') {
@@ -197,7 +204,16 @@ const WalletScreen: React.FC = () => {
         }
         
         setPieSlices(filteredHoldings.map((h, i) => ({ label: h.label, value: h.value, color: ['#3154A5','#10B981','#F59E0B','#EC4899','#6366F1','#22D3EE','#84CC16'][i % 7] })));
-        setTxRows(txs);
+        setTxRows(allTxs);
+
+        // Load user tokens for ZAP functionality
+        const tokens = filteredHoldings.map((holding, i) => ({
+          id: holding.label,
+          symbol: holding.label,
+          balance: holding.value,
+          adaValue: holding.value
+        }));
+        setUserTokens(tokens);
 
         const unclaimed = await portfolio.getUnclaimedSlices(currentUserId, claimingAddress);
         setUnclaimedTotalAda(unclaimed.totalAda);
@@ -504,8 +520,9 @@ const WalletScreen: React.FC = () => {
         return renderClaimTab();
       case 'stake':
         return renderStakeTab();
-      case 'robinhood':
-        return renderRobinhoodTab();
+      case 'zap':
+        return renderZapTab();
+      
       default:
         return renderPortfolioTab();
     }
@@ -645,46 +662,54 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  const renderRobinhoodTab = () => (
+  const renderZapTab = () => (
     <View style={styles.tabContent}>
-      <View style={styles.robinhoodContainer}>
-        <Text style={styles.robinhoodTitle}>Robinhood Portfolio</Text>
-        <Text style={styles.robinhoodSubtitle}>
-          View your Robinhood holdings, orders, and market data
-        </Text>
-        
-        <View style={styles.robinhoodStats}>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Total Value</Text>
-            <Text style={styles.statValue}>$0.00</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Day Change</Text>
-            <Text style={styles.statValue}>$0.00</Text>
-          </View>
+      {!walletConnected ? (
+        <View style={styles.walletConnectionContainer}>
+          <Text style={styles.walletConnectionTitle}>Connect Your Wallet</Text>
+          <Text style={styles.walletConnectionSubtitle}>
+            Connect your Cardano wallet to access ZAP-IN liquidity features and earn yield on your tokens.
+          </Text>
+          
+          <Button
+            title="Connect Wallet"
+            onPress={() => setShowWalletConnectionModal(true)}
+            style={styles.connectWalletButton}
+          />
         </View>
+      ) : (
+        <View>
+          <Card title="ZAP-IN Liquidity">
+            <View style={styles.zapContainer}>
+              <Text style={styles.zapDescription}>
+                Provide liquidity to earn yield on your tokens. ZAP-IN converts your tokens into liquidity pool positions that earn fees from trading volume.
+              </Text>
+              
+              <View style={styles.zapHighlight}>
+                <Text style={styles.zapHighlightText}>
+                  ⚡ You can withdraw at ANY TIME - no lock-in period!
+                </Text>
+              </View>
+              
+              <Button
+                title="ZAP-IN Tokens"
+                onPress={() => setShowZapModal(true)}
+                style={styles.zapButton}
+              />
+            </View>
+          </Card>
 
-        <View style={styles.robinhoodActions}>
-          <Button
-            title="View Holdings"
-            onPress={() => {
-              // TODO: Implement Robinhood holdings view
-              Alert.alert('Coming Soon', 'Robinhood holdings view is in development.');
-            }}
-            style={styles.robinhoodButton}
-          />
-          <Button
-            title="View Orders"
-            onPress={() => {
-              // TODO: Implement Robinhood orders view
-              Alert.alert('Coming Soon', 'Robinhood orders view is in development.');
-            }}
-            style={styles.robinhoodButton}
-          />
+          <View style={{ height: 16 }} />
+
+          <Card title="Your ZAP Positions">
+            <ZapPositions walletAddress={claimingAddress} />
+          </Card>
         </View>
-      </View>
+      )}
     </View>
   );
+
+  // Robinhood tab removed
 
   // Mock user PY balance
   const userPYBalance = 1250.75;
@@ -733,7 +758,6 @@ const WalletScreen: React.FC = () => {
               <WalletTabs
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
-                showRobinhoodTab={isRobinhoodConnected}
               />
               
               {renderActiveTab()}
@@ -758,6 +782,13 @@ const WalletScreen: React.FC = () => {
         totalAdaRequired={totalAdaRequired}
         timeRemaining={timeRemaining}
         onPaymentComplete={handleClaimingComplete}
+      />
+
+      <ZapInModal
+        visible={showZapModal}
+        onClose={() => setShowZapModal(false)}
+        walletAddress={claimingAddress}
+        userTokens={userTokens}
       />
 
       {/* Py Window Modal */}
@@ -1113,28 +1144,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  robinhoodContainer: {
-    padding: 20,
-    alignItems: 'center',
-  },
-  robinhoodTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#00C853',
-    marginBottom: 8,
-  },
-  robinhoodSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  robinhoodStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    width: '100%',
-    marginBottom: 24,
-  },
   statCard: {
     backgroundColor: '#F9FAFB',
     padding: 16,
@@ -1152,12 +1161,35 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#111827',
   },
-  robinhoodActions: {
-    width: '100%',
-    gap: 12,
+  // ZAP styles
+  zapContainer: {
+    padding: 16,
   },
-  robinhoodButton: {
-    backgroundColor: '#00C853',
+  zapDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  zapButton: {
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  zapHighlight: {
+    backgroundColor: '#FEF3C7',
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#F59E0B',
+  },
+  zapHighlightText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#92400E',
+    textAlign: 'center',
   },
 });
 

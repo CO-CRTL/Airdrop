@@ -9,7 +9,7 @@ import MiningComponentsService, { Bond } from '../services/MiningComponentsServi
 import MiningSystemService from '../services/MiningSystemService';
 import WalletConnectionModal from './WalletConnectionModal';
 import RewardsHistoryModal from './wallet/RewardsHistoryModal';
-import RobinhoodDataService from '../services/RobinhoodDataService';
+import CoinGeckoService from '../services/CoinGeckoService';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -48,18 +48,18 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [adaPrice, setAdaPrice] = useState<number>(0);
   const [loadingPrice, setLoadingPrice] = useState(false);
 
-  // Load ADA price from Robinhood
+  // Load ADA price from CoinGecko
   useEffect(() => {
     const loadAdaPrice = async () => {
       try {
         setLoadingPrice(true);
-        const robinhoodService = RobinhoodDataService.getInstance();
-        const quotes = await robinhoodService.getQuotes(['ADA']);
-        if (quotes.length > 0) {
-          setAdaPrice(quotes[0].lastTradePrice);
-        }
+        const gecko = CoinGeckoService.getInstance();
+        const ada = await gecko.getCoinDetails('cardano');
+        const marketData = ada?.market_data;
+        const price = marketData?.current_price?.usd ?? 0;
+        setAdaPrice(typeof price === 'number' ? price : 0);
       } catch (error) {
-        console.error('Error loading ADA price from Robinhood:', error);
+        console.error('Error loading ADA price from CoinGecko:', error);
         // Fallback to TapTools if Robinhood fails
         try {
           const TapToolsService = require('../services/TapToolsService').default;

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { GridProps, TextFieldProps } from "@aws-amplify/ui-react";
+import { GridProps, SwitchFieldProps, TextFieldProps } from "@aws-amplify/ui-react";
 import { User } from "./graphql/types";
 export declare type EscapeHatchProps = {
     [elementHierarchy: string]: Record<string, unknown>;
@@ -24,6 +24,13 @@ export declare type UserUpdateFormInputValues = {
     totalCOEarned?: number;
     onlineTime?: number;
     cotOnlineCount?: number;
+    walletAddress?: string;
+    isStaking?: boolean;
+    stakePoolId?: string;
+    stakePoolName?: string;
+    stakeAmount?: number;
+    stakeEpochRegistered?: number;
+    lastStakingCheck?: string;
 };
 export declare type UserUpdateFormValidationValues = {
     owner?: ValidationFunction<string>;
@@ -33,6 +40,13 @@ export declare type UserUpdateFormValidationValues = {
     totalCOEarned?: ValidationFunction<number>;
     onlineTime?: ValidationFunction<number>;
     cotOnlineCount?: ValidationFunction<number>;
+    walletAddress?: ValidationFunction<string>;
+    isStaking?: ValidationFunction<boolean>;
+    stakePoolId?: ValidationFunction<string>;
+    stakePoolName?: ValidationFunction<string>;
+    stakeAmount?: ValidationFunction<number>;
+    stakeEpochRegistered?: ValidationFunction<number>;
+    lastStakingCheck?: ValidationFunction<string>;
 };
 export declare type PrimitiveOverrideProps<T> = Partial<T> & React.DOMAttributes<HTMLDivElement>;
 export declare type UserUpdateFormOverridesProps = {
@@ -44,6 +58,13 @@ export declare type UserUpdateFormOverridesProps = {
     totalCOEarned?: PrimitiveOverrideProps<TextFieldProps>;
     onlineTime?: PrimitiveOverrideProps<TextFieldProps>;
     cotOnlineCount?: PrimitiveOverrideProps<TextFieldProps>;
+    walletAddress?: PrimitiveOverrideProps<TextFieldProps>;
+    isStaking?: PrimitiveOverrideProps<SwitchFieldProps>;
+    stakePoolId?: PrimitiveOverrideProps<TextFieldProps>;
+    stakePoolName?: PrimitiveOverrideProps<TextFieldProps>;
+    stakeAmount?: PrimitiveOverrideProps<TextFieldProps>;
+    stakeEpochRegistered?: PrimitiveOverrideProps<TextFieldProps>;
+    lastStakingCheck?: PrimitiveOverrideProps<TextFieldProps>;
 } & EscapeHatchProps;
 export declare type UserUpdateFormProps = React.PropsWithChildren<{
     overrides?: UserUpdateFormOverridesProps | undefined | null;

@@ -16,15 +16,29 @@ let AdEventType: any = null;
 
 const { extra } = Constants.expoConfig || {};
 
-// Get ad IDs from environment variables (with test fallbacks for development)
-const AD_IDS = {
-  ios: process.env.ADMOB_REWARDED_AD_UNIT_IOS || extra?.admobRewardedAdUnitIOS || 'ca-app-pub-3940256099942544/1712485313',
-  android: process.env.ADMOB_REWARDED_AD_UNIT_ANDROID || extra?.admobRewardedAdUnitAndroid || 'ca-app-pub-3940256099942544/5224354917',
-  web: process.env.ADSDISPLAY_AD_UNIT_ID || extra?.adsDisplayAdUnitId || 'ca-app-pub-3940256099942544/6300978111'
+// Determine environment
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const IS_TESTING = !IS_PRODUCTION || __DEV__;
+
+// Official Google AdMob test unit IDs (Rewarded)
+const TEST_ADMOB_IDS = {
+  ios: 'ca-app-pub-3940256099942544/1712485313',
+  android: 'ca-app-pub-3940256099942544/5224354917',
+  web: 'ca-app-pub-3940256099942544/6300978111',
 };
 
-// Get AdSense client ID from environment variables (with test fallback for development)
-const ADSCLIENT_ID = process.env.ADSCLIENT_ID || extra?.adsClientId || 'ca-pub-3940256099942544';
+// Select ad unit IDs: force test IDs in testing; use configured IDs only in production
+const AD_IDS = IS_TESTING
+  ? TEST_ADMOB_IDS
+  : {
+      ios: process.env.ADMOB_REWARDED_AD_UNIT_IOS || extra?.admobRewardedAdUnitIOS || TEST_ADMOB_IDS.ios,
+      android: process.env.ADMOB_REWARDED_AD_UNIT_ANDROID || extra?.admobRewardedAdUnitAndroid || TEST_ADMOB_IDS.android,
+      web: process.env.ADSDISPLAY_AD_UNIT_ID || extra?.adsDisplayAdUnitId || TEST_ADMOB_IDS.web,
+    };
+
+// Get AdSense client ID; in testing add adtest flag rather than using live client
+const ADSCLIENT_ID = (process.env.ADSCLIENT_ID || extra?.adsClientId || 'ca-pub-3940256099942544');
+const WEB_ADTEST_ENABLED = IS_TESTING;
 
 const REWARDED_AD_UNIT_ID = Platform.select({
   ios: AD_IDS.ios,
@@ -262,7 +276,7 @@ class AdService {
       console.log('Creating new AdSense script element...');
       const script = document.createElement('script');
       script.async = true;
-      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSCLIENT_ID}`;
+      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSCLIENT_ID}${WEB_ADTEST_ENABLED ? '&adsense_mode=developer&tag=adtest' : ''}`;
       script.crossOrigin = 'anonymous';
       
       console.log('AdSense script URL:', script.src);
@@ -429,6 +443,9 @@ class AdService {
                   adElement.setAttribute('data-ad-slot', '${AD_IDS.web}');
                   adElement.setAttribute('data-ad-format', 'auto');
                   adElement.setAttribute('data-full-width-responsive', 'true');
+                  if (${WEB_ADTEST_ENABLED}) {
+                    adElement.setAttribute('data-adtest', 'on');
+                  }
                   
                   adContainer.innerHTML = '';
                   adContainer.appendChild(adElement);

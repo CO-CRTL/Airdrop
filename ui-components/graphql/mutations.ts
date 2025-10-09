@@ -118,14 +118,36 @@ export const createCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const createDailyActivity = /* GraphQL */ `
+  mutation CreateDailyActivity(
+    $condition: ModelDailyActivityConditionInput
+    $input: CreateDailyActivityInput!
+  ) {
+    createDailyActivity(condition: $condition, input: $input) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createDailySettlement = /* GraphQL */ `
   mutation CreateDailySettlement(
     $condition: ModelDailySettlementConditionInput
     $input: CreateDailySettlementInput!
   ) {
     createDailySettlement(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -287,13 +309,43 @@ export const createSettlementWindow = /* GraphQL */ `
     $input: CreateSettlementWindowInput!
   ) {
     createSettlementWindow(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const createTokenAsset = /* GraphQL */ `
+  mutation CreateTokenAsset(
+    $condition: ModelTokenAssetConditionInput
+    $input: CreateTokenAssetInput!
+  ) {
+    createTokenAsset(condition: $condition, input: $input) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -309,12 +361,19 @@ export const createUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }
@@ -477,14 +536,36 @@ export const deleteCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const deleteDailyActivity = /* GraphQL */ `
+  mutation DeleteDailyActivity(
+    $condition: ModelDailyActivityConditionInput
+    $input: DeleteDailyActivityInput!
+  ) {
+    deleteDailyActivity(condition: $condition, input: $input) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const deleteDailySettlement = /* GraphQL */ `
   mutation DeleteDailySettlement(
     $condition: ModelDailySettlementConditionInput
     $input: DeleteDailySettlementInput!
   ) {
     deleteDailySettlement(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -646,13 +727,43 @@ export const deleteSettlementWindow = /* GraphQL */ `
     $input: DeleteSettlementWindowInput!
   ) {
     deleteSettlementWindow(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const deleteTokenAsset = /* GraphQL */ `
+  mutation DeleteTokenAsset(
+    $condition: ModelTokenAssetConditionInput
+    $input: DeleteTokenAssetInput!
+  ) {
+    deleteTokenAsset(condition: $condition, input: $input) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -668,12 +779,19 @@ export const deleteUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }
@@ -836,14 +954,36 @@ export const updateCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const updateDailyActivity = /* GraphQL */ `
+  mutation UpdateDailyActivity(
+    $condition: ModelDailyActivityConditionInput
+    $input: UpdateDailyActivityInput!
+  ) {
+    updateDailyActivity(condition: $condition, input: $input) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const updateDailySettlement = /* GraphQL */ `
   mutation UpdateDailySettlement(
     $condition: ModelDailySettlementConditionInput
     $input: UpdateDailySettlementInput!
   ) {
     updateDailySettlement(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -1005,13 +1145,43 @@ export const updateSettlementWindow = /* GraphQL */ `
     $input: UpdateSettlementWindowInput!
   ) {
     updateSettlementWindow(condition: $condition, input: $input) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const updateTokenAsset = /* GraphQL */ `
+  mutation UpdateTokenAsset(
+    $condition: ModelTokenAssetConditionInput
+    $input: UpdateTokenAssetInput!
+  ) {
+    updateTokenAsset(condition: $condition, input: $input) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -1027,12 +1197,19 @@ export const updateUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }

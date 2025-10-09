@@ -100,11 +100,30 @@ export const getCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const getDailyActivity = /* GraphQL */ `
+  query GetDailyActivity($id: ID!) {
+    getDailyActivity(id: $id) {
+      activeCompleted
+      address
+      connectCompleted
+      createdAt
+      date
+      id
+      owner
+      timestamp
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const getDailySettlement = /* GraphQL */ `
   query GetDailySettlement($id: ID!) {
     getDailySettlement(id: $id) {
+      cardanoEpoch
       createdAt
       date
+      epochValidated
       id
       processedAt
       s3Bucket
@@ -240,15 +259,42 @@ export const getReferralReward = /* GraphQL */ `
   }
 `;
 export const getSettlementWindow = /* GraphQL */ `
-  query GetSettlementWindow($id: String!) {
+  query GetSettlementWindow($id: ID!) {
     getSettlementWindow(id: $id) {
+      cardanoEpoch
       createdAt
       eligibleUserIds
+      endDate
+      epochValidated
       id
       isSettled
-      owner
       settledAt
+      settlementTimestamp
+      startDate
+      totalPlayDistributed
       totalPoolAda
+      totalUsers
+      updatedAt
+      windowId
+      __typename
+    }
+  }
+`;
+export const getTokenAsset = /* GraphQL */ `
+  query GetTokenAsset($id: ID!) {
+    getTokenAsset(id: $id) {
+      createdAt
+      currentLevel
+      firstDispensedAt
+      id
+      isActive
+      lastLevelUnlockedAt
+      levelHistory
+      minDailyAda
+      policyId
+      tokenName
+      totalAdaDispensed
+      totalPlayers
       updatedAt
       __typename
     }
@@ -261,12 +307,19 @@ export const getUser = /* GraphQL */ `
       createdAt
       email
       id
+      isStaking
+      lastStakingCheck
       onlineTime
       owner
       profilePicture
+      stakeAmount
+      stakeEpochRegistered
+      stakePoolId
+      stakePoolName
       totalCOEarned
       updatedAt
       username
+      walletAddress
       __typename
     }
   }
@@ -524,6 +577,97 @@ export const listCryptoData = /* GraphQL */ `
     }
   }
 `;
+export const listDailyActivities = /* GraphQL */ `
+  query ListDailyActivities(
+    $filter: ModelDailyActivityFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listDailyActivities(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        activeCompleted
+        address
+        connectCompleted
+        createdAt
+        date
+        id
+        owner
+        timestamp
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailyActivityByDate = /* GraphQL */ `
+  query ListDailyActivityByDate(
+    $date: String!
+    $filter: ModelDailyActivityFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listDailyActivityByDate(
+      date: $date
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        activeCompleted
+        address
+        connectCompleted
+        createdAt
+        date
+        id
+        owner
+        timestamp
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailyActivityByUserId = /* GraphQL */ `
+  query ListDailyActivityByUserId(
+    $filter: ModelDailyActivityFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $userId: String!
+  ) {
+    listDailyActivityByUserId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      userId: $userId
+    ) {
+      items {
+        activeCompleted
+        address
+        connectCompleted
+        createdAt
+        date
+        id
+        owner
+        timestamp
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listDailySettlements = /* GraphQL */ `
   query ListDailySettlements(
     $filter: ModelDailySettlementFilterInput
@@ -536,8 +680,10 @@ export const listDailySettlements = /* GraphQL */ `
       nextToken: $nextToken
     ) {
       items {
+        cardanoEpoch
         createdAt
         date
+        epochValidated
         id
         processedAt
         s3Bucket
@@ -743,29 +889,170 @@ export const listReferralRewards = /* GraphQL */ `
     }
   }
 `;
+export const listSettlementWindowByWindowId = /* GraphQL */ `
+  query ListSettlementWindowByWindowId(
+    $filter: ModelSettlementWindowFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $windowId: String!
+  ) {
+    listSettlementWindowByWindowId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      windowId: $windowId
+    ) {
+      items {
+        cardanoEpoch
+        createdAt
+        eligibleUserIds
+        endDate
+        epochValidated
+        id
+        isSettled
+        settledAt
+        settlementTimestamp
+        startDate
+        totalPlayDistributed
+        totalPoolAda
+        totalUsers
+        updatedAt
+        windowId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listSettlementWindows = /* GraphQL */ `
   query ListSettlementWindows(
     $filter: ModelSettlementWindowFilterInput
-    $id: String
+    $limit: Int
+    $nextToken: String
+  ) {
+    listSettlementWindows(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        cardanoEpoch
+        createdAt
+        eligibleUserIds
+        endDate
+        epochValidated
+        id
+        isSettled
+        settledAt
+        settlementTimestamp
+        startDate
+        totalPlayDistributed
+        totalPoolAda
+        totalUsers
+        updatedAt
+        windowId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listTokenAssetByCurrentLevel = /* GraphQL */ `
+  query ListTokenAssetByCurrentLevel(
+    $currentLevel: Int!
+    $filter: ModelTokenAssetFilterInput
     $limit: Int
     $nextToken: String
     $sortDirection: ModelSortDirection
   ) {
-    listSettlementWindows(
+    listTokenAssetByCurrentLevel(
+      currentLevel: $currentLevel
       filter: $filter
-      id: $id
       limit: $limit
       nextToken: $nextToken
       sortDirection: $sortDirection
     ) {
       items {
         createdAt
-        eligibleUserIds
+        currentLevel
+        firstDispensedAt
         id
-        isSettled
-        owner
-        settledAt
-        totalPoolAda
+        isActive
+        lastLevelUnlockedAt
+        levelHistory
+        minDailyAda
+        policyId
+        tokenName
+        totalAdaDispensed
+        totalPlayers
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listTokenAssetByPolicyId = /* GraphQL */ `
+  query ListTokenAssetByPolicyId(
+    $filter: ModelTokenAssetFilterInput
+    $limit: Int
+    $nextToken: String
+    $policyId: String!
+    $sortDirection: ModelSortDirection
+  ) {
+    listTokenAssetByPolicyId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      policyId: $policyId
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        currentLevel
+        firstDispensedAt
+        id
+        isActive
+        lastLevelUnlockedAt
+        levelHistory
+        minDailyAda
+        policyId
+        tokenName
+        totalAdaDispensed
+        totalPlayers
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listTokenAssets = /* GraphQL */ `
+  query ListTokenAssets(
+    $filter: ModelTokenAssetFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listTokenAssets(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        createdAt
+        currentLevel
+        firstDispensedAt
+        id
+        isActive
+        lastLevelUnlockedAt
+        levelHistory
+        minDailyAda
+        policyId
+        tokenName
+        totalAdaDispensed
+        totalPlayers
         updatedAt
         __typename
       }
@@ -817,12 +1104,19 @@ export const listUsers = /* GraphQL */ `
         createdAt
         email
         id
+        isStaking
+        lastStakingCheck
         onlineTime
         owner
         profilePicture
+        stakeAmount
+        stakeEpochRegistered
+        stakePoolId
+        stakePoolName
         totalCOEarned
         updatedAt
         username
+        walletAddress
         __typename
       }
       nextToken

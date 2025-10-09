@@ -34,47 +34,7 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
     Alert.alert('Success', 'Your PIN has been updated successfully!');
   };
 
-  const handleRobinhoodConnect = async () => {
-    if (!user) return;
-    
-    try {
-      const RobinhoodAuthService = require('../services/RobinhoodAuthService').default;
-      const authService = RobinhoodAuthService.getInstance();
-      
-      // Check if already connected
-      const isConnected = await authService.isConnected();
-      if (isConnected) {
-        Alert.alert(
-          'Already Connected',
-          'Your Robinhood account is already connected.',
-          [
-            { text: 'Disconnect', onPress: async () => {
-              await authService.disconnect();
-              Alert.alert('Disconnected', 'Your Robinhood account has been disconnected.');
-            }},
-            { text: 'Cancel', style: 'cancel' }
-          ]
-        );
-        return;
-      }
-
-      Alert.alert(
-        'External Link Warning',
-        'You\'re about to go to "Robinhood" to connect your account. This will open an external website.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Continue', onPress: () => {
-            // TODO: Implement OAuth flow with deep linking
-            console.log('Robinhood connect initiated - OAuth flow would start here');
-            Alert.alert('Coming Soon', 'Robinhood OAuth integration is in development.');
-          }}
-        ]
-      );
-    } catch (error) {
-      console.error('Error checking Robinhood connection:', error);
-      Alert.alert('Error', 'Failed to check Robinhood connection status.');
-    }
-  };
+  // Robinhood integration deprecated
 
   const handleCopyWalletAddress = () => {
     if (!user?.walletAddress) {
@@ -255,17 +215,9 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                 </TouchableOpacity>
               </View>
 
-              {/* Crypto Services (button preserved, functionality disabled) */}
+              {/* Crypto Services */}
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Crypto Services</Text>
-                
-                <TouchableOpacity style={styles.settingItem} onPress={handleRobinhoodConnect}>
-                  <View style={styles.settingLeft}>
-                    <Ionicons name="trending-up" size={20} color="#00C853" />
-                    <Text style={styles.settingText}>Connect Robinhood</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#ccc" />
-                </TouchableOpacity>
 
                 <TouchableOpacity style={styles.settingItem} onPress={handleCopyWalletAddress}>
                   <View style={styles.settingLeft}>

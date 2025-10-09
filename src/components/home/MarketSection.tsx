@@ -9,13 +9,12 @@ import TapToolsService from '../../services/TapToolsService';
 import DispenserTokensService from '../../services/DispenserTokensService';
 import CoinGeckoService from '../../services/CoinGeckoService';
 import MiningSystemService from '../../services/MiningSystemService';
-import RobinhoodService from '../../services/RobinhoodService';
 import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
 
 type MarketTab = 'all' | 'cnas' | 'py' | 'fun';
-type AllTabMode = 'crypto' | 'stocks' | 'all';
+type AllTabMode = 'crypto';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
 
 const COINS_PER_PAGE = 50;
@@ -79,26 +78,8 @@ const MarketSection: React.FC = () => {
   };
 
   const loadStocksData = async () => {
-    try {
-      const robinhoodService = RobinhoodService.getInstance();
-      
-      if (robinhoodService.isAuthenticated()) {
-        // Use real Robinhood data when authenticated
-        const quotes = await robinhoodService.getPopularStocks();
-        return quotes.map((quote, index) => 
-          robinhoodService.convertQuoteToAsset(quote, index)
-        );
-      } else {
-        // Use mock data when not authenticated
-        const quotes = await robinhoodService.getPopularStocks();
-        return quotes.map((quote, index) => 
-          robinhoodService.convertQuoteToAsset(quote, index)
-        );
-      }
-    } catch (error) {
-      console.error('Error loading stocks data:', error);
-      return [];
-    }
+    // Stocks are no longer supported; return empty
+    return [];
   };
 
   const loadHolderLeaderboard = async () => {
@@ -261,9 +242,8 @@ const MarketSection: React.FC = () => {
       });
       setCOTokens(coAssetsWithAda);
 
-      // Load stocks data
-      const stocksData = await loadStocksData();
-      setStocksData(stocksData);
+      // Stocks removed → keep empty
+      setStocksData([]);
 
       // Load Play earnings data (24h, 7d, 1M, ALL timeframes)
       const playEarningsData = await loadPlayEarningsData();
@@ -289,23 +269,9 @@ const MarketSection: React.FC = () => {
     
     switch (activeTab) {
       case 'all':
-        if (allTabMode === 'crypto') {
-          // Sum from CoinGecko (global)
-          marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
-          volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
-        } else if (allTabMode === 'stocks') {
-          // Sum from stocks data
-          marketCap = stocks.reduce((sum, stock) => sum + (stock.marketCap || 0), 0);
-          volume = stocks.reduce((sum, stock) => sum + (stock.volume24h || 0), 0);
-        } else {
-          // All mode: combine crypto + stocks
-          const cryptoMarketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
-          const cryptoVolume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
-          const stocksMarketCap = stocks.reduce((sum, stock) => sum + (stock.marketCap || 0), 0);
-          const stocksVolume = stocks.reduce((sum, stock) => sum + (stock.volume24h || 0), 0);
-          marketCap = cryptoMarketCap + stocksMarketCap;
-          volume = cryptoVolume + stocksVolume;
-        }
+        // Sum from CoinGecko (crypto only)
+        marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
+        volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
         break;
       case 'cnas':
         // Sum from TapTools
@@ -360,14 +326,7 @@ const MarketSection: React.FC = () => {
     let data: any[] = [];
     switch (activeTab) {
       case 'all':
-        if (allTabMode === 'crypto') {
-          data = allCoins;
-        } else if (allTabMode === 'stocks') {
-          data = stocksData;
-        } else {
-          // All mode: combine crypto + stocks
-          data = [...allCoins, ...stocksData];
-        }
+        data = allCoins;
         break;
       case 'cnas':
         data = cnaTokens;
@@ -387,16 +346,11 @@ const MarketSection: React.FC = () => {
 
     // Bitcoin/Stables filters
     if (btcOnly) {
-      if (activeTab === 'all') {
-        // Robinhood data (CoinGecko), match symbols/names
-        data = data.filter((a: any) => {
-          const sym = (a.symbol || '').toUpperCase();
-          const name = (a.name || '').toUpperCase();
-          return sym === 'BTC' || name.includes('BITCOIN');
-        });
-      } else {
-        data = data.filter(isWrappedBTC);
-      }
+      data = data.filter((a: any) => {
+        const sym = (a.symbol || '').toUpperCase();
+        const name = (a.name || '').toUpperCase();
+        return sym === 'BTC' || name.includes('BITCOIN') || isWrappedBTC(a);
+      });
     }
 
     if (stablesOnly) {
@@ -609,29 +563,15 @@ const MarketSection: React.FC = () => {
 
           <View style={styles.divider} />
 
-          {/* Crypto/Stocks/All Toggle (only for ALL tab) */}
+          {/* Crypto-only view */}
           {activeTab === 'all' && (
             <View style={styles.toggleGroup}>
               <TouchableOpacity
-                style={[styles.toggleButton, allTabMode === 'crypto' && styles.toggleButtonActive]}
+                style={[styles.toggleButton, true && styles.toggleButtonActive]}
                 onPress={() => handleAllTabModeChange('crypto')}
               >
                 <Ionicons name="logo-bitcoin" size={16} color="#3154A5" />
                 <Text style={styles.toggleButtonText}>Crypto</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.toggleButton, allTabMode === 'stocks' && styles.toggleButtonActive]}
-                onPress={() => handleAllTabModeChange('stocks')}
-              >
-                <Ionicons name="trending-up" size={16} color="#3154A5" />
-                <Text style={styles.toggleButtonText}>Stocks</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.toggleButton, allTabMode === 'all' && styles.toggleButtonActive]}
-                onPress={() => handleAllTabModeChange('all')}
-              >
-                <Ionicons name="grid" size={16} color="#3154A5" />
-                <Text style={styles.toggleButtonText}>All</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -650,7 +590,7 @@ const MarketSection: React.FC = () => {
             </TouchableOpacity>
           )}
 
-          {/* Bitcoin Toggle (works across tabs; on ALL shows Robinhood BTC only) */}
+          {/* Bitcoin Toggle (filters BTC across tabs) */}
           <TouchableOpacity
             style={[styles.toggleButton, btcOnly && styles.toggleButtonActive]}
             onPress={() => setBtcOnly(!btcOnly)}
@@ -662,7 +602,7 @@ const MarketSection: React.FC = () => {
             </Text>
           </TouchableOpacity>
 
-          {/* Stables Toggle (works across tabs; on ALL shows Robinhood stables only) */}
+          {/* Stables Toggle (filters stablecoins across tabs) */}
           <TouchableOpacity
             style={[styles.toggleButton, stablesOnly && styles.toggleButtonActive]}
             onPress={() => setStablesOnly(!stablesOnly)}
@@ -684,22 +624,7 @@ const MarketSection: React.FC = () => {
           </View>
         ) : currentData.length > 0 ? (
           <>
-            {/* Snekx Button - Only show in Stocks mode */}
-            {activeTab === 'all' && allTabMode === 'stocks' && (
-              <View style={styles.snekxContainer}>
-                <TouchableOpacity
-                  style={styles.snekxButton}
-                  onPress={() => {
-                    const Linking = require('expo-linking');
-                    Linking.openURL('https://snekx.io/');
-                  }}
-                >
-                  <Ionicons name="create-outline" size={20} color="#FFFFFF" />
-                  <Text style={styles.snekxButtonText}>Mint with Snekx</Text>
-                  <Ionicons name="open-outline" size={16} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
-            )}
+            {/* Stocks mode removed */}
             
             <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollContent}>
             <CoinList 
