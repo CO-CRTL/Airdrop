@@ -112,65 +112,13 @@ const MainNavigator = () => {
 const AppNavigator = () => {
   const { isAuthenticated } = useAuth();
 
-    return (
+  return (
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
         }}
       >
         {/* Always show main navigator - users can browse without authentication */}
-        <Stack.Screen name="Main" component={MainNavigator} />
-        
-        {/* Coin Detail Screen - accessible to all */}
-        <Stack.Screen 
-          name="CoinDetail" 
-          component={CoinDetailScreen}
-          options={{
-            presentation: 'card',
-          }}
-        />
-        
-        {/* Additional screens for authenticated users */}
-        {isAuthenticated && (
-          <>
-            <Stack.Screen name="Playrate" component={PlayRateScreen} />
-            <Stack.Screen name="Wallet" component={WalletScreen} />
-            <Stack.Screen name="Developer" component={DeveloperScreen} />
-          </>
-        )}
-        
-        {/* Auth screens removed; login handled via popup in header */}
-      </Stack.Navigator>
-    );
-};
-
-const styles = StyleSheet.create({
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#fff',
-  },
-  errorText: {
-    fontSize: 16,
-    color: '#EF4444',
-    textAlign: 'center',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
-    marginTop: 12,
-  },
-});
-
-export default AppNavigator; 
         <Stack.Screen name="Main" component={MainNavigator} />
         
         {/* Coin Detail Screen - accessible to all */}

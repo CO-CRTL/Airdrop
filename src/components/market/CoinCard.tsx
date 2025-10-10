@@ -11,7 +11,7 @@ interface CoinCardProps {
   isFavorite?: boolean;
   onToggleFavorite: (coinId: string) => void;
   showCOStats?: boolean;
-  currentTab?: 'all' | 'cnas' | 'py' | 'fun';
+  currentTab?: 'all' | 'co' | 'py' | 'fun' | 'stocks';
 }
 
 const CoinCard: React.FC<CoinCardProps> = ({ 
@@ -36,7 +36,7 @@ const CoinCard: React.FC<CoinCardProps> = ({
 
   const getCoinTypeFromTab = (tab: string) => {
     switch (tab) {
-      case 'cnas': return 'defi';
+      case 'co': return 'defi';
       case 'py': return 'gaming';
       case 'fun': return 'meme';
       default: return 'all';

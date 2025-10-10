@@ -813,14 +813,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       <RewardsHistoryModal
         isVisible={showRewardsHistoryModal}
         onClose={() => setShowRewardsHistoryModal(false)}
-        userId={(() => {
-          try {
-            const authService = AuthenticationService.getInstance();
-            return authService.getCurrentAuthUser()?.userId || '';
-          } catch {
-            return '';
-          }
-        })()}
+        userId={''}
       />
     </View>
   );

@@ -13,7 +13,7 @@ import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
 
-type MarketTab = 'all' | 'cnas' | 'py' | 'fun';
+type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks';
 type AllTabMode = 'crypto';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
 
@@ -41,10 +41,14 @@ const MarketSection: React.FC = () => {
   const [showMarketCapTooltip, setShowMarketCapTooltip] = useState(false);
   const [showVolumeTooltip, setShowVolumeTooltip] = useState(false);
   const [hasConnected, setHasConnected] = useState(false);
+  const [stocksPetitionCount, setStocksPetitionCount] = useState(0);
+  const [hasPetitioned, setHasPetitioned] = useState(false);
+  const [petitionLoading, setPetitionLoading] = useState(false);
 
   useEffect(() => {
     loadMarketData();
     checkConnectionStatus();
+    loadStocksPetitionData();
   }, [isAuthenticated]);
 
   const checkConnectionStatus = async () => {
@@ -171,6 +175,46 @@ const MarketSection: React.FC = () => {
     }
   };
 
+  const loadStocksPetitionData = async () => {
+    try {
+      // Load petition count from your backend
+      // For now, using a mock value
+      setStocksPetitionCount(1247);
+      
+      // Check if current user has already petitioned
+      if (isAuthenticated) {
+        // Check user's petition status from backend
+        setHasPetitioned(false); // Mock value
+      }
+    } catch (error) {
+      console.error('Error loading stocks petition data:', error);
+    }
+  };
+
+  const handleStocksPetition = async () => {
+    if (!isAuthenticated || hasPetitioned || petitionLoading) return;
+
+    try {
+      setPetitionLoading(true);
+      
+      // Submit petition to backend
+      // await submitStocksPetition();
+      
+      // Update local state
+      setStocksPetitionCount(prev => prev + 1);
+      setHasPetitioned(true);
+      
+      // Show success message
+      // Alert.alert('Success', 'Your petition has been submitted!');
+      
+    } catch (error) {
+      console.error('Error submitting stocks petition:', error);
+      // Alert.alert('Error', 'Failed to submit petition. Please try again.');
+    } finally {
+      setPetitionLoading(false);
+    }
+  };
+
   const loadMarketData = async () => {
     setLoading(true);
     try {
@@ -273,7 +317,7 @@ const MarketSection: React.FC = () => {
         marketCap = allCoins.reduce((sum, coin) => sum + (coin.marketCap || coin.market_cap || 0), 0);
         volume = allCoins.reduce((sum, coin) => sum + (coin.volume24h || coin.total_volume || 0), 0);
         break;
-      case 'cnas':
+      case 'co':
         // Sum from TapTools
         marketCap = cnas.reduce((sum, coin) => sum + (coin.marketCap || 0), 0);
         volume = cnas.reduce((sum, coin) => sum + (coin.volume24h || 0), 0);
@@ -328,14 +372,17 @@ const MarketSection: React.FC = () => {
       case 'all':
         data = allCoins;
         break;
-      case 'cnas':
-        data = cnaTokens;
+      case 'co':
+        data = coTokens;
         break;
       case 'py':
         data = playEarnings;
         break;
       case 'fun':
         data = cnaTokens; // Use CNAs for FUN tab (Snek.fun coins)
+        break;
+      case 'stocks':
+        data = []; // Empty for now - will show coming soon
         break;
     }
 
@@ -391,7 +438,7 @@ const MarketSection: React.FC = () => {
           totalItems = allCoins.length + stocksData.length;
         }
         break;
-      case 'cnas':
+      case 'co':
         totalItems = cnaTokens.length;
         break;
       case 'py':
@@ -412,7 +459,7 @@ const MarketSection: React.FC = () => {
     switch (activeTab) {
       case 'all':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
-      case 'cnas':
+      case 'co':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
       case 'py':
         return `Total earned: ${formattedMarketCap} | 24h earnings: ${formattedVolume}`;
@@ -429,7 +476,7 @@ const MarketSection: React.FC = () => {
         return type === 'marketCap' 
           ? 'This 24 hour period from CoinGecko'
           : 'This 24 hour period from CoinGecko';
-      case 'cnas':
+      case 'co':
         return type === 'marketCap'
           ? 'TapTools Marketcap'
           : 'TapTools Volume';
@@ -536,10 +583,10 @@ const MarketSection: React.FC = () => {
               </Text>
             </TouchableOpacity>
         <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'cnas' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('cnas')}
+              style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('co')}
         >
-              <Text style={[styles.settingButtonText, activeTab === 'cnas' && styles.settingButtonTextActive]}>
+              <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
                 CO
           </Text>
         </TouchableOpacity>
@@ -557,6 +604,14 @@ const MarketSection: React.FC = () => {
           >
               <Text style={[styles.settingButtonText, activeTab === 'fun' && styles.settingButtonTextActive]}>
             FUN
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'stocks' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('stocks')}
+          >
+              <Text style={[styles.settingButtonText, activeTab === 'stocks' && styles.settingButtonTextActive]}>
+            STOCKS
             </Text>
           </TouchableOpacity>
           </View>
@@ -621,6 +676,55 @@ const MarketSection: React.FC = () => {
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#3154A5" />
             <Text style={styles.loadingText}>Loading market data...</Text>
+          </View>
+        ) : activeTab === 'stocks' ? (
+          <View style={styles.comingSoonContainer}>
+            <View style={styles.comingSoonCard}>
+              <Ionicons name="trending-up" size={64} color="#3154A5" />
+              <Text style={styles.comingSoonTitle}>Stocks Coming Soon!</Text>
+              <Text style={styles.comingSoonDescription}>
+                Tokenized stocks will be available soon. Help us prioritize which stocks to add first!
+              </Text>
+              
+              <View style={styles.petitionSection}>
+                <View style={styles.petitionStats}>
+                  <Text style={styles.petitionCount}>{stocksPetitionCount.toLocaleString()}</Text>
+                  <Text style={styles.petitionLabel}>people have petitioned</Text>
+                </View>
+                
+                <TouchableOpacity
+                  style={[
+                    styles.petitionButton,
+                    (!isAuthenticated || hasPetitioned || petitionLoading) && styles.petitionButtonDisabled
+                  ]}
+                  onPress={handleStocksPetition}
+                  disabled={!isAuthenticated || hasPetitioned || petitionLoading}
+                >
+                  {petitionLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : hasPetitioned ? (
+                    <>
+                      <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                      <Text style={styles.petitionButtonText}>Petitioned!</Text>
+                    </>
+                  ) : !isAuthenticated ? (
+                    <>
+                      <Ionicons name="log-in" size={20} color="#FFFFFF" />
+                      <Text style={styles.petitionButtonText}>Login to Petition</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Ionicons name="thumbs-up" size={20} color="#FFFFFF" />
+                      <Text style={styles.petitionButtonText}>Petition for Stocks</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+              
+              <Text style={styles.comingSoonNote}>
+                Popular requests: AAPL, TSLA, GOOGL, MSFT, AMZN
+              </Text>
+            </View>
           </View>
         ) : currentData.length > 0 ? (
           <>
@@ -1016,6 +1120,85 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  comingSoonContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  comingSoonCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 32,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 8,
+    maxWidth: 400,
+    width: '100%',
+  },
+  comingSoonTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  comingSoonDescription: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 32,
+  },
+  petitionSection: {
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  petitionStats: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  petitionCount: {
+    fontSize: 36,
+    fontWeight: '800',
+    color: '#3154A5',
+    marginBottom: 4,
+  },
+  petitionLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  petitionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3154A5',
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    gap: 8,
+    minWidth: 200,
+  },
+  petitionButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+  },
+  petitionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  comingSoonNote: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    fontStyle: 'italic',
   },
 });
 

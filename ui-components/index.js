@@ -38,3 +38,17 @@ export { default as SettlementWindowCreateForm } from "./SettlementWindowCreateF
 export { default as SettlementWindowUpdateForm } from "./SettlementWindowUpdateForm";
 export { default as TokenAssetCreateForm } from "./TokenAssetCreateForm";
 export { default as TokenAssetUpdateForm } from "./TokenAssetUpdateForm";
+export { default as DailyFanRecordCreateForm } from "./DailyFanRecordCreateForm";
+export { default as DailyFanRecordUpdateForm } from "./DailyFanRecordUpdateForm";
+export { default as DeveloperProfileCreateForm } from "./DeveloperProfileCreateForm";
+export { default as DeveloperProfileUpdateForm } from "./DeveloperProfileUpdateForm";
+export { default as MonthlyPayoutRecordCreateForm } from "./MonthlyPayoutRecordCreateForm";
+export { default as MonthlyPayoutRecordUpdateForm } from "./MonthlyPayoutRecordUpdateForm";
+export { default as WidgetUsageCreateForm } from "./WidgetUsageCreateForm";
+export { default as WidgetUsageUpdateForm } from "./WidgetUsageUpdateForm";
+export { default as WidgetProfitShareCreateForm } from "./WidgetProfitShareCreateForm";
+export { default as WidgetProfitShareUpdateForm } from "./WidgetProfitShareUpdateForm";
+export { default as DiscordBotProfitShareCreateForm } from "./DiscordBotProfitShareCreateForm";
+export { default as DiscordBotProfitShareUpdateForm } from "./DiscordBotProfitShareUpdateForm";
+export { default as TreasuryAirdropCreateForm } from "./TreasuryAirdropCreateForm";
+export { default as TreasuryAirdropUpdateForm } from "./TreasuryAirdropUpdateForm";

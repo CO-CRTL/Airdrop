@@ -138,6 +138,24 @@ export const createDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const createDailyFanRecord = /* GraphQL */ `
+  mutation CreateDailyFanRecord(
+    $condition: ModelDailyFanRecordConditionInput
+    $input: CreateDailyFanRecordInput!
+  ) {
+    createDailyFanRecord(condition: $condition, input: $input) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const createDailySettlement = /* GraphQL */ `
   mutation CreateDailySettlement(
     $condition: ModelDailySettlementConditionInput
@@ -176,6 +194,53 @@ export const createDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const createDeveloperProfile = /* GraphQL */ `
+  mutation CreateDeveloperProfile(
+    $condition: ModelDeveloperProfileConditionInput
+    $input: CreateDeveloperProfileInput!
+  ) {
+    createDeveloperProfile(condition: $condition, input: $input) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const createDiscordBotProfitShare = /* GraphQL */ `
+  mutation CreateDiscordBotProfitShare(
+    $condition: ModelDiscordBotProfitShareConditionInput
+    $input: CreateDiscordBotProfitShareInput!
+  ) {
+    createDiscordBotProfitShare(condition: $condition, input: $input) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -285,6 +350,27 @@ export const createMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const createMonthlyPayoutRecord = /* GraphQL */ `
+  mutation CreateMonthlyPayoutRecord(
+    $condition: ModelMonthlyPayoutRecordConditionInput
+    $input: CreateMonthlyPayoutRecordInput!
+  ) {
+    createMonthlyPayoutRecord(condition: $condition, input: $input) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createReferralReward = /* GraphQL */ `
   mutation CreateReferralReward(
     $condition: ModelReferralRewardConditionInput
@@ -346,6 +432,24 @@ export const createTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createTreasuryAirdrop = /* GraphQL */ `
+  mutation CreateTreasuryAirdrop(
+    $condition: ModelTreasuryAirdropConditionInput
+    $input: CreateTreasuryAirdropInput!
+  ) {
+    createTreasuryAirdrop(condition: $condition, input: $input) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -416,6 +520,52 @@ export const createWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const createWidgetProfitShare = /* GraphQL */ `
+  mutation CreateWidgetProfitShare(
+    $condition: ModelWidgetProfitShareConditionInput
+    $input: CreateWidgetProfitShareInput!
+  ) {
+    createWidgetProfitShare(condition: $condition, input: $input) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const createWidgetUsage = /* GraphQL */ `
+  mutation CreateWidgetUsage(
+    $condition: ModelWidgetUsageConditionInput
+    $input: CreateWidgetUsageInput!
+  ) {
+    createWidgetUsage(condition: $condition, input: $input) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }
@@ -556,6 +706,24 @@ export const deleteDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const deleteDailyFanRecord = /* GraphQL */ `
+  mutation DeleteDailyFanRecord(
+    $condition: ModelDailyFanRecordConditionInput
+    $input: DeleteDailyFanRecordInput!
+  ) {
+    deleteDailyFanRecord(condition: $condition, input: $input) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const deleteDailySettlement = /* GraphQL */ `
   mutation DeleteDailySettlement(
     $condition: ModelDailySettlementConditionInput
@@ -594,6 +762,53 @@ export const deleteDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const deleteDeveloperProfile = /* GraphQL */ `
+  mutation DeleteDeveloperProfile(
+    $condition: ModelDeveloperProfileConditionInput
+    $input: DeleteDeveloperProfileInput!
+  ) {
+    deleteDeveloperProfile(condition: $condition, input: $input) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const deleteDiscordBotProfitShare = /* GraphQL */ `
+  mutation DeleteDiscordBotProfitShare(
+    $condition: ModelDiscordBotProfitShareConditionInput
+    $input: DeleteDiscordBotProfitShareInput!
+  ) {
+    deleteDiscordBotProfitShare(condition: $condition, input: $input) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -703,6 +918,27 @@ export const deleteMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const deleteMonthlyPayoutRecord = /* GraphQL */ `
+  mutation DeleteMonthlyPayoutRecord(
+    $condition: ModelMonthlyPayoutRecordConditionInput
+    $input: DeleteMonthlyPayoutRecordInput!
+  ) {
+    deleteMonthlyPayoutRecord(condition: $condition, input: $input) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const deleteReferralReward = /* GraphQL */ `
   mutation DeleteReferralReward(
     $condition: ModelReferralRewardConditionInput
@@ -764,6 +1000,24 @@ export const deleteTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteTreasuryAirdrop = /* GraphQL */ `
+  mutation DeleteTreasuryAirdrop(
+    $condition: ModelTreasuryAirdropConditionInput
+    $input: DeleteTreasuryAirdropInput!
+  ) {
+    deleteTreasuryAirdrop(condition: $condition, input: $input) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -834,6 +1088,52 @@ export const deleteWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const deleteWidgetProfitShare = /* GraphQL */ `
+  mutation DeleteWidgetProfitShare(
+    $condition: ModelWidgetProfitShareConditionInput
+    $input: DeleteWidgetProfitShareInput!
+  ) {
+    deleteWidgetProfitShare(condition: $condition, input: $input) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const deleteWidgetUsage = /* GraphQL */ `
+  mutation DeleteWidgetUsage(
+    $condition: ModelWidgetUsageConditionInput
+    $input: DeleteWidgetUsageInput!
+  ) {
+    deleteWidgetUsage(condition: $condition, input: $input) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }
@@ -974,6 +1274,24 @@ export const updateDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const updateDailyFanRecord = /* GraphQL */ `
+  mutation UpdateDailyFanRecord(
+    $condition: ModelDailyFanRecordConditionInput
+    $input: UpdateDailyFanRecordInput!
+  ) {
+    updateDailyFanRecord(condition: $condition, input: $input) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const updateDailySettlement = /* GraphQL */ `
   mutation UpdateDailySettlement(
     $condition: ModelDailySettlementConditionInput
@@ -1012,6 +1330,53 @@ export const updateDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const updateDeveloperProfile = /* GraphQL */ `
+  mutation UpdateDeveloperProfile(
+    $condition: ModelDeveloperProfileConditionInput
+    $input: UpdateDeveloperProfileInput!
+  ) {
+    updateDeveloperProfile(condition: $condition, input: $input) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const updateDiscordBotProfitShare = /* GraphQL */ `
+  mutation UpdateDiscordBotProfitShare(
+    $condition: ModelDiscordBotProfitShareConditionInput
+    $input: UpdateDiscordBotProfitShareInput!
+  ) {
+    updateDiscordBotProfitShare(condition: $condition, input: $input) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -1121,6 +1486,27 @@ export const updateMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const updateMonthlyPayoutRecord = /* GraphQL */ `
+  mutation UpdateMonthlyPayoutRecord(
+    $condition: ModelMonthlyPayoutRecordConditionInput
+    $input: UpdateMonthlyPayoutRecordInput!
+  ) {
+    updateMonthlyPayoutRecord(condition: $condition, input: $input) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const updateReferralReward = /* GraphQL */ `
   mutation UpdateReferralReward(
     $condition: ModelReferralRewardConditionInput
@@ -1182,6 +1568,24 @@ export const updateTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateTreasuryAirdrop = /* GraphQL */ `
+  mutation UpdateTreasuryAirdrop(
+    $condition: ModelTreasuryAirdropConditionInput
+    $input: UpdateTreasuryAirdropInput!
+  ) {
+    updateTreasuryAirdrop(condition: $condition, input: $input) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -1252,6 +1656,52 @@ export const updateWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const updateWidgetProfitShare = /* GraphQL */ `
+  mutation UpdateWidgetProfitShare(
+    $condition: ModelWidgetProfitShareConditionInput
+    $input: UpdateWidgetProfitShareInput!
+  ) {
+    updateWidgetProfitShare(condition: $condition, input: $input) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const updateWidgetUsage = /* GraphQL */ `
+  mutation UpdateWidgetUsage(
+    $condition: ModelWidgetUsageConditionInput
+    $input: UpdateWidgetUsageInput!
+  ) {
+    updateWidgetUsage(condition: $condition, input: $input) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }

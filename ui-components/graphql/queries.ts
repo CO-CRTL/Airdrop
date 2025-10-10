@@ -117,6 +117,21 @@ export const getDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const getDailyFanRecord = /* GraphQL */ `
+  query GetDailyFanRecord($id: ID!) {
+    getDailyFanRecord(id: $id) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const getDailySettlement = /* GraphQL */ `
   query GetDailySettlement($id: ID!) {
     getDailySettlement(id: $id) {
@@ -149,6 +164,47 @@ export const getDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const getDeveloperProfile = /* GraphQL */ `
+  query GetDeveloperProfile($id: ID!) {
+    getDeveloperProfile(id: $id) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const getDiscordBotProfitShare = /* GraphQL */ `
+  query GetDiscordBotProfitShare($id: ID!) {
+    getDiscordBotProfitShare(id: $id) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -243,6 +299,24 @@ export const getMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const getMonthlyPayoutRecord = /* GraphQL */ `
+  query GetMonthlyPayoutRecord($id: String!) {
+    getMonthlyPayoutRecord(id: $id) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const getReferralReward = /* GraphQL */ `
   query GetReferralReward($id: ID!) {
     getReferralReward(id: $id) {
@@ -295,6 +369,21 @@ export const getTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const getTreasuryAirdrop = /* GraphQL */ `
+  query GetTreasuryAirdrop($id: ID!) {
+    getTreasuryAirdrop(id: $id) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -356,6 +445,46 @@ export const getWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const getWidgetProfitShare = /* GraphQL */ `
+  query GetWidgetProfitShare($id: ID!) {
+    getWidgetProfitShare(id: $id) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const getWidgetUsage = /* GraphQL */ `
+  query GetWidgetUsage($id: ID!) {
+    getWidgetUsage(id: $id) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }
@@ -668,6 +797,122 @@ export const listDailyActivityByUserId = /* GraphQL */ `
     }
   }
 `;
+export const listDailyFanRecordByCoinType = /* GraphQL */ `
+  query ListDailyFanRecordByCoinType(
+    $coinType: String!
+    $filter: ModelDailyFanRecordFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listDailyFanRecordByCoinType(
+      coinType: $coinType
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        coinType
+        createdAt
+        date
+        fans
+        id
+        owner
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailyFanRecordByDate = /* GraphQL */ `
+  query ListDailyFanRecordByDate(
+    $date: String!
+    $filter: ModelDailyFanRecordFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listDailyFanRecordByDate(
+      date: $date
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        coinType
+        createdAt
+        date
+        fans
+        id
+        owner
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailyFanRecordByUserId = /* GraphQL */ `
+  query ListDailyFanRecordByUserId(
+    $filter: ModelDailyFanRecordFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $userId: String!
+  ) {
+    listDailyFanRecordByUserId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      userId: $userId
+    ) {
+      items {
+        coinType
+        createdAt
+        date
+        fans
+        id
+        owner
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDailyFanRecords = /* GraphQL */ `
+  query ListDailyFanRecords(
+    $filter: ModelDailyFanRecordFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listDailyFanRecords(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        coinType
+        createdAt
+        date
+        fans
+        id
+        owner
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listDailySettlements = /* GraphQL */ `
   query ListDailySettlements(
     $filter: ModelDailySettlementFilterInput
@@ -717,6 +962,220 @@ export const listDailyStreaks = /* GraphQL */ `
         streakStartDate
         updatedAt
         userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDeveloperProfileByUserId = /* GraphQL */ `
+  query ListDeveloperProfileByUserId(
+    $filter: ModelDeveloperProfileFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $userId: String!
+  ) {
+    listDeveloperProfileByUserId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      userId: $userId
+    ) {
+      items {
+        createdAt
+        customWalletAddress
+        developerWallet
+        hasCustomWallet
+        id
+        isActive
+        lastPayout
+        lastPayoutTxHash
+        owner
+        totalEarnings
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDeveloperProfiles = /* GraphQL */ `
+  query ListDeveloperProfiles(
+    $filter: ModelDeveloperProfileFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listDeveloperProfiles(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        createdAt
+        customWalletAddress
+        developerWallet
+        hasCustomWallet
+        id
+        isActive
+        lastPayout
+        lastPayoutTxHash
+        owner
+        totalEarnings
+        updatedAt
+        userId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDiscordBotProfitShareByDeveloperId = /* GraphQL */ `
+  query ListDiscordBotProfitShareByDeveloperId(
+    $developerId: String!
+    $filter: ModelDiscordBotProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listDiscordBotProfitShareByDeveloperId(
+      developerId: $developerId
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        botId
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDiscordBotProfitShareByMonth = /* GraphQL */ `
+  query ListDiscordBotProfitShareByMonth(
+    $filter: ModelDiscordBotProfitShareFilterInput
+    $limit: Int
+    $month: String!
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listDiscordBotProfitShareByMonth(
+      filter: $filter
+      limit: $limit
+      month: $month
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        botId
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDiscordBotProfitShareByPayoutStatus = /* GraphQL */ `
+  query ListDiscordBotProfitShareByPayoutStatus(
+    $filter: ModelDiscordBotProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+    $payoutStatus: DiscordBotProfitSharePayoutStatus!
+    $sortDirection: ModelSortDirection
+  ) {
+    listDiscordBotProfitShareByPayoutStatus(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      payoutStatus: $payoutStatus
+      sortDirection: $sortDirection
+    ) {
+      items {
+        botId
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listDiscordBotProfitShares = /* GraphQL */ `
+  query ListDiscordBotProfitShares(
+    $filter: ModelDiscordBotProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listDiscordBotProfitShares(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        botId
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
         __typename
       }
       nextToken
@@ -859,6 +1318,108 @@ export const listMiningVerifications = /* GraphQL */ `
         updatedAt
         userId
         verificationTime
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listMonthlyPayoutRecordByMonth = /* GraphQL */ `
+  query ListMonthlyPayoutRecordByMonth(
+    $filter: ModelMonthlyPayoutRecordFilterInput
+    $limit: Int
+    $month: String!
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listMonthlyPayoutRecordByMonth(
+      filter: $filter
+      limit: $limit
+      month: $month
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        developerAmount
+        id
+        month
+        payoutDate
+        platformAmount
+        snekAmount
+        status
+        totalProfits
+        transactionHashes
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listMonthlyPayoutRecordByStatus = /* GraphQL */ `
+  query ListMonthlyPayoutRecordByStatus(
+    $filter: ModelMonthlyPayoutRecordFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $status: MonthlyPayoutRecordStatus!
+  ) {
+    listMonthlyPayoutRecordByStatus(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      status: $status
+    ) {
+      items {
+        createdAt
+        developerAmount
+        id
+        month
+        payoutDate
+        platformAmount
+        snekAmount
+        status
+        totalProfits
+        transactionHashes
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listMonthlyPayoutRecords = /* GraphQL */ `
+  query ListMonthlyPayoutRecords(
+    $filter: ModelMonthlyPayoutRecordFilterInput
+    $id: String
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listMonthlyPayoutRecords(
+      filter: $filter
+      id: $id
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        developerAmount
+        id
+        month
+        payoutDate
+        platformAmount
+        snekAmount
+        status
+        totalProfits
+        transactionHashes
+        updatedAt
         __typename
       }
       nextToken
@@ -1061,6 +1622,95 @@ export const listTokenAssets = /* GraphQL */ `
     }
   }
 `;
+export const listTreasuryAirdropByMonth = /* GraphQL */ `
+  query ListTreasuryAirdropByMonth(
+    $filter: ModelTreasuryAirdropFilterInput
+    $limit: Int
+    $month: String!
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listTreasuryAirdropByMonth(
+      filter: $filter
+      limit: $limit
+      month: $month
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        amount
+        createdAt
+        id
+        month
+        owner
+        playerId
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listTreasuryAirdropByPlayerId = /* GraphQL */ `
+  query ListTreasuryAirdropByPlayerId(
+    $filter: ModelTreasuryAirdropFilterInput
+    $limit: Int
+    $nextToken: String
+    $playerId: String!
+    $sortDirection: ModelSortDirection
+  ) {
+    listTreasuryAirdropByPlayerId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      playerId: $playerId
+      sortDirection: $sortDirection
+    ) {
+      items {
+        amount
+        createdAt
+        id
+        month
+        owner
+        playerId
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listTreasuryAirdrops = /* GraphQL */ `
+  query ListTreasuryAirdrops(
+    $filter: ModelTreasuryAirdropFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listTreasuryAirdrops(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        amount
+        createdAt
+        id
+        month
+        owner
+        playerId
+        transactionHash
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const listUserSubscriptions = /* GraphQL */ `
   query ListUserSubscriptions(
     $filter: ModelUserSubscriptionFilterInput
@@ -1146,6 +1796,282 @@ export const listWalletConnections = /* GraphQL */ `
         updatedAt
         userId
         walletAddress
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetProfitShareByDeveloperId = /* GraphQL */ `
+  query ListWidgetProfitShareByDeveloperId(
+    $developerId: String!
+    $filter: ModelWidgetProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listWidgetProfitShareByDeveloperId(
+      developerId: $developerId
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        widgetId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetProfitShareByMonth = /* GraphQL */ `
+  query ListWidgetProfitShareByMonth(
+    $filter: ModelWidgetProfitShareFilterInput
+    $limit: Int
+    $month: String!
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listWidgetProfitShareByMonth(
+      filter: $filter
+      limit: $limit
+      month: $month
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        widgetId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetProfitShareByPayoutStatus = /* GraphQL */ `
+  query ListWidgetProfitShareByPayoutStatus(
+    $filter: ModelWidgetProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+    $payoutStatus: WidgetProfitSharePayoutStatus!
+    $sortDirection: ModelSortDirection
+  ) {
+    listWidgetProfitShareByPayoutStatus(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      payoutStatus: $payoutStatus
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        widgetId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetProfitShares = /* GraphQL */ `
+  query ListWidgetProfitShares(
+    $filter: ModelWidgetProfitShareFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listWidgetProfitShares(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        createdAt
+        developerId
+        developerShare
+        developerWallet
+        id
+        month
+        owner
+        payoutDate
+        payoutStatus
+        platformShare
+        snekShare
+        totalFees
+        transactionHash
+        updatedAt
+        widgetId
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetUsageByMonth = /* GraphQL */ `
+  query ListWidgetUsageByMonth(
+    $filter: ModelWidgetUsageFilterInput
+    $limit: Int
+    $month: String!
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listWidgetUsageByMonth(
+      filter: $filter
+      limit: $limit
+      month: $month
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        createdAt
+        id
+        isActive
+        month
+        owner
+        subscribeFees
+        updatedAt
+        usageCount
+        userId
+        widgetId
+        widgetType
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetUsageByUserId = /* GraphQL */ `
+  query ListWidgetUsageByUserId(
+    $filter: ModelWidgetUsageFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $userId: String!
+  ) {
+    listWidgetUsageByUserId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      userId: $userId
+    ) {
+      items {
+        createdAt
+        id
+        isActive
+        month
+        owner
+        subscribeFees
+        updatedAt
+        usageCount
+        userId
+        widgetId
+        widgetType
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetUsageByWidgetId = /* GraphQL */ `
+  query ListWidgetUsageByWidgetId(
+    $filter: ModelWidgetUsageFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+    $widgetId: String!
+  ) {
+    listWidgetUsageByWidgetId(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+      widgetId: $widgetId
+    ) {
+      items {
+        createdAt
+        id
+        isActive
+        month
+        owner
+        subscribeFees
+        updatedAt
+        usageCount
+        userId
+        widgetId
+        widgetType
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const listWidgetUsages = /* GraphQL */ `
+  query ListWidgetUsages(
+    $filter: ModelWidgetUsageFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listWidgetUsages(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        createdAt
+        id
+        isActive
+        month
+        owner
+        subscribeFees
+        updatedAt
+        usageCount
+        userId
+        widgetId
+        widgetType
         __typename
       }
       nextToken

@@ -10,7 +10,7 @@ interface CoinListProps {
   favorites?: Set<string>;
   onToggleFavorite?: (coinId: string) => void;
   showCOStats?: boolean;
-  currentTab?: 'all' | 'cnas' | 'py' | 'fun';
+  currentTab?: 'all' | 'co' | 'py' | 'fun' | 'stocks';
 }
 
 const CoinList: React.FC<CoinListProps> = (props: CoinListProps) => {
@@ -24,9 +24,10 @@ const CoinList: React.FC<CoinListProps> = (props: CoinListProps) => {
   } = props;
   const getCoinTypeFromTab = (tab: string) => {
     switch (tab) {
-      case 'cnas': return 'defi';
+      case 'co': return 'defi';
       case 'py': return 'gaming';
       case 'fun': return 'meme';
+      case 'stocks': return 'stocks';
       default: return 'all';
     }
   };

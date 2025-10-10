@@ -78,8 +78,7 @@ class ProfitSharingService {
   private async sendPayout(walletAddress: string, amount: number, description: string): Promise<string> {
     try {
       // Use your existing transaction service
-      const PlutsTxBuilder = (await import('./PlutsTxBuilder')).default;
-      const txBuilder = PlutsTxBuilder.getInstance();
+      const txBuilder = (await import('./PlutsTxBuilder')).default;
       
       // Build and send transaction
       const txHash = await txBuilder.buildSelfSendTxCbor({

@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  Switch,
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

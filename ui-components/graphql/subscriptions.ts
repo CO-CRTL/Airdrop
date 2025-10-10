@@ -137,6 +137,24 @@ export const onCreateDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const onCreateDailyFanRecord = /* GraphQL */ `
+  subscription OnCreateDailyFanRecord(
+    $filter: ModelSubscriptionDailyFanRecordFilterInput
+    $owner: String
+  ) {
+    onCreateDailyFanRecord(filter: $filter, owner: $owner) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onCreateDailySettlement = /* GraphQL */ `
   subscription OnCreateDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
@@ -174,6 +192,53 @@ export const onCreateDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onCreateDeveloperProfile = /* GraphQL */ `
+  subscription OnCreateDeveloperProfile(
+    $filter: ModelSubscriptionDeveloperProfileFilterInput
+    $owner: String
+  ) {
+    onCreateDeveloperProfile(filter: $filter, owner: $owner) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onCreateDiscordBotProfitShare = /* GraphQL */ `
+  subscription OnCreateDiscordBotProfitShare(
+    $filter: ModelSubscriptionDiscordBotProfitShareFilterInput
+    $owner: String
+  ) {
+    onCreateDiscordBotProfitShare(filter: $filter, owner: $owner) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -282,6 +347,26 @@ export const onCreateMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const onCreateMonthlyPayoutRecord = /* GraphQL */ `
+  subscription OnCreateMonthlyPayoutRecord(
+    $filter: ModelSubscriptionMonthlyPayoutRecordFilterInput
+  ) {
+    onCreateMonthlyPayoutRecord(filter: $filter) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateReferralReward = /* GraphQL */ `
   subscription OnCreateReferralReward(
     $filter: ModelSubscriptionReferralRewardFilterInput
@@ -341,6 +426,24 @@ export const onCreateTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateTreasuryAirdrop = /* GraphQL */ `
+  subscription OnCreateTreasuryAirdrop(
+    $filter: ModelSubscriptionTreasuryAirdropFilterInput
+    $owner: String
+  ) {
+    onCreateTreasuryAirdrop(filter: $filter, owner: $owner) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -411,6 +514,52 @@ export const onCreateWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const onCreateWidgetProfitShare = /* GraphQL */ `
+  subscription OnCreateWidgetProfitShare(
+    $filter: ModelSubscriptionWidgetProfitShareFilterInput
+    $owner: String
+  ) {
+    onCreateWidgetProfitShare(filter: $filter, owner: $owner) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const onCreateWidgetUsage = /* GraphQL */ `
+  subscription OnCreateWidgetUsage(
+    $filter: ModelSubscriptionWidgetUsageFilterInput
+    $owner: String
+  ) {
+    onCreateWidgetUsage(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }
@@ -550,6 +699,24 @@ export const onDeleteDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteDailyFanRecord = /* GraphQL */ `
+  subscription OnDeleteDailyFanRecord(
+    $filter: ModelSubscriptionDailyFanRecordFilterInput
+    $owner: String
+  ) {
+    onDeleteDailyFanRecord(filter: $filter, owner: $owner) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onDeleteDailySettlement = /* GraphQL */ `
   subscription OnDeleteDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
@@ -587,6 +754,53 @@ export const onDeleteDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onDeleteDeveloperProfile = /* GraphQL */ `
+  subscription OnDeleteDeveloperProfile(
+    $filter: ModelSubscriptionDeveloperProfileFilterInput
+    $owner: String
+  ) {
+    onDeleteDeveloperProfile(filter: $filter, owner: $owner) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onDeleteDiscordBotProfitShare = /* GraphQL */ `
+  subscription OnDeleteDiscordBotProfitShare(
+    $filter: ModelSubscriptionDiscordBotProfitShareFilterInput
+    $owner: String
+  ) {
+    onDeleteDiscordBotProfitShare(filter: $filter, owner: $owner) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -695,6 +909,26 @@ export const onDeleteMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const onDeleteMonthlyPayoutRecord = /* GraphQL */ `
+  subscription OnDeleteMonthlyPayoutRecord(
+    $filter: ModelSubscriptionMonthlyPayoutRecordFilterInput
+  ) {
+    onDeleteMonthlyPayoutRecord(filter: $filter) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onDeleteReferralReward = /* GraphQL */ `
   subscription OnDeleteReferralReward(
     $filter: ModelSubscriptionReferralRewardFilterInput
@@ -754,6 +988,24 @@ export const onDeleteTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteTreasuryAirdrop = /* GraphQL */ `
+  subscription OnDeleteTreasuryAirdrop(
+    $filter: ModelSubscriptionTreasuryAirdropFilterInput
+    $owner: String
+  ) {
+    onDeleteTreasuryAirdrop(filter: $filter, owner: $owner) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -824,6 +1076,52 @@ export const onDeleteWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const onDeleteWidgetProfitShare = /* GraphQL */ `
+  subscription OnDeleteWidgetProfitShare(
+    $filter: ModelSubscriptionWidgetProfitShareFilterInput
+    $owner: String
+  ) {
+    onDeleteWidgetProfitShare(filter: $filter, owner: $owner) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const onDeleteWidgetUsage = /* GraphQL */ `
+  subscription OnDeleteWidgetUsage(
+    $filter: ModelSubscriptionWidgetUsageFilterInput
+    $owner: String
+  ) {
+    onDeleteWidgetUsage(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }
@@ -963,6 +1261,24 @@ export const onUpdateDailyActivity = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateDailyFanRecord = /* GraphQL */ `
+  subscription OnUpdateDailyFanRecord(
+    $filter: ModelSubscriptionDailyFanRecordFilterInput
+    $owner: String
+  ) {
+    onUpdateDailyFanRecord(filter: $filter, owner: $owner) {
+      coinType
+      createdAt
+      date
+      fans
+      id
+      owner
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
 export const onUpdateDailySettlement = /* GraphQL */ `
   subscription OnUpdateDailySettlement(
     $filter: ModelSubscriptionDailySettlementFilterInput
@@ -1000,6 +1316,53 @@ export const onUpdateDailyStreak = /* GraphQL */ `
       streakStartDate
       updatedAt
       userId
+      __typename
+    }
+  }
+`;
+export const onUpdateDeveloperProfile = /* GraphQL */ `
+  subscription OnUpdateDeveloperProfile(
+    $filter: ModelSubscriptionDeveloperProfileFilterInput
+    $owner: String
+  ) {
+    onUpdateDeveloperProfile(filter: $filter, owner: $owner) {
+      createdAt
+      customWalletAddress
+      developerWallet
+      hasCustomWallet
+      id
+      isActive
+      lastPayout
+      lastPayoutTxHash
+      owner
+      totalEarnings
+      updatedAt
+      userId
+      __typename
+    }
+  }
+`;
+export const onUpdateDiscordBotProfitShare = /* GraphQL */ `
+  subscription OnUpdateDiscordBotProfitShare(
+    $filter: ModelSubscriptionDiscordBotProfitShareFilterInput
+    $owner: String
+  ) {
+    onUpdateDiscordBotProfitShare(filter: $filter, owner: $owner) {
+      botId
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
       __typename
     }
   }
@@ -1108,6 +1471,26 @@ export const onUpdateMiningVerification = /* GraphQL */ `
     }
   }
 `;
+export const onUpdateMonthlyPayoutRecord = /* GraphQL */ `
+  subscription OnUpdateMonthlyPayoutRecord(
+    $filter: ModelSubscriptionMonthlyPayoutRecordFilterInput
+  ) {
+    onUpdateMonthlyPayoutRecord(filter: $filter) {
+      createdAt
+      developerAmount
+      id
+      month
+      payoutDate
+      platformAmount
+      snekAmount
+      status
+      totalProfits
+      transactionHashes
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onUpdateReferralReward = /* GraphQL */ `
   subscription OnUpdateReferralReward(
     $filter: ModelSubscriptionReferralRewardFilterInput
@@ -1167,6 +1550,24 @@ export const onUpdateTokenAsset = /* GraphQL */ `
       tokenName
       totalAdaDispensed
       totalPlayers
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateTreasuryAirdrop = /* GraphQL */ `
+  subscription OnUpdateTreasuryAirdrop(
+    $filter: ModelSubscriptionTreasuryAirdropFilterInput
+    $owner: String
+  ) {
+    onUpdateTreasuryAirdrop(filter: $filter, owner: $owner) {
+      amount
+      createdAt
+      id
+      month
+      owner
+      playerId
+      transactionHash
       updatedAt
       __typename
     }
@@ -1237,6 +1638,52 @@ export const onUpdateWalletConnection = /* GraphQL */ `
       updatedAt
       userId
       walletAddress
+      __typename
+    }
+  }
+`;
+export const onUpdateWidgetProfitShare = /* GraphQL */ `
+  subscription OnUpdateWidgetProfitShare(
+    $filter: ModelSubscriptionWidgetProfitShareFilterInput
+    $owner: String
+  ) {
+    onUpdateWidgetProfitShare(filter: $filter, owner: $owner) {
+      createdAt
+      developerId
+      developerShare
+      developerWallet
+      id
+      month
+      owner
+      payoutDate
+      payoutStatus
+      platformShare
+      snekShare
+      totalFees
+      transactionHash
+      updatedAt
+      widgetId
+      __typename
+    }
+  }
+`;
+export const onUpdateWidgetUsage = /* GraphQL */ `
+  subscription OnUpdateWidgetUsage(
+    $filter: ModelSubscriptionWidgetUsageFilterInput
+    $owner: String
+  ) {
+    onUpdateWidgetUsage(filter: $filter, owner: $owner) {
+      createdAt
+      id
+      isActive
+      month
+      owner
+      subscribeFees
+      updatedAt
+      usageCount
+      userId
+      widgetId
+      widgetType
       __typename
     }
   }

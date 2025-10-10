@@ -306,7 +306,124 @@ const schema = a.schema({
       index('userId'),
       index('coinType'),
       index('date'),
-      index('coinType', 'date'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Developer Profile for profit sharing
+  DeveloperProfile: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      developerWallet: a.string(),
+      hasCustomWallet: a.boolean().default(false),
+      customWalletAddress: a.string(),
+      lastPayout: a.datetime(),
+      lastPayoutTxHash: a.string(),
+      totalEarnings: a.float().default(0),
+      isActive: a.boolean().default(true),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Monthly Payout Record for tracking profit distributions
+  MonthlyPayoutRecord: a
+    .model({
+      id: a.string().required(),
+      month: a.string().required(), // YYYY-MM format
+      totalProfits: a.float().required(),
+      snekAmount: a.float().required(),
+      platformAmount: a.float().required(),
+      developerAmount: a.float().required(),
+      payoutDate: a.datetime().required(),
+      status: a.enum(['pending', 'processing', 'completed', 'failed']),
+      transactionHashes: a.json(), // { snek: string, platform: string, developer: string }
+    })
+    .secondaryIndexes((index) => [
+      index('month'),
+      index('status'),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // Widget Usage tracking for profit sharing
+  WidgetUsage: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      widgetId: a.string().required(),
+      widgetType: a.string().required(),
+      usageCount: a.integer().default(0),
+      subscribeFees: a.float().default(0),
+      month: a.string().required(), // YYYY-MM format
+      isActive: a.boolean().default(true),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('month'),
+      index('widgetId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Widget Profit Share records
+  WidgetProfitShare: a
+    .model({
+      owner: a.string(),
+      widgetId: a.string().required(),
+      developerId: a.string().required(),
+      developerWallet: a.string().required(),
+      month: a.string().required(), // YYYY-MM format
+      totalFees: a.float().required(),
+      developerShare: a.float().required(),
+      platformShare: a.float().required(),
+      snekShare: a.float().required(),
+      payoutStatus: a.enum(['pending', 'processing', 'completed', 'failed']),
+      transactionHash: a.string(),
+      payoutDate: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index('developerId'),
+      index('month'),
+      index('payoutStatus'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Discord Bot Profit Share records
+  DiscordBotProfitShare: a
+    .model({
+      owner: a.string(),
+      botId: a.string().required(),
+      developerId: a.string().required(),
+      developerWallet: a.string().required(),
+      month: a.string().required(), // YYYY-MM format
+      totalFees: a.float().required(),
+      developerShare: a.float().required(),
+      platformShare: a.float().required(),
+      snekShare: a.float().required(),
+      payoutStatus: a.enum(['pending', 'processing', 'completed', 'failed']),
+      transactionHash: a.string(),
+      payoutDate: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index('developerId'),
+      index('month'),
+      index('payoutStatus'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Treasury Airdrop records
+  TreasuryAirdrop: a
+    .model({
+      owner: a.string(),
+      playerId: a.string().required(),
+      amount: a.float().required(),
+      transactionHash: a.string().required(),
+      month: a.string().required(), // YYYY-MM format
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('playerId'),
+      index('month'),
     ])
     .authorization((allow) => [allow.owner()]),
 });
