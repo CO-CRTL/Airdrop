@@ -1,265 +1,280 @@
 import { Platform, Alert } from 'react-native';
-import { Message, ChatGroup } from '../types/chat';
 import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
+
+// Configure notification behavior
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 export interface NotificationData {
+  id: string;
   title: string;
   body: string;
+  type: 'wallet_influx' | 'price_alert' | 'reward_boost' | 'social_activity' | 'system_update' | 'achievement' | 'market_trend';
+  priority: 'high' | 'medium' | 'low';
   data?: any;
-  sound?: string;
-  badge?: number;
+  scheduledFor?: Date;
 }
 
-export class NotificationService {
+class NotificationService {
   private static instance: NotificationService;
-  private permissionGranted = false;
-  private notificationToken: string | null = null;
+  private isInitialized = false;
+  private notificationListeners: any[] = [];
 
-  private constructor() {}
-
-  public static getInstance(): NotificationService {
+  static getInstance(): NotificationService {
     if (!NotificationService.instance) {
       NotificationService.instance = new NotificationService();
     }
     return NotificationService.instance;
   }
 
-  public async requestPermission(): Promise<boolean> {
+  async initialize(): Promise<boolean> {
+    if (this.isInitialized) return true;
+
     try {
-      // In a real app, you would use expo-notifications or react-native-push-notification
-      // For now, we'll simulate permission request
-      console.log('Requesting notification permission...');
-      
-      // Simulate permission request
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          this.permissionGranted = true;
-          this.notificationToken = 'mock-token-' + Date.now();
-          console.log('Notification permission granted');
-          resolve(true);
-        }, 1000);
-      });
+      // Request permissions
+      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
+
+      if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+
+      if (finalStatus !== 'granted') {
+        console.log('Notification permission denied');
+        return false;
+      }
+
+      // Configure notification channel for Android
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Cardano Wallet',
+          importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#3154A5',
+        });
+
+        // High priority channel for important notifications
+        await Notifications.setNotificationChannelAsync('high-priority', {
+          name: 'High Priority',
+          importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#FF6B6B',
+        });
+      }
+
+      this.isInitialized = true;
+      return true;
     } catch (error) {
-      console.error('Error requesting notification permission:', error);
+      console.error('Error initializing notifications:', error);
       return false;
     }
   }
 
-  public async sendLocalNotification(notification: NotificationData): Promise<void> {
-    if (!this.permissionGranted) {
-      console.warn('Notification permission not granted');
-      return;
-    }
-
+  // Send immediate notification
+  async sendNotification(notification: Omit<NotificationData, 'id'>): Promise<string | null> {
     try {
-      // Use expo-notifications for real notifications
-      await Notifications.scheduleNotificationAsync({
+      if (!this.isInitialized) {
+        const initialized = await this.initialize();
+        if (!initialized) return null;
+      }
+
+      const notificationId = await Notifications.scheduleNotificationAsync({
         content: {
           title: notification.title,
           body: notification.body,
-          data: notification.data,
-          sound: notification.sound || 'default',
-          badge: notification.badge,
+          data: notification.data || {},
+          sound: 'default',
+          priority: notification.priority === 'high' ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT,
         },
         trigger: null, // Send immediately
       });
-      
-      console.log('Local notification sent:', notification);
+
+      return notificationId;
     } catch (error) {
       console.error('Error sending notification:', error);
-      // Fallback to browser notifications on web
-      if (Platform.OS === 'web' && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification(notification.title, {
-          body: notification.body,
-          icon: '/icon-192x192.png',
-          badge: notification.badge?.toString(),
-          data: notification.data,
-        });
-      }
+      return null;
     }
   }
 
-  public async sendMessageNotification(message: Message, chat: ChatGroup, senderName: string): Promise<void> {
-    const notification: NotificationData = {
-      title: chat.name,
-      body: `${senderName}: ${message.text.substring(0, 100)}${message.text.length > 100 ? '...' : ''}`,
-      data: {
-        type: 'message',
-        chatId: chat.id,
-        messageId: message.id,
-        senderId: message.sender.id,
-      },
-      sound: 'default',
-      badge: 1,
-    };
-
-    await this.sendLocalNotification(notification);
-  }
-
-  public async sendTypingNotification(chat: ChatGroup, username: string): Promise<void> {
-    const notification: NotificationData = {
-      title: chat.name,
-      body: `${username} is typing...`,
-      data: {
-        type: 'typing',
-        chatId: chat.id,
-        username,
-      },
-    };
-
-    await this.sendLocalNotification(notification);
-  }
-
-  public async sendReactionNotification(chat: ChatGroup, username: string, emoji: string, messageText: string): Promise<void> {
-    const notification: NotificationData = {
-      title: chat.name,
-      body: `${username} reacted ${emoji} to "${messageText.substring(0, 50)}${messageText.length > 50 ? '...' : ''}"`,
-      data: {
-        type: 'reaction',
-        chatId: chat.id,
-        username,
-        emoji,
-      },
-    };
-
-    await this.sendLocalNotification(notification);
-  }
-
-  public async sendGroupUpdateNotification(chat: ChatGroup, updateType: string, details: string): Promise<void> {
-    const notification: NotificationData = {
-      title: chat.name,
-      body: `${updateType}: ${details}`,
-      data: {
-        type: 'group_update',
-        chatId: chat.id,
-        updateType,
-        details,
-      },
-    };
-
-    await this.sendLocalNotification(notification);
-  }
-
-  public getNotificationToken(): string | null {
-    return this.notificationToken;
-  }
-
-  public isPermissionGranted(): boolean {
-    return this.permissionGranted;
-  }
-
-  public async scheduleNotification(notification: NotificationData, delay: number): Promise<void> {
-    if (!this.permissionGranted) {
-      console.warn('Notification permission not granted');
-      return;
-    }
-
+  // Schedule notification for later
+  async scheduleNotification(notification: Omit<NotificationData, 'id'>, scheduledFor: Date): Promise<string | null> {
     try {
-      // In a real app, you would schedule the notification
-      console.log(`Scheduling notification in ${delay}ms:`, notification);
-      
-      setTimeout(() => {
-        this.sendLocalNotification(notification);
-      }, delay);
+      if (!this.isInitialized) {
+        const initialized = await this.initialize();
+        if (!initialized) return null;
+      }
+
+      const notificationId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: notification.title,
+          body: notification.body,
+          data: notification.data || {},
+          sound: 'default',
+          priority: notification.priority === 'high' ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT,
+        },
+        trigger: {
+          date: scheduledFor,
+        },
+      });
+
+      return notificationId;
     } catch (error) {
       console.error('Error scheduling notification:', error);
+      return null;
     }
   }
 
-  public async cancelAllNotifications(): Promise<void> {
+  // Cancel notification
+  async cancelNotification(notificationId: string): Promise<void> {
     try {
-      // In a real app, you would cancel all scheduled notifications
-      console.log('Cancelling all notifications');
+      await Notifications.cancelScheduledNotificationAsync(notificationId);
     } catch (error) {
-      console.error('Error cancelling notifications:', error);
+      console.error('Error canceling notification:', error);
     }
   }
 
-  public async cancelNotification(notificationId: string): Promise<void> {
+  // Cancel all notifications
+  async cancelAllNotifications(): Promise<void> {
     try {
-      // In a real app, you would cancel the specific notification
-      console.log(`Cancelling notification: ${notificationId}`);
+      await Notifications.cancelAllScheduledNotificationsAsync();
     } catch (error) {
-      console.error('Error cancelling notification:', error);
+      console.error('Error canceling all notifications:', error);
     }
   }
 
-  /**
-   * Notification 1: Airdrop dispensed notification (1,000+ ADA threshold)
-   * "<number> ADA has been dispensed across <number> days!"
-   */
-  public async sendAirdropDispensedNotification(adaAmount: number, days: number): Promise<void> {
-    const notification: NotificationData = {
-      title: "🎁 New Airdrop Dispensed!",
-      body: `${adaAmount.toLocaleString()} ADA has been dispensed across ${days} days!`,
-      data: {
-        type: 'airdrop_dispensed',
-        adaAmount,
-        days,
-        timestamp: Date.now()
-      },
-      sound: 'default'
-    };
-
-    await this.sendLocalNotification(notification);
+  // Get notification history
+  async getNotificationHistory(): Promise<NotificationData[]> {
+    try {
+      const notifications = await Notifications.getAllScheduledNotificationsAsync();
+      return notifications.map(notification => ({
+        id: notification.identifier,
+        title: notification.content.title || '',
+        body: notification.content.body || '',
+        type: notification.content.data?.type || 'system_update',
+        priority: notification.content.data?.priority || 'medium',
+        data: notification.content.data,
+        scheduledFor: notification.trigger ? new Date(notification.trigger.date || Date.now()) : undefined,
+      }));
+    } catch (error) {
+      console.error('Error getting notification history:', error);
+      return [];
+    }
   }
 
-  /**
-   * Notification 2: Connected for 10 CO
-   * "You Connected for +10 CO!"
-   */
-  public async sendConnectedNotification(): Promise<void> {
-    const notification: NotificationData = {
-      title: "✅ Connected!",
-      body: "You Connected for +10 CO!",
-      data: {
-        type: 'mining_connected',
-        reward: 10,
-        timestamp: Date.now()
-      },
-      sound: 'default'
-    };
-
-    await this.sendLocalNotification(notification);
+  // Predefined notification templates
+  async sendWalletInfluxNotification(newWalletCount: number): Promise<string | null> {
+    return this.sendNotification({
+      title: '🚀 HUGE INFLUX OF NEW WALLETS!',
+      body: `${newWalletCount.toLocaleString()} NEW WALLETS IN THE LAST 24 HOURS! Remember to support newcomers and earn increased rewards!`,
+      type: 'wallet_influx',
+      priority: 'high',
+      data: { walletCount: newWalletCount, timestamp: Date.now() },
+    });
   }
 
-  /**
-   * Notification 3: Active for 10 CO
-   * "+10 CO Rewards for being Active!"
-   */
-  public async sendActiveNotification(): Promise<void> {
-    const notification: NotificationData = {
-      title: "⚡ Active!",
-      body: "+10 CO Rewards for being Active!",
-      data: {
-        type: 'mining_active',
-        reward: 10,
-        timestamp: Date.now()
-      },
-      sound: 'default'
-    };
-
-    await this.sendLocalNotification(notification);
+  async sendPriceAlertNotification(coinSymbol: string, priceChange: number, currentPrice: number): Promise<string | null> {
+    const isPositive = priceChange >= 0;
+    const emoji = isPositive ? '📈' : '📉';
+    const direction = isPositive ? 'increased' : 'decreased';
+    
+    return this.sendNotification({
+      title: `${emoji} ${coinSymbol} Price Alert`,
+      body: `${coinSymbol} has ${direction} by ${Math.abs(priceChange).toFixed(2)}% to $${currentPrice.toFixed(4)}`,
+      type: 'price_alert',
+      priority: 'medium',
+      data: { symbol: coinSymbol, priceChange, currentPrice, timestamp: Date.now() },
+    });
   }
 
-  /**
-   * Notification 4: Coin price increase (100%+ threshold)
-   * "<Coin> in your rewards is up 100%!"
-   */
-  public async sendCoinPriceNotification(coinName: string, percentageIncrease: number): Promise<void> {
-    const notification: NotificationData = {
-      title: "📈 Price Alert!",
-      body: `${coinName} in your rewards is up ${percentageIncrease}%!`,
-      data: {
-        type: 'coin_price_increase',
-        coinName,
-        percentageIncrease,
-        timestamp: Date.now()
-      },
-      sound: 'default'
-    };
+  async sendRewardBoostNotification(boostAmount: number, reason: string): Promise<string | null> {
+    return this.sendNotification({
+      title: '💰 REWARD BOOST ACTIVATED!',
+      body: `You're earning ${boostAmount}% more rewards! ${reason}`,
+      type: 'reward_boost',
+      priority: 'high',
+      data: { boostAmount, reason, timestamp: Date.now() },
+    });
+  }
 
-    await this.sendLocalNotification(notification);
+  async sendSocialActivityNotification(activityType: string, count: number): Promise<string | null> {
+    return this.sendNotification({
+      title: '👥 Social Activity Update',
+      body: `${count} new ${activityType} in the last hour! Stay connected with the community.`,
+      type: 'social_activity',
+      priority: 'medium',
+      data: { activityType, count, timestamp: Date.now() },
+    });
+  }
+
+  async sendAchievementNotification(achievement: string, reward?: string): Promise<string | null> {
+    return this.sendNotification({
+      title: '🏆 Achievement Unlocked!',
+      body: `${achievement}${reward ? ` - Earned ${reward}` : ''}`,
+      type: 'achievement',
+      priority: 'high',
+      data: { achievement, reward, timestamp: Date.now() },
+    });
+  }
+
+  async sendMarketTrendNotification(trend: string, percentage: number): Promise<string | null> {
+    const emoji = percentage >= 0 ? '📈' : '📉';
+    return this.sendNotification({
+      title: `${emoji} Market Trend Alert`,
+      body: `${trend} - Market ${percentage >= 0 ? 'up' : 'down'} ${Math.abs(percentage).toFixed(2)}% in 24h`,
+      type: 'market_trend',
+      priority: 'medium',
+      data: { trend, percentage, timestamp: Date.now() },
+    });
+  }
+
+  async sendSystemUpdateNotification(update: string): Promise<string | null> {
+    return this.sendNotification({
+      title: '🔧 System Update',
+      body: update,
+      type: 'system_update',
+      priority: 'low',
+      data: { update, timestamp: Date.now() },
+    });
+  }
+
+  // Add notification listener
+  addNotificationListener(listener: (notification: any) => void): void {
+    this.notificationListeners.push(listener);
+  }
+
+  // Remove notification listener
+  removeNotificationListener(listener: (notification: any) => void): void {
+    this.notificationListeners = this.notificationListeners.filter(l => l !== listener);
+  }
+
+  // Check if notifications are enabled
+  async areNotificationsEnabled(): Promise<boolean> {
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      return status === 'granted';
+    } catch (error) {
+      console.error('Error checking notification permissions:', error);
+      return false;
+    }
+  }
+
+  // Request notification permissions
+  async requestPermissions(): Promise<boolean> {
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      return status === 'granted';
+    } catch (error) {
+      console.error('Error requesting notification permissions:', error);
+      return false;
+    }
   }
 }
 

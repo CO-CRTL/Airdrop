@@ -41,7 +41,49 @@ const OAuthIntegrationExample: React.FC = () => {
     }
   };
 
-  // Apple sign-in removed - using Google, Discord, Outlook, Twitch, Reddit only
+  const handleGitHubSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithGitHub();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('GitHub sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with GitHub');
+    }
+  };
+
+  const handleLinkedInSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithLinkedIn();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('LinkedIn sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with LinkedIn');
+    }
+  };
+
+  const handleRedditSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithReddit();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('Reddit sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Reddit');
+    }
+  };
+
+  const handleTwitchSignIn = async () => {
+    try {
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithTwitch();
+      handleOAuthSignIn(result);
+    } catch (error) {
+      console.error('Twitch sign in error:', error);
+      Alert.alert('Error', 'Failed to sign in with Twitch');
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -66,6 +108,16 @@ const OAuthIntegrationExample: React.FC = () => {
                   // TODO: Implement Discord sign-in
                 } else if (provider.id === 'unity') {
                   handleUnitySignIn();
+                } else if (provider.id === 'github') {
+                  handleGitHubSignIn();
+                } else if (provider.id === 'linkedin') {
+                  handleLinkedInSignIn();
+                } else if (provider.id === 'reddit') {
+                  handleRedditSignIn();
+                } else if (provider.id === 'twitch') {
+                  handleTwitchSignIn();
+                } else {
+                  Alert.alert('Coming Soon', `${provider.displayName} integration coming soon!`);
                 }
               }}
             >

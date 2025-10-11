@@ -16,4 +16,17 @@ export const auth = defineAuth({
       mutable: true,
     },
   },
+  multifactor: {
+    mode: 'OPTIONAL',
+    totp: true,
+    sms: false,
+  },
+  passwordPolicy: {
+    minLength: 8,
+    requireLowercase: true,
+    requireUppercase: true,
+    requireNumbers: true,
+    requireSymbols: true,
+  },
+  accountRecovery: ['email'],
 });

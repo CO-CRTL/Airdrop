@@ -1,213 +1,237 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Appearance } from 'react-native';
-
-export type ThemeMode = 'light' | 'dark' | 'snek' | 'auto';
-
-export interface ThemeColors {
-  // Primary colors
-  primary: string;
-  primaryLight: string;
-  primaryDark: string;
-  
-  // Background colors
-  background: string;
-  backgroundSecondary: string;
-  backgroundTertiary: string;
-  
-  // Text colors
-  text: string;
-  textSecondary: string;
-  textTertiary: string;
-  
-  // Border colors
-  border: string;
-  borderLight: string;
-  
-  // Status colors
-  success: string;
-  warning: string;
-  error: string;
-  info: string;
-  
-  // Surface colors
-  surface: string;
-  surfaceSecondary: string;
-  
-  // Interactive colors
-  interactive: string;
-  interactiveHover: string;
-  interactivePressed: string;
-}
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface Theme {
-  colors: ThemeColors;
-  mode: ThemeMode;
-  isDark: boolean;
+  colors: {
+    primary: string;
+    secondary: string;
+    background: string;
+    surface: string;
+    text: string;
+    textSecondary: string;
+    border: string;
+    success: string;
+    warning: string;
+    error: string;
+    overlay: string;
+    card: string;
+    button: string;
+    buttonText: string;
+    input: string;
+    inputText: string;
+    placeholder: string;
+  };
+  spacing: {
+    xs: number;
+    sm: number;
+    md: number;
+    lg: number;
+    xl: number;
+  };
+  borderRadius: {
+    sm: number;
+    md: number;
+    lg: number;
+    xl: number;
+  };
+  shadows: {
+    sm: object;
+    md: object;
+    lg: object;
+  };
 }
 
 const lightTheme: Theme = {
-  mode: 'light',
-  isDark: false,
   colors: {
-    primary: '#3154A5',
-    primaryLight: '#EEF2FF',
-    primaryDark: '#1E40AF',
-    
+    primary: '#6366F1',
+    secondary: '#8B5CF6',
     background: '#FFFFFF',
-    backgroundSecondary: '#F9FAFB',
-    backgroundTertiary: '#F3F4F6',
-    
-    text: '#111827',
-    textSecondary: '#6B7280',
-    textTertiary: '#9CA3AF',
-    
-    border: '#E5E7EB',
-    borderLight: '#F3F4F6',
-    
+    surface: '#F8FAFC',
+    text: '#1E293B',
+    textSecondary: '#64748B',
+    border: '#E2E8F0',
     success: '#10B981',
     warning: '#F59E0B',
     error: '#EF4444',
-    info: '#3B82F6',
-    
-    surface: '#FFFFFF',
-    surfaceSecondary: '#F9FAFB',
-    
-    interactive: '#3154A5',
-    interactiveHover: '#1E40AF',
-    interactivePressed: '#1D4ED8',
+    overlay: 'rgba(0, 0, 0, 0.5)',
+    card: '#FFFFFF',
+    button: '#6366F1',
+    buttonText: '#FFFFFF',
+    input: '#F1F5F9',
+    inputText: '#1E293B',
+    placeholder: '#94A3B8',
+  },
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  borderRadius: {
+    sm: 4,
+    md: 8,
+    lg: 12,
+    xl: 16,
+  },
+  shadows: {
+    sm: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    md: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    lg: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 8,
+    },
   },
 };
 
 const darkTheme: Theme = {
-  mode: 'dark',
-  isDark: true,
   colors: {
-    primary: '#3B82F6',
-    primaryLight: '#1E3A8A',
-    primaryDark: '#1E40AF',
-    
-    background: '#111827',
-    backgroundSecondary: '#1F2937',
-    backgroundTertiary: '#374151',
-    
-    text: '#F9FAFB',
-    textSecondary: '#D1D5DB',
-    textTertiary: '#9CA3AF',
-    
-    border: '#374151',
-    borderLight: '#4B5563',
-    
-    success: '#10B981',
-    warning: '#F59E0B',
-    error: '#EF4444',
-    info: '#3B82F6',
-    
-    surface: '#1F2937',
-    surfaceSecondary: '#374151',
-    
-    interactive: '#3B82F6',
-    interactiveHover: '#2563EB',
-    interactivePressed: '#1D4ED8',
+    primary: '#818CF8',
+    secondary: '#A78BFA',
+    background: '#0F172A',
+    surface: '#1E293B',
+    text: '#F8FAFC',
+    textSecondary: '#CBD5E1',
+    border: '#334155',
+    success: '#34D399',
+    warning: '#FBBF24',
+    error: '#F87171',
+    overlay: 'rgba(0, 0, 0, 0.7)',
+    card: '#1E293B',
+    button: '#818CF8',
+    buttonText: '#FFFFFF',
+    input: '#334155',
+    inputText: '#F8FAFC',
+    placeholder: '#64748B',
   },
-};
-
-const snekTheme: Theme = {
-  mode: 'snek',
-  isDark: false,
-  colors: {
-    primary: '#FF6B35', // Snek orange
-    primaryLight: '#FFF4F0',
-    primaryDark: '#E55A2B',
-    
-    background: '#FFF8F0',
-    backgroundSecondary: '#FFF4F0',
-    backgroundTertiary: '#FFE8D6',
-    
-    text: '#2D1B0E',
-    textSecondary: '#8B5A2B',
-    textTertiary: '#A68B5B',
-    
-    border: '#FFB366',
-    borderLight: '#FFD9B3',
-    
-    success: '#22C55E',
-    warning: '#F59E0B',
-    error: '#EF4444',
-    info: '#3B82F6',
-    
-    surface: '#FFFFFF',
-    surfaceSecondary: '#FFF4F0',
-    
-    interactive: '#FF6B35',
-    interactiveHover: '#E55A2B',
-    interactivePressed: '#D04A1B',
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  borderRadius: {
+    sm: 4,
+    md: 8,
+    lg: 12,
+    xl: 16,
+  },
+  shadows: {
+    sm: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.3,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    md: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.4,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    lg: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.5,
+      shadowRadius: 8,
+      elevation: 8,
+    },
   },
 };
 
 interface ThemeContextType {
   theme: Theme;
-  setThemeMode: (mode: ThemeMode) => void;
+  isDark: boolean;
   toggleTheme: () => void;
+  setTheme: (theme: 'light' | 'dark') => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [themeMode, setThemeMode] = useState<ThemeMode>('auto');
-  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>('light');
+export const useTheme = () => {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error('useTheme must be used within a ThemeProvider');
+  }
+  return context;
+};
+
+interface ThemeProviderProps {
+  children: React.ReactNode;
+}
+
+export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
+  const [isDark, setIsDark] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const subscription = Appearance.addChangeListener(({ colorScheme }) => {
-      setSystemTheme(colorScheme === 'dark' ? 'dark' : 'light');
-    });
-
-    // Set initial system theme
-    setSystemTheme(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
-
-    return () => subscription?.remove();
+    loadTheme();
   }, []);
 
-  const getCurrentTheme = (): Theme => {
-    if (themeMode === 'auto') {
-      return systemTheme === 'dark' ? darkTheme : lightTheme;
+  const loadTheme = async () => {
+    try {
+      const savedTheme = await AsyncStorage.getItem('theme');
+      if (savedTheme) {
+        setIsDark(savedTheme === 'dark');
+      } else {
+        // Default to system preference
+        setIsDark(false);
+      }
+    } catch (error) {
+      console.error('Error loading theme:', error);
+    } finally {
+      setIsLoading(false);
     }
-    
-    switch (themeMode) {
-      case 'light':
-        return lightTheme;
-      case 'dark':
-        return darkTheme;
-      case 'snek':
-        return snekTheme;
-      default:
-        return lightTheme;
+  };
+
+  const saveTheme = async (theme: 'light' | 'dark') => {
+    try {
+      await AsyncStorage.setItem('theme', theme);
+    } catch (error) {
+      console.error('Error saving theme:', error);
     }
   };
 
   const toggleTheme = () => {
-    const themes: ThemeMode[] = ['light', 'dark', 'snek'];
-    const currentIndex = themes.indexOf(themeMode);
-    const nextIndex = (currentIndex + 1) % themes.length;
-    setThemeMode(themes[nextIndex]);
+    const newTheme = !isDark ? 'dark' : 'light';
+    setIsDark(!isDark);
+    saveTheme(newTheme);
   };
 
-  const contextValue: ThemeContextType = {
-    theme: getCurrentTheme(),
-    setThemeMode,
-    toggleTheme,
+  const setTheme = (theme: 'light' | 'dark') => {
+    setIsDark(theme === 'dark');
+    saveTheme(theme);
   };
+
+  const theme = isDark ? darkTheme : lightTheme;
+
+  if (isLoading) {
+    return null; // or a loading spinner
+  }
 
   return (
-    <ThemeContext.Provider value={contextValue}>
+    <ThemeContext.Provider value={{ theme, isDark, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );
 };
 
-export const useTheme = (): ThemeContextType => {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
-};
+export default ThemeContext;

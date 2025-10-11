@@ -7,10 +7,11 @@ import {
   StyleSheet,
   ScrollView,
   Alert,
-  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import PinResetModal from './PinResetModal';
+import PasswordPolicySettings from './PasswordPolicySettings';
+import TOTPSetup from './TOTPSetup';
 import OAuthService from '../services/OAuthService';
 import { OAuthUser } from '../services/OAuthService';
 
@@ -22,6 +23,8 @@ interface SettingsModalProps {
 
 export default function SettingsModal({ visible, onClose, user }: SettingsModalProps) {
   const [showPinReset, setShowPinReset] = useState(false);
+  const [showPasswordPolicy, setShowPasswordPolicy] = useState(false);
+  const [showTOTPSetup, setShowTOTPSetup] = useState(false);
   
 
   const handlePinReset = () => {
@@ -63,21 +66,21 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
             if (!user) return;
             
             try {
-              const oauthService = new OAuthService();
+              const oauthService = OAuthService.getInstance();
               const result = await oauthService.exportMagicWalletSeedPhrase(
                 user.provider,
                 user.id,
                 '0000' // This should prompt for PIN
               );
               
-              if (result.success && result.seedPhrase) {
+              if (result.success && result.mnemonic) {
                 Alert.alert(
                   'Your Seed Phrase',
-                  result.seedPhrase,
+                  result.mnemonic,
                   [
                     { text: 'Copy', onPress: () => {
                       // Copy to clipboard
-                      // Clipboard.setString(result.seedPhrase);
+                      // Clipboard.setString(result.mnemonic);
                     }},
                     { text: 'Close' }
                   ]
@@ -107,14 +110,13 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
             if (!user) return;
             
             try {
-              const oauthService = new OAuthService();
+              const oauthService = OAuthService.getInstance();
               const result = await oauthService.deleteMagicWallet(
                 user.provider,
-                user.id,
-                '0000' // This should prompt for PIN
+                user.id
               );
               
-              if (result.success) {
+              if (result) {
                 Alert.alert('Success', 'Wallet deleted successfully.');
                 onClose();
               } else {
@@ -139,8 +141,8 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
           text: 'Sign Out',
           onPress: async () => {
             try {
-              const oauthService = new OAuthService();
-              await oauthService.signOut();
+              const oauthService = OAuthService.getInstance();
+              await oauthService.signOut(user.provider);
               onClose();
             } catch (error) {
               Alert.alert('Error', 'Failed to sign out. Please try again.');
@@ -179,7 +181,7 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                 <Text style={styles.sectionTitle}>Account</Text>
                 <View style={styles.userInfo}>
                   <Text style={styles.userName}>{user.name}</Text>
-                  <Text style={styles.userEmail}>{user.email}</Text>
+                  <Text style={styles.userProvider}>{user.provider.toUpperCase()}</Text>
                   <Text style={styles.walletAddress}>
                     {user.walletAddress.slice(0, 8)}...{user.walletAddress.slice(-8)}
                   </Text>
@@ -210,6 +212,27 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                   <View style={styles.settingLeft}>
                     <Ionicons name="trash" size={20} color="#ff4444" />
                     <Text style={[styles.settingText, { color: '#ff4444' }]}>Delete Wallet</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#ccc" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Security Settings */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Security</Text>
+                
+                <TouchableOpacity style={styles.settingItem} onPress={() => setShowPasswordPolicy(true)}>
+                  <View style={styles.settingLeft}>
+                    <Ionicons name="shield-checkmark" size={20} color="#666" />
+                    <Text style={styles.settingText}>Password Policy</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#ccc" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.settingItem} onPress={() => setShowTOTPSetup(true)}>
+                  <View style={styles.settingLeft}>
+                    <Ionicons name="key" size={20} color="#666" />
+                    <Text style={styles.settingText}>Two-Factor Authentication</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={20} color="#ccc" />
                 </TouchableOpacity>
@@ -249,9 +272,30 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
         visible={showPinReset}
         onClose={() => setShowPinReset(false)}
         onSuccess={handlePinResetSuccess}
-        provider={user.provider}
+        provider={user.provider === 'unity' ? 'google' : user.provider}
         providerId={user.id}
       />
+
+      <Modal
+        visible={showPasswordPolicy}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowPasswordPolicy(false)}
+      >
+        <PasswordPolicySettings onClose={() => setShowPasswordPolicy(false)} />
+      </Modal>
+
+      <Modal
+        visible={showTOTPSetup}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowTOTPSetup(false)}
+      >
+        <TOTPSetup
+          onSuccess={() => setShowTOTPSetup(false)}
+          onCancel={() => setShowTOTPSetup(false)}
+        />
+      </Modal>
     </>
   );
 }
@@ -314,7 +358,7 @@ const styles = StyleSheet.create({
     color: '#333',
     marginBottom: 4,
   },
-  userEmail: {
+  userProvider: {
     fontSize: 14,
     color: '#666',
     marginBottom: 8,

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import CoinList from '../market/CoinList';
+import AppStatisticsDisplay from './AppStatisticsDisplay';
 import TapToolsService from '../../services/TapToolsService';
 import DispenserTokensService from '../../services/DispenserTokensService';
 import CoinGeckoService from '../../services/CoinGeckoService';
@@ -12,6 +13,7 @@ import MiningSystemService from '../../services/MiningSystemService';
 import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
+import TickerVotingPage from '../TickerVotingPage';
 
 type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks';
 type AllTabMode = 'crypto';
@@ -44,6 +46,7 @@ const MarketSection: React.FC = () => {
   const [stocksPetitionCount, setStocksPetitionCount] = useState(0);
   const [hasPetitioned, setHasPetitioned] = useState(false);
   const [petitionLoading, setPetitionLoading] = useState(false);
+  const [showTickerVoting, setShowTickerVoting] = useState(false);
 
   useEffect(() => {
     loadMarketData();
@@ -582,6 +585,15 @@ const MarketSection: React.FC = () => {
                 ALL
               </Text>
             </TouchableOpacity>
+            
+            {/* Ticker Voting Button */}
+            <TouchableOpacity
+              style={[styles.tickerButton, { backgroundColor: '#8B5CF6' }]}
+              onPress={() => setShowTickerVoting(true)}
+            >
+              <Ionicons name="bar-chart" size={16} color="#FFFFFF" />
+              <Text style={styles.tickerButtonText}>TICKER</Text>
+            </TouchableOpacity>
         <TouchableOpacity
               style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
               onPress={() => handleTabChange('co')}
@@ -678,15 +690,24 @@ const MarketSection: React.FC = () => {
             <Text style={styles.loadingText}>Loading market data...</Text>
           </View>
         ) : activeTab === 'stocks' ? (
-          <View style={styles.comingSoonContainer}>
-            <View style={styles.comingSoonCard}>
-              <Ionicons name="trending-up" size={64} color="#3154A5" />
-              <Text style={styles.comingSoonTitle}>Stocks Coming Soon!</Text>
-              <Text style={styles.comingSoonDescription}>
-                Tokenized stocks will be available soon. Help us prioritize which stocks to add first!
+          <View style={styles.stocksContainer}>
+            <View style={styles.stocksHeader}>
+              <Ionicons name="trending-up" size={32} color="#3154A5" />
+              <Text style={styles.stocksTitle}>Platform Statistics</Text>
+              <Text style={styles.stocksSubtitle}>
+                Real-time data from our ecosystem
               </Text>
-              
-              <View style={styles.petitionSection}>
+            </View>
+            
+            <AppStatisticsDisplay isAuthenticated={isAuthenticated} />
+            
+            <View style={styles.stocksPetitionSection}>
+              <View style={styles.petitionCard}>
+                <Text style={styles.petitionTitle}>Stocks Coming Soon!</Text>
+                <Text style={styles.petitionDescription}>
+                  Tokenized stocks will be available soon. Help us prioritize which stocks to add first!
+                </Text>
+                
                 <View style={styles.petitionStats}>
                   <Text style={styles.petitionCount}>{stocksPetitionCount.toLocaleString()}</Text>
                   <Text style={styles.petitionLabel}>people have petitioned</Text>
@@ -719,11 +740,40 @@ const MarketSection: React.FC = () => {
                     </>
                   )}
                 </TouchableOpacity>
+                
+                <Text style={styles.popularRequests}>
+                  Popular requests: AAPL, TSLA, GOOGL, MSFT, AMZN
+                </Text>
               </View>
               
-              <Text style={styles.comingSoonNote}>
-                Popular requests: AAPL, TSLA, GOOGL, MSFT, AMZN
-              </Text>
+              {/* Snekx Tokenization Section */}
+              <View style={styles.snekxSection}>
+                <View style={styles.snekxCard}>
+                  <Text style={styles.snekxTitle}>Want to earn extra on your stock?</Text>
+                  <Text style={styles.snekxDescription}>
+                    Tokenise your brand at Snekx! Create your own Cardano token instantly and start earning from trading activity.
+                  </Text>
+                  
+                  <TouchableOpacity
+                    style={styles.snekxButton}
+                    onPress={() => {
+                      // Open Snekx mint page
+                      Linking.openURL('https://snekx.io/mint');
+                    }}
+                  >
+                    <Ionicons name="diamond" size={20} color="#FFFFFF" />
+                    <Text style={styles.snekxButtonText}>Create Token on Snekx</Text>
+                    <Ionicons name="open-outline" size={16} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  
+                  <View style={styles.snekxFeatures}>
+                    <Text style={styles.snekxFeature}>• Instant token creation</Text>
+                    <Text style={styles.snekxFeature}>• Enhanced verification available</Text>
+                    <Text style={styles.snekxFeature}>• Earn from trading activity</Text>
+                    <Text style={styles.snekxFeature}>• Full Cardano ecosystem integration</Text>
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         ) : currentData.length > 0 ? (
@@ -827,6 +877,12 @@ const MarketSection: React.FC = () => {
           </View>
         )}
       </View>
+
+      {/* Ticker Voting Modal */}
+      <TickerVotingPage
+        marketType={activeTab as 'all' | 'co' | 'py' | 'fun'}
+        onClose={() => setShowTickerVoting(false)}
+      />
     </View>
   );
 };
@@ -1121,6 +1177,64 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  stocksContainer: {
+    flex: 1,
+    backgroundColor: '#f8f9fa',
+  },
+  stocksHeader: {
+    backgroundColor: '#fff',
+    padding: 20,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  stocksTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  stocksSubtitle: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+  },
+  stocksPetitionSection: {
+    padding: 16,
+  },
+  petitionCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  petitionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  petitionDescription: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  popularRequests: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 16,
+    fontStyle: 'italic',
+  },
   comingSoonContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -1199,6 +1313,77 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     textAlign: 'center',
     fontStyle: 'italic',
+  },
+  snekxSection: {
+    marginTop: 20,
+    paddingHorizontal: 16,
+  },
+  snekxCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  snekxTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#8B5CF6',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  snekxDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  snekxButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#8B5CF6',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 10,
+    gap: 8,
+    marginBottom: 16,
+    minWidth: 200,
+  },
+  snekxButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  snekxFeatures: {
+    alignItems: 'flex-start',
+    width: '100%',
+  },
+  snekxFeature: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+    lineHeight: 16,
+  },
+  tickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    gap: 6,
+  },
+  tickerButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
 

@@ -2,13 +2,16 @@ import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 // Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
 import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import MagicWalletService, { MagicWalletCredentials } from './MagicWalletService';
+import WhatsAppService from './WhatsAppService';
+import SlackService from './SlackService';
 import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
   name: string;
-  provider: 'google' | 'discord' | 'unity';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -289,9 +292,68 @@ export default class OAuthService {
   // Apple sign-in methods removed - using Google, Discord, Outlook, Twitch, Reddit only
 
   /**
+   * Sign in with Microsoft/Outlook
+   */
+  async signInWithMicrosoft(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithMicrosoftWeb();
+      } else {
+        return await this.signInWithMicrosoftMobile();
+      }
+    } catch (error: any) {
+      console.error('Microsoft Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Microsoft sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Microsoft on Web platform
+   */
+  private async signInWithMicrosoftWeb(): Promise<OAuthResult> {
+    try {
+      // For web, we'll use AWS Amplify's built-in Microsoft OAuth
+      // This would typically be handled by the auth context
+      return {
+        success: false,
+        error: 'Microsoft web sign-in not yet implemented'
+      };
+    } catch (error: any) {
+      console.error('Microsoft Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Microsoft web sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Microsoft on Mobile platform
+   */
+  private async signInWithMicrosoftMobile(): Promise<OAuthResult> {
+    try {
+      // For mobile, we would use Microsoft Authentication Library (MSAL)
+      // This is a placeholder implementation
+      return {
+        success: false,
+        error: 'Microsoft mobile sign-in not yet implemented'
+      };
+    } catch (error: any) {
+      console.error('Microsoft Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Microsoft mobile sign in failed'
+      };
+    }
+  }
+
+  /**
    * Sign out from OAuth provider
    */
-  async signOut(provider: 'google' | 'discord' | 'unity'): Promise<void> {
+  async signOut(provider: 'google' | 'discord' | 'unity' | 'microsoft'): Promise<void> {
     try {
       if (provider === 'google') {
         await GoogleSignin.signOut();
@@ -442,7 +504,7 @@ export default class OAuthService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'discord' | 'unity',
+    provider: 'google' | 'discord' | 'unity' | 'github' | 'linkedin' | 'reddit' | 'twitch' | 'slack' | 'zoom' | 'stripe' | 'paypal' | 'square' | 'shopify' | 'spotify' | 'soundcloud' | 'youtube',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -451,6 +513,1458 @@ export default class OAuthService {
       console.error('Error deleting Magic Wallet:', error);
       return false;
     }
+  }
+
+  // ========================================
+  // LAUNCH PROVIDERS - PHASE 1
+  // ========================================
+
+  /**
+   * Sign in with GitHub
+   */
+  async signInWithGitHub(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithGitHubWeb();
+      } else {
+        return await this.signInWithGitHubMobile();
+      }
+    } catch (error: any) {
+      console.error('GitHub Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitHub sign in failed'
+      };
+    }
+  }
+
+  private async signInWithGitHubWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.GITHUB_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('GitHub Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/github/callback`;
+      const scope = 'user:email,read:user';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://github.com/login/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'github-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open GitHub authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'github-auth');
+      if (!authCode) {
+        throw new Error('GitHub authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeGitHubCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('github', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            name: userInfo.name || userInfo.login,
+            provider: 'github',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from GitHub'
+        };
+      }
+    } catch (error: any) {
+      console.error('GitHub Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitHub sign in failed'
+      };
+    }
+  }
+
+  private async signInWithGitHubMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'GitHub mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('GitHub Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitHub mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeGitHubCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.GITHUB_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.GITHUB_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('GitHub credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json'
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange GitHub authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.github.com/user', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get GitHub user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging GitHub code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with LinkedIn
+   */
+  async signInWithLinkedIn(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithLinkedInWeb();
+      } else {
+        return await this.signInWithLinkedInMobile();
+      }
+    } catch (error: any) {
+      console.error('LinkedIn Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'LinkedIn sign in failed'
+      };
+    }
+  }
+
+  private async signInWithLinkedInWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('LinkedIn Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
+      const scope = 'r_liteprofile,r_emailaddress';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.linkedin.com/oauth/v2/authorization?` +
+        `response_type=code&` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `state=${state}&` +
+        `scope=${encodeURIComponent(scope)}`;
+
+      const popup = window.open(authUrl, 'linkedin-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open LinkedIn authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'linkedin-auth');
+      if (!authCode) {
+        throw new Error('LinkedIn authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeLinkedInCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('linkedin', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            name: `${userInfo.firstName?.localized?.en_US || ''} ${userInfo.lastName?.localized?.en_US || ''}`.trim(),
+            provider: 'linkedin',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from LinkedIn'
+        };
+      }
+    } catch (error: any) {
+      console.error('LinkedIn Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'LinkedIn sign in failed'
+      };
+    }
+  }
+
+  private async signInWithLinkedInMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'LinkedIn mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('LinkedIn Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'LinkedIn mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeLinkedInCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('LinkedIn credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/linkedin/callback`,
+          client_id: clientId,
+          client_secret: clientSecret
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange LinkedIn authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.linkedin.com/v2/people/~:(id,firstName,lastName,emailAddress)', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get LinkedIn user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging LinkedIn code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Reddit
+   */
+  async signInWithReddit(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithRedditWeb();
+      } else {
+        return await this.signInWithRedditMobile();
+      }
+    } catch (error: any) {
+      console.error('Reddit Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Reddit sign in failed'
+      };
+    }
+  }
+
+  private async signInWithRedditWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.REDDIT_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Reddit Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/reddit/callback`;
+      const scope = 'identity,read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.reddit.com/api/v1/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `state=${state}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `duration=permanent&` +
+        `scope=${encodeURIComponent(scope)}`;
+
+      const popup = window.open(authUrl, 'reddit-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Reddit authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'reddit-auth');
+      if (!authCode) {
+        throw new Error('Reddit authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeRedditCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('reddit', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            name: userInfo.name,
+            provider: 'reddit',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Reddit'
+        };
+      }
+    } catch (error: any) {
+      console.error('Reddit Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Reddit sign in failed'
+      };
+    }
+  }
+
+  private async signInWithRedditMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Reddit mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Reddit Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Reddit mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeRedditCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.REDDIT_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.REDDIT_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Reddit credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://www.reddit.com/api/v1/access_token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/reddit/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Reddit authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://oauth.reddit.com/api/v1/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Reddit user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Reddit code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Twitch
+   */
+  async signInWithTwitch(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithTwitchWeb();
+      } else {
+        return await this.signInWithTwitchMobile();
+      }
+    } catch (error: any) {
+      console.error('Twitch Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Twitch sign in failed'
+      };
+    }
+  }
+
+  private async signInWithTwitchWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.TWITCH_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Twitch Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/twitch/callback`;
+      const scope = 'user:read:email';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://id.twitch.tv/oauth2/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'twitch-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Twitch authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'twitch-auth');
+      if (!authCode) {
+        throw new Error('Twitch authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeTwitchCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('twitch', userInfo.data[0].id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.data[0].id,
+            name: userInfo.data[0].display_name,
+            provider: 'twitch',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Twitch'
+        };
+      }
+    } catch (error: any) {
+      console.error('Twitch Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Twitch sign in failed'
+      };
+    }
+  }
+
+  private async signInWithTwitchMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Twitch mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Twitch Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Twitch mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeTwitchCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.TWITCH_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.TWITCH_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Twitch credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://id.twitch.tv/oauth2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/twitch/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Twitch authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.twitch.tv/helix/users', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Client-Id': clientId
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Twitch user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Twitch code:', error);
+      throw error;
+    }
+  }
+
+  // ========================================
+  // LAUNCH PROVIDERS - PHASE 2 & 3
+  // ========================================
+
+  /**
+   * Sign in with Stripe
+   */
+  async signInWithStripe(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithStripeWeb();
+      } else {
+        return await this.signInWithStripeMobile();
+      }
+    } catch (error: any) {
+      console.error('Stripe Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Stripe sign in failed'
+      };
+    }
+  }
+
+  private async signInWithStripeWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.STRIPE_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Stripe Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/stripe/callback`;
+      const scope = 'read_write';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://connect.stripe.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'stripe-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Stripe authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'stripe-auth');
+      if (!authCode) {
+        throw new Error('Stripe authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeStripeCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('stripe', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            name: userInfo.business_profile?.name || userInfo.email || 'Stripe User',
+            provider: 'stripe',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Stripe'
+        };
+      }
+    } catch (error: any) {
+      console.error('Stripe Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Stripe sign in failed'
+      };
+    }
+  }
+
+  private async signInWithStripeMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Stripe mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Stripe Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Stripe mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeStripeCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.STRIPE_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.STRIPE_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Stripe credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://connect.stripe.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Stripe authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.stripe.com/v1/account', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Stripe account info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Stripe code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with PayPal
+   */
+  async signInWithPayPal(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithPayPalWeb();
+      } else {
+        return await this.signInWithPayPalMobile();
+      }
+    } catch (error: any) {
+      console.error('PayPal Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'PayPal sign in failed'
+      };
+    }
+  }
+
+  private async signInWithPayPalWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.PAYPAL_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('PayPal Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/paypal/callback`;
+      const scope = 'openid profile email';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.paypal.com/signin/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'paypal-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open PayPal authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'paypal-auth');
+      if (!authCode) {
+        throw new Error('PayPal authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangePayPalCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('paypal', userInfo.user_id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.user_id,
+            name: userInfo.name || userInfo.email || 'PayPal User',
+            provider: 'paypal',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from PayPal'
+        };
+      }
+    } catch (error: any) {
+      console.error('PayPal Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'PayPal sign in failed'
+      };
+    }
+  }
+
+  private async signInWithPayPalMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'PayPal mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('PayPal Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'PayPal mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangePayPalCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.PAYPAL_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.PAYPAL_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('PayPal credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://api.paypal.com/v1/oauth2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/paypal/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange PayPal authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.paypal.com/v1/identity/oauth2/userinfo', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get PayPal user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging PayPal code:', error);
+      throw error;
+    }
+  }
+
+  // Placeholder methods for other providers
+  async signInWithShopify(): Promise<OAuthResult> {
+    return { success: false, error: 'Shopify integration coming soon' };
+  }
+
+  async signInWithSquare(): Promise<OAuthResult> {
+    return { success: false, error: 'Square integration coming soon' };
+  }
+
+  async signInWithSpotify(): Promise<OAuthResult> {
+    return { success: false, error: 'Spotify integration coming soon' };
+  }
+
+  async signInWithSoundCloud(): Promise<OAuthResult> {
+    return { success: false, error: 'SoundCloud integration coming soon' };
+  }
+
+  async signInWithYouTube(): Promise<OAuthResult> {
+    return { success: false, error: 'YouTube integration coming soon' };
+  }
+
+  async signInWithSlack(): Promise<OAuthResult> {
+    try {
+      const slackService = SlackService;
+      
+      if (slackService.isAuthenticated()) {
+        const user = slackService.getCurrentUser();
+        if (user) {
+          // User is already authenticated, create OAuth user
+          const oauthUser: OAuthUser = {
+            id: user.id,
+            name: user.name,
+            provider: 'slack',
+            walletAddress: '', // Will be set by Magic Wallet
+            walletManaged: true,
+            requiresPin: true,
+          };
+
+          // Create or get Magic Wallet
+          const pin = PinService.getCurrentPin(user.id);
+          if (pin) {
+            const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
+              'slack',
+              user.id,
+              pin
+            );
+            
+            if (walletResult.success && walletResult.credentials) {
+              oauthUser.walletAddress = walletResult.credentials.address;
+              oauthUser.magicWalletCredentials = walletResult.credentials;
+            }
+          }
+
+          return { success: true, user: oauthUser };
+        }
+      }
+
+      // Start OAuth flow
+      const oauthUrl = slackService.getOAuthUrl();
+      
+      // Open browser for OAuth
+      const result = await WebBrowser.openAuthSessionAsync(
+        oauthUrl,
+        'YOUR_REDIRECT_URI'
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const state = url.searchParams.get('state');
+
+        if (code && state) {
+          const success = await slackService.exchangeCodeForToken(code, state);
+          
+          if (success) {
+            const user = slackService.getCurrentUser();
+            if (user) {
+              const oauthUser: OAuthUser = {
+                id: user.id,
+                name: user.name,
+                provider: 'slack',
+                walletAddress: '', // Will be set by Magic Wallet
+                walletManaged: true,
+                requiresPin: true,
+              };
+
+              // Create or get Magic Wallet
+              const pin = PinService.getCurrentPin(user.id);
+              if (pin) {
+                const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
+                  'slack',
+                  user.id,
+                  pin
+                );
+                
+                if (walletResult.success && walletResult.credentials) {
+                  oauthUser.walletAddress = walletResult.credentials.address;
+                  oauthUser.magicWalletCredentials = walletResult.credentials;
+                }
+              }
+
+              return { success: true, user: oauthUser };
+            }
+          }
+        }
+      }
+
+      return { success: false, error: 'Slack authentication failed' };
+    } catch (error) {
+      console.error('Slack sign-in error:', error);
+      return { success: false, error: 'Slack authentication failed' };
+    }
+  }
+
+  async signInWithZoom(): Promise<OAuthResult> {
+    return { success: false, error: 'Zoom integration coming soon' };
+  }
+
+  // ========================================
+  // ADDITIONAL PROVIDERS FROM FINAL LAYOUT
+  // ========================================
+
+  /**
+   * Sign in with Medium
+   */
+  async signInWithMedium(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithMediumWeb();
+      } else {
+        return await this.signInWithMediumMobile();
+      }
+    } catch (error: any) {
+      console.error('Medium Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Medium sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMediumWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Medium Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/medium/callback`;
+      const scope = 'basicProfile';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://medium.com/m/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'medium-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Medium authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'medium-auth');
+      if (!authCode) {
+        throw new Error('Medium authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeMediumCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('medium', userInfo.data.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.data.id,
+            name: userInfo.data.name || userInfo.data.username,
+            provider: 'medium',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Medium'
+        };
+      }
+    } catch (error: any) {
+      console.error('Medium Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Medium sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMediumMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Medium mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Medium Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Medium mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeMediumCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.MEDIUM_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Medium credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://api.medium.com/v1/tokens', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          code: authCode,
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/medium/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Medium authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.medium.com/v1/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Medium user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Medium code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Facebook
+   */
+  async signInWithFacebook(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithFacebookWeb();
+      } else {
+        return await this.signInWithFacebookMobile();
+      }
+    } catch (error: any) {
+      console.error('Facebook Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Facebook sign in failed'
+      };
+    }
+  }
+
+  private async signInWithFacebookWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Facebook Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/facebook/callback`;
+      const scope = 'email,public_profile';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'facebook-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Facebook authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'facebook-auth');
+      if (!authCode) {
+        throw new Error('Facebook authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeFacebookCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('facebook', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            name: userInfo.name,
+            provider: 'facebook',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Facebook'
+        };
+      }
+    } catch (error: any) {
+      console.error('Facebook Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Facebook sign in failed'
+      };
+    }
+  }
+
+  private async signInWithFacebookMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Facebook mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Facebook Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Facebook mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeFacebookCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Facebook credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        // @ts-ignore
+        url: `https://graph.facebook.com/v18.0/oauth/access_token?client_id=${clientId}&client_secret=${clientSecret}&redirect_uri=${encodeURIComponent(`${window.location.origin}/auth/facebook/callback`)}&code=${authCode}`
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Facebook authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email&access_token=${accessToken}`);
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Facebook user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Facebook code:', error);
+      throw error;
+    }
+  }
+
+  // Placeholder methods for other providers from the layout
+  async signInWithVespr(): Promise<OAuthResult> {
+    return { success: false, error: 'Vespr integration coming soon' };
+  }
+
+  async signInWithEternl(): Promise<OAuthResult> {
+    return { success: false, error: 'Eternl integration coming soon' };
+  }
+
+  async signInWithTokeo(): Promise<OAuthResult> {
+    return { success: false, error: 'Tokeo integration coming soon' };
+  }
+
+  async signInWithMetaMask(): Promise<OAuthResult> {
+    return { success: false, error: 'MetaMask integration coming soon' };
+  }
+
+  async signInWithBegin(): Promise<OAuthResult> {
+    return { success: false, error: 'Begin integration coming soon' };
+  }
+
+  async signInWithClaude(): Promise<OAuthResult> {
+    return { success: false, error: 'Claude integration coming soon' };
+  }
+
+  async signInWithThreads(): Promise<OAuthResult> {
+    return { success: false, error: 'Threads integration coming soon' };
+  }
+
+  async signInWithAmazon(): Promise<OAuthResult> {
+    return { success: false, error: 'Amazon integration coming soon' };
+  }
+
+  async signInWithEbay(): Promise<OAuthResult> {
+    return { success: false, error: 'eBay integration coming soon' };
+  }
+
+  async signInWithPinterest(): Promise<OAuthResult> {
+    return { success: false, error: 'Pinterest integration coming soon' };
+  }
+
+  async signInWithWhatsApp(): Promise<OAuthResult> {
+    try {
+      const whatsappService = WhatsAppService;
+      
+      if (whatsappService.isAuthenticated()) {
+        const user = whatsappService.getCurrentUser();
+        if (user) {
+          // User is already authenticated, create OAuth user
+          const oauthUser: OAuthUser = {
+            id: user.id,
+            name: user.name,
+            provider: 'whatsapp',
+            walletAddress: '', // Will be set by Magic Wallet
+            walletManaged: true,
+            requiresPin: true,
+          };
+
+          // Create or get Magic Wallet
+          const pin = PinService.getCurrentPin(user.id);
+          if (pin) {
+            const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
+              'whatsapp',
+              user.id,
+              pin
+            );
+            
+            if (walletResult.success && walletResult.credentials) {
+              oauthUser.walletAddress = walletResult.credentials.address;
+              oauthUser.magicWalletCredentials = walletResult.credentials;
+            }
+          }
+
+          return { success: true, user: oauthUser };
+        }
+      }
+
+      // Start OAuth flow
+      const oauthUrl = whatsappService.getOAuthUrl();
+      
+      // Open browser for OAuth
+      const result = await WebBrowser.openAuthSessionAsync(
+        oauthUrl,
+        'YOUR_REDIRECT_URI'
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const state = url.searchParams.get('state');
+
+        if (code && state) {
+          const success = await whatsappService.exchangeCodeForToken(code, state);
+          
+          if (success) {
+            const user = whatsappService.getCurrentUser();
+            if (user) {
+              const oauthUser: OAuthUser = {
+                id: user.id,
+                name: user.name,
+                provider: 'whatsapp',
+                walletAddress: '', // Will be set by Magic Wallet
+                walletManaged: true,
+                requiresPin: true,
+              };
+
+              // Create or get Magic Wallet
+              const pin = PinService.getCurrentPin(user.id);
+              if (pin) {
+                const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
+                  'whatsapp',
+                  user.id,
+                  pin
+                );
+                
+                if (walletResult.success && walletResult.credentials) {
+                  oauthUser.walletAddress = walletResult.credentials.address;
+                  oauthUser.magicWalletCredentials = walletResult.credentials;
+                }
+              }
+
+              return { success: true, user: oauthUser };
+            }
+          }
+        }
+      }
+
+      return { success: false, error: 'WhatsApp authentication failed' };
+    } catch (error) {
+      console.error('WhatsApp sign-in error:', error);
+      return { success: false, error: 'WhatsApp authentication failed' };
+    }
+  }
+
+  async signInWithInstagram(): Promise<OAuthResult> {
+    return { success: false, error: 'Instagram integration coming soon' };
+  }
+
+  async signInWithTikTok(): Promise<OAuthResult> {
+    return { success: false, error: 'TikTok integration coming soon' };
+  }
+
+  async signInWithNumber(): Promise<OAuthResult> {
+    return { success: false, error: 'Phone number integration coming soon' };
+  }
+
+  async signInWithEmail(): Promise<OAuthResult> {
+    return { success: false, error: 'Email integration coming soon' };
+  }
+
+  async signInWithRecoveryPhrase(): Promise<OAuthResult> {
+    return { success: false, error: 'Recovery phrase integration coming soon' };
+  }
+
+  async signInWithCreateWallet(): Promise<OAuthResult> {
+    return { success: false, error: 'Create wallet integration coming soon' };
   }
 
   /**

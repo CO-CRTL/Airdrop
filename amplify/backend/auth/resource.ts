@@ -20,6 +20,11 @@ export const auth = defineAuth({
         clientId: secret('GOOGLE_CLIENT_ID'),
         clientSecret: secret('GOOGLE_CLIENT_SECRET'),
         scopes: ['email', 'profile', 'openid']
+      },
+      microsoft: {
+        clientId: secret('MICROSOFT_CLIENT_ID'),
+        clientSecret: secret('MICROSOFT_CLIENT_SECRET'),
+        scopes: ['openid', 'email', 'profile']
       }
     }
   }
