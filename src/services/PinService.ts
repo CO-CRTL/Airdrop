@@ -25,12 +25,6 @@ class PinService {
     return this.records.has(userId);
   }
 
-  getCurrentPin(userId: string): string | null {
-    // In a real implementation, this would prompt the user for their PIN
-    // For now, we'll return null and let the calling code handle PIN input
-    return null;
-  }
-
   setPin(userId: string, pin: string): { success: boolean; error?: string } {
     if (!/^\d{6}$/.test(pin)) {
       return { success: false, error: 'PIN must be 6 digits' };

@@ -5,7 +5,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  Switch,
   Alert,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -16,8 +18,6 @@ import GuildService from '../services/GuildService';
 import FriendsService from '../services/FriendsService';
 import PlayratService from '../services/PlayratService';
 import DiscordVoiceService from '../services/DiscordVoiceService';
-import DownloadsSection from '../components/DownloadsSection';
-import ShareButton from '../components/ShareButton';
 
 const SettingsScreen: React.FC = () => {
   const { theme, isDark, toggleTheme, setTheme } = useTheme();
@@ -47,20 +47,19 @@ const SettingsScreen: React.FC = () => {
 
   const loadStats = async () => {
     try {
-      // Load guild status
       const guildService = GuildService.getInstance();
-      const guildData = await guildService.getGuildStatus();
-      setGuildStatus(guildData);
-
-      // Load friends stats
       const friendsService = FriendsService.getInstance();
-      const friendsData = await friendsService.getFriendsStats();
-      setFriendsStats(friendsData);
-
-      // Load playrat breakdown
       const playratService = PlayratService.getInstance();
-      const playratData = await playratService.getPlayratBreakdown();
-      setPlayratBreakdown(playratData);
+
+      const [guild, friends, playrat] = await Promise.all([
+        guildService.getGuildStatus(),
+        friendsService.getFriendsStats(),
+        playratService.getPlayratBreakdown()
+      ]);
+
+      setGuildStatus(guild);
+      setFriendsStats(friends);
+      setPlayratBreakdown(playrat);
     } catch (error) {
       console.error('Error loading stats:', error);
     }
@@ -69,12 +68,81 @@ const SettingsScreen: React.FC = () => {
   const handleSkipAdvertsToggle = (value: boolean) => {
     setSkipAdverts(value);
     // Save to AsyncStorage
+    // This would be implemented based on your existing settings system
+  };
+
+  const handleThemeToggle = () => {
+    toggleTheme();
+  };
+
+  const handleThemeSelect = (themeType: 'light' | 'dark') => {
+    setTheme(themeType);
+  };
+
+  const handleResetGuild = () => {
+    Alert.alert(
+      'Reset Guild Status',
+      'Are you sure you want to reset your guild status? This will remove all guild rewards and cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const guildService = GuildService.getInstance();
+              await guildService.resetGuildStatus();
+              await loadStats();
+              Alert.alert('Success', 'Guild status has been reset');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to reset guild status');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleClearFriends = () => {
+    Alert.alert(
+      'Clear Friends List',
+      'Are you sure you want to clear your friends list? This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const friendsService = FriendsService.getInstance();
+              await friendsService.clearAllFriends();
+              await loadStats();
+              Alert.alert('Success', 'Friends list has been cleared');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to clear friends list');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleOpenDiscord = () => {
+    Linking.openURL('https://discord.gg/your-discord-server');
+  };
+
+  const handleOpenTelegram = () => {
+    Linking.openURL('https://t.me/your-telegram-group');
+  };
+
+  const handleOpenTwitter = () => {
+    Linking.openURL('https://twitter.com/your-twitter');
   };
 
   const handleDiscordVoiceCall = async () => {
     try {
-      const voiceService = DiscordVoiceService;
-      const success = await voiceService.startVideoCall('channel_id', 'guild_id'); // Using video call for generic voice
+      const voiceService = DiscordVoiceService.getInstance();
+      const success = await voiceService.startVideoCall('channel_id', 'guild_id');
       if (success) {
         setDiscordVoiceConnected(true);
         Alert.alert('Success', 'Connected to Discord voice channel!');
@@ -88,7 +156,7 @@ const SettingsScreen: React.FC = () => {
 
   const handleDiscordScreenShare = async () => {
     try {
-      const voiceService = DiscordVoiceService;
+      const voiceService = DiscordVoiceService.getInstance();
       const success = await voiceService.startVoiceCallWithScreenShare('channel_id', 'guild_id');
       if (success) {
         Alert.alert('Success', 'Started screen sharing!');
@@ -102,7 +170,7 @@ const SettingsScreen: React.FC = () => {
 
   const handleDiscordVideoCall = async () => {
     try {
-      const voiceService = DiscordVoiceService;
+      const voiceService = DiscordVoiceService.getInstance();
       const success = await voiceService.startVideoCall('channel_id', 'guild_id');
       if (success) {
         Alert.alert('Success', 'Started video call!');
@@ -118,43 +186,9 @@ const SettingsScreen: React.FC = () => {
     setShowDiscordFeatures(!showDiscordFeatures);
   };
 
-  const handleOpenDiscord = () => {
-    Alert.alert('Discord', 'Opening Discord...');
-  };
-
-  const handleOpenTelegram = () => {
-    Alert.alert('Telegram', 'Opening Telegram...');
-  };
-
-  const handleOpenTwitter = () => {
-    Alert.alert('Twitter', 'Opening Twitter...');
-  };
-
-  const handleResetGuild = () => {
-    Alert.alert(
-      'Reset Guild Status',
-      'Are you sure you want to reset all guild rewards and status? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset', style: 'destructive', onPress: () => console.log('Reset guild') }
-      ]
-    );
-  };
-
-  const handleClearFriends = () => {
-    Alert.alert(
-      'Clear Friends List',
-      'Are you sure you want to remove all friends from your list? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => console.log('Clear friends') }
-      ]
-    );
-  };
-
   const renderSettingItem = (
     title: string,
-    description: string,
+    subtitle: string,
     onPress: () => void,
     icon: string,
     rightElement?: React.ReactNode
@@ -170,7 +204,7 @@ const SettingsScreen: React.FC = () => {
             {title}
           </Text>
           <Text style={[styles.settingSubtitle, { color: theme.colors.textSecondary }]}>
-            {description}
+            {subtitle}
           </Text>
         </View>
       </View>
@@ -182,7 +216,7 @@ const SettingsScreen: React.FC = () => {
 
   const renderSwitchItem = (
     title: string,
-    description: string,
+    subtitle: string,
     value: boolean,
     onValueChange: (value: boolean) => void,
     icon: string
@@ -195,13 +229,16 @@ const SettingsScreen: React.FC = () => {
             {title}
           </Text>
           <Text style={[styles.settingSubtitle, { color: theme.colors.textSecondary }]}>
-            {description}
+            {subtitle}
           </Text>
         </View>
       </View>
-      <View style={[styles.switch, { backgroundColor: value ? theme.colors.primary : '#ccc' }]}>
-        <View style={[styles.switchThumb, { backgroundColor: '#fff' }]} />
-      </View>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+        thumbColor={value ? '#FFFFFF' : theme.colors.textSecondary}
+      />
     </View>
   );
 
@@ -219,18 +256,7 @@ const SettingsScreen: React.FC = () => {
           <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
             Settings
           </Text>
-          <View style={styles.headerRight}>
-            <ShareButton
-              theme={theme}
-              size="small"
-              style={styles.headerButton}
-              onShare={(platform, success) => {
-                if (success) {
-                  Alert.alert('Success', `Shared on ${platform}!`);
-                }
-              }}
-            />
-          </View>
+          <View style={styles.headerRight} />
         </View>
 
         {/* Language Section */}
@@ -241,26 +267,54 @@ const SettingsScreen: React.FC = () => {
           
           <View style={[styles.languageSelector, { backgroundColor: theme.colors.surface }]}>
             <Text style={[styles.currentLanguage, { color: theme.colors.text }]}>
-              {currentLanguage}
+              Current Language: {getAvailableLanguages().find(lang => lang.code === currentLanguage)?.nativeName || 'English'}
             </Text>
             <View style={styles.languageGrid}>
-              {getAvailableLanguages().map((lang) => (
+              {getAvailableLanguages().slice(0, 20).map((lang) => (
                 <TouchableOpacity
                   key={lang.code}
                   style={[
                     styles.languageOption,
-                    { backgroundColor: currentLanguage === lang.name ? theme.colors.primary : 'transparent' }
+                    { backgroundColor: currentLanguage === lang.code ? theme.colors.primary : theme.colors.card }
                   ]}
-                  onPress={() => setLanguage(lang.name)}
+                  onPress={() => setLanguage(lang.code)}
                 >
                   <Text style={styles.languageFlag}>{lang.flag}</Text>
-                  <Text style={[styles.languageCode, { color: theme.colors.text }]}>
-                    {lang.code}
+                  <Text style={[
+                    styles.languageCode,
+                    { color: currentLanguage === lang.code ? '#FFFFFF' : theme.colors.text }
+                  ]}>
+                    {lang.code.toUpperCase()}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
+        </View>
+
+        {/* Notifications Section */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Notifications
+          </Text>
+          
+          <TouchableOpacity
+            style={[styles.settingItem, { backgroundColor: theme.colors.surface }]}
+            onPress={() => setShowNotificationSettings(true)}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="notifications" size={24} color={theme.colors.primary} />
+              <View style={styles.settingText}>
+                <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+                  Notification Settings
+                </Text>
+                <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+                  Manage wallet influx alerts, price alerts, and more
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
         </View>
 
         {/* Theme Section */}
@@ -269,32 +323,128 @@ const SettingsScreen: React.FC = () => {
             Appearance
           </Text>
           
+          {renderSwitchItem(
+            'Dark Mode',
+            'Switch between light and dark themes',
+            isDark,
+            handleThemeToggle,
+            isDark ? 'moon' : 'sunny'
+          )}
+
           <View style={[styles.themeOptions, { backgroundColor: theme.colors.surface }]}>
             <TouchableOpacity
               style={[
                 styles.themeOption,
                 { backgroundColor: !isDark ? theme.colors.primary : 'transparent' }
               ]}
-              onPress={() => setTheme('light')}
+              onPress={() => handleThemeSelect('light')}
             >
-              <Ionicons name="sunny" size={20} color={theme.colors.text} />
-              <Text style={[styles.themeOptionText, { color: theme.colors.text }]}>
+              <Ionicons 
+                name="sunny" 
+                size={20} 
+                color={!isDark ? '#FFFFFF' : theme.colors.text} 
+              />
+              <Text style={[
+                styles.themeOptionText,
+                { color: !isDark ? '#FFFFFF' : theme.colors.text }
+              ]}>
                 Light
               </Text>
             </TouchableOpacity>
+
             <TouchableOpacity
               style={[
                 styles.themeOption,
                 { backgroundColor: isDark ? theme.colors.primary : 'transparent' }
               ]}
-              onPress={() => setTheme('dark')}
+              onPress={() => handleThemeSelect('dark')}
             >
-              <Ionicons name="moon" size={20} color={theme.colors.text} />
-              <Text style={[styles.themeOptionText, { color: theme.colors.text }]}>
+              <Ionicons 
+                name="moon" 
+                size={20} 
+                color={isDark ? '#FFFFFF' : theme.colors.text} 
+              />
+              <Text style={[
+                styles.themeOptionText,
+                { color: isDark ? '#FFFFFF' : theme.colors.text }
+              ]}>
                 Dark
               </Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Preferences Section */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Preferences
+          </Text>
+          
+          {renderSwitchItem(
+            'Skip Adverts',
+            'Skip video advertisements',
+            skipAdverts,
+            handleSkipAdvertsToggle,
+            'videocam-off'
+          )}
+        </View>
+
+        {/* Stats Section */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Statistics
+          </Text>
+          
+          {guildStatus && (
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+                Guild Status
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                Total Claimed: {guildStatus.totalClaimed} Py
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                Last Claimed: {guildStatus.lastClaimed ? new Date(guildStatus.lastClaimed).toLocaleDateString() : 'Never'}
+              </Text>
+            </View>
+          )}
+
+          {friendsStats && (
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+                Friends Status
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                Total Friends: {friendsStats.totalFriends}/{friendsStats.maxFriends}
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                Active Friends: {friendsStats.activeFriends}
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                Bonus: {friendsStats.bonusPercentage}%
+              </Text>
+            </View>
+          )}
+
+          {playratBreakdown && (
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+                Playrat Breakdown
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                {playratBreakdown.base}
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                {playratBreakdown.buffs}
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+                {playratBreakdown.benefits}
+              </Text>
+              <Text style={[styles.statsText, { color: theme.colors.primary, fontWeight: 'bold' }]}>
+                {playratBreakdown.total}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Discord Features Section */}
@@ -358,12 +508,55 @@ const SettingsScreen: React.FC = () => {
           )}
         </View>
 
-        {/* Downloads Section */}
+        {/* Social Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            Downloads
+            Community
           </Text>
-          <DownloadsSection theme={theme} isCompact={true} />
+          
+          {renderSettingItem(
+            'Discord',
+            'Join our Discord community',
+            handleOpenDiscord,
+            'logo-discord'
+          )}
+
+          {renderSettingItem(
+            'Telegram',
+            'Join our Telegram group',
+            handleOpenTelegram,
+            'logo-telegram'
+          )}
+
+          {renderSettingItem(
+            'Twitter',
+            'Follow us on Twitter',
+            handleOpenTwitter,
+            'logo-twitter'
+          )}
+        </View>
+
+        {/* Danger Zone */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.error }]}>
+            Danger Zone
+          </Text>
+          
+          {renderSettingItem(
+            'Reset Guild Status',
+            'Reset all guild rewards and status',
+            handleResetGuild,
+            'refresh',
+            <Ionicons name="warning" size={20} color={theme.colors.error} />
+          )}
+
+          {renderSettingItem(
+            'Clear Friends List',
+            'Remove all friends from your list',
+            handleClearFriends,
+            'trash',
+            <Ionicons name="warning" size={20} color={theme.colors.error} />
+          )}
         </View>
 
         {/* App Info */}
@@ -417,13 +610,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerButton: {
-    padding: 8,
-    borderRadius: 8,
+    width: 40,
   },
   section: {
     marginBottom: 32,
@@ -436,9 +623,7 @@ const styles = StyleSheet.create({
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    padding: 16,
     borderRadius: 12,
     marginBottom: 8,
   },
@@ -453,12 +638,11 @@ const styles = StyleSheet.create({
   },
   settingTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 2,
+    fontWeight: '500',
   },
   settingSubtitle: {
     fontSize: 14,
-    lineHeight: 18,
+    marginTop: 2,
   },
   themeOptions: {
     flexDirection: 'row',
@@ -479,6 +663,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     marginLeft: 6,
+  },
+  statsCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  statsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  statsText: {
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  infoCard: {
+    padding: 16,
+    borderRadius: 12,
+  },
+  infoText: {
+    fontSize: 14,
+    marginBottom: 4,
   },
   languageSelector: {
     padding: 16,
@@ -514,6 +720,33 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
+  settingItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  settingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  settingText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  settingTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  settingDescription: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
   discordFeaturesContainer: {
     marginTop: 10,
     padding: 15,
@@ -532,27 +765,647 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 8,
   },
-  infoCard: {
-    padding: 16,
-    borderRadius: 12,
-  },
-  infoText: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  switch: {
-    width: 50,
-    height: 30,
-    borderRadius: 15,
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  switchThumb: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignSelf: 'flex-end',
-  },
 });
 
 export default SettingsScreen;
+
+
+            </TouchableOpacity>
+
+          </View>
+
+        </View>
+
+
+
+        {/* Preferences Section */}
+
+        <View style={styles.section}>
+
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+
+            Preferences
+
+          </Text>
+
+          
+
+          {renderSwitchItem(
+
+            'Skip Adverts',
+
+            'Skip video advertisements',
+
+            skipAdverts,
+
+            handleSkipAdvertsToggle,
+
+            'videocam-off'
+
+          )}
+
+        </View>
+
+
+
+        {/* Stats Section */}
+
+        <View style={styles.section}>
+
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+
+            Statistics
+
+          </Text>
+
+          
+
+          {guildStatus && (
+
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+
+                Guild Status
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                Total Claimed: {guildStatus.totalClaimed} Py
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                Last Claimed: {guildStatus.lastClaimed ? new Date(guildStatus.lastClaimed).toLocaleDateString() : 'Never'}
+
+              </Text>
+
+            </View>
+
+          )}
+
+
+
+          {friendsStats && (
+
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+
+                Friends Status
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                Total Friends: {friendsStats.totalFriends}/{friendsStats.maxFriends}
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                Active Friends: {friendsStats.activeFriends}
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                Bonus: {friendsStats.bonusPercentage}%
+
+              </Text>
+
+            </View>
+
+          )}
+
+
+
+          {playratBreakdown && (
+
+            <View style={[styles.statsCard, { backgroundColor: theme.colors.surface }]}>
+
+              <Text style={[styles.statsTitle, { color: theme.colors.text }]}>
+
+                Playrat Breakdown
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                {playratBreakdown.base}
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                {playratBreakdown.buffs}
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.textSecondary }]}>
+
+                {playratBreakdown.benefits}
+
+              </Text>
+
+              <Text style={[styles.statsText, { color: theme.colors.primary, fontWeight: 'bold' }]}>
+
+                {playratBreakdown.total}
+
+              </Text>
+
+            </View>
+
+          )}
+
+        </View>
+
+
+
+        {/* Social Section */}
+
+        <View style={styles.section}>
+
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+
+            Community
+
+          </Text>
+
+          
+
+          {renderSettingItem(
+
+            'Discord',
+
+            'Join our Discord community',
+
+            handleOpenDiscord,
+
+            'logo-discord'
+
+          )}
+
+
+
+          {renderSettingItem(
+
+            'Telegram',
+
+            'Join our Telegram group',
+
+            handleOpenTelegram,
+
+            'logo-telegram'
+
+          )}
+
+
+
+          {renderSettingItem(
+
+            'Twitter',
+
+            'Follow us on Twitter',
+
+            handleOpenTwitter,
+
+            'logo-twitter'
+
+          )}
+
+        </View>
+
+
+
+        {/* Danger Zone */}
+
+        <View style={styles.section}>
+
+          <Text style={[styles.sectionTitle, { color: theme.colors.error }]}>
+
+            Danger Zone
+
+          </Text>
+
+          
+
+          {renderSettingItem(
+
+            'Reset Guild Status',
+
+            'Reset all guild rewards and status',
+
+            handleResetGuild,
+
+            'refresh',
+
+            <Ionicons name="warning" size={20} color={theme.colors.error} />
+
+          )}
+
+
+
+          {renderSettingItem(
+
+            'Clear Friends List',
+
+            'Remove all friends from your list',
+
+            handleClearFriends,
+
+            'trash',
+
+            <Ionicons name="warning" size={20} color={theme.colors.error} />
+
+          )}
+
+        </View>
+
+
+
+        {/* App Info */}
+
+        <View style={styles.section}>
+
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+
+            App Information
+
+          </Text>
+
+          
+
+          <View style={[styles.infoCard, { backgroundColor: theme.colors.surface }]}>
+
+            <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
+
+              Version: 1.0.0
+
+            </Text>
+
+            <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
+
+              Build: 2024.01.01
+
+            </Text>
+
+            <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
+
+              Platform: React Native
+
+            </Text>
+
+          </View>
+
+        </View>
+
+      </ScrollView>
+
+
+
+      {/* Notification Settings Modal */}
+
+      <NotificationSettings
+
+        visible={showNotificationSettings}
+
+        onClose={() => setShowNotificationSettings(false)}
+
+      />
+
+    </View>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flex: 1,
+
+  },
+
+  scrollContent: {
+
+    padding: 16,
+
+  },
+
+  header: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    marginBottom: 24,
+
+  },
+
+  backButton: {
+
+    padding: 8,
+
+    marginRight: 8,
+
+  },
+
+  headerTitle: {
+
+    fontSize: 24,
+
+    fontWeight: 'bold',
+
+    flex: 1,
+
+  },
+
+  headerRight: {
+
+    width: 40,
+
+  },
+
+  section: {
+
+    marginBottom: 32,
+
+  },
+
+  sectionTitle: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    marginBottom: 12,
+
+  },
+
+  settingItem: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    padding: 16,
+
+    borderRadius: 12,
+
+    marginBottom: 8,
+
+  },
+
+  settingLeft: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    flex: 1,
+
+  },
+
+  settingText: {
+
+    marginLeft: 12,
+
+    flex: 1,
+
+  },
+
+  settingTitle: {
+
+    fontSize: 16,
+
+    fontWeight: '500',
+
+  },
+
+  settingSubtitle: {
+
+    fontSize: 14,
+
+    marginTop: 2,
+
+  },
+
+  themeOptions: {
+
+    flexDirection: 'row',
+
+    borderRadius: 12,
+
+    padding: 4,
+
+    marginTop: 8,
+
+  },
+
+  themeOption: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+    paddingHorizontal: 16,
+
+    borderRadius: 8,
+
+    flex: 1,
+
+    justifyContent: 'center',
+
+  },
+
+  themeOptionText: {
+
+    fontSize: 14,
+
+    fontWeight: '500',
+
+    marginLeft: 6,
+
+  },
+
+  statsCard: {
+
+    padding: 16,
+
+    borderRadius: 12,
+
+    marginBottom: 8,
+
+  },
+
+  statsTitle: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    marginBottom: 8,
+
+  },
+
+  statsText: {
+
+    fontSize: 14,
+
+    marginBottom: 4,
+
+  },
+
+  infoCard: {
+
+    padding: 16,
+
+    borderRadius: 12,
+
+  },
+
+  infoText: {
+
+    fontSize: 14,
+
+    marginBottom: 4,
+
+  },
+
+  languageSelector: {
+
+    padding: 16,
+
+    borderRadius: 12,
+
+    marginBottom: 8,
+
+  },
+
+  currentLanguage: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    marginBottom: 12,
+
+    textAlign: 'center',
+
+  },
+
+  languageGrid: {
+
+    flexDirection: 'row',
+
+    flexWrap: 'wrap',
+
+    justifyContent: 'center',
+
+    gap: 8,
+
+  },
+
+  languageOption: {
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+    paddingHorizontal: 12,
+
+    marginHorizontal: 4,
+
+    marginVertical: 4,
+
+    borderRadius: 8,
+
+    minWidth: 50,
+
+  },
+
+  languageFlag: {
+
+    fontSize: 20,
+
+    marginBottom: 4,
+
+  },
+
+  languageCode: {
+
+    fontSize: 10,
+
+    fontWeight: '600',
+
+  },
+
+  settingItem: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'space-between',
+
+    paddingVertical: 16,
+
+    paddingHorizontal: 16,
+
+    borderRadius: 12,
+
+    marginBottom: 8,
+
+  },
+
+  settingLeft: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    flex: 1,
+
+  },
+
+  settingText: {
+
+    marginLeft: 12,
+
+    flex: 1,
+
+  },
+
+  settingTitle: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    marginBottom: 2,
+
+  },
+
+  settingDescription: {
+
+    fontSize: 14,
+
+    lineHeight: 18,
+
+  },
+
+});
+
+
+
+export default SettingsScreen;
+
+

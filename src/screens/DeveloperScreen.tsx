@@ -14,16 +14,13 @@ import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
 import DiscordWidgetService from '../services/DiscordWidgetService';
 import DiscordAnalyticsService from '../services/DiscordAnalyticsService';
-import DownloadsSection from '../components/DownloadsSection';
-import { useTheme } from '../context/ThemeContext';
 
 interface DeveloperScreenProps {
   navigation: any;
 }
 
 const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
-  const { theme } = useTheme();
-  const [activeTab, setActiveTab] = useState<'custom' | 'widget' | 'data' | 'dashboard' | 'downloads'>('custom');
+  const [activeTab, setActiveTab] = useState<'custom' | 'widget' | 'data' | 'dashboard'>('custom');
   const [isVerified, setIsVerified] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [projectName, setProjectName] = useState('');
@@ -390,12 +387,6 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
     </ScrollView>
   );
 
-  const renderDownloadsTab = () => (
-    <ScrollView style={styles.tabContent}>
-      <DownloadsSection theme={theme} isCompact={false} />
-    </ScrollView>
-  );
-
   const getThemeColor = (theme: string) => {
     const colors: { [key: string]: string } = {
       'snek-blue': '#007DFF',
@@ -437,8 +428,7 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
               { id: 'custom', label: 'Custom', icon: 'settings' },
               { id: 'widget', label: 'Widget', icon: 'grid' },
               { id: 'data', label: 'Data', icon: 'analytics' },
-              { id: 'dashboard', label: 'Dashboard', icon: 'bar-chart' },
-              { id: 'downloads', label: 'Downloads', icon: 'download' }
+              { id: 'dashboard', label: 'Dashboard', icon: 'bar-chart' }
             ].map((tab) => (
               <TouchableOpacity
                 key={tab.id}
@@ -467,7 +457,6 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
           {activeTab === 'widget' && renderWidgetTab()}
           {activeTab === 'data' && renderDataTab()}
           {activeTab === 'dashboard' && renderDashboardTab()}
-          {activeTab === 'downloads' && renderDownloadsTab()}
         </>
       )}
     </View>

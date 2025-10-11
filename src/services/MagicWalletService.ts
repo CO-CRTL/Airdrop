@@ -9,7 +9,7 @@ export interface MagicWalletCredentials {
   privateKey: string; // Encrypted private key
   publicKey: string;
   address: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
   providerId: string;
   createdAt: string;
   lastAccessed: string;
@@ -41,7 +41,7 @@ export default class MagicWalletService {
    * Create or retrieve Magic Wallet for OAuth user
    */
   async getOrCreateMagicWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string,
     pin: string
   ): Promise<MagicWalletResult> {
@@ -92,7 +92,7 @@ export default class MagicWalletService {
    * Create new Magic Wallet
    */
   private async createNewMagicWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string,
     pin: string
   ): Promise<MagicWalletResult> {
@@ -147,7 +147,7 @@ export default class MagicWalletService {
    * Get local wallet from device storage
    */
   private async getLocalWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<MagicWalletCredentials | null> {
     try {
@@ -171,7 +171,7 @@ export default class MagicWalletService {
    * Get cloud wallet from AWS S3
    */
   private async getCloudWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string,
     pin: string
   ): Promise<MagicWalletCredentials | null> {
@@ -241,7 +241,7 @@ export default class MagicWalletService {
    */
   private async storeCloudWallet(
     credentials: MagicWalletCredentials,
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<void> {
     try {
@@ -266,7 +266,7 @@ export default class MagicWalletService {
    */
   private async verifyPin(
     pin: string,
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -422,7 +422,7 @@ export default class MagicWalletService {
    * Export seed phrase for user (emergency recovery)
    */
   async exportSeedPhrase(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; mnemonic?: string; error?: string }> {
@@ -455,7 +455,7 @@ export default class MagicWalletService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {

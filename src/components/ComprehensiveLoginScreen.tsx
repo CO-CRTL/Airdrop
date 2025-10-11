@@ -38,253 +38,159 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
 
   const oauthService = OAuthService.getInstance();
 
-  // Define OAuth providers organized by rows
-  const oauthProvidersByRow = [
+  // Define all OAuth providers according to your corrected layout
+  const oauthProviders: LoginProvider[] = [
     // Row 1: GOOGLE - DISCORD - UNITY - TWITCH
-    [
-      {
-        id: 'google',
-        name: 'Google',
-        icon: 'logo-google',
-        color: '#4285F4',
-        method: () => oauthService.signInWithGoogle(),
-        isAvailable: true,
-      },
-      {
-        id: 'discord',
-        name: 'Discord',
-        icon: 'logo-discord',
-        color: '#5865F2',
-        method: () => oauthService.signInWithDiscord(),
-        isAvailable: true,
-      },
-      {
-        id: 'unity',
-        name: 'Unity',
-        icon: 'game-controller',
-        color: '#000000',
-        method: () => oauthService.signInWithUnity(),
-        isAvailable: false,
-      },
-      {
-        id: 'twitch',
-        name: 'Twitch',
-        icon: 'logo-twitch',
-        color: '#9146FF',
-        method: () => oauthService.signInWithTwitch(),
-        isAvailable: true,
-      },
-    ],
+    {
+      id: 'google',
+      name: 'Google',
+      icon: 'logo-google',
+      color: '#4285F4',
+      method: () => oauthService.signInWithGoogle(),
+      isAvailable: true,
+    },
+    {
+      id: 'discord',
+      name: 'Discord',
+      icon: 'logo-discord',
+      color: '#5865F2',
+      method: () => oauthService.signInWithDiscord(),
+      isAvailable: true,
+    },
+    {
+      id: 'unity',
+      name: 'Unity',
+      icon: 'game-controller',
+      color: '#000000',
+      method: () => oauthService.signInWithUnity(),
+      isAvailable: false,
+    },
+    {
+      id: 'twitch',
+      name: 'Twitch',
+      icon: 'logo-twitch',
+      color: '#9146FF',
+      method: () => oauthService.signInWithTwitch(),
+      isAvailable: true,
+    },
     // Row 2: VESPR - ETERNL - TOKEO - META MASK - BEGIN
-    [
-      {
-        id: 'vespr',
-        name: 'Vespr',
-        icon: 'wallet',
-        color: '#00D4AA',
-        method: () => oauthService.signInWithVespr(),
-        isAvailable: false,
-      },
-      {
-        id: 'eternl',
-        name: 'Eternl',
-        icon: 'wallet',
-        color: '#FF6B35',
-        method: () => oauthService.signInWithEternl(),
-        isAvailable: false,
-      },
-      {
-        id: 'tokeo',
-        name: 'Tokeo',
-        icon: 'wallet',
-        color: '#8B5CF6',
-        method: () => oauthService.signInWithTokeo(),
-        isAvailable: false,
-      },
-      {
-        id: 'metamask',
-        name: 'MetaMask',
-        icon: 'logo-bitcoin',
-        color: '#F6851B',
-        method: () => oauthService.signInWithMetaMask(),
-        isAvailable: false,
-      },
-      {
-        id: 'begin',
-        name: 'Begin',
-        icon: 'play-circle',
-        color: '#10B981',
-        method: () => oauthService.signInWithBegin(),
-        isAvailable: false,
-      },
-    ],
-    // Row 3: FACEBOOK - CLAUDE - OUTLOOK - GITHUB
-    [
-      {
-        id: 'facebook',
-        name: 'Facebook',
-        icon: 'logo-facebook',
-        color: '#1877F2',
-        method: () => oauthService.signInWithFacebook(),
-        isAvailable: true,
-      },
-      {
-        id: 'claude',
-        name: 'Claude',
-        icon: 'chatbubbles',
-        color: '#FF6B6B',
-        method: () => oauthService.signInWithClaude(),
-        isAvailable: false,
-      },
-      {
-        id: 'outlook',
-        name: 'Outlook',
-        icon: 'mail',
-        color: '#0078D4',
-        method: () => oauthService.signInWithMicrosoft(),
-        isAvailable: true,
-      },
-      {
-        id: 'github',
-        name: 'GitHub',
-        icon: 'logo-github',
-        color: '#333333',
-        method: () => oauthService.signInWithGitHub(),
-        isAvailable: true,
-      },
-    ],
-    // Row 4: STRIPE - LinkedIn - Zoom - Reddit - Paypal
-    [
-      {
-        id: 'stripe',
-        name: 'Stripe',
-        icon: 'card',
-        color: '#635BFF',
-        method: () => oauthService.signInWithStripe(),
-        isAvailable: true,
-      },
-      {
-        id: 'linkedin',
-        name: 'LinkedIn',
-        icon: 'logo-linkedin',
-        color: '#0077B5',
-        method: () => oauthService.signInWithLinkedIn(),
-        isAvailable: true,
-      },
-      {
-        id: 'zoom',
-        name: 'Zoom',
-        icon: 'videocam',
-        color: '#2D8CFF',
-        method: () => oauthService.signInWithZoom(),
-        isAvailable: false,
-      },
-      {
-        id: 'reddit',
-        name: 'Reddit',
-        icon: 'logo-reddit',
-        color: '#FF4500',
-        method: () => oauthService.signInWithReddit(),
-        isAvailable: true,
-      },
-      {
-        id: 'paypal',
-        name: 'PayPal',
-        icon: 'logo-paypal',
-        color: '#0070BA',
-        method: () => oauthService.signInWithPayPal(),
-        isAvailable: true,
-      },
-    ],
-    // Row 5: Shopify - Square - Amazon - Spotify - Soundcloud
-    [
-      {
-        id: 'shopify',
-        name: 'Shopify',
-        icon: 'storefront',
-        color: '#96BF48',
-        method: () => oauthService.signInWithShopify(),
-        isAvailable: false,
-      },
-      {
-        id: 'square',
-        name: 'Square',
-        icon: 'square',
-        color: '#00A86B',
-        method: () => oauthService.signInWithSquare(),
-        isAvailable: false,
-      },
-      {
-        id: 'amazon',
-        name: 'Amazon',
-        icon: 'logo-amazon',
-        color: '#FF9900',
-        method: () => oauthService.signInWithAmazon(),
-        isAvailable: false,
-      },
-      {
-        id: 'spotify',
-        name: 'Spotify',
-        icon: 'logo-spotify',
-        color: '#1DB954',
-        method: () => oauthService.signInWithSpotify(),
-        isAvailable: false,
-      },
-      {
-        id: 'soundcloud',
-        name: 'SoundCloud',
-        icon: 'musical-notes',
-        color: '#FF5500',
-        method: () => oauthService.signInWithSoundCloud(),
-        isAvailable: false,
-      },
-    ],
-    // Row 6: SLACK - eBay - Youtube - TikTok - Pinterest
-    [
-      {
-        id: 'slack',
-        name: 'Slack',
-        icon: 'logo-slack',
-        color: '#4A154B',
-        method: () => oauthService.signInWithSlack(),
-        isAvailable: false,
-      },
-      {
-        id: 'ebay',
-        name: 'eBay',
-        icon: 'storefront',
-        color: '#E53238',
-        method: () => oauthService.signInWithEbay(),
-        isAvailable: false,
-      },
-      {
-        id: 'youtube',
-        name: 'YouTube',
-        icon: 'logo-youtube',
-        color: '#FF0000',
-        method: () => oauthService.signInWithYouTube(),
-        isAvailable: false,
-      },
-      {
-        id: 'tiktok',
-        name: 'TikTok',
-        icon: 'musical-notes',
-        color: '#000000',
-        method: () => oauthService.signInWithTikTok(),
-        isAvailable: false,
-      },
-      {
-        id: 'pinterest',
-        name: 'Pinterest',
-        icon: 'logo-pinterest',
-        color: '#BD081C',
-        method: () => oauthService.signInWithPinterest(),
-        isAvailable: false,
-      },
-    ],
+    {
+      id: 'vespr',
+      name: 'Vespr',
+      icon: 'wallet',
+      color: '#00D4AA',
+      method: () => oauthService.signInWithVespr(),
+      isAvailable: false,
+    },
+    {
+      id: 'eternl',
+      name: 'Eternl',
+      icon: 'wallet',
+      color: '#FF6B35',
+      method: () => oauthService.signInWithEternl(),
+      isAvailable: false,
+    },
+    {
+      id: 'tokeo',
+      name: 'Tokeo',
+      icon: 'wallet',
+      color: '#8B5CF6',
+      method: () => oauthService.signInWithTokeo(),
+      isAvailable: false,
+    },
+    {
+      id: 'metamask',
+      name: 'MetaMask',
+      icon: 'logo-bitcoin',
+      color: '#F6851B',
+      method: () => oauthService.signInWithMetaMask(),
+      isAvailable: false,
+    },
+    {
+      id: 'begin',
+      name: 'Begin',
+      icon: 'play-circle',
+      color: '#10B981',
+      method: () => oauthService.signInWithBegin(),
+      isAvailable: false,
+    },
+    // Row 3: FACEBOOK - CLAUDE - LINKEDIN - OUTLOOK - SHOPIFY
+    {
+      id: 'facebook',
+      name: 'Facebook',
+      icon: 'logo-facebook',
+      color: '#1877F2',
+      method: () => oauthService.signInWithFacebook(),
+      isAvailable: false,
+    },
+    {
+      id: 'claude',
+      name: 'Claude',
+      icon: 'chatbubbles',
+      color: '#FF6B6B',
+      method: () => oauthService.signInWithClaude(),
+      isAvailable: false,
+    },
+    {
+      id: 'linkedin',
+      name: 'LinkedIn',
+      icon: 'logo-linkedin',
+      color: '#0077B5',
+      method: () => oauthService.signInWithLinkedIn(),
+      isAvailable: true,
+    },
+    {
+      id: 'outlook',
+      name: 'Outlook',
+      icon: 'mail',
+      color: '#0078D4',
+      method: () => oauthService.signInWithOutlook(),
+      isAvailable: true,
+    },
+    {
+      id: 'shopify',
+      name: 'Shopify',
+      icon: 'storefront',
+      color: '#96BF48',
+      method: () => oauthService.signInWithShopify(),
+      isAvailable: true,
+    },
+    // Row 4: GITHUB - SLACK - TIKTOK - STRIPE
+    {
+      id: 'github',
+      name: 'GitHub',
+      icon: 'logo-github',
+      color: '#333333',
+      method: () => oauthService.signInWithGitHub(),
+      isAvailable: true,
+    },
+    {
+      id: 'slack',
+      name: 'Slack',
+      icon: 'logo-slack',
+      color: '#4A154B',
+      method: () => oauthService.signInWithSlack(),
+      isAvailable: true,
+    },
+    {
+      id: 'tiktok',
+      name: 'TikTok',
+      icon: 'musical-notes',
+      color: '#000000',
+      method: () => oauthService.signInWithTikTok(),
+      isAvailable: false,
+    },
+    {
+      id: 'stripe',
+      name: 'Stripe',
+      icon: 'card',
+      color: '#635BFF',
+      method: () => oauthService.signInWithStripe(),
+      isAvailable: true,
+    },
   ];
 
-  // Additional login methods
+  // Additional login methods (Bottom row: NUMBER - EMAIL - RECOVERY PHRASE - CREATE WALLET)
   const additionalMethods: LoginProvider[] = [
     {
       id: 'number',
@@ -422,13 +328,9 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
           <Text style={styles.title}>Welcome Back</Text>
           <Text style={styles.subtitle}>Choose your preferred sign-in method</Text>
 
-          {/* OAuth Providers Grid - Organized by Rows */}
+          {/* OAuth Providers Grid */}
           <View style={styles.providersContainer}>
-            {oauthProvidersByRow.map((row, rowIndex) => (
-              <View key={rowIndex} style={styles.providerRow}>
-                {row.map(renderProviderButton)}
-              </View>
-            ))}
+            {oauthProviders.map(renderProviderButton)}
           </View>
 
           {/* Discord Features Toggle */}
@@ -491,14 +393,11 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   providersContainer: {
-    marginBottom: 20,
-  },
-  providerRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 10,
-    marginBottom: 15,
+    marginBottom: 20,
   },
   providerButton: {
     flexDirection: 'row',

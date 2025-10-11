@@ -2,16 +2,13 @@ import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 // Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
 import Constants from 'expo-constants';
-import * as WebBrowser from 'expo-web-browser';
 import MagicWalletService, { MagicWalletCredentials } from './MagicWalletService';
-import WhatsAppService from './WhatsAppService';
-import SlackService from './SlackService';
 import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
   name: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'github' | 'medium' | 'stripe' | 'linkedin' | 'zoom' | 'threads' | 'paypal' | 'shopify' | 'square' | 'amazon' | 'spotify' | 'soundcloud' | 'slack' | 'ebay' | 'youtube' | 'pinterest' | 'whatsapp' | 'instagram' | 'reddit' | 'tiktok' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -504,7 +501,7 @@ export default class OAuthService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'discord' | 'unity' | 'github' | 'linkedin' | 'reddit' | 'twitch' | 'slack' | 'zoom' | 'stripe' | 'paypal' | 'square' | 'shopify' | 'spotify' | 'soundcloud' | 'youtube',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -861,7 +858,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeRedditCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('reddit', userInfo.id, '0000');
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('github', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -875,7 +872,7 @@ export default class OAuthService {
           user: {
             id: userInfo.id,
             name: userInfo.name,
-            provider: 'reddit',
+            provider: 'github',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
@@ -1305,7 +1302,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangePayPalCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('paypal', userInfo.user_id, '0000');
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('stripe', userInfo.user_id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1319,7 +1316,7 @@ export default class OAuthService {
           user: {
             id: userInfo.user_id,
             name: userInfo.name || userInfo.email || 'PayPal User',
-            provider: 'paypal',
+            provider: 'stripe',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
@@ -1404,7 +1401,151 @@ export default class OAuthService {
 
   // Placeholder methods for other providers
   async signInWithShopify(): Promise<OAuthResult> {
-    return { success: false, error: 'Shopify integration coming soon' };
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithShopifyWeb();
+      } else {
+        return await this.signInWithShopifyMobile();
+      }
+    } catch (error: any) {
+      console.error('Shopify Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Shopify sign in failed'
+      };
+    }
+  }
+
+  private async signInWithShopifyWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.SHOPIFY_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Shopify Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/shopify/callback`;
+      const scope = 'read_products,write_products,read_orders,write_orders,read_customers,write_customers,read_inventory,write_inventory';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://${Constants.expoConfig?.extra?.SHOPIFY_SHOP_DOMAIN || 'your-shop'}.myshopify.com/admin/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'shopify-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Shopify authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'shopify-auth');
+      if (!authCode) {
+        throw new Error('Shopify authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeShopifyCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('shopify', userInfo.shop.id.toString(), '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.shop.id.toString(),
+            name: userInfo.shop.name,
+            provider: 'shopify',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            magicWalletCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Shopify'
+        };
+      }
+    } catch (error: any) {
+      console.error('Shopify Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Shopify sign in failed'
+      };
+    }
+  }
+
+  private async signInWithShopifyMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Shopify mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Shopify Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Shopify mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeShopifyCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.SHOPIFY_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.SHOPIFY_CLIENT_SECRET;
+      const shopDomain = Constants.expoConfig?.extra?.SHOPIFY_SHOP_DOMAIN;
+      
+      if (!clientId || !clientSecret || !shopDomain) {
+        throw new Error('Shopify credentials not configured');
+      }
+
+      const tokenResponse = await fetch(`https://${shopDomain}.myshopify.com/admin/oauth/access_token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Shopify authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const shopResponse = await fetch(`https://${shopDomain}.myshopify.com/admin/api/2023-10/shop.json`, {
+        headers: {
+          'X-Shopify-Access-Token': accessToken
+        }
+      });
+
+      if (!shopResponse.ok) {
+        throw new Error('Failed to get Shopify shop info');
+      }
+
+      const shopData = await shopResponse.json();
+      
+      return {
+        shop: shopData.shop,
+        access_token: accessToken
+      };
+    } catch (error) {
+      console.error('Error exchanging Shopify code:', error);
+      throw error;
+    }
   }
 
   async signInWithSquare(): Promise<OAuthResult> {
@@ -1425,155 +1566,51 @@ export default class OAuthService {
 
   async signInWithSlack(): Promise<OAuthResult> {
     try {
-      const slackService = SlackService;
-      
-      if (slackService.isAuthenticated()) {
-        const user = slackService.getCurrentUser();
-        if (user) {
-          // User is already authenticated, create OAuth user
-          const oauthUser: OAuthUser = {
-            id: user.id,
-            name: user.name,
-            provider: 'slack',
-            walletAddress: '', // Will be set by Magic Wallet
-            walletManaged: true,
-            requiresPin: true,
-          };
-
-          // Create or get Magic Wallet
-          const pin = PinService.getCurrentPin(user.id);
-          if (pin) {
-            const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
-              'slack',
-              user.id,
-              pin
-            );
-            
-            if (walletResult.success && walletResult.credentials) {
-              oauthUser.walletAddress = walletResult.credentials.address;
-              oauthUser.magicWalletCredentials = walletResult.credentials;
-            }
-          }
-
-          return { success: true, user: oauthUser };
-        }
-      }
-
-      // Start OAuth flow
-      const oauthUrl = slackService.getOAuthUrl();
-      
-      // Open browser for OAuth
-      const result = await WebBrowser.openAuthSessionAsync(
-        oauthUrl,
-        'YOUR_REDIRECT_URI'
-      );
-
-      if (result.type === 'success' && result.url) {
-        const url = new URL(result.url);
-        const code = url.searchParams.get('code');
-        const state = url.searchParams.get('state');
-
-        if (code && state) {
-          const success = await slackService.exchangeCodeForToken(code, state);
-          
-          if (success) {
-            const user = slackService.getCurrentUser();
-            if (user) {
-              const oauthUser: OAuthUser = {
-                id: user.id,
-                name: user.name,
-                provider: 'slack',
-                walletAddress: '', // Will be set by Magic Wallet
-                walletManaged: true,
-                requiresPin: true,
-              };
-
-              // Create or get Magic Wallet
-              const pin = PinService.getCurrentPin(user.id);
-              if (pin) {
-                const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
-                  'slack',
-                  user.id,
-                  pin
-                );
-                
-                if (walletResult.success && walletResult.credentials) {
-                  oauthUser.walletAddress = walletResult.credentials.address;
-                  oauthUser.magicWalletCredentials = walletResult.credentials;
-                }
-              }
-
-              return { success: true, user: oauthUser };
-            }
-          }
-        }
-      }
-
-      return { success: false, error: 'Slack authentication failed' };
-    } catch (error) {
-      console.error('Slack sign-in error:', error);
-      return { success: false, error: 'Slack authentication failed' };
-    }
-  }
-
-  async signInWithZoom(): Promise<OAuthResult> {
-    return { success: false, error: 'Zoom integration coming soon' };
-  }
-
-  // ========================================
-  // ADDITIONAL PROVIDERS FROM FINAL LAYOUT
-  // ========================================
-
-  /**
-   * Sign in with Medium
-   */
-  async signInWithMedium(): Promise<OAuthResult> {
-    try {
       if (Platform.OS === 'web') {
-        return await this.signInWithMediumWeb();
+        return await this.signInWithSlackWeb();
       } else {
-        return await this.signInWithMediumMobile();
+        return await this.signInWithSlackMobile();
       }
     } catch (error: any) {
-      console.error('Medium Signin error:', error);
+      console.error('Slack Signin error:', error);
       return {
         success: false,
-        error: error.message || 'Medium sign in failed'
+        error: error.message || 'Slack sign in failed'
       };
     }
   }
 
-  private async signInWithMediumWeb(): Promise<OAuthResult> {
+  private async signInWithSlackWeb(): Promise<OAuthResult> {
     try {
-      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      const clientId = Constants.expoConfig?.extra?.SLACK_CLIENT_ID;
       if (!clientId) {
-        throw new Error('Medium Client ID not configured');
+        throw new Error('Slack Client ID not configured');
       }
 
-      const redirectUri = `${window.location.origin}/auth/medium/callback`;
-      const scope = 'basicProfile';
+      const redirectUri = `${window.location.origin}/auth/slack/callback`;
+      const scope = 'channels:read,groups:read,im:read,mpim:read,users:read,chat:write,bot,commands,files:read,files:write,reactions:read,reactions:write,reminders:read,reminders:write,team:read,usergroups:read,usergroups:write';
       const state = this.generateRandomState();
       
-      const authUrl = `https://medium.com/m/oauth/authorize?` +
+      const authUrl = `https://slack.com/oauth/v2/authorize?` +
         `client_id=${clientId}&` +
+        `scope=${encodeURIComponent(scope)}&` +
         `redirect_uri=${encodeURIComponent(redirectUri)}&` +
         `response_type=code&` +
-        `scope=${encodeURIComponent(scope)}&` +
         `state=${state}`;
 
-      const popup = window.open(authUrl, 'medium-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      const popup = window.open(authUrl, 'slack-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
       if (!popup) {
-        throw new Error('Failed to open Medium authentication window');
+        throw new Error('Failed to open Slack authentication window');
       }
 
-      const authCode = await this.waitForPopupResult(popup, 'medium-auth');
+      const authCode = await this.waitForPopupResult(popup, 'slack-auth');
       if (!authCode) {
-        throw new Error('Medium authentication was cancelled');
+        throw new Error('Slack authentication was cancelled');
       }
 
-      const userInfo = await this.exchangeMediumCodeForUserInfo(authCode);
+      const userInfo = await this.exchangeSlackCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('medium', userInfo.data.id, '0000');
+        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('slack', userInfo.user.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1585,9 +1622,9 @@ export default class OAuthService {
         return {
           success: true,
           user: {
-            id: userInfo.data.id,
-            name: userInfo.data.name || userInfo.data.username,
-            provider: 'medium',
+            id: userInfo.user.id,
+            name: userInfo.user.real_name || userInfo.user.name,
+            provider: 'slack',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
@@ -1597,374 +1634,92 @@ export default class OAuthService {
       } else {
         return {
           success: false,
-          error: 'Failed to get user information from Medium'
+          error: 'Failed to get user information from Slack'
         };
       }
     } catch (error: any) {
-      console.error('Medium Web Signin error:', error);
+      console.error('Slack Web Signin error:', error);
       return {
         success: false,
-        error: error.message || 'Medium sign in failed'
+        error: error.message || 'Slack sign in failed'
       };
     }
   }
 
-  private async signInWithMediumMobile(): Promise<OAuthResult> {
+  private async signInWithSlackMobile(): Promise<OAuthResult> {
     try {
       return {
         success: false,
-        error: 'Medium mobile sign-in not yet implemented. Please use web version.'
+        error: 'Slack mobile sign-in not yet implemented. Please use web version.'
       };
     } catch (error: any) {
-      console.error('Medium Mobile Signin error:', error);
+      console.error('Slack Mobile Signin error:', error);
       return {
         success: false,
-        error: error.message || 'Medium mobile sign in failed'
+        error: error.message || 'Slack mobile sign in failed'
       };
     }
   }
 
-  private async exchangeMediumCodeForUserInfo(authCode: string): Promise<any> {
+  private async exchangeSlackCodeForUserInfo(authCode: string): Promise<any> {
     try {
-      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
-      const clientSecret = Constants.expoConfig?.extra?.MEDIUM_CLIENT_SECRET;
+      const clientId = Constants.expoConfig?.extra?.SLACK_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.SLACK_CLIENT_SECRET;
       
       if (!clientId || !clientSecret) {
-        throw new Error('Medium credentials not configured');
+        throw new Error('Slack credentials not configured');
       }
 
-      const tokenResponse = await fetch('https://api.medium.com/v1/tokens', {
+      const tokenResponse = await fetch('https://slack.com/api/oauth.v2.access', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded'
         },
         body: new URLSearchParams({
-          code: authCode,
           client_id: clientId,
           client_secret: clientSecret,
-          grant_type: 'authorization_code',
-          redirect_uri: `${window.location.origin}/auth/medium/callback`
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/slack/callback`
         })
       });
 
       if (!tokenResponse.ok) {
-        throw new Error('Failed to exchange Medium authorization code');
+        throw new Error('Failed to exchange Slack authorization code');
       }
 
       const tokenData = await tokenResponse.json();
+      
+      if (!tokenData.ok) {
+        throw new Error(tokenData.error || 'Failed to exchange Slack authorization code');
+      }
+
       const accessToken = tokenData.access_token;
 
-      const userResponse = await fetch('https://api.medium.com/v1/me', {
+      const userResponse = await fetch('https://slack.com/api/users.identity', {
         headers: {
           'Authorization': `Bearer ${accessToken}`
         }
       });
 
       if (!userResponse.ok) {
-        throw new Error('Failed to get Medium user info');
+        throw new Error('Failed to get Slack user info');
       }
 
-      return await userResponse.json();
+      const userData = await userResponse.json();
+      
+      if (!userData.ok) {
+        throw new Error(userData.error || 'Failed to get Slack user info');
+      }
+
+      return userData;
     } catch (error) {
-      console.error('Error exchanging Medium code:', error);
+      console.error('Error exchanging Slack code:', error);
       throw error;
     }
   }
 
-  /**
-   * Sign in with Facebook
-   */
-  async signInWithFacebook(): Promise<OAuthResult> {
-    try {
-      if (Platform.OS === 'web') {
-        return await this.signInWithFacebookWeb();
-      } else {
-        return await this.signInWithFacebookMobile();
-      }
-    } catch (error: any) {
-      console.error('Facebook Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'Facebook sign in failed'
-      };
-    }
-  }
-
-  private async signInWithFacebookWeb(): Promise<OAuthResult> {
-    try {
-      const clientId = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_ID;
-      if (!clientId) {
-        throw new Error('Facebook Client ID not configured');
-      }
-
-      const redirectUri = `${window.location.origin}/auth/facebook/callback`;
-      const scope = 'email,public_profile';
-      const state = this.generateRandomState();
-      
-      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
-        `client_id=${clientId}&` +
-        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
-        `response_type=code&` +
-        `scope=${encodeURIComponent(scope)}&` +
-        `state=${state}`;
-
-      const popup = window.open(authUrl, 'facebook-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
-      if (!popup) {
-        throw new Error('Failed to open Facebook authentication window');
-      }
-
-      const authCode = await this.waitForPopupResult(popup, 'facebook-auth');
-      if (!authCode) {
-        throw new Error('Facebook authentication was cancelled');
-      }
-
-      const userInfo = await this.exchangeFacebookCodeForUserInfo(authCode);
-      if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('facebook', userInfo.id, '0000');
-        
-        if (!walletResult.success || !walletResult.credentials) {
-          return {
-            success: false,
-            error: walletResult.error || 'Failed to create wallet'
-          };
-        }
-
-        return {
-          success: true,
-          user: {
-            id: userInfo.id,
-            name: userInfo.name,
-            provider: 'facebook',
-            walletAddress: walletResult.credentials.address,
-            walletManaged: true,
-            requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
-          }
-        };
-      } else {
-        return {
-          success: false,
-          error: 'Failed to get user information from Facebook'
-        };
-      }
-    } catch (error: any) {
-      console.error('Facebook Web Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'Facebook sign in failed'
-      };
-    }
-  }
-
-  private async signInWithFacebookMobile(): Promise<OAuthResult> {
-    try {
-      return {
-        success: false,
-        error: 'Facebook mobile sign-in not yet implemented. Please use web version.'
-      };
-    } catch (error: any) {
-      console.error('Facebook Mobile Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'Facebook mobile sign in failed'
-      };
-    }
-  }
-
-  private async exchangeFacebookCodeForUserInfo(authCode: string): Promise<any> {
-    try {
-      const clientId = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_ID;
-      const clientSecret = Constants.expoConfig?.extra?.FACEBOOK_CLIENT_SECRET;
-      
-      if (!clientId || !clientSecret) {
-        throw new Error('Facebook credentials not configured');
-      }
-
-      const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        // @ts-ignore
-        url: `https://graph.facebook.com/v18.0/oauth/access_token?client_id=${clientId}&client_secret=${clientSecret}&redirect_uri=${encodeURIComponent(`${window.location.origin}/auth/facebook/callback`)}&code=${authCode}`
-      });
-
-      if (!tokenResponse.ok) {
-        throw new Error('Failed to exchange Facebook authorization code');
-      }
-
-      const tokenData = await tokenResponse.json();
-      const accessToken = tokenData.access_token;
-
-      const userResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email&access_token=${accessToken}`);
-
-      if (!userResponse.ok) {
-        throw new Error('Failed to get Facebook user info');
-      }
-
-      return await userResponse.json();
-    } catch (error) {
-      console.error('Error exchanging Facebook code:', error);
-      throw error;
-    }
-  }
-
-  // Placeholder methods for other providers from the layout
-  async signInWithVespr(): Promise<OAuthResult> {
-    return { success: false, error: 'Vespr integration coming soon' };
-  }
-
-  async signInWithEternl(): Promise<OAuthResult> {
-    return { success: false, error: 'Eternl integration coming soon' };
-  }
-
-  async signInWithTokeo(): Promise<OAuthResult> {
-    return { success: false, error: 'Tokeo integration coming soon' };
-  }
-
-  async signInWithMetaMask(): Promise<OAuthResult> {
-    return { success: false, error: 'MetaMask integration coming soon' };
-  }
-
-  async signInWithBegin(): Promise<OAuthResult> {
-    return { success: false, error: 'Begin integration coming soon' };
-  }
-
-  async signInWithClaude(): Promise<OAuthResult> {
-    return { success: false, error: 'Claude integration coming soon' };
-  }
-
-  async signInWithThreads(): Promise<OAuthResult> {
-    return { success: false, error: 'Threads integration coming soon' };
-  }
-
-  async signInWithAmazon(): Promise<OAuthResult> {
-    return { success: false, error: 'Amazon integration coming soon' };
-  }
-
-  async signInWithEbay(): Promise<OAuthResult> {
-    return { success: false, error: 'eBay integration coming soon' };
-  }
-
-  async signInWithPinterest(): Promise<OAuthResult> {
-    return { success: false, error: 'Pinterest integration coming soon' };
-  }
-
-  async signInWithWhatsApp(): Promise<OAuthResult> {
-    try {
-      const whatsappService = WhatsAppService;
-      
-      if (whatsappService.isAuthenticated()) {
-        const user = whatsappService.getCurrentUser();
-        if (user) {
-          // User is already authenticated, create OAuth user
-          const oauthUser: OAuthUser = {
-            id: user.id,
-            name: user.name,
-            provider: 'whatsapp',
-            walletAddress: '', // Will be set by Magic Wallet
-            walletManaged: true,
-            requiresPin: true,
-          };
-
-          // Create or get Magic Wallet
-          const pin = PinService.getCurrentPin(user.id);
-          if (pin) {
-            const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
-              'whatsapp',
-              user.id,
-              pin
-            );
-            
-            if (walletResult.success && walletResult.credentials) {
-              oauthUser.walletAddress = walletResult.credentials.address;
-              oauthUser.magicWalletCredentials = walletResult.credentials;
-            }
-          }
-
-          return { success: true, user: oauthUser };
-        }
-      }
-
-      // Start OAuth flow
-      const oauthUrl = whatsappService.getOAuthUrl();
-      
-      // Open browser for OAuth
-      const result = await WebBrowser.openAuthSessionAsync(
-        oauthUrl,
-        'YOUR_REDIRECT_URI'
-      );
-
-      if (result.type === 'success' && result.url) {
-        const url = new URL(result.url);
-        const code = url.searchParams.get('code');
-        const state = url.searchParams.get('state');
-
-        if (code && state) {
-          const success = await whatsappService.exchangeCodeForToken(code, state);
-          
-          if (success) {
-            const user = whatsappService.getCurrentUser();
-            if (user) {
-              const oauthUser: OAuthUser = {
-                id: user.id,
-                name: user.name,
-                provider: 'whatsapp',
-                walletAddress: '', // Will be set by Magic Wallet
-                walletManaged: true,
-                requiresPin: true,
-              };
-
-              // Create or get Magic Wallet
-              const pin = PinService.getCurrentPin(user.id);
-              if (pin) {
-                const walletResult = await MagicWalletService.getInstance().getOrCreateMagicWallet(
-                  'whatsapp',
-                  user.id,
-                  pin
-                );
-                
-                if (walletResult.success && walletResult.credentials) {
-                  oauthUser.walletAddress = walletResult.credentials.address;
-                  oauthUser.magicWalletCredentials = walletResult.credentials;
-                }
-              }
-
-              return { success: true, user: oauthUser };
-            }
-          }
-        }
-      }
-
-      return { success: false, error: 'WhatsApp authentication failed' };
-    } catch (error) {
-      console.error('WhatsApp sign-in error:', error);
-      return { success: false, error: 'WhatsApp authentication failed' };
-    }
-  }
-
-  async signInWithInstagram(): Promise<OAuthResult> {
-    return { success: false, error: 'Instagram integration coming soon' };
-  }
-
-  async signInWithTikTok(): Promise<OAuthResult> {
-    return { success: false, error: 'TikTok integration coming soon' };
-  }
-
-  async signInWithNumber(): Promise<OAuthResult> {
-    return { success: false, error: 'Phone number integration coming soon' };
-  }
-
-  async signInWithEmail(): Promise<OAuthResult> {
-    return { success: false, error: 'Email integration coming soon' };
-  }
-
-  async signInWithRecoveryPhrase(): Promise<OAuthResult> {
-    return { success: false, error: 'Recovery phrase integration coming soon' };
-  }
-
-  async signInWithCreateWallet(): Promise<OAuthResult> {
-    return { success: false, error: 'Create wallet integration coming soon' };
+  async signInWithZoom(): Promise<OAuthResult> {
+    return { success: false, error: 'Zoom integration coming soon' };
   }
 
   /**
@@ -2162,5 +1917,100 @@ export default class OAuthService {
       console.error('Error exchanging Discord code:', error);
       throw error;
     }
+  }
+
+  // ========================================
+  // ADDITIONAL PROVIDERS FROM CORRECTED LAYOUT
+  // ========================================
+
+  /**
+   * Sign in with Vespr
+   */
+  async signInWithVespr(): Promise<OAuthResult> {
+    return { success: false, error: 'Vespr integration coming soon' };
+  }
+
+  /**
+   * Sign in with Eternl
+   */
+  async signInWithEternl(): Promise<OAuthResult> {
+    return { success: false, error: 'Eternl integration coming soon' };
+  }
+
+  /**
+   * Sign in with Tokeo
+   */
+  async signInWithTokeo(): Promise<OAuthResult> {
+    return { success: false, error: 'Tokeo integration coming soon' };
+  }
+
+  /**
+   * Sign in with MetaMask
+   */
+  async signInWithMetaMask(): Promise<OAuthResult> {
+    return { success: false, error: 'MetaMask integration coming soon' };
+  }
+
+  /**
+   * Sign in with Begin
+   */
+  async signInWithBegin(): Promise<OAuthResult> {
+    return { success: false, error: 'Begin integration coming soon' };
+  }
+
+  /**
+   * Sign in with Facebook
+   */
+  async signInWithFacebook(): Promise<OAuthResult> {
+    return { success: false, error: 'Facebook integration coming soon' };
+  }
+
+  /**
+   * Sign in with Claude
+   */
+  async signInWithClaude(): Promise<OAuthResult> {
+    return { success: false, error: 'Claude integration coming soon' };
+  }
+
+  /**
+   * Sign in with Outlook (Microsoft)
+   */
+  async signInWithOutlook(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  /**
+   * Sign in with TikTok
+   */
+  async signInWithTikTok(): Promise<OAuthResult> {
+    return { success: false, error: 'TikTok integration coming soon' };
+  }
+
+  /**
+   * Sign in with Phone Number
+   */
+  async signInWithNumber(): Promise<OAuthResult> {
+    return { success: false, error: 'Phone number integration coming soon' };
+  }
+
+  /**
+   * Sign in with Email
+   */
+  async signInWithEmail(): Promise<OAuthResult> {
+    return { success: false, error: 'Email integration coming soon' };
+  }
+
+  /**
+   * Sign in with Recovery Phrase
+   */
+  async signInWithRecoveryPhrase(): Promise<OAuthResult> {
+    return { success: false, error: 'Recovery phrase integration coming soon' };
+  }
+
+  /**
+   * Sign in with Create Wallet
+   */
+  async signInWithCreateWallet(): Promise<OAuthResult> {
+    return { success: false, error: 'Create wallet integration coming soon' };
   }
 }

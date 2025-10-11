@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AuthenticationService from '../services/AuthenticationService';
+import AutoSignOutService from '../services/AutoSignOutService';
 
 // Platform-specific imports for AWS Amplify v6
 let authModule: any;
@@ -53,6 +54,9 @@ interface AuthContextType {
   confirmForgotPassword: (email: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
   resendSignUp: (email: string) => Promise<{ success: boolean; error?: string }>;
   connectWallet: (walletAddress: string) => Promise<{ success: boolean; error?: string; user?: AuthUser }>;
+  updateActivity: () => void;
+  getAutoSignOutConfig: () => any;
+  configureAutoSignOut: (config: any) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -77,9 +81,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const setupAutoSignOut = async () => {
+    // Load auto sign-out configuration
+    await AutoSignOutService.loadConfig();
+    
+    // Set up auto sign-out callback
+    AutoSignOutService.setSignOutCallback(() => {
+      handleAutoSignOut();
+    });
+  };
+
+  const handleAutoSignOut = async () => {
+    console.log('Auto sign-out triggered');
+    await signOut();
+  };
+
   const initializeAuth = async () => {
     try {
       console.log('Auth: Starting authentication initialization');
+      
+      // Setup auto sign-out
+      await setupAutoSignOut();
       
       // Check if user is already authenticated via Cognito
       try {
@@ -144,6 +166,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       
       setUser(authUser);
+      
+      // Start auto sign-out tracking
+      AutoSignOutService.startActivityTracking();
+      
       return { success: true };
     } catch (error: any) {
       console.error('Auth: Sign-in failed:', error);
@@ -192,6 +218,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.removeItem('wallet_address');
       
       setUser(null);
+      
+      // Stop auto sign-out tracking
+      AutoSignOutService.pause();
     } catch (error) {
       console.error('Auth: Sign-out failed:', error);
     }
@@ -273,6 +302,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateActivity = () => {
+    AutoSignOutService.updateActivity();
+  };
+
+  const getAutoSignOutConfig = () => {
+    return AutoSignOutService.getConfig();
+  };
+
+  const configureAutoSignOut = (config: any) => {
+    AutoSignOutService.configure(config);
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -284,7 +325,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     forgotPassword,
     confirmForgotPassword,
     resendSignUp,
-    connectWallet
+    connectWallet,
+    updateActivity,
+    getAutoSignOutConfig,
+    configureAutoSignOut
   };
 
   return (
