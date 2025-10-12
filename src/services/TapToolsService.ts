@@ -117,6 +117,52 @@ class TaptoolsService {
       changePct: Number(t.change_pct || t.changePct || 0),
     }));
   }
+
+  /**
+   * Get SNEK token price in USD
+   */
+  async getSnekPrice(): Promise<number> {
+    try {
+      const data = await this.request<any>('/v1/market/price/snek');
+      return Number(data.price_usd || data.price || 0);
+    } catch (error) {
+      console.error('Error fetching SNEK price from TapTools:', error);
+      // Fallback price
+      return 0.00085;
+    }
+  }
+
+  /**
+   * Get SNEK token data including price, market cap, volume
+   */
+  async getSnekData(): Promise<{
+    price: number;
+    priceChange24h: number;
+    marketCap: number;
+    volume24h: number;
+    lastUpdated: string;
+  }> {
+    try {
+      const data = await this.request<any>('/v1/market/asset/snek');
+      return {
+        price: Number(data.price_usd || data.price || 0),
+        priceChange24h: Number(data.price_change_24h || data.change_24h || 0),
+        marketCap: Number(data.market_cap || data.marketCap || 0),
+        volume24h: Number(data.volume_24h || data.volume || 0),
+        lastUpdated: data.last_updated || new Date().toISOString(),
+      };
+    } catch (error) {
+      console.error('Error fetching SNEK data from TapTools:', error);
+      // Fallback data
+      return {
+        price: 0.00085,
+        priceChange24h: 0,
+        marketCap: 120000000, // $120M
+        volume24h: 1000000,
+        lastUpdated: new Date().toISOString(),
+      };
+    }
+  }
 }
 
 export default TaptoolsService.getInstance();

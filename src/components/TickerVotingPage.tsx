@@ -27,7 +27,7 @@ interface TickerVote {
 }
 
 interface TickerVotingPageProps {
-  marketType: 'all' | 'co' | 'py' | 'fun';
+  marketType: 'all' | 'co' | 'py' | 'fun' | 'ticker';
   onClose: () => void;
 }
 
@@ -150,8 +150,9 @@ const TickerVotingPage: React.FC<TickerVotingPageProps> = ({ marketType, onClose
     switch (marketType) {
       case 'all': return 'All Coins Ticker Vote';
       case 'co': return 'CO Tokens Ticker Vote';
-      case 'py': return 'PY Tokens Ticker Vote';
+      case 'py': return 'Py Tokens Ticker Vote';
       case 'fun': return 'Fun Tokens Ticker Vote';
+      case 'ticker': return 'Ticker Vote';
       default: return 'Ticker Vote';
     }
   };
@@ -162,6 +163,7 @@ const TickerVotingPage: React.FC<TickerVotingPageProps> = ({ marketType, onClose
       case 'co': return 'Vote for CO ecosystem tokens';
       case 'py': return 'Vote for Play reward tokens';
       case 'fun': return 'Vote for fun and community tokens';
+      case 'ticker': return 'Vote for your favorite tickers across all categories';
       default: return 'Cast your daily votes';
     }
   };

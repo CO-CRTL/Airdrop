@@ -27,7 +27,7 @@ interface ProfileHeaderProps {
   };
   onEditProfile: () => void;
   onChangeAvatar: () => void;
-  onBondPress?: () => void;
+  onFriendPress?: () => void;
   onShareProfile?: () => void;
   showNftIndicator?: boolean;
   onSubmitNickname?: (nickname: string) => void;
@@ -37,7 +37,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   user,
   onEditProfile,
   onChangeAvatar,
-  onBondPress,
+  onFriendPress,
   onShareProfile,
   showNftIndicator = true,
   onSubmitNickname,
@@ -138,10 +138,10 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       </View>
 
       <View style={styles.actionsRow}>
-        {!!onBondPress && (
-          <TouchableOpacity style={[styles.actionButton, styles.bondButton]} onPress={onBondPress}>
+        {!!onFriendPress && (
+          <TouchableOpacity style={[styles.actionButton, styles.friendButton]} onPress={onFriendPress}>
             <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.bondButtonText}>Bond</Text>
+            <Text style={styles.friendButtonText}>Add Friend</Text>
           </TouchableOpacity>
         )}
         {!!onShareProfile && (
@@ -281,8 +281,8 @@ const styles = StyleSheet.create({
   },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   actionButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  bondButton: { backgroundColor: '#3154A5' },
-  bondButtonText: { color: '#FFFFFF', marginLeft: 6, fontWeight: '600' },
+  friendButton: { backgroundColor: '#3154A5' },
+  friendButtonText: { color: '#FFFFFF', marginLeft: 6, fontWeight: '600' },
   shareButton: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981' },
   shareButtonText: { color: '#10B981', marginLeft: 6, fontWeight: '600' },
 });

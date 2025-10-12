@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
 import DiscordWidgetService from '../services/DiscordWidgetService';
 import DiscordAnalyticsService from '../services/DiscordAnalyticsService';
+import BotsPage from '../components/DeveloperScreen/BotsPage';
 
 interface DeveloperScreenProps {
   navigation: any;
@@ -42,21 +43,41 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
     try {
       const oauthService = OAuthService.getInstance();
       const currentUser = await oauthService.getCurrentUser();
-      // Check if user has completed Connect step (+10 Py)
-      // This would integrate with your verification system
-      setIsVerified(true); // Mock for now
+      
+      if (!currentUser) {
+        setIsVerified(false);
+        return;
+      }
+
+      // Check if user has Active status and spending password
+      const apiSubscriptionService = (await import('../services/APISubscriptionService')).default.getInstance();
+      const accessCheck = await apiSubscriptionService.canAccessDeveloperFeatures();
+      
+      setIsVerified(accessCheck.allowed);
+      
+      if (!accessCheck.allowed) {
+        Alert.alert(
+          'Developer Access Required',
+          `You need Active status and spending password to access developer features.\n\nReason: ${accessCheck.reason}`,
+          [
+            { text: 'Get Active Status', onPress: () => navigation.navigate('Playrate' as any) },
+            { text: 'Cancel', style: 'cancel' }
+          ]
+        );
+      }
     } catch (error) {
       console.error('Error checking verification:', error);
+      setIsVerified(false);
     }
   };
 
   const handlePlayButton = () => {
     if (!isVerified) {
       Alert.alert(
-        'Verification Required',
-        'Complete the Connect step to earn +10 Py and unlock developer features!',
+        'Developer Access Required',
+        'You need Active status and spending password to access developer features!\n\n• Complete Connect step (+10 Py)\n• Complete Active step (+10 Py)\n• Set up spending password',
         [
-          { text: 'Start Verification', onPress: () => navigation.navigate('Wallet') },
+          { text: 'Get Active Status', onPress: () => navigation.navigate('Playrate' as any) },
           { text: 'Cancel', style: 'cancel' }
         ]
       );
@@ -428,6 +449,7 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
               { id: 'custom', label: 'Custom', icon: 'settings' },
               { id: 'widget', label: 'Widget', icon: 'grid' },
               { id: 'data', label: 'Data', icon: 'analytics' },
+              { id: 'bots', label: 'Bots', icon: 'chatbubbles' },
               { id: 'dashboard', label: 'Dashboard', icon: 'bar-chart' }
             ].map((tab) => (
               <TouchableOpacity
@@ -456,6 +478,7 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
           {activeTab === 'custom' && renderCustomTab()}
           {activeTab === 'widget' && renderWidgetTab()}
           {activeTab === 'data' && renderDataTab()}
+          {activeTab === 'bots' && <BotsPage />}
           {activeTab === 'dashboard' && renderDashboardTab()}
         </>
       )}

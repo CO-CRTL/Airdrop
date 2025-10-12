@@ -47,6 +47,22 @@ class DiscordWidgetService {
   }
 
   /**
+   * Get widget statistics
+   */
+  async getWidgetStats(): Promise<{
+    totalWidgets: number;
+    activeWidgets: number;
+    totalUsage: number;
+  }> {
+    // Placeholder implementation - would fetch from database
+    return {
+      totalWidgets: 150,
+      activeWidgets: 120,
+      totalUsage: 5000
+    };
+  }
+
+  /**
    * Generate widget code for different formats
    */
   generateWidgetCode(config: WidgetConfig): WidgetCode {

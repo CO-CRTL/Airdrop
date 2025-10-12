@@ -809,34 +809,54 @@ class DiscordSlashCommandsService {
    * Handle /snek command
    */
   private async handleSnekCommand(userId: string): Promise<CommandResponse> {
-    const widgetEmbed = [
-      'Copy-paste this anywhere that supports HTML (website, docs):',
-      '```html',
-      '<iframe',
-      '  src="https://coins-online.app/widget/snek?discord=' + userId + '"',
-      '  width="100%"',
-      '  height="520"',
-      '  frameborder="0"',
-      '  style="border:0;border-radius:12px;overflow:hidden"',
-      '  allow="clipboard-write; fullscreen;"',
-      '  title="Coins Online — SNEK Widget">',
-      '</iframe>',
-      '```'
-    ].join('\n');
+    try {
+      // Get live SNEK data from TapTools
+      const snekPriceService = (await import('./SnekPriceService')).default.getInstance();
+      const snekData = await snekPriceService.getSnekData();
+      
+      const changeEmoji = snekData.priceChange24h >= 0 ? '📈' : '📉';
+      const changeColor = snekData.priceChange24h >= 0 ? '🟢' : '🔴';
+      
+      const widgetEmbed = [
+        'Copy-paste this anywhere that supports HTML (website, docs):',
+        '```html',
+        '<iframe',
+        '  src="https://coins-online.app/widget/snek?discord=' + userId + '"',
+        '  width="100%"',
+        '  height="520"',
+        '  frameborder="0"',
+        '  style="border:0;border-radius:12px;overflow:hidden"',
+        '  allow="clipboard-write; fullscreen;"',
+        '  title="Coins Online — SNEK Widget">',
+        '</iframe>',
+        '```'
+      ].join('\n');
 
-    return {
-      content:
-        `🐍 **SNEK Quick Access**\n\n` +
-        `• Get SNEK price: \`/price coin:SNEK\`\n` +
-        `• Start playing: \`/play\`\n` +
-        `• Full help: \`/help\`\n\n` +
-        `**Embed the SNEK widget (copy-paste):**\n` +
-        widgetEmbed +
-        `\n\n` +
-        `Need a Discord-only share? Paste this anywhere in Discord as text: \n` +
-        '```\nhttps://coins-online.app/widget/snek?discord=' + userId + '\n```',
-      ephemeral: true,
-    };
+      return {
+        content:
+          `🐍 **SNEK Quick Access**\n\n` +
+          `**Live SNEK Data:**\n` +
+          `• **Price:** $${snekData.price.toFixed(6)} USD\n` +
+          `• **24h Change:** ${changeEmoji} ${changeColor} ${snekData.priceChange24h.toFixed(2)}%\n` +
+          `• **Market Cap:** $${(snekData.marketCap / 1000000).toFixed(1)}M\n` +
+          `• **24h Volume:** $${(snekData.volume24h / 1000000).toFixed(1)}M\n\n` +
+          `• Get SNEK price: \`/price coin:SNEK\`\n` +
+          `• Start playing: \`/play\`\n` +
+          `• Full help: \`/help\`\n\n` +
+          `**Embed the SNEK widget (copy-paste):**\n` +
+          widgetEmbed +
+          `\n\n` +
+          `Need a Discord-only share? Paste this anywhere in Discord as text: \n` +
+          '```\nhttps://coins-online.app/widget/snek?discord=' + userId + '\n```',
+        ephemeral: true,
+      };
+    } catch (error) {
+      console.error('Error in /snek command:', error);
+      return {
+        content: '❌ Unable to fetch SNEK data. Please try again later.',
+        ephemeral: true
+      };
+    }
   }
 
   /**
@@ -850,6 +870,13 @@ class DiscordSlashCommandsService {
     return {
       content:
         `🤖 **Coins Online Bot Commands**\n\n` +
+        `**🎯 REWARD FORMULA:**\n` +
+        `\`BASE × BUFFS × BENEFITS = Py/day\`\n\n` +
+        `**BASE:** Connect (10) + Active (10) + Guild (100) = 120 Py\n` +
+        `**BUFFS:** Party (100%) + Stake (100%) = 3.0x multiplier\n` +
+        `**BENEFITS:** Friends (100%) + Chain (100%) = 3.0x multiplier\n` +
+        `**RESULT:** 120 × 3.0 × 3.0 = **1,080 Py/day**\n\n` +
+        `**Commands:**\n` +
         `• **/play** — Start and progress the flow (available to all)\n` +
         `• **/snek** — SNEK price + copy-paste widget (available to all)\n` +
         `• **/help** — Show this help (available to all)\n` +
@@ -862,10 +889,11 @@ class DiscordSlashCommandsService {
         `3) **AD** — Watch ad; no Py\n` +
         `4) **Sign (Connect)** — Off-chain message-sign proof; +10 Py\n` +
         `5) **Active** — Submit on-chain ADA tx hash; +10 Py\n` +
-        `6) **AUTO flow** — Skip AD, earn buffed benefits and redeem airdrops (COPY)\n` +
-        `7) **Play** — Begin on-chain confirmation (est ~fee)\n` +
-        `8) **Sign (on-chain)** — Confirm on-chain\n` +
-        `9) **AUTO flow** — Claim airdrops, verify your own Players, increased rewards via COPY\n\n` +
+        `6) **Guild** — OAuth 2.0 daily; +100 Py (multiplied by BUFFS & BENEFITS)\n` +
+        `7) **AUTO flow** — Skip AD, earn buffed benefits and redeem airdrops (COPY)\n` +
+        `8) **Play** — Begin on-chain confirmation (est ~fee)\n` +
+        `9) **Sign (on-chain)** — Confirm on-chain\n` +
+        `10) **AUTO flow** — Claim airdrops, verify your own Players, increased rewards via COPY\n\n` +
         `${finalPopupNote}\n\n${copyWidgetHint}`,
       ephemeral: true,
     };

@@ -39,8 +39,8 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
   const oauthService = OAuthService.getInstance();
 
   // Define all OAuth providers according to your corrected layout
-  const oauthProviders: LoginProvider[] = [
-    // Row 1: GOOGLE - DISCORD - UNITY - TWITCH
+  // Primary OAuth providers (Google and Discord only)
+  const primaryOAuthProviders: LoginProvider[] = [
     {
       id: 'google',
       name: 'Google',
@@ -57,6 +57,10 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       method: () => oauthService.signInWithDiscord(),
       isAvailable: true,
     },
+  ];
+
+  // Additional OAuth providers (available in settings)
+  const additionalOAuthProviders: LoginProvider[] = [
     {
       id: 'unity',
       name: 'Unity',
@@ -73,48 +77,6 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       method: () => oauthService.signInWithTwitch(),
       isAvailable: true,
     },
-    // Row 2: VESPR - ETERNL - TOKEO - META MASK - BEGIN
-    {
-      id: 'vespr',
-      name: 'Vespr',
-      icon: 'wallet',
-      color: '#00D4AA',
-      method: () => oauthService.signInWithVespr(),
-      isAvailable: false,
-    },
-    {
-      id: 'eternl',
-      name: 'Eternl',
-      icon: 'wallet',
-      color: '#FF6B35',
-      method: () => oauthService.signInWithEternl(),
-      isAvailable: false,
-    },
-    {
-      id: 'tokeo',
-      name: 'Tokeo',
-      icon: 'wallet',
-      color: '#8B5CF6',
-      method: () => oauthService.signInWithTokeo(),
-      isAvailable: false,
-    },
-    {
-      id: 'metamask',
-      name: 'MetaMask',
-      icon: 'logo-bitcoin',
-      color: '#F6851B',
-      method: () => oauthService.signInWithMetaMask(),
-      isAvailable: false,
-    },
-    {
-      id: 'begin',
-      name: 'Begin',
-      icon: 'play-circle',
-      color: '#10B981',
-      method: () => oauthService.signInWithBegin(),
-      isAvailable: false,
-    },
-    // Row 3: FACEBOOK - CLAUDE - LINKEDIN - OUTLOOK - SHOPIFY
     {
       id: 'facebook',
       name: 'Facebook',
@@ -155,7 +117,6 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       method: () => oauthService.signInWithShopify(),
       isAvailable: true,
     },
-    // Row 4: GITHUB - SLACK - TIKTOK - STRIPE
     {
       id: 'github',
       name: 'GitHub',
@@ -328,9 +289,31 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
           <Text style={styles.title}>Welcome Back</Text>
           <Text style={styles.subtitle}>Choose your preferred sign-in method</Text>
 
-          {/* OAuth Providers Grid */}
-          <View style={styles.providersContainer}>
-            {oauthProviders.map(renderProviderButton)}
+          {/* Primary OAuth Providers (Google and Discord) */}
+          <View style={styles.primaryProvidersContainer}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Sign in with
+            </Text>
+            <View style={styles.primaryProvidersGrid}>
+              {primaryOAuthProviders.map(renderProviderButton)}
+            </View>
+            
+            {/* More Options Link */}
+            <TouchableOpacity
+              style={styles.moreOptionsButton}
+              onPress={() => {
+                Alert.alert(
+                  'More Sign-in Options',
+                  'Additional sign-in providers are available in Settings > Account > Sign-in Methods',
+                  [{ text: 'OK' }]
+                );
+              }}
+            >
+              <Text style={[styles.moreOptionsText, { color: theme.colors.primary }]}>
+                More sign-in options available in Settings
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
+            </TouchableOpacity>
           </View>
 
           {/* Discord Features Toggle */}
@@ -398,6 +381,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     marginBottom: 20,
+  },
+  primaryProvidersContainer: {
+    marginBottom: 30,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  primaryProvidersGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 16,
+  },
+  moreOptionsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  moreOptionsText: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginRight: 4,
   },
   providerButton: {
     flexDirection: 'row',

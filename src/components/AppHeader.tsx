@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput, Alert } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/UnifiedAuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import MiningComponentsService, { Bond } from '../services/MiningComponentsService';
@@ -10,6 +13,17 @@ import MiningSystemService from '../services/MiningSystemService';
 import WalletConnectionModal from './WalletConnectionModal';
 import RewardsHistoryModal from './wallet/RewardsHistoryModal';
 import CoinGeckoService from '../services/CoinGeckoService';
+import GuildService from '../services/GuildService';
+import FriendsService from '../services/FriendsService';
+import SocialLinksService from '../services/SocialLinksService';
+import MagicWalletService from '../services/MagicWalletService';
+import SpendingPasswordService from '../services/SpendingPasswordService';
+import SeedPhraseExportService from '../services/SeedPhraseExportService';
+import OAuthConnectionsPage from './OAuthConnectionsPage';
+import CommunityPage from './CommunityPage';
+import DeveloperScreen from '../screens/DeveloperScreen';
+import OAuthService from '../services/OAuthService';
+import RecoveryModal from './RecoveryModal';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -17,7 +31,7 @@ interface AppHeaderProps {
   title?: string;
   onSettingsPress?: () => void;
   showSettings?: boolean;
-  showBondsChip?: boolean;
+  showFriendsChip?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -26,27 +40,41 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   title,
   onSettingsPress,
   showSettings = false,
-  showBondsChip = false,
+  showFriendsChip = false,
 }) => {
   const navigation = useNavigation();
   const { isAuthenticated } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showBondsModal, setShowBondsModal] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showTermsModal, setShowTermsModal] = useState(false);
   const [showAddBondModal, setShowAddBondModal] = useState(false);
   const [showRewardsHistoryModal, setShowRewardsHistoryModal] = useState(false);
+  const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
+  const [showCommunityModal, setShowCommunityModal] = useState(false);
+  const [showDeveloperModal, setShowDeveloperModal] = useState(false);
+  const [showRecoverModal, setShowRecoverModal] = useState(false);
+  const [showDisconnectModal, setShowDisconnectModal] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
   const [newBondUsername, setNewBondUsername] = useState('');
+  const [friends, setFriends] = useState<Bond[]>([]);
   const [skipAdsEnabled, setSkipAdsEnabled] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [adaPrice, setAdaPrice] = useState<number>(0);
   const [loadingPrice, setLoadingPrice] = useState(false);
+  const [socialLinks, setSocialLinks] = useState<{
+    discord?: string;
+    telegram?: string;
+    twitter?: string;
+  }>({});
+  const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<string[]>([]);
+  const [totalOAuthProviders] = useState(4); // Google, Discord, Twitter, GitHub
 
   // Load ADA price from CoinGecko
   useEffect(() => {
@@ -79,6 +107,65 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  // Load social links
+  useEffect(() => {
+    const loadSocialLinks = async () => {
+      try {
+        const socialService = SocialLinksService.getInstance();
+        await socialService.loadCachedData();
+        
+        // Load social links for main platform (ADA as primary)
+        const adaLinks = await socialService.getSocialLinks('ADA');
+        
+        const links: { discord?: string; telegram?: string; twitter?: string } = {};
+        adaLinks.forEach(link => {
+          switch (link.platform) {
+            case 'discord':
+              links.discord = link.url;
+              break;
+            case 'telegram':
+              links.telegram = link.url;
+              break;
+            case 'twitter':
+              links.twitter = link.url;
+              break;
+          }
+        });
+        
+        setSocialLinks(links);
+      } catch (error) {
+        console.error('Error loading social links:', error);
+        // Fallback to default links
+        setSocialLinks({
+          discord: 'https://discord.gg/your-discord-server',
+          telegram: 'https://t.me/your-telegram-group',
+          twitter: 'https://twitter.com/your-twitter'
+        });
+      }
+    };
+
+    loadSocialLinks();
+  }, []);
+
+  // Load OAuth providers
+  useEffect(() => {
+    const loadOAuthProviders = async () => {
+      try {
+        const oauthService = OAuthService.getInstance();
+        // Mock implementation - replace with actual method when available
+        const providers = await (oauthService as any).getConnectedProviders?.() || [];
+        setConnectedOAuthProviders(providers);
+      } catch (error) {
+        console.error('Error loading OAuth providers:', error);
+        setConnectedOAuthProviders([]);
+      }
+    };
+
+    if (isAuthenticated) {
+      loadOAuthProviders();
+    }
+  }, [isAuthenticated]);
+
   // Removed epoch countdown; rewards settle at 00:00 UTC
 
   const handleWalletConnectionSuccess = () => {
@@ -99,14 +186,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     // The authentication context will automatically update
   };
 
-  const handleDeclineTerms = () => {
-        setShowTermsModal(false);
-  };
-
-  const handleAcceptTerms = () => {
-    setShowTermsModal(false);
-    setShowWalletConnectionModal(true);
-  };
 
   const handleAirdropPress = () => {
     navigation.navigate('Dispenser' as never);
@@ -165,6 +244,32 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     }
   };
 
+  const handleFriendsModalOpen = () => {
+    setShowFriendsModal(true);
+    if (isAuthenticated) {
+      loadBonds(); // Load friends data
+      setFriends(bonds); // Set friends to bonds for now
+    }
+  };
+
+  const handleDisconnect = async () => {
+    try {
+      // Clear authentication state - using context logout
+      // Note: This would need to be implemented in the auth context
+      console.log('Disconnecting wallet...');
+      
+      // Close modals
+      setShowDisconnectModal(false);
+      setShowFriendsModal(false);
+      
+      // Navigate to home or login screen
+      navigation.navigate('Home' as never);
+    } catch (error) {
+      console.error('Error disconnecting wallet:', error);
+      Alert.alert('Error', 'Failed to disconnect wallet. Please try again.');
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
@@ -188,7 +293,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {isAuthenticated && (
             <TouchableOpacity onPress={handleCOBalancePress} style={styles.balanceButton}>
-              <Text style={styles.coBalance}>{userPYBalance?.toFixed(2) || '0.00'} PY</Text>
+              <Text style={styles.coBalance}>{userPYBalance?.toFixed(2) || '0.00'} Py</Text>
             </TouchableOpacity>
           )}
 
@@ -226,12 +331,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </Text>
           </TouchableOpacity>
 
-          {showBondsChip && (
-            <TouchableOpacity onPress={handleBondsModalOpen} style={styles.iconButton}>
-              <Ionicons name="git-commit" size={24} color="#6B7280" />
-              {bonds.length > 0 && (
-                <View style={styles.bondsBadge}>
-                  <Text style={styles.bondsBadgeText}>{bonds.length}</Text>
+          {showFriendsChip && (
+            <TouchableOpacity onPress={handleFriendsModalOpen} style={styles.iconButton}>
+              <Ionicons name="people" size={24} color="#6B7280" />
+              {friends.length > 0 && (
+                <View style={styles.friendsBadge}>
+                  <Text style={styles.friendsBadgeText}>{friends.length}</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -316,196 +421,208 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </Modal>
 
-      {/* Info Modal - Getting Started Guide */}
+      {/* Info Modal - Streamlined Getting Started Guide */}
       <Modal visible={showInfoModal} transparent animationType="fade" onRequestClose={() => setShowInfoModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Getting Started with Copy (Play): Airdrop Coins Online</Text>
+            <Text style={styles.modalTitle}>🎯 Your Journey to Maximum Rewards</Text>
+            
+            {/* Language Rotation Section */}
+            <View style={styles.languageRotationContainer}>
+              <Text style={styles.languageRotationTitle}>🌍 Available in Multiple Languages</Text>
+              <View style={styles.languageButtonsContainer}>
+                {(() => {
+                  const { getAvailableLanguages } = useLanguage();
+                  const languages = getAvailableLanguages();
+                  const [currentLangIndex, setCurrentLangIndex] = useState(0);
+                  
+                  useEffect(() => {
+                    const interval = setInterval(() => {
+                      setCurrentLangIndex((prev) => (prev + 1) % languages.length);
+                    }, 10000); // Rotate every 10 seconds
+                    
+                    return () => clearInterval(interval);
+                  }, [languages.length]);
+                  
+                  return (
+                    <View style={styles.rotatingLanguageDisplay}>
+                      <Text style={styles.currentLanguageText}>
+                        {languages[currentLangIndex]?.flag} {languages[currentLangIndex]?.nativeName}
+                      </Text>
+                    </View>
+                  );
+                })()}
+              </View>
+            </View>
+
             <ScrollView style={styles.scrollableContent}>
               <View style={styles.infoContent}>
+                {/* Streamlined 4-Step Progression */}
+                <View style={styles.progressionContainer}>
+                  <Text style={styles.progressionTitle}>🚀 Follow This Path to Success</Text>
+                  
                 <View style={styles.stepContainer}>
-                  <View style={styles.stepNumber}>
+                    <View style={[styles.stepNumber, { backgroundColor: '#EF4444' }]}>
                     <Text style={styles.stepNumberText}>1</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Start Playing</Text>
+                      <Text style={styles.stepTitle}>🔐 Login</Text>
                     <Text style={styles.stepText}>
-                      Connect your Cardano wallet (Eternl, Nami, Vespr, Yoroi, or Flint) to get started.
+                        Connect your Cardano wallet to start earning rewards
                     </Text>
+                      <TouchableOpacity 
+                        style={styles.actionButton}
+                        onPress={() => {
+                          setShowInfoModal(false);
+                          if (!isAuthenticated) {
+                            setShowWalletConnectionModal(true);
+                          }
+                        }}
+                      >
+                        <Text style={styles.actionButtonText}>Login Now</Text>
+                      </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={styles.stepContainer}>
-                  <View style={styles.stepNumber}>
+                    <View style={[styles.stepNumber, { backgroundColor: '#F59E0B' }]}>
                     <Text style={styles.stepNumberText}>2</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Play → AD → Sign</Text>
+                      <Text style={styles.stepTitle}>🔗 Connect</Text>
                     <Text style={styles.stepText}>
-                      Click Play, watch an ad, then sign a message to prove wallet ownership.
+                        Sign a message to prove wallet ownership (+0 Py base)
                     </Text>
+                      <TouchableOpacity 
+                        style={[styles.actionButton, !isAuthenticated && styles.disabledButton]}
+                        onPress={() => {
+                          if (!isAuthenticated) {
+                            Alert.alert('Login Required', 'Please login first to access this feature.');
+                            return;
+                          }
+                          setShowInfoModal(false);
+                          navigation.navigate('Playrate' as any);
+                        }}
+                        disabled={!isAuthenticated}
+                      >
+                        <Text style={[styles.actionButtonText, !isAuthenticated && styles.disabledButtonText]}>
+                          {isAuthenticated ? 'Go to Playrate' : 'Login Required'}
+                        </Text>
+                      </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={styles.stepContainer}>
-                  <View style={styles.stepNumber}>
+                    <View style={[styles.stepNumber, { backgroundColor: '#10B981' }]}>
                     <Text style={styles.stepNumberText}>3</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Play → Sign Again</Text>
+                      <Text style={styles.stepTitle}>⚡ Active</Text>
                     <Text style={styles.stepText}>
-                      Click Play again and sign an on-chain transaction to unlock airdrops.
+                        Sign on-chain transaction to unlock airdrops (+0 Py base)
                     </Text>
+                      <TouchableOpacity 
+                        style={[styles.actionButton, !isAuthenticated && styles.disabledButton]}
+                        onPress={() => {
+                          if (!isAuthenticated) {
+                            Alert.alert('Login Required', 'Please login first to access this feature.');
+                            return;
+                          }
+                          setShowInfoModal(false);
+                          navigation.navigate('Playrate' as any);
+                        }}
+                        disabled={!isAuthenticated}
+                      >
+                        <Text style={[styles.actionButtonText, !isAuthenticated && styles.disabledButtonText]}>
+                          {isAuthenticated ? 'Activate Now' : 'Login Required'}
+                        </Text>
+                      </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={styles.stepContainer}>
-                  <View style={styles.stepNumber}>
+                    <View style={[styles.stepNumber, { backgroundColor: '#8B5CF6' }]}>
                     <Text style={styles.stepNumberText}>4</Text>
                   </View>
                   <View style={styles.stepContent}>
-                    <Text style={styles.stepTitle}>Check Back Tomorrow</Text>
+                      <Text style={styles.stepTitle}>👥 Guild</Text>
                     <Text style={styles.stepText}>
-                      Rewards are calculated daily at 00:00 UTC. Check back tomorrow for your airdrops!
+                        Join a guild to maximize your rewards and earn together
                     </Text>
-                  </View>
-                </View>
-
-                 <View style={styles.rewardsBanner}>
-                   <Ionicons name="trophy" size={24} color="#F59E0B" />
-                    <View style={styles.rewardsBannerText}>
-                     <Text style={styles.rewardsBannerText}>
-                       Unlock more rewards in the Mining screen!
+                      <TouchableOpacity 
+                        style={[styles.actionButton, !isAuthenticated && styles.disabledButton]}
+                        onPress={() => {
+                          if (!isAuthenticated) {
+                            Alert.alert('Login Required', 'Please login first to access this feature.');
+                            return;
+                          }
+                          setShowInfoModal(false);
+                          navigation.navigate('Message' as any);
+                        }}
+                        disabled={!isAuthenticated}
+                      >
+                        <Text style={[styles.actionButtonText, !isAuthenticated && styles.disabledButtonText]}>
+                          {isAuthenticated ? 'Join Guild' : 'Login Required'}
                      </Text>
-                      <Text style={styles.rewardsBannerText}>
-                       💡 Active status required for Dispenser airdrops
-                     </Text>
+                      </TouchableOpacity>
                    </View>
                  </View>
-
-                <View style={styles.divider} />
-
-                <Text style={styles.sectionTitle}>Reward Formula: Base × Boosters × Benefits</Text>
-                
-                <View style={styles.miningInfo}>
-                  <Text style={styles.miningCategory}>Base (20 PY max)</Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Connect:</Text> 1 × 10 = 10 PY
-                  </Text>
-                  <Text style={styles.miningSubtext}>
-                    Login with wallet to sign proof of ownership
-                  </Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Active:</Text> 1 × 10 = 10 PY
-                  </Text>
-                  <Text style={styles.miningSubtext}>
-                    Sign on-chain transaction (0.2 ADA + fee) via Play button
-                  </Text>
                 </View>
 
-                <View style={styles.miningInfo}>
-                  <Text style={styles.miningCategory}>Boosters (1x to 3x)</Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Connect:</Text> 1x (100% baseline)
+                {/* Quick Access to Key Pages */}
+                <View style={styles.quickAccessContainer}>
+                  <Text style={styles.quickAccessTitle}>🎯 Quick Access</Text>
+                  <View style={styles.quickAccessButtons}>
+                    <TouchableOpacity 
+                      style={[styles.quickAccessButton, !isAuthenticated && styles.disabledQuickAccessButton]}
+                      onPress={() => {
+                        if (!isAuthenticated) {
+                          Alert.alert('Login Required', 'Please login first to access this feature.');
+                          return;
+                        }
+                        setShowInfoModal(false);
+                        navigation.navigate('Playrate' as any);
+                      }}
+                      disabled={!isAuthenticated}
+                    >
+                      <Ionicons name="flash" size={24} color={isAuthenticated ? "#F59E0B" : "#9CA3AF"} />
+                      <Text style={[styles.quickAccessButtonText, !isAuthenticated && styles.disabledQuickAccessButtonText]}>
+                        {isAuthenticated ? 'Playrate' : 'Login Required'}
                   </Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Party:</Text> 7 × 0.143 = 1x
+                      <Text style={[styles.quickAccessButtonSubtext, !isAuthenticated && styles.disabledQuickAccessButtonSubtext]}>
+                        {isAuthenticated ? 'Mining & Rewards' : 'Please login first'}
                   </Text>
-                  <Text style={styles.miningSubtext}>
-                    Must have exactly 7 members online each day (Snek's magic number!)
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity 
+                      style={[styles.quickAccessButton, !isAuthenticated && styles.disabledQuickAccessButton]}
+                      onPress={() => {
+                        if (!isAuthenticated) {
+                          Alert.alert('Login Required', 'Please login first to access this feature.');
+                          return;
+                        }
+                        setShowInfoModal(false);
+                        navigation.navigate('Wallet' as any);
+                      }}
+                      disabled={!isAuthenticated}
+                    >
+                      <Ionicons name="wallet" size={24} color={isAuthenticated ? "#10B981" : "#9CA3AF"} />
+                      <Text style={[styles.quickAccessButtonText, !isAuthenticated && styles.disabledQuickAccessButtonText]}>
+                        {isAuthenticated ? 'Wallet' : 'Login Required'}
                   </Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Stake:</Text> 1 × 1 = 1x
+                      <Text style={[styles.quickAccessButtonSubtext, !isAuthenticated && styles.disabledQuickAccessButtonSubtext]}>
+                        {isAuthenticated ? 'Portfolio & Tokens' : 'Please login first'}
                   </Text>
-                  <Text style={styles.miningSubtext}>
-                    Participate in the decentralised Cardano network by staking your wallet to a stake pool operator
-                  </Text>
+                    </TouchableOpacity>
+                </View>
                 </View>
 
-                <View style={styles.miningInfo}>
-                  <Text style={styles.miningCategory}>Benefits (1x to 3x)</Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Connect:</Text> 100% (baseline)
-                  </Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Bonds:</Text> 100 × 1% = 100%
-                  </Text>
-                  <Text style={styles.miningSubtext}>
-                    Your friends list - each bond online = +1% benefit
-                  </Text>
-                  <Text style={styles.miningItem}>
-                    <Text style={styles.miningBold}>Chain:</Text> 100 × 1% = 100%
-                  </Text>
-                  <Text style={styles.miningSubtext}>
-                    Consecutive days online - chain breaks if you miss a day
-                  </Text>
-                </View>
-
-                <View style={styles.exampleCalculation}>
-                  <Text style={styles.exampleTitle}>Example: Maximum Rate</Text>
-                  <Text style={styles.exampleText}>
-                    Base: 10 (Connect) + 10 (Active) = 20 PY
-                  </Text>
-                  <Text style={styles.exampleText}>
-                    Boosters: 1 + 1 (Party) + 1 (Stake) = 3x
-                  </Text>
-                  <Text style={styles.exampleText}>
-                    Benefits: 1 + 1 (Bonds) + 1 (Chain) = 3x
-                  </Text>
-                  <Text style={styles.exampleResult}>
-                    Total: 20 × 3 × 3 = 180 PY per day
-                  </Text>
-                </View>
-
-                <View style={styles.divider} />
-
-                <Text style={styles.sectionTitle}>Dispenser Airdrop Eligibility</Text>
-                
-                <View style={styles.eligibilityInfo}>
-                  <View style={styles.eligibilityItem}>
-                    <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                    <View style={styles.eligibilityTextContainer}>
-                      <Text style={styles.eligibilityTitle}>Connected (Required)</Text>
-                      <Text style={styles.eligibilityText}>
-                        Wallet signed in with message proof (Base: +10 PY)
+                {/* Rewards Summary */}
+                <View style={styles.rewardsSummaryContainer}>
+                  <Text style={styles.rewardsSummaryTitle}>💰 Maximum Daily Rewards: 0 Py</Text>
+                  <Text style={styles.rewardsSummarySubtitle}>
+                    Base (0) × Boosters (3x) × Benefits (3x) = 0 Py per day
                       </Text>
-                    </View>
-                  </View>
-                  <View style={styles.eligibilityItem}>
-                    <Ionicons name="checkmark-circle" size={20} color="#3154A5" />
-                    <View style={styles.eligibilityTextContainer}>
-                      <Text style={styles.eligibilityTitle}>Active (Required for Airdrops)</Text>
-                      <Text style={styles.eligibilityText}>
-                        On-chain transaction required to earn Dispenser airdrops (Base: +10 PY, Booster: 1x)
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.allocationBox}>
-                  <Text style={styles.allocationTitle}>How It Works</Text>
-                  <View style={styles.allocationSteps}>
-                    <Text style={styles.allocationStep}>
-                      1️⃣ <Text style={styles.allocationBold}>Earn PY</Text> - Current day PY counts toward your share
-                    </Text>
-                    <Text style={styles.allocationStep}>
-                      2️⃣ <Text style={styles.allocationBold}>Day Ends</Text> - PY settles, allocation calculated
-                    </Text>
-                    <Text style={styles.allocationStep}>
-                      3️⃣ <Text style={styles.allocationBold}>Claim Next Day</Text> - Your airdrop rewards are ready!
-                    </Text>
-                  </View>
-                  <View style={styles.formulaBox}>
-                    <Text style={styles.allocationFormula}>
-                      Your Share = (Your PY / Total PY) × Airdrop Amount
-                    </Text>
-                  </View>
-                  <View style={styles.newUserBanner}>
-                    <Ionicons name="star" size={20} color="#10B981" />
-                    <Text style={styles.newUserText}>
-                      New users can claim on their first day! If you earn PY and are Active, your rewards will be available next day.
-                    </Text>
-                  </View>
                 </View>
               </View>
             </ScrollView>
@@ -650,59 +767,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </Modal>
 
-      {/* Terms & Privacy Modal */}
-      <Modal visible={showTermsModal} transparent animationType="fade" onRequestClose={handleDeclineTerms}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Terms & Privacy</Text>
-            <ScrollView style={styles.scrollableContent}>
-              <Text style={styles.termsText}>
-                By connecting your wallet, you agree to our Terms of Service and Privacy Policy.
-              </Text>
-              <View style={styles.termsPoints}>
-                <View style={styles.termsPoint}>
-                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                  <Text style={styles.termsPointText}>
-                    You control your wallet and funds at all times
-                  </Text>
-                </View>
-                <View style={styles.termsPoint}>
-                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                  <Text style={styles.termsPointText}>
-                    We never store your private keys
-                  </Text>
-                </View>
-                <View style={styles.termsPoint}>
-                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                  <Text style={styles.termsPointText}>
-                    Your data is protected and never sold
-                  </Text>
-                </View>
-                <View style={styles.termsPoint}>
-                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                  <Text style={styles.termsPointText}>
-                    Connection enables earning PY rewards
-                  </Text>
-                </View>
-              </View>
-            </ScrollView>
-            <View style={styles.termsActions}>
-              <TouchableOpacity 
-                onPress={handleDeclineTerms} 
-                style={styles.declineButton}
-              >
-                <Text style={styles.declineButtonText}>Decline</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                onPress={handleAcceptTerms} 
-                style={styles.acceptButton}
-              >
-                <Text style={styles.acceptButtonText}>Accept & Connect</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* Settings Modal */}
       <Modal visible={showSettingsModal} transparent animationType="fade" onRequestClose={() => setShowSettingsModal(false)}>
@@ -710,86 +774,322 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Settings</Text>
             <ScrollView style={styles.scrollableContent}>
-              {/* Epoch Timer Section */}
+              {/* Notifications Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Notifications</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setNotificationsEnabled(!notificationsEnabled)}
+                  >
+                    <Ionicons name="notifications" size={24} color="#3154A5" />
+                    <Text style={styles.settingOptionText}>Push Notifications</Text>
+                    <View style={[
+                      {
+                        width: 40,
+                        height: 20,
+                        borderRadius: 10,
+                        justifyContent: 'center',
+                        paddingHorizontal: 2,
+                        backgroundColor: notificationsEnabled ? '#3154A5' : '#E5E7EB'
+                      }
+                    ]}>
+                      <View style={[
+                        {
+                          width: 16,
+                          height: 16,
+                          borderRadius: 8,
+                          backgroundColor: '#FFFFFF',
+                          transform: [{ translateX: notificationsEnabled ? 16 : 0 }]
+                        }
+                      ]} />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* OAuth Connections Section */}
               {isAuthenticated && (
                 <View style={styles.settingsSection}>
-                  <Text style={styles.settingsLabel}>Cardano Epoch</Text>
-                  <View style={styles.epochCard}>
-                    <View style={styles.epochHeader}>
-                      <Text style={styles.epochNumber}>Epoch {epochNumber ?? '-'}</Text>
-                      <Ionicons name="time" size={20} color="#3154A5" />
-                    </View>
-                    <View style={styles.epochProgressContainer}>
-                      <View style={styles.epochProgressBar}>
-                        <View style={[styles.epochProgressFill, { width: `${(1 - epochProgress) * 100}%` }]} />
-                      </View>
-                      <Text style={styles.epochSubtext}>
-                        {Math.ceil(epochProgress * 5)} days remaining
-                      </Text>
-                    </View>
+                  <Text style={styles.settingsLabel}>OAuth Connections</Text>
+                  <View style={styles.settingsOptions}>
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => setShowOAuthConnectionsModal(true)}
+                    >
+                      <Ionicons name="link" size={24} color="#10B981" />
+                      <Text style={styles.settingOptionText}>OAuth+ ({connectedOAuthProviders.length}/{totalOAuthProviders})</Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}
 
+              {/* Display Mode Section */}
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Display Mode</Text>
-              <View style={styles.settingsOptions}>
-                <TouchableOpacity style={styles.settingOption}>
-                  <Ionicons name="sunny" size={24} color="#3154A5" />
-                  <Text style={styles.settingOptionText}>Light</Text>
-                  <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
-                  <Ionicons name="moon" size={24} color="#6B7280" />
-                  <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>Dark</Text>
-                  <Text style={styles.comingSoonBadge}>Soon</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.settingsSection}>
-              <Text style={styles.settingsLabel}>Language</Text>
-              <View style={styles.settingsOptions}>
-                <TouchableOpacity style={styles.settingOption}>
-                  <Text style={styles.settingOptionText}>🇺🇸 English</Text>
-                  <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
-                  <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>
-                    🌍 More languages
-                  </Text>
-                  <Text style={styles.comingSoonBadge}>Soon</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.settingsSection}>
-              <Text style={styles.settingsLabel}>Subscription</Text>
-              <View style={styles.settingsOptions}>
-                <TouchableOpacity 
-                  style={[styles.settingOption, skipAdsEnabled && styles.settingOptionActive]}
-                  onPress={() => setSkipAdsEnabled(!skipAdsEnabled)}
-                >
-                  <Ionicons 
-                    name={skipAdsEnabled ? "close-circle" : "close-circle-outline"} 
-                    size={24} 
-                    color={skipAdsEnabled ? "#3154A5" : "#6B7280"} 
-                  />
-                  <Text style={[
-                    styles.settingOptionText, 
-                    !skipAdsEnabled && styles.settingOptionTextInactive
-                  ]}>
-                    Skip Ads
-                  </Text>
-                  {skipAdsEnabled && (
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity style={styles.settingOption}>
+                    <Ionicons name="sunny" size={24} color="#3154A5" />
+                    <Text style={styles.settingOptionText}>Light</Text>
                     <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                  )}
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
+                    <Ionicons name="moon" size={24} color="#6B7280" />
+                    <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>Dark</Text>
+                    <Text style={styles.comingSoonBadge}>Soon</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-              <Text style={styles.settingHint}>
-                Enable ad-free experience with a subscription
-              </Text>
-            </View>
+
+              {/* Language Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Language</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity style={styles.settingOption}>
+                    <Text style={styles.settingOptionText}>🇺🇸 English</Text>
+                    <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
+                    <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>
+                      🌍 More languages
+                    </Text>
+                    <Text style={styles.comingSoonBadge}>Soon</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Subscription Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Subscription</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={[styles.settingOption, skipAdsEnabled && styles.settingOptionActive]}
+                    onPress={() => setSkipAdsEnabled(!skipAdsEnabled)}
+                  >
+                    <Ionicons 
+                      name={skipAdsEnabled ? "close-circle" : "close-circle-outline"} 
+                      size={24} 
+                      color={skipAdsEnabled ? "#3154A5" : "#6B7280"} 
+                    />
+                    <Text style={[
+                      styles.settingOptionText, 
+                      !skipAdsEnabled && styles.settingOptionTextInactive
+                    ]}>
+                      Skip Ads
+                    </Text>
+                    {skipAdsEnabled && (
+                      <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                    )}
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.settingHint}>
+                  Enable ad-free experience with a subscription
+                </Text>
+              </View>
+
+              {/* Community Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Community</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowCommunityModal(true)}
+                  >
+                    <Ionicons name="people" size={24} color="#8B5CF6" />
+                    <Text style={styles.settingOptionText}>Explore Ecosystem</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                  {socialLinks.discord && (
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => Linking.openURL(socialLinks.discord!)}
+                    >
+                      <Ionicons name="logo-discord" size={24} color="#5865F2" />
+                      <Text style={styles.settingOptionText}>Discord</Text>
+                      <Ionicons name="open-outline" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  )}
+                  {socialLinks.telegram && (
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => Linking.openURL(socialLinks.telegram!)}
+                    >
+                      <Ionicons name="logo-telegram" size={24} color="#0088CC" />
+                      <Text style={styles.settingOptionText}>Telegram</Text>
+                      <Ionicons name="open-outline" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  )}
+                  {socialLinks.twitter && (
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => Linking.openURL(socialLinks.twitter!)}
+                    >
+                      <Ionicons name="logo-twitter" size={24} color="#1DA1F2" />
+                      <Text style={styles.settingOptionText}>Twitter</Text>
+                      <Ionicons name="open-outline" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+
+              {/* Developer Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Developer</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowDeveloperModal(true)}
+                  >
+                    <Ionicons name="code-slash" size={24} color="#F59E0B" />
+                    <Text style={styles.settingOptionText}>Developer Tools</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* PRO Mode Settings */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>PRO Mode</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {
+                      // Toggle PRO mode
+                      console.log('Toggle PRO mode');
+                    }}
+                  >
+                    <Ionicons name="star" size={24} color="#8B5CF6" />
+                    <Text style={styles.settingOptionText}>Enable PRO Mode</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {
+                      // Theme settings
+                      console.log('Open theme settings');
+                    }}
+                  >
+                    <Ionicons name="color-palette" size={24} color="#3B82F6" />
+                    <Text style={styles.settingOptionText}>Theme & Colors</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Account Management */}
+              {isAuthenticated && (
+                <View style={styles.settingsSection}>
+                  <Text style={styles.settingsLabel}>Account</Text>
+                  <View style={styles.settingsOptions}>
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => setShowRecoverModal(true)}
+                    >
+                      <Ionicons name="refresh" size={24} color="#F59E0B" />
+                      <Text style={styles.settingOptionText}>Recover</Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={async () => {
+                        try {
+                          const seedPhraseService = SeedPhraseExportService.getInstance();
+                          // In a real implementation, you would get the actual seed phrase from the wallet
+                          const mockSeedPhrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+                          seedPhraseService.showExportOptions(mockSeedPhrase);
+                        } catch (error) {
+                          Alert.alert('Error', 'Failed to export seed phrase');
+                        }
+                      }}
+                    >
+                      <Ionicons name="key" size={24} color="#10B981" />
+                      <Text style={styles.settingOptionText}>Export Seed Phrase</Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={styles.settingOption}
+                      onPress={() => {
+                        // Show spending password options
+                        const spendingPasswordService = SpendingPasswordService.getInstance();
+                        const isSet = spendingPasswordService.isSpendingPasswordSet();
+                        const type = spendingPasswordService.getPasswordType();
+                        
+                        if (isSet) {
+                          Alert.alert(
+                            'Spending Password',
+                            `Current type: ${type?.toUpperCase()}\n\nWhat would you like to do?`,
+                            [
+                              { text: 'Change Password', onPress: () => console.log('Change password') },
+                              { text: 'Remove Password', onPress: () => console.log('Remove password') },
+                              { text: 'Cancel', style: 'cancel' }
+                            ]
+                          );
+                        } else {
+                          Alert.alert(
+                            'Set Spending Password',
+                            'Choose your spending password type:',
+                            [
+                              { text: 'PIN (6 digits)', onPress: () => console.log('Set PIN') },
+                              { text: 'Password (8+ chars)', onPress: () => console.log('Set Password') },
+                              { text: 'Cancel', style: 'cancel' }
+                            ]
+                          );
+                        }
+                      }}
+                    >
+                      <Ionicons name="lock-closed" size={24} color="#F59E0B" />
+                      <Text style={styles.settingOptionText}>Spending Password</Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* Disconnect Wallet Section */}
+              {isAuthenticated && (
+                <View style={styles.settingsSection}>
+                  <Text style={styles.settingsLabel}>Wallet</Text>
+                  <TouchableOpacity 
+                    style={styles.disconnectButton}
+                    onPress={() => setShowDisconnectModal(true)}
+                  >
+                    <Ionicons name="log-out-outline" size={24} color="#EF4444" />
+                    <Text style={styles.disconnectButtonText}>Disconnect Wallet</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.disconnectWarning}>
+                    ⚠️ Disconnecting will forfeit today's rewards. You can reconnect anytime.
+                  </Text>
+                </View>
+              )}
+
+              {/* Privacy Settings */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Privacy</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {
+                      // Minimal cookies toggle
+                      console.log('Toggle minimal cookies');
+                    }}
+                  >
+                    <Ionicons name="shield-checkmark" size={24} color="#10B981" />
+                    <Text style={styles.settingOptionText}>Minimal Cookies</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* App Information - At the very bottom */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>App Information</Text>
+                <View style={[styles.infoCard, { backgroundColor: '#F3F4F6' }]}>
+                  <Text style={styles.infoCardText}>Version: 1.0.0</Text>
+                  <Text style={styles.infoCardText}>Build: 2024.01.01</Text>
+                  <Text style={styles.infoCardText}>Platform: React Native</Text>
+                </View>
+              </View>
             </ScrollView>
 
             <TouchableOpacity 
@@ -815,6 +1115,189 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         onClose={() => setShowRewardsHistoryModal(false)}
         userId={''}
       />
+
+      {/* OAuth Connections Modal */}
+      <OAuthConnectionsPage
+        visible={showOAuthConnectionsModal}
+        onClose={() => setShowOAuthConnectionsModal(false)}
+      />
+
+      {/* Community Modal */}
+      <Modal visible={showCommunityModal} transparent animationType="fade" onRequestClose={() => setShowCommunityModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Community</Text>
+              <TouchableOpacity onPress={() => setShowCommunityModal(false)} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <CommunityPage onBack={() => setShowCommunityModal(false)} />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Developer Modal */}
+      <Modal visible={showDeveloperModal} transparent animationType="fade" onRequestClose={() => setShowDeveloperModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Developer Tools</Text>
+              <TouchableOpacity onPress={() => setShowDeveloperModal(false)} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <DeveloperScreen navigation={navigation as any} />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Recovery Modal */}
+      <RecoveryModal
+        visible={showRecoverModal}
+        onClose={() => setShowRecoverModal(false)}
+        onRecoverySuccess={(method, data) => {
+          console.log('Recovery successful:', method, data);
+          setShowRecoverModal(false);
+        }}
+      />
+
+      {/* Friends Modal */}
+      <Modal visible={showFriendsModal} transparent animationType="fade" onRequestClose={() => setShowFriendsModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Friends & Party</Text>
+              <TouchableOpacity onPress={() => setShowFriendsModal(false)} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.scrollableContent}>
+              {/* Party Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Party ({bonds.length}/7)</Text>
+                <View style={styles.partyStatusContainer}>
+                  <View style={[
+                    styles.partyStatusBadge,
+                    { backgroundColor: bonds.length === 7 ? '#10B981' : bonds.length <= 1 ? '#EF4444' : '#6B7280' }
+                  ]}>
+                    <Text style={styles.partyStatusText}>
+                      {bonds.length === 7 ? 'Full Party' : bonds.length <= 1 ? 'Empty Party' : 'Partial Party'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.partyDescription}>
+                  {bonds.length === 7 
+                    ? 'Your party is full! Maximum rewards unlocked.' 
+                    : bonds.length <= 1 
+                    ? 'Add friends to build your party and earn bonuses.'
+                    : `${7 - bonds.length} more friends needed for full party.`
+                  }
+                </Text>
+              </View>
+
+              {/* Friends List */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Friends ({bonds.length})</Text>
+                {bondsLoading ? (
+                  <View style={styles.loadingContainer}>
+                    <Text>Loading friends...</Text>
+                  </View>
+                ) : bonds.length > 0 ? (
+                  bonds.map((friend) => (
+                    <View key={friend.id} style={styles.friendItem}>
+                      <View style={styles.friendInfo}>
+                        <View style={styles.friendAvatar}>
+                          <Text style={styles.friendAvatarText}>
+                            {friend.name.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={styles.friendDetails}>
+                          <Text style={styles.friendName}>{friend.name}</Text>
+                          <View style={styles.friendStatusRow}>
+                            <View style={[styles.friendStatus, friend.isActive && styles.friendStatusActive]}>
+                              <Text style={[styles.friendStatusText, friend.isActive && styles.friendStatusTextActive]}>
+                                {friend.isActive ? 'Online' : 'Offline'}
+                              </Text>
+                            </View>
+                            <View style={styles.partyStar}>
+                              <Ionicons name="star" size={16} color="#87CEEB" />
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                      <TouchableOpacity 
+                        onPress={() => handleRemoveBond(friend.id)}
+                        style={styles.removeFriendButton}
+                      >
+                        <Ionicons name="close-circle" size={24} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                ) : (
+                  <View style={styles.emptyFriends}>
+                    <Ionicons name="people-outline" size={48} color="#6B7280" />
+                    <Text style={styles.emptyFriendsText}>No friends yet</Text>
+                    <Text style={styles.emptyFriendsSubtext}>
+                      Add friends to build your party and earn bonuses!
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Add Friend Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Add Friend</Text>
+                <View style={styles.addFriendContainer}>
+                  <TextInput
+                    style={styles.addFriendInput}
+                    placeholder="Enter username"
+                    value={newBondUsername}
+                    onChangeText={setNewBondUsername}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity 
+                    onPress={handleAddBond}
+                    style={[styles.addFriendButton, !newBondUsername.trim() && styles.addFriendButtonDisabled]}
+                    disabled={!newBondUsername.trim()}
+                  >
+                    <Ionicons name="add" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Disconnect Confirmation Modal */}
+      <Modal visible={showDisconnectModal} transparent animationType="fade" onRequestClose={() => setShowDisconnectModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.smallModalContent}>
+            <Text style={styles.modalTitle}>Disconnect Wallet</Text>
+            <Text style={styles.modalDescription}>
+              Are you sure you want to disconnect your wallet? This will forfeit today's rewards.
+            </Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                onPress={() => setShowDisconnectModal(false)}
+                style={styles.cancelButton}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                onPress={handleDisconnect}
+                style={styles.disconnectConfirmButton}
+              >
+                <Text style={styles.disconnectConfirmButtonText}>Disconnect</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1277,57 +1760,6 @@ const styles = StyleSheet.create({
   epochProgressContainer: {
     gap: 8 as any,
   },
-  termsText: {
-    fontSize: 16,
-    color: '#374151',
-    lineHeight: 24,
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  termsPoints: {
-    gap: 12 as any,
-  },
-  termsPoint: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12 as any,
-  },
-  termsPointText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#374151',
-    lineHeight: 20,
-  },
-  termsActions: {
-    flexDirection: 'row',
-    gap: 12 as any,
-    marginTop: 20,
-  },
-  declineButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'center',
-  },
-  declineButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  acceptButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#3154A5',
-    alignItems: 'center',
-  },
-  acceptButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
   bondsBadge: {
     position: 'absolute',
     top: -4,
@@ -1341,6 +1773,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   bondsBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  friendsBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  friendsBadgeText: {
     fontSize: 10,
     fontWeight: '700',
     color: '#fff',
@@ -1530,6 +1979,326 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#111827',
     fontWeight: '600',
+  },
+  // New streamlined info sheet styles
+  languageRotationContainer: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  languageRotationTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  languageButtonsContainer: {
+    alignItems: 'center',
+  },
+  rotatingLanguageDisplay: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    minWidth: 120,
+    alignItems: 'center',
+  },
+  currentLanguageText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  progressionContainer: {
+    marginBottom: 24,
+  },
+  progressionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  actionButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  actionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  quickAccessContainer: {
+    marginBottom: 24,
+  },
+  quickAccessTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  quickAccessButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  quickAccessButton: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  quickAccessButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginTop: 8,
+  },
+  quickAccessButtonSubtext: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  rewardsSummaryContainer: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    alignItems: 'center',
+  },
+  rewardsSummaryTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#166534',
+    marginBottom: 4,
+  },
+  rewardsSummarySubtitle: {
+    fontSize: 14,
+    color: '#16A34A',
+    textAlign: 'center',
+  },
+  // Disabled button styles
+  disabledButton: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
+  disabledButtonText: {
+    color: '#6B7280',
+  },
+  disabledQuickAccessButton: {
+    backgroundColor: '#F3F4F6',
+    borderColor: '#D1D5DB',
+    opacity: 0.6,
+  },
+  disabledQuickAccessButtonText: {
+    color: '#9CA3AF',
+  },
+  disabledQuickAccessButtonSubtext: {
+    color: '#9CA3AF',
+  },
+  infoCard: {
+    padding: 16,
+    borderRadius: 8,
+  },
+  infoCardText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  toggleSwitch: {
+    width: 40,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  toggleThumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+  // Friends Modal Styles
+  partyStatusContainer: {
+    marginBottom: 8,
+  },
+  partyStatusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    alignSelf: 'flex-start',
+  },
+  partyStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  partyDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+  },
+  friendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  friendInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  friendAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#3154A5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  friendAvatarText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  friendDetails: {
+    flex: 1,
+  },
+  friendName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  friendStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  friendStatus: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+  },
+  friendStatusActive: {
+    backgroundColor: '#D1FAE5',
+  },
+  friendStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  friendStatusTextActive: {
+    color: '#059669',
+  },
+  partyStar: {
+    marginLeft: 4,
+  },
+  removeFriendButton: {
+    padding: 4,
+  },
+  emptyFriends: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyFriendsText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginTop: 12,
+  },
+  emptyFriendsSubtext: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  addFriendContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  addFriendInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  addFriendButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addFriendButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
+  disconnectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  disconnectButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  disconnectWarning: {
+    fontSize: 12,
+    color: '#DC2626',
+    marginTop: 8,
+    lineHeight: 16,
+  },
+  disconnectConfirmButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+  },
+  disconnectConfirmButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
   },
 });
 

@@ -33,12 +33,13 @@ class AssetLevelService {
   /**
    * Generate exponential leveling system
    * V = 10,000 × (1.2215)^(L-1)
+   * Updated to support levels above 100 with 22.15% per level
    */
   private generateExponentialLevels(): AssetLevel[] {
     const levels: AssetLevel[] = [];
     const startingValue = 10000;
-    const growthRate = 1.2215;
-    const maxLevel = 100;
+    const growthRate = 1.2215; // 22.15% per level
+    const maxLevel = 200; // Extended to 200 levels
 
     for (let level = 1; level <= maxLevel; level++) {
       const totalAdaDispensed = Math.floor(startingValue * Math.pow(growthRate, level - 1));
@@ -49,7 +50,7 @@ class AssetLevelService {
       const maxPlayers = level >= 50 ? undefined : Math.floor(level * 2);
       
       // Hide intermediate levels (show every 5th level and key milestones)
-      const isHidden = level > 10 && level % 5 !== 0 && level !== 25 && level !== 50 && level !== 75 && level !== 100;
+      const isHidden = level > 10 && level % 5 !== 0 && level !== 25 && level !== 50 && level !== 75 && level !== 100 && level !== 150 && level !== 200;
       
       // Simple numeric level names
       const name = `Level ${level}`;

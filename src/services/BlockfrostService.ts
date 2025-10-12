@@ -117,6 +117,10 @@ class BlockfrostService {
     }
   }
 
+  async getAssetInfo(asset: string): Promise<any> {
+    return this.request<any>(`/assets/${asset}`);
+  }
+
   async getEpochInfo(epochNumber?: number): Promise<{ epoch: number; startTime: number; endTime: number; progress: number }> {
     try {
       const epoch = epochNumber ? 

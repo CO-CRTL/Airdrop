@@ -46,10 +46,10 @@ export default class PlayratService {
   private guildService: GuildService;
   private friendsService: FriendsService;
 
-  // Base multipliers
-  private readonly CONNECT_MULTIPLIER = 1;
-  private readonly ACTIVE_MULTIPLIER = 1;
-  private readonly GUILD_BASE_REWARD = 100;
+  // Base multipliers - ZEROED FOR LAUNCH
+  private readonly CONNECT_MULTIPLIER = 0;
+  private readonly ACTIVE_MULTIPLIER = 0;
+  private readonly GUILD_BASE_REWARD = 0;
 
   // Buffs multipliers
   private readonly PARTY_MAX_MEMBERS = 7;

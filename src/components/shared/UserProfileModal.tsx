@@ -22,8 +22,6 @@ interface UserProfileData {
   email: string;
   joined: Date;
   totalCo: number;
-  totalSteps: number;
-  totalClicks: number;
   totalAirdrops: number;
   connectedPlays?: number;
   activePlays?: number;
@@ -123,14 +121,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{formatNumber(user.totalCo)}</Text>
               <Text style={styles.statLabel}>Total CO</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{formatNumber(user.totalSteps)}</Text>
-              <Text style={styles.statLabel}>Steps</Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{formatNumber(user.totalClicks)}</Text>
-              <Text style={styles.statLabel}>Clicks</Text>
             </View>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{user.totalAirdrops}</Text>

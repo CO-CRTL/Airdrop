@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -14,8 +15,10 @@ import type { TapToolsAsset } from '../../services/TapToolsService';
 import type { CoinGeckoAsset } from '../../services/CoinGeckoService';
 import type { RootStackParamList } from '../../navigation/types';
 import TickerVotingPage from '../TickerVotingPage';
+import TickerVotingService from '../../services/TickerVotingService';
+import OptimizedTickerService from '../../services/OptimizedTickerService';
 
-type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks';
+type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker';
 type AllTabMode = 'crypto';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
 
@@ -47,12 +50,27 @@ const MarketSection: React.FC = () => {
   const [hasPetitioned, setHasPetitioned] = useState(false);
   const [petitionLoading, setPetitionLoading] = useState(false);
   const [showTickerVoting, setShowTickerVoting] = useState(false);
+  const [hasTickerData, setHasTickerData] = useState(false);
 
   useEffect(() => {
     loadMarketData();
     checkConnectionStatus();
     loadStocksPetitionData();
+    checkTickerData();
   }, [isAuthenticated]);
+
+  const checkTickerData = async () => {
+    try {
+      const optimizedTickerService = OptimizedTickerService.getInstance();
+      // Convert stocks to all for ticker data check
+      const tickerTab = activeTab === 'stocks' ? 'all' : activeTab;
+      const tickerData = await optimizedTickerService.getTickerData(tickerTab as 'all' | 'co' | 'py' | 'fun');
+      setHasTickerData(tickerData.length > 0);
+    } catch (error) {
+      console.error('Error checking ticker data:', error);
+      setHasTickerData(false);
+    }
+  };
 
   const checkConnectionStatus = async () => {
     if (!isAuthenticated) {
@@ -387,6 +405,9 @@ const MarketSection: React.FC = () => {
       case 'stocks':
         data = []; // Empty for now - will show coming soon
         break;
+      case 'ticker':
+        data = []; // TICKER tab will show TickerVotingPage
+        break;
     }
 
     // Airdropping toggle on CNAs/PY/FUN tabs
@@ -512,7 +533,7 @@ const MarketSection: React.FC = () => {
     return `${value.toFixed(2)} ADA`;
   };
 
-  const handleTabChange = (tab: MarketTab) => {
+  const handleTabChange = async (tab: MarketTab) => {
     // Prevent access to PY tab if user hasn't connected
     if (tab === 'py' && !hasConnected) {
       return;
@@ -521,6 +542,18 @@ const MarketSection: React.FC = () => {
     setActiveTab(tab);
     setCurrentPage(1);
     calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData);
+    
+    // Check ticker data for the new tab
+    try {
+      const optimizedTickerService = OptimizedTickerService.getInstance();
+      // Convert stocks to all for ticker data check
+      const tickerTab = tab === 'stocks' ? 'all' : tab;
+      const tickerData = await optimizedTickerService.getTickerData(tickerTab as 'all' | 'co' | 'py' | 'fun');
+      setHasTickerData(tickerData.length > 0);
+    } catch (error) {
+      console.error('Error checking ticker data:', error);
+      setHasTickerData(false);
+    }
   };
 
   const handleAllTabModeChange = (mode: AllTabMode) => {
@@ -536,7 +569,7 @@ const MarketSection: React.FC = () => {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Coin Markets</Text>
+          <Text style={styles.title}>COINS</Text>
           <View style={styles.descriptionContainer}>
             <TouchableOpacity
               style={styles.descriptionText}
@@ -586,13 +619,13 @@ const MarketSection: React.FC = () => {
               </Text>
             </TouchableOpacity>
             
-            {/* Ticker Voting Button */}
             <TouchableOpacity
-              style={[styles.tickerButton, { backgroundColor: '#8B5CF6' }]}
-              onPress={() => setShowTickerVoting(true)}
+              style={[styles.settingButton, activeTab === 'ticker' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('ticker')}
             >
-              <Ionicons name="bar-chart" size={16} color="#FFFFFF" />
-              <Text style={styles.tickerButtonText}>TICKER</Text>
+              <Text style={[styles.settingButtonText, activeTab === 'ticker' && styles.settingButtonTextActive]}>
+                TICKER
+              </Text>
             </TouchableOpacity>
         <TouchableOpacity
               style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
@@ -607,7 +640,7 @@ const MarketSection: React.FC = () => {
               onPress={() => handleTabChange('py')}
         >
               <Text style={[styles.settingButtonText, activeTab === 'py' && styles.settingButtonTextActive]}>
-            PY
+            Py
           </Text>
         </TouchableOpacity>
           <TouchableOpacity
@@ -776,6 +809,11 @@ const MarketSection: React.FC = () => {
               </View>
             </View>
           </View>
+        ) : activeTab === 'ticker' ? (
+          <TickerVotingPage
+            marketType="ticker"
+            onClose={() => {}}
+          />
         ) : currentData.length > 0 ? (
           <>
             {/* Stocks mode removed */}
@@ -1344,23 +1382,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
-  },
-  snekxButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#8B5CF6',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 10,
-    gap: 8,
-    marginBottom: 16,
-    minWidth: 200,
-  },
-  snekxButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
   },
   snekxFeatures: {
     alignItems: 'flex-start',

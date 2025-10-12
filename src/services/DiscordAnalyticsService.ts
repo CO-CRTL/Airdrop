@@ -81,6 +81,22 @@ class DiscordAnalyticsService {
   }
 
   /**
+   * Get bot statistics
+   */
+  getBotStats(): {
+    totalBots: number;
+    activeBots: number;
+    totalCommands: number;
+  } {
+    // Placeholder implementation - would fetch from database
+    return {
+      totalBots: 75,
+      activeBots: 68,
+      totalCommands: 25000
+    };
+  }
+
+  /**
    * Get analytics data for timeframe
    */
   getAnalyticsData(timeframe: '1d' | '7d' | '1m' | 'all'): AnalyticsData | null {

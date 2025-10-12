@@ -9,15 +9,16 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface ProfileStatsProps {
   stats: {
-    totalPy: number;
-    totalSteps: number;
-    totalClicks: number;
     totalAirdrops: number;
     connectedPlays?: number;
     activePlays?: number;
     chainDays?: number;
     chainPy?: number;
     longestStreak: number;
+    totalCoins?: number;
+    friends?: number;
+    adaValue?: number;
+    guilds?: number;
   };
   onViewDetailedStats: () => void;
 }
@@ -37,14 +38,8 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
 
   const statItems = [
     {
-      icon: 'wallet-outline',
-      label: 'Total Py',
-      value: stats.totalPy.toFixed(2),
-      color: '#3154A5',
-    },
-    {
       icon: 'link-outline',
-      label: 'Chain (days)',
+      label: 'Plays chain',
       value: (stats.chainDays ?? 0).toString(),
       color: '#0EA5E9',
     },
@@ -53,24 +48,6 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
       label: 'Py Roll',
       value: (stats.chainPy ?? 0).toFixed ? (stats.chainPy as number).toFixed(2) : String(stats.chainPy ?? 0),
       color: '#22C55E',
-    },
-    {
-      icon: 'footsteps-outline',
-      label: 'Total Steps',
-      value: formatNumber(stats.totalSteps),
-      color: '#10B981',
-    },
-    {
-      icon: 'finger-print-outline',
-      label: 'Total Clicks',
-      value: formatNumber(stats.totalClicks),
-      color: '#8B5CF6',
-    },
-    {
-      icon: 'gift-outline',
-      label: 'Airdrops',
-      value: stats.totalAirdrops.toString(),
-      color: '#F59E0B',
     },
     {
       icon: 'power-outline',
@@ -85,8 +62,14 @@ const ProfileStats: React.FC<ProfileStatsProps> = ({
       color: '#F59E0B',
     },
     {
+      icon: 'people-circle-outline',
+      label: 'Guilds',
+      value: (stats.guilds ?? 0).toString(),
+      color: '#8B5CF6',
+    },
+    {
       icon: 'flame-outline',
-      label: 'Longest Streak',
+      label: 'Longest Chain',
       value: stats.longestStreak.toString(),
       color: '#F97316',
     },

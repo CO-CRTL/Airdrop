@@ -366,4 +366,13 @@ By using Cardano Online, you acknowledge that you have read, understood, and agr
 export const DOCUMENT_TITLES = {
   PRIVACY_POLICY: 'Privacy Policy',
   TERMS_OF_SERVICE: 'Terms of Service',
+  LICENSING_AGREEMENT: 'Widget & API Licensing Agreement',
+} as const;
+
+// GitHub hosted legal documents (replace with your actual repository)
+export const LEGAL_DOCUMENT_URLS = {
+  PRIVACY_POLICY: 'https://raw.githubusercontent.com/yourusername/cardano-online-legal/main/docs/privacy-policy/current.md',
+  TERMS_OF_SERVICE: 'https://raw.githubusercontent.com/yourusername/cardano-online-legal/main/docs/terms-of-service/current.md',
+  LICENSING_AGREEMENT: 'https://raw.githubusercontent.com/yourusername/cardano-online-legal/main/docs/licensing-agreement/current.md',
+  VERSIONS_API: 'https://raw.githubusercontent.com/yourusername/cardano-online-legal/main/api/versions.json'
 } as const;

@@ -7,6 +7,7 @@ import {
   TouchableOpacity
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import SnekBurnStatsCard from '../SnekBurnStatsCard';
 
 const DataTab: React.FC = () => {
   const apiEndpoints = [
@@ -14,80 +15,142 @@ const DataTab: React.FC = () => {
       method: 'GET',
       endpoint: '/api/analytics/players',
       description: 'Get player connection data',
-      rate: 'FREE',
+      rate: '10 ADA/month',
       example: 'GET /api/analytics/players?timeframe=7d&limit=100'
     },
     {
       method: 'GET',
       endpoint: '/api/analytics/activity',
-      description: 'Get activity metrics and engagement data',
-      rate: 'FREE',
+      description: 'Get playing activity metrics and engagement data',
+      rate: '10 ADA/month',
       example: 'GET /api/analytics/activity?timeframe=1d&metrics=active,engaged'
     },
     {
       method: 'GET',
       endpoint: '/api/analytics/widgets',
       description: 'Get widget usage statistics',
-      rate: 'FREE',
+      rate: '15 ADA/month',
       example: 'GET /api/analytics/widgets?timeframe=1m&type=portfolio'
     },
     {
       method: 'GET',
       endpoint: '/api/analytics/revenue',
       description: 'Get revenue and transaction data',
-      rate: 'FREE',
+      rate: '25 ADA/month',
       example: 'GET /api/analytics/revenue?timeframe=all&currency=USD'
     },
     {
       method: 'POST',
       endpoint: '/api/analytics/webhook',
       description: 'Set up real-time webhook notifications',
-      rate: 'FREE',
+      rate: '20 ADA/month',
       example: 'POST /api/analytics/webhook -d {"url": "https://your-app.com/webhook"}'
+    },
+    {
+      method: 'GET',
+      endpoint: '/api/analytics/playing',
+      description: 'Get playing activity and reward data',
+      rate: '30 ADA/month',
+      example: 'GET /api/analytics/playing?timeframe=7d&includeRewards=true'
+    },
+    {
+      method: 'GET',
+      endpoint: '/api/analytics/guilds',
+      description: 'Get guild performance and member data',
+      rate: '40 ADA/month',
+      example: 'GET /api/analytics/guilds?timeframe=1m&includeMembers=true'
     }
   ];
 
-  const freeTierLimits = [
-    { feature: 'API Calls', limit: '100,000 per month', icon: 'call' },
-    { feature: 'Data Storage', limit: '10 GB per month', icon: 'cloud' },
-    { feature: 'Real-time Updates', limit: '10,000 per month', icon: 'refresh' },
-    { feature: 'Rate Limit', limit: '1,000 requests per hour', icon: 'speedometer' }
+  const pricingTiers = [
+    { 
+      tier: 'Hobby', 
+      price: '25 ADA/month', 
+      features: ['10,000 API calls', '5 GB storage', 'Basic analytics', 'Email support'],
+      icon: 'star',
+      color: '#10B981'
+    },
+    { 
+      tier: 'Pro', 
+      price: '100 ADA/month', 
+      features: ['100,000 API calls', '50 GB storage', 'Advanced analytics', 'Webhooks', 'Priority support'],
+      icon: 'diamond',
+      color: '#3B82F6'
+    },
+    { 
+      tier: 'Pay-as-You-Go', 
+      price: '0.0000044 ADA/request', 
+      features: ['No monthly commitment', 'Pay only for what you use', 'Unlimited potential', 'Full access to all features'],
+      icon: 'flash',
+      color: '#F59E0B'
+    }
+  ];
+
+  const yearlyDiscounts = [
+    { tier: 'Hobby', monthly: '25 ADA', yearly: '250 ADA', savings: '50 ADA' },
+    { tier: 'Pro', monthly: '100 ADA', yearly: '1000 ADA', savings: '200 ADA' },
+    { tier: 'Pay-as-You-Go', monthly: 'N/A', yearly: 'N/A', savings: 'No commitment' }
   ];
 
   return (
     <ScrollView style={styles.container}>
       <Text style={styles.sectionTitle}>Data Analytics API</Text>
       
+      {/* SNEK Burn Statistics */}
+      <SnekBurnStatsCard 
+        style={styles.snekBurnCard}
+        showDetails={true}
+      />
+      
       <View style={styles.apiInfoCard}>
-        <View style={styles.freeBadge}>
-          <Ionicons name="checkmark-circle" size={20} color="#34C759" />
-          <Text style={styles.freeBadgeText}>100% FREE</Text>
+        <View style={styles.adaBadge}>
+          <Ionicons name="diamond" size={20} color="#FFD700" />
+          <Text style={styles.adaBadgeText}>ADA PRICING</Text>
         </View>
-        <Text style={styles.apiTitle}>API Starting Rates</Text>
+        <Text style={styles.apiTitle}>API Pricing in ADA</Text>
         <Text style={styles.apiDescription}>
-          Access all platform analytics for your own platform via API
+          Access platform analytics with ADA payments. 1000% markup from compute costs with revenue distribution!
         </Text>
         <Text style={styles.apiCost}>
-          🎉 Completely free with generous limits
+          💰 Flexible pricing based on previous month's compute costs
         </Text>
         <Text style={styles.apiCost}>
-          📊 No hidden fees or usage charges
+          🔥 50% to SNEKBURN wallet, 50% to airdrop system
         </Text>
         <View style={styles.partnerNote}>
           <Text style={styles.partnerNoteText}>
-            🐍 Reach out through a Discord SNEK ticket for higher rates and listed as a partner
+            🔒 Developer access requires Active status + spending password
           </Text>
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>Free Tier Limits</Text>
-      <View style={styles.limitsContainer}>
-        {freeTierLimits.map((limit, index) => (
-          <View key={index} style={styles.limitItem}>
-            <Ionicons name={limit.icon as any} size={20} color="#007AFF" />
-            <View style={styles.limitInfo}>
-              <Text style={styles.limitFeature}>{limit.feature}</Text>
-              <Text style={styles.limitValue}>{limit.limit}</Text>
+      <Text style={styles.sectionTitle}>Pricing Tiers</Text>
+      <View style={styles.pricingContainer}>
+        {pricingTiers.map((tier, index) => (
+          <View key={index} style={styles.pricingTier}>
+            <View style={styles.tierHeader}>
+              <Ionicons name={tier.icon as any} size={24} color={tier.color} />
+              <Text style={styles.tierName}>{tier.tier}</Text>
+              <Text style={[styles.tierPrice, { color: tier.color }]}>{tier.price}</Text>
+            </View>
+            <View style={styles.tierFeatures}>
+              {tier.features.map((feature, featureIndex) => (
+                <Text key={featureIndex} style={styles.tierFeature}>• {feature}</Text>
+              ))}
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <Text style={styles.sectionTitle}>Yearly Discounts</Text>
+      <View style={styles.yearlyContainer}>
+        {yearlyDiscounts.map((discount, index) => (
+          <View key={index} style={styles.yearlyItem}>
+            <Text style={styles.yearlyTier}>{discount.tier}</Text>
+            <View style={styles.yearlyPricing}>
+              <Text style={styles.yearlyMonthly}>Monthly: {discount.monthly}</Text>
+              <Text style={styles.yearlyYearly}>Yearly: {discount.yearly}</Text>
+              <Text style={styles.yearlySavings}>Save: {discount.savings}</Text>
             </View>
           </View>
         ))}
@@ -161,6 +224,9 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
   },
+  snekBurnCard: {
+    marginBottom: 20,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
@@ -175,21 +241,92 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#34C759',
   },
-  freeBadge: {
+  adaBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E8',
+    backgroundColor: '#FFF8DC',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     alignSelf: 'flex-start',
     marginBottom: 12,
   },
-  freeBadgeText: {
-    color: '#34C759',
+  adaBadgeText: {
+    color: '#B8860B',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,
+  },
+  pricingContainer: {
+    marginBottom: 20,
+  },
+  pricingTier: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  tierHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  tierName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginLeft: 8,
+    flex: 1,
+  },
+  tierPrice: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#3154A5',
+  },
+  tierFeatures: {
+    marginLeft: 32,
+  },
+  tierFeature: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  yearlyContainer: {
+    marginBottom: 20,
+  },
+  yearlyItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  yearlyTier: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  yearlyPricing: {
+    alignItems: 'flex-end',
+  },
+  yearlyMonthly: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  yearlyYearly: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#10B981',
+  },
+  yearlySavings: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '600',
   },
   apiTitle: {
     fontSize: 20,

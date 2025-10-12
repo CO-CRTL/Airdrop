@@ -46,10 +46,10 @@ export default class CorrectedPlayratService {
   private guildService: GuildService;
   private friendsService: FriendsService;
 
-  // BASE COMPONENTS (as specified)
-  private readonly CONNECT_BASE_PY = 10;      // 1 x 1 = 10 Py
-  private readonly ACTIVE_BASE_PY = 10;       // 1 x 1 = 10 Py
-  private readonly GUILD_REWARD_PY = 100;     // +100 Py one-time reward
+  // BASE COMPONENTS (as specified) - ZEROED FOR LAUNCH
+  private readonly CONNECT_BASE_PY = 0;       // 0 x 1 = 0 Py
+  private readonly ACTIVE_BASE_PY = 0;        // 0 x 1 = 0 Py
+  private readonly GUILD_REWARD_PY = 0;       // +0 Py one-time reward
 
   // BUFFS COMPONENTS (as specified)
   private readonly PARTY_MAX_MEMBERS = 7;     // Must have 7 party members
@@ -115,14 +115,14 @@ export default class CorrectedPlayratService {
 
   /**
    * Calculate BASE components
-   * Connect: 1 x 1 = 10 Py
-   * Active: 1 x 1 = 10 Py
-   * Guild: +100 Py (one-time reward, separate from base calculation)
+   * Connect: 1 x 1 = 1 Py
+   * Active: 1 x 1 = 1 Py
+   * Guild: +10 Py (one-time reward, separate from base calculation)
    */
   private calculateBase(stats: BaseStats): PlayratCalculation['base'] {
-    const connect = stats.isConnected ? this.CONNECT_BASE_PY : 0;  // 10 Py
-    const active = stats.isActive ? this.ACTIVE_BASE_PY : 0;       // 10 Py
-    const guild = stats.guildReward > 0 ? this.GUILD_REWARD_PY : 0; // 100 Py (separate)
+    const connect = stats.isConnected ? this.CONNECT_BASE_PY : 0;  // 1 Py
+    const active = stats.isActive ? this.ACTIVE_BASE_PY : 0;       // 1 Py
+    const guild = stats.guildReward > 0 ? this.GUILD_REWARD_PY : 0; // 10 Py (separate)
     
     return {
       connect,
@@ -152,7 +152,7 @@ export default class CorrectedPlayratService {
     return {
       party,
       stake,
-      total: party + stake // 2.0 = 200% total buff
+      total: 1.0 + party + stake // 1.0 base + 1.0 party + 1.0 stake = 3.0x total multiplier
     };
   }
 
@@ -180,42 +180,40 @@ export default class CorrectedPlayratService {
     return {
       friends,
       chain,
-      total: friends + chain // 2.0 = 200% total benefit
+      total: 1.0 + friends + chain // 1.0 base + 1.0 friends + 1.0 chain = 3.0x total multiplier
     };
   }
 
   /**
    * Calculate final Py rewards
-   * Formula: BASE(Connect+Active) x (1 + BUFFS) x (1 + BENEFITS) + Guild
+   * Formula: BASE x BUFFS x BENEFITS = Py/day
    * 
-   * Example with max everything:
-   * BASE: 10 + 10 = 20 Py
-   * BUFFS: 1.0 + 1.0 = 2.0x multiplier
-   * BENEFITS: 1.0 + 1.0 = 2.0x multiplier
+   * BASE: Connect (10) + Active (10) + Guild (100) = 120 Py
+   * BUFFS: Party (100%) + Stake (100%) = 3.0x multiplier (1.0 base + 1.0 party + 1.0 stake)
+   * BENEFITS: Friends (100%) + Chain (100%) = 3.0x multiplier (1.0 base + 1.0 friends + 1.0 chain)
    * 
-   * Daily Py: 20 x 2.0 x 2.0 = 80 Py
-   * Guild: 100 Py (separate)
-   * Total: 80 + 100 = 180 Py
+   * Daily Py: 120 x 3.0 x 3.0 = 1080 Py
+   * Note: Guild is now included in BASE and affected by multipliers
    */
   private calculateFinal(
     base: PlayratCalculation['base'],
     buffs: PlayratCalculation['buffs'],
     benefits: PlayratCalculation['benefits']
   ): PlayratCalculation['final'] {
-    // Base Py calculation (Connect + Active only)
-    const basePy = base.connect + base.active; // 20 Py max
+    // Base Py calculation (Connect + Active + Guild)
+    const basePy = base.connect + base.active + base.guild; // 120 Py max
     
-    // Apply buffs multiplier: BASE x (1 + BUFFS)
-    const buffedPy = basePy * (1 + buffs.total); // 20 x 2.0 = 40 Py
+    // Apply buffs multiplier: BASE x BUFFS
+    const buffedPy = basePy * buffs.total; // 120 x 3.0 = 360 Py
     
-    // Apply benefits multiplier: BUFFED x (1 + BENEFITS)
-    const dailyPy = Math.floor(buffedPy * (1 + benefits.total)); // 40 x 2.0 = 80 Py
+    // Apply benefits multiplier: BUFFED x BENEFITS
+    const dailyPy = Math.floor(buffedPy * benefits.total); // 360 x 3.0 = 1080 Py
     
-    // Guild reward is separate (+100 Py one-time)
-    const guildReward = base.guild; // 100 Py (separate)
+    // Guild is now part of BASE, so no separate guild reward
+    const guildReward = 0; // Guild is included in dailyPy calculation
     
     // Total Py for the day
-    const totalPy = dailyPy + guildReward; // 80 + 100 = 180 Py
+    const totalPy = dailyPy; // 1080 Py total
 
     return {
       dailyPy,

@@ -432,7 +432,7 @@ const ChatScreen = () => {
     }
   };
 
-  // Mock user PY balance
+  // Mock user Py balance
   const userPYBalance = 1250.75;
 
   return (

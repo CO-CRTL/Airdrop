@@ -55,19 +55,19 @@ const PlatformStatsCard: React.FC<PlatformStatsCardProps> = ({
         </Text>
       </View>
       <View style={styles.statsRow}>
-        <Text style={styles.statText}>Tokens dispensed - SNEK Burnt - Py Burnt -</Text>
+        <Text style={styles.statText}>ADA Value Distributed - Developer Earnings - Platform Fees</Text>
       </View>
       <View style={styles.statsRow}>
         <Text style={styles.statText}>
-          {formatNumber(onChainStats.tokensDispensed)} - {formatNumber(onChainStats.snekBurnt)} - {formatNumber(onChainStats.pyBurnt)} -
+          {formatCurrency(onChainStats.adaValueDistributed)} - {formatCurrency(onChainStats.developerEarnings)} - {formatCurrency(onChainStats.platformFees)}
         </Text>
       </View>
       <View style={styles.statsRow}>
-        <Text style={styles.statText}>SNEK Supply - SNEK Holders - SNEK VOLUME</Text>
+        <Text style={styles.statText}>Total ADA Fees - Widget Revenue - Bot Revenue</Text>
       </View>
       <View style={styles.statsRow}>
         <Text style={styles.statText}>
-          {formatNumber(onChainStats.snekSupply)} - {formatNumber(onChainStats.snekHolders)} - {formatNumber(onChainStats.snekVolume)}
+          {formatCurrency(onChainStats.totalAdaFees)} - {formatCurrency(onChainStats.widgetRevenue)} - {formatCurrency(onChainStats.botRevenue)}
         </Text>
       </View>
     </View>

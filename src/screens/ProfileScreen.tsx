@@ -34,6 +34,8 @@ import AppHeader from '../components/AppHeader';
 import ProfileHeader from '../components/profile/ProfileHeader';
 import ADAHandleService from '../services/ADAHandleService';
 import ProfileStats from '../components/profile/ProfileStats';
+import ProfileTopStats from '../components/profile/ProfileTopStats';
+import PartyDisplay from '../components/profile/PartyDisplay';
 import ADAPanels from '../components/profile/ADAPanels';
 import ProfileHighlights from '../components/profile/ProfileHighlights';
 import PortfolioService from '../services/PortfolioService';
@@ -79,9 +81,9 @@ const ProfileScreen: React.FC = () => {
   const [nftData, setNftData] = useState<any>(null);
   const [adaHandle, setAdaHandle] = useState<string | null>(null);
   const [circleOfTrust, setCircleOfTrust] = useState<string[]>([]);
-  const [bonds, setBonds] = useState<Array<{id: string, name: string, avatar?: string, isOnline?: boolean}>>([]);
-  const [blockedBonds, setBlockedBonds] = useState<string[]>([]);
-  const [favouriteBonds, setFavouriteBonds] = useState<string[]>([]);
+  const [friends, setFriends] = useState<Array<{id: string, name: string, avatar?: string, isOnline?: boolean}>>([]);
+  const [blockedFriends, setBlockedFriends] = useState<string[]>([]);
+  const [favouriteFriends, setFavouriteFriends] = useState<string[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [profileViews, setProfileViews] = useState<number>(0);
   const [timesClaimed, setTimesClaimed] = useState<number>(0);
@@ -332,68 +334,68 @@ const ProfileScreen: React.FC = () => {
     }
   };
 
-  const handleAddBond = () => {
+  const handleAddFriend = () => {
     // Enforce inbound cap message if list is full (1000)
-    if (bonds.length >= 1000) {
-      Alert.alert('Bonds list is full', 'You have reached the maximum of 1000 bonds.');
+    if (friends.length >= 1000) {
+      Alert.alert('Friends list is full', 'You have reached the maximum of 1000 friends.');
       return;
     }
     // For now, reuse existing modal/flow
-    Alert.alert('Bond', 'Enter username to bond (follow).', [
+    Alert.alert('Add Friend', 'Enter username to add as friend.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Add',
         onPress: () => {
-          const newBond = {
+          const newFriend = {
             id: Date.now().toString(),
-            name: `Player ${bonds.length + 1}`,
+            name: `Player ${friends.length + 1}`,
             avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70) + 1}`,
             isOnline: Math.random() > 0.5,
           };
-          setBonds(prev => [newBond, ...prev]);
+          setFriends(prev => [newFriend, ...prev]);
         }
       }
     ]);
   };
 
-  const handleRemoveBond = (bondId: string) => {
+  const handleRemoveFriend = (friendId: string) => {
     Alert.alert(
-      'Remove Bond',
-      'Are you sure you want to remove this bond?',
+      'Remove Friend',
+      'Are you sure you want to remove this friend?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove',
           style: 'destructive',
           onPress: () => {
-            setBonds(prev => prev.filter(bond => bond.id !== bondId));
-            setCircleOfTrust(prev => prev.filter(id => id !== bondId));
+            setFriends(prev => prev.filter(friend => friend.id !== friendId));
+            setCircleOfTrust(prev => prev.filter(id => id !== friendId));
           },
         },
       ]
     );
   };
 
-  const handleToggleCircleOfTrust = (bondId: string) => {
+  const handleToggleCircleOfTrust = (friendId: string) => {
     setCircleOfTrust(prev => {
-      if (prev.includes(bondId)) {
-        return prev.filter(id => id !== bondId);
+      if (prev.includes(friendId)) {
+        return prev.filter(id => id !== friendId);
     } else {
-        return [...prev, bondId];
+        return [...prev, friendId];
       }
     });
   };
 
-  const handleBlockBond = (bondId: string) => {
-    if (!blockedBonds.includes(bondId)) {
-      setBlockedBonds(prev => [...prev, bondId]);
+  const handleBlockFriend = (friendId: string) => {
+    if (!blockedFriends.includes(friendId)) {
+      setBlockedFriends(prev => [...prev, friendId]);
     }
-    setBonds(prev => prev.filter(b => b.id !== bondId));
-    setCircleOfTrust(prev => prev.filter(id => id !== bondId));
+    setFriends(prev => prev.filter(f => f.id !== friendId));
+    setCircleOfTrust(prev => prev.filter(id => id !== friendId));
   };
 
-  const handleViewBond = (bond: any) => {
-    Alert.alert('Bond Profile', `View profile for ${bond.name}`);
+  const handleViewFriend = (friend: any) => {
+    Alert.alert('Friend Profile', `View profile for ${friend.name}`);
   };
 
   const handleUpgradeSubscription = () => {
@@ -576,12 +578,12 @@ const ProfileScreen: React.FC = () => {
     );
   }
 
-  // Mock user PY balance
-  const userPYBalance = 1250.75;
+  // Mock user PY balance - default to 0 for starter stats
+  const userPYBalance = 0;
 
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader userPYBalance={userPYBalance} title="Profile" showBondsChip={true} />
+      <AppHeader userPYBalance={userPYBalance} title="Profile" showFriendsChip={true} />
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <ProfileHeader
           user={{
@@ -597,7 +599,7 @@ const ProfileScreen: React.FC = () => {
               isActive: subscription.status === 'active',
             } : undefined,
           }}
-          onBondPress={handleAddBond}
+          onFriendPress={handleAddFriend}
           onShareProfile={handleShareProfile}
           onEditProfile={() => {}}
           onChangeAvatar={handleChangeAvatar}
@@ -605,17 +607,39 @@ const ProfileScreen: React.FC = () => {
           onSubmitNickname={handleSubmitNickname}
         />
 
+        <ProfileTopStats
+          stats={{
+            totalPy: 0,
+            totalCoins: 0,
+            friends: 0,
+            totalAirdrops: 0,
+            adaValue: 0,
+            isStaked: false,
+          }}
+        />
+
+        <PartyDisplay
+          partyMembers={[]}
+          onAddMember={() => {
+            Alert.alert('Add Party Member', 'Feature coming soon!');
+          }}
+          onMemberPress={(member) => {
+            Alert.alert('Party Member', `View profile for ${member.name}`);
+          }}
+        />
+
         <ProfileStats
           stats={{
-            totalPy: 1250.75,
-            totalSteps: 15420,
-            totalClicks: 3420,
-            totalAirdrops: 8,
-            connectedPlays: 45,
-            activePlays: 12,
+            totalAirdrops: 0,
+            connectedPlays: 0,
+            activePlays: 0,
             chainDays,
             chainPy,
-            longestStreak: Math.max(chainDays, 7),
+            longestStreak: Math.max(chainDays, 0),
+            totalCoins: 0,
+            friends: 0,
+            adaValue: 0,
+            guilds: 0,
           }}
           onViewDetailedStats={handleViewStats}
         />
@@ -847,12 +871,10 @@ const ProfileScreen: React.FC = () => {
           nftData: nftData,
           walletAddress: user.walletAddress,
           stats: {
-            totalCoEarned: 1250.75,
-            totalSteps: 15420,
-            totalClicks: 3420,
-            airdropsReceived: 8,
-            currentStreak: 7,
-            trustedBonds: 3,
+            totalCoEarned: 0,
+            airdropsReceived: 0,
+            currentStreak: 0,
+            trustedFriends: 0,
           }
         } : null}
       />

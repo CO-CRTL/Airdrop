@@ -16,6 +16,7 @@ import MetaMaskService from '../services/MetaMaskService';
 import PinInputModal from './PinInputModal';
 import { useAuth } from '../context/UnifiedAuthContext';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
+import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
 
 interface WalletConnectionModalProps {
   visible: boolean;
@@ -43,7 +44,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   const [availableWallets, setAvailableWallets] = useState<Wallet[]>([]);
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   
   // OAuth Magic Wallet state
   const [showPinModal, setShowPinModal] = useState(false);
@@ -299,10 +300,10 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       return;
     }
     
-    // For Cardano wallets, require terms acceptance
+    // For Cardano wallets, require legal acceptance
     const wallet = availableWallets.find(w => w.id === selectedWallet);
-    if (!wallet?.isOAuth && !termsAccepted) {
-      Alert.alert('Error', 'Please accept the terms and conditions.');
+    if (!wallet?.isOAuth && !legalAccepted) {
+      Alert.alert('Error', 'Please accept the legal terms and conditions.');
       return;
     }
 
@@ -368,7 +369,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     } finally {
       setIsConnecting(false);
       setSelectedWallet(null);
-      setTermsAccepted(false);
+      setLegalAccepted(false);
     }
   };
 
@@ -515,52 +516,28 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                   ))}
               </View>
               
-              {/* Terms Agreement */}
-              <View style={styles.termsSection}>
-                <Text style={styles.termsText}>
-                  By creating or connecting a wallet you're agreeing the{' '}
-                  <Text style={styles.termsLink} onPress={() => {/* TODO: Open Terms of Service */}}>
-                    Terms of Service
-                  </Text>
-                  {' '}and{' '}
-                  <Text style={styles.termsLink} onPress={() => {/* TODO: Open Privacy Policy */}}>
-                    Privacy Policy
-                  </Text>
-                </Text>
-                
-                {/* Terms Checkbox for Available Cardano Wallets */}
-                {selectedWallet && !availableWallets.find(w => w.id === selectedWallet)?.isOAuth && availableWallets.find(w => w.id === selectedWallet)?.isAvailable && (
-                  <TouchableOpacity 
-                    style={styles.checkboxContainer}
-                    onPress={() => setTermsAccepted(!termsAccepted)}
-                  >
-                    <View style={[
-                      styles.checkbox,
-                      termsAccepted && styles.checkboxChecked
-                    ]}>
-                      {termsAccepted && (
-                        <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                      )}
-                    </View>
-                    <Text style={styles.checkboxText}>
-                      I agree to the terms and conditions
-                    </Text>
-                  </TouchableOpacity>
-                )}
+              {/* Legal Acceptance */}
+              {selectedWallet && !availableWallets.find(w => w.id === selectedWallet)?.isOAuth && availableWallets.find(w => w.id === selectedWallet)?.isAvailable && (
+                <LegalAcceptanceCheckbox
+                  onAcceptanceChange={setLegalAccepted}
+                  showLicensingAgreement={true}
+                  style={styles.legalSection}
+                />
+              )}
                 
                 {/* Connect Button for Available Cardano Wallets */}
                 {selectedWallet && !availableWallets.find(w => w.id === selectedWallet)?.isOAuth && availableWallets.find(w => w.id === selectedWallet)?.isAvailable && (
                   <TouchableOpacity
                     style={[
                       styles.connectButton,
-                      !termsAccepted && styles.connectButtonDisabled
+                      !legalAccepted && styles.connectButtonDisabled
                     ]}
                     onPress={handleConnectWallet}
-                    disabled={!termsAccepted || isConnecting}
+                    disabled={!legalAccepted || isConnecting}
                   >
                     <Text style={[
                       styles.connectButtonText,
-                      !termsAccepted && styles.connectButtonTextDisabled
+                      !legalAccepted && styles.connectButtonTextDisabled
                     ]}>
                       {isConnecting ? 'Connecting...' : 'Connect Wallet'}
                     </Text>
@@ -572,7 +549,6 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
         </View>
       </Modal>
       
-
       {/* PIN Input Modal */}
       {showPinModal && (
         <PinInputModal
@@ -580,7 +556,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           mode="set"
           onPinSet={(pin) => handlePinSet(pin, () => {
             onSuccess?.();
-                    onClose();
+            onClose();
           })}
           onPinVerify={handlePinVerify}
           onClose={handlePinCancel}
@@ -588,7 +564,6 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           subtitle="Create a 4-digit PIN to secure your OAuth wallet transactions"
         />
       )}
-
     </>
   );
 };
@@ -703,45 +678,9 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
   },
   
-  // Terms Section
-  termsSection: {
+  // Legal Section
+  legalSection: {
     marginTop: 16,
-  },
-  termsText: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  termsLink: {
-    color: '#3B82F6',
-    textDecorationLine: 'underline',
-    fontWeight: '600',
-  },
-  checkboxContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 16,
-    justifyContent: 'center',
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: '#D1D5DB',
-    marginRight: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: '#3B82F6',
-    borderColor: '#3B82F6',
-  },
-  checkboxText: {
-    fontSize: 14,
-    color: '#374151',
-    flex: 1,
   },
   connectButton: {
     marginTop: 16,
@@ -760,88 +699,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   connectButtonTextDisabled: {
-    color: '#9CA3AF',
-  },
-  // Terms Modal Styles
-  termsOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  termsModal: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    maxHeight: '80%',
-  },
-  termsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  termsTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  termsContent: {
-    padding: 20,
-    maxHeight: 300,
-  },
-  termsModalText: {
-    fontSize: 14,
-    color: '#374151',
-    marginBottom: 16,
-    lineHeight: 20,
-  },
-  termsList: {
-    marginBottom: 20,
-  },
-  termsListItem: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 8,
-    lineHeight: 20,
-  },
-  termsAgreement: {
-    marginTop: 16,
-  },
-  termsActions: {
-    flexDirection: 'row',
-    padding: 20,
-    gap: 12,
-  },
-  termsCancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-  },
-  termsCancelText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  termsConnectButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#3B82F6',
-    alignItems: 'center',
-  },
-  termsConnectButtonDisabled: {
-    backgroundColor: '#E5E7EB',
-  },
-  termsConnectText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  termsConnectTextDisabled: {
     color: '#9CA3AF',
   },
 });

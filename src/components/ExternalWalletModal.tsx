@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
+import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
 
 interface ExternalWalletModalProps {
   visible: boolean;
@@ -29,6 +30,7 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
 }) => {
   const [walletAddress, setWalletAddress] = useState('');
   const [isValidating, setIsValidating] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
 
   const validateCardanoAddress = (address: string): boolean => {
     // Basic Cardano address validation
@@ -47,6 +49,11 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
       return;
     }
 
+    if (!legalAccepted) {
+      Alert.alert('Legal Agreement Required', 'You must accept our Terms of Service, Privacy Policy, and Licensing Agreement to continue.');
+      return;
+    }
+
     setIsValidating(true);
     
     // Simulate validation delay
@@ -58,6 +65,7 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
 
   const handleClose = () => {
     setWalletAddress('');
+    setLegalAccepted(false);
     onClose();
   };
 
@@ -123,6 +131,13 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
               • Testnet: addr_test1q... (starts with addr_test1)
             </Text>
           </View>
+
+          {/* Legal Acceptance */}
+          <LegalAcceptanceCheckbox
+            onAcceptanceChange={setLegalAccepted}
+            showLicensingAgreement={true}
+            style={styles.legalSection}
+          />
         </ScrollView>
 
         <View style={styles.footer}>
@@ -136,7 +151,7 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
             title={isValidating ? 'Validating...' : 'Confirm'}
             onPress={handleConfirm}
             loading={isValidating}
-            disabled={!walletAddress.trim()}
+            disabled={!walletAddress.trim() || !legalAccepted}
             style={styles.confirmButton}
           />
         </View>
@@ -273,6 +288,10 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     flex: 1
+  },
+  legalSection: {
+    marginTop: 20,
+    marginBottom: 10
   }
 });
 

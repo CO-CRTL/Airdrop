@@ -43,10 +43,9 @@ class ProfitSharingService {
   
   // Old profit/AD systems removed. Donations only.
 
-  // Donation split: 10% BurnSnek, 90% Cardano Treasury
+  // Donation split: 100% Protocol (Cardano Treasury)
   private readonly DONATION_SPLITS = {
-    BURNSNEK: 0.10,
-    TREASURY: 0.90,
+    PROTOCOL: 1.00,
   };
 
   private constructor() {}

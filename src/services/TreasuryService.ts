@@ -34,11 +34,10 @@ export interface ADRevenueShare {
 class TreasuryService {
   private static instance: TreasuryService;
   
-  // Revenue split: 50% Customer, 25% Snek, 25% Platform
+  // Revenue split: 80% Developer, 20% Reward System
   private readonly AD_REVENUE_SPLITS = {
-    CUSTOMER: 0.50,
-    SNEK: 0.25,
-    PLATFORM: 0.25
+    DEVELOPER: 0.80,
+    REWARD_SYSTEM: 0.20
   };
 
   // Minimum ADA per player for airdrop
@@ -71,9 +70,9 @@ class TreasuryService {
         widgetId,
         botId,
         adRevenue,
-        customerShare: adRevenue * this.AD_REVENUE_SPLITS.CUSTOMER,
-        snekShare: adRevenue * this.AD_REVENUE_SPLITS.SNEK,
-        platformShare: adRevenue * this.AD_REVENUE_SPLITS.PLATFORM,
+        customerShare: 0, // Deprecated
+        snekShare: 0, // Deprecated
+        platformShare: 0, // Deprecated
         month: currentMonth,
         createdAt: new Date().toISOString()
       };

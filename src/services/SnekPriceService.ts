@@ -1,12 +1,15 @@
+import TapToolsService from './TapToolsService';
+
 interface SnekPriceData {
-  snekToGbp: number;
-  gbpToSnek: number;
+  snekToUsd: number;
+  usdToSnek: number;
   lastUpdated: string;
   source: string;
 }
 
 class SnekPriceService {
   private static instance: SnekPriceService;
+  private tapToolsService = TapToolsService.getInstance();
   private priceCache: SnekPriceData | null = null;
   private cacheExpiry: number = 0;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
@@ -21,24 +24,24 @@ class SnekPriceService {
   }
 
   /**
-   * Get current SNEK to GBP exchange rate
+   * Get current SNEK to USD exchange rate
    */
-  public async getSnekToGbpRate(): Promise<number> {
+  public async getSnekToUsdRate(): Promise<number> {
     try {
       // Check cache first
       if (this.priceCache && Date.now() < this.cacheExpiry) {
-        return this.priceCache.snekToGbp;
+        return this.priceCache.snekToUsd;
       }
 
-      // Fetch from CoinGecko (SNEK is listed there)
-      const snekPrice = await this.fetchFromCoinGecko();
+      // Fetch from TapTools
+      const snekPrice = await this.tapToolsService.getSnekPrice();
 
       // Cache the result
       this.priceCache = {
-        snekToGbp: snekPrice,
-        gbpToSnek: 1 / snekPrice,
+        snekToUsd: snekPrice,
+        usdToSnek: 1 / snekPrice,
         lastUpdated: new Date().toISOString(),
-        source: 'coingecko'
+        source: 'taptools'
       };
       this.cacheExpiry = Date.now() + this.CACHE_DURATION;
 
@@ -48,49 +51,60 @@ class SnekPriceService {
       
       // Fallback to cached price or default
       if (this.priceCache) {
-        return this.priceCache.snekToGbp;
+        return this.priceCache.snekToUsd;
       }
       
-      // Default fallback rate (example: £0.0001 per SNEK)
-      return 0.0001;
+      // Default fallback rate
+      return 0.00085;
     }
   }
 
   /**
-   * Get current GBP to SNEK exchange rate
+   * Get current USD to SNEK exchange rate
    */
-  public async getGbpToSnekRate(): Promise<number> {
-    const snekToGbp = await this.getSnekToGbpRate();
-    return 1 / snekToGbp;
+  public async getUsdToSnekRate(): Promise<number> {
+    const snekToUsd = await this.getSnekToUsdRate();
+    return 1 / snekToUsd;
   }
 
   /**
-   * Calculate SNEK amount for a given GBP price
+   * Calculate SNEK amount for a given USD price
    */
-  public async calculateSnekAmount(gbpAmount: number): Promise<number> {
-    const gbpToSnek = await this.getGbpToSnekRate();
-    return gbpAmount * gbpToSnek;
+  public async calculateSnekAmount(usdAmount: number): Promise<number> {
+    const usdToSnek = await this.getUsdToSnekRate();
+    return usdAmount * usdToSnek;
   }
 
   /**
-   * Calculate GBP amount for a given SNEK amount
+   * Calculate USD amount for a given SNEK amount
    */
-  public async calculateGbpAmount(snekAmount: number): Promise<number> {
-    const snekToGbp = await this.getSnekToGbpRate();
-    return snekAmount * snekToGbp;
+  public async calculateUsdAmount(snekAmount: number): Promise<number> {
+    const snekToUsd = await this.getSnekToUsdRate();
+    return snekAmount * snekToUsd;
   }
 
   /**
-   * Fetch price from CoinGecko API
+   * Get comprehensive SNEK data from TapTools
    */
-  private async fetchFromCoinGecko(): Promise<number> {
+  public async getSnekData(): Promise<{
+    price: number;
+    priceChange24h: number;
+    marketCap: number;
+    volume24h: number;
+    lastUpdated: string;
+  }> {
     try {
-      const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=snek&vs_currencies=gbp');
-      const data = await response.json();
-      return data.snek.gbp;
+      return await this.tapToolsService.getSnekData();
     } catch (error) {
-      console.error('CoinGecko SNEK API error:', error);
-      throw error;
+      console.error('Error fetching SNEK data:', error);
+      // Return fallback data
+      return {
+        price: 0.00085,
+        priceChange24h: 0,
+        marketCap: 120000000,
+        volume24h: 1000000,
+        lastUpdated: new Date().toISOString(),
+      };
     }
   }
 
@@ -106,7 +120,7 @@ class SnekPriceService {
    */
   public async refreshPrice(): Promise<SnekPriceData> {
     this.cacheExpiry = 0; // Force refresh
-    const rate = await this.getSnekToGbpRate();
+    const rate = await this.getSnekToUsdRate();
     return this.priceCache!;
   }
 }

@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import GlobalStatsService from '../../services/GlobalStatsService';
 import WidgetProfitSharingService from '../../services/WidgetProfitSharingService';
 import ProfileDataService from '../../services/ProfileDataService';
+import SnekBurnStatsCard from '../SnekBurnStatsCard';
 
 interface AppStatisticsDisplayProps {
   isAuthenticated: boolean;
@@ -19,16 +20,18 @@ interface AppStatisticsDisplayProps {
 
 interface AppStats {
   // Global Platform Stats
-  snekBurned: number;
+  adaValueDistributed: number;
   coDispensed: number;
   totalNewUsers: number;
   totalPlatformCO: number;
   dailyPlatformClicks: number;
   
-  // Widget Stats
-  totalWidgets: number;
-  totalWidgetUsage: number;
-  totalWidgetFees: number;
+  // Revenue Stats
+  developerEarnings: number;
+  platformFees: number;
+  totalAdaFees: number;
+  widgetRevenue: number;
+  botRevenue: number;
   
   // User Activity Stats
   totalActiveUsers: number;
@@ -184,24 +187,50 @@ const AppStatisticsDisplay: React.FC<AppStatisticsDisplayProps> = ({ isAuthentic
         </Text>
       </View>
 
+      {/* Snek Burn Stats - Prominent Display */}
+      <SnekBurnStatsCard 
+        style={styles.snekBurnCard}
+        showDetails={true}
+      />
+
       <View style={styles.statsGrid}>
-        {/* Token Economics */}
+        {/* Revenue Economics */}
         <View style={styles.statCard}>
           <View style={styles.statHeader}>
-            <Ionicons name="flame" size={24} color="#FF6B35" />
-            <Text style={styles.statCardTitle}>Token Economics</Text>
+            <Ionicons name="cash" size={24} color="#22C55E" />
+            <Text style={styles.statCardTitle}>Revenue Economics</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>SNEK Burned</Text>
-            <Text style={styles.statValue}>{formatNumber(stats.snekBurned)}</Text>
+            <Text style={styles.statLabel}>ADA Value Distributed</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.adaValueDistributed)}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>CO Dispensed</Text>
-            <Text style={styles.statValue}>{formatNumber(stats.coDispensed)}</Text>
+            <Text style={styles.statLabel}>Developer Earnings</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.developerEarnings)}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Platform CO</Text>
-            <Text style={styles.statValue}>{formatNumber(stats.totalPlatformCO)}</Text>
+            <Text style={styles.statLabel}>Platform Fees</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.platformFees)}</Text>
+          </View>
+        </View>
+
+        {/* Revenue Breakdown */}
+        <View style={styles.statCard}>
+          <View style={styles.statHeader}>
+            <Ionicons name="trending-up" size={24} color="#3B82F6" />
+            <Text style={styles.statCardTitle}>Revenue Breakdown</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Total ADA Fees</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.totalAdaFees)}</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Widget Revenue</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.widgetRevenue)}</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Bot Revenue</Text>
+            <Text style={styles.statValue}>{formatCurrency(stats.botRevenue)}</Text>
           </View>
         </View>
 
@@ -328,6 +357,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
+  },
+  snekBurnCard: {
+    marginHorizontal: 20,
+    marginBottom: 16,
   },
   title: {
     fontSize: 24,

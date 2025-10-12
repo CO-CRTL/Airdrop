@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AuthenticationService from '../services/AuthenticationService';
 import AutoSignOutService from '../services/AutoSignOutService';
+import UsernameValidationService from '../services/UsernameValidationService';
 
 // Platform-specific imports for AWS Amplify v6
 let authModule: any;
@@ -57,6 +58,9 @@ interface AuthContextType {
   updateActivity: () => void;
   getAutoSignOutConfig: () => any;
   configureAutoSignOut: (config: any) => void;
+  validateUsername: (username: string) => Promise<{ isValid: boolean; error?: string; suggestions?: string[] }>;
+  getUsernameValidationConfig: () => any;
+  configureUsernameValidation: (config: any) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -184,13 +188,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Auth: Attempting Cognito sign-up');
       
+      // Validate username before proceeding
+      const usernameValidation = await UsernameValidationService.validateUsername(username);
+      if (!usernameValidation.isValid) {
+        UsernameValidationService.showValidationError(username, usernameValidation);
+        return { 
+          success: false, 
+          error: usernameValidation.error || 'Invalid username' 
+        };
+      }
+
+      // Use sanitized username if available
+      const finalUsername = usernameValidation.sanitizedUsername || username;
+      
+      // Show warnings if any
+      if (usernameValidation.warnings && usernameValidation.warnings.length > 0) {
+        UsernameValidationService.showValidationWarnings(usernameValidation.warnings);
+      }
+
+      // Mark username as used
+      UsernameValidationService.markUsernameAsUsed(finalUsername);
+      
       await cognitoSignUp({
         username: email,
         password,
         options: {
           userAttributes: {
             email,
-            preferred_username: username
+            preferred_username: finalUsername
           }
         }
       });
@@ -314,6 +339,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     AutoSignOutService.configure(config);
   };
 
+  const validateUsername = async (username: string) => {
+    const result = await UsernameValidationService.validateUsername(username);
+    return {
+      isValid: result.isValid,
+      error: result.error,
+      suggestions: result.suggestions
+    };
+  };
+
+  const getUsernameValidationConfig = () => {
+    return UsernameValidationService.getConfig();
+  };
+
+  const configureUsernameValidation = (config: any) => {
+    UsernameValidationService.configure(config);
+  };
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -328,7 +370,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     connectWallet,
     updateActivity,
     getAutoSignOutConfig,
-    configureAutoSignOut
+    configureAutoSignOut,
+    validateUsername,
+    getUsernameValidationConfig,
+    configureUsernameValidation
   };
 
   return (

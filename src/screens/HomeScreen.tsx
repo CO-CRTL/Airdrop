@@ -9,7 +9,7 @@ import SettingsModal from '../components/SettingsModal';
 const HomeScreen: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [showSettings, setShowSettings] = useState(false);
-  const userPYBalance = 1250.75; // Mock PY balance (replace with live)
+  const userPYBalance = 1250.75; // Mock Py balance (replace with live)
 
   const handleLoginRequired = () => {
     // User should use Login button in AppHeader

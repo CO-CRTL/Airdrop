@@ -182,6 +182,12 @@ class DiscordMessageGateService {
         return {
           handled: true,
           response: `📚 **Available Commands**\n\n` +
+                   `**🎯 REWARD FORMULA:**\n` +
+                   `\`BASE × BUFFS × BENEFITS = Py/day\`\n\n` +
+                   `**BASE:** Connect (10) + Active (10) + Guild (100) = 120 Py\n` +
+                   `**BUFFS:** Party (100%) + Stake (100%) = 3.0x multiplier\n` +
+                   `**BENEFITS:** Friends (100%) + Chain (100%) = 3.0x multiplier\n` +
+                   `**RESULT:** 120 × 3.0 × 3.0 = **1,080 Py/day**\n\n` +
                    `**Verification Commands:**\n` +
                    `• \`/play\` - Start/continue verification\n` +
                    `• \`/account\` - Manage your account\n` +

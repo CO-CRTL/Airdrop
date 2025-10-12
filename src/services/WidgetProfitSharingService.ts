@@ -44,11 +44,10 @@ export interface WidgetProfitShare {
 class WidgetProfitSharingService {
   private static instance: WidgetProfitSharingService;
   
-  // Profit split: 25% Snek, 25% Platform, 50% Developer
+  // Profit split: 80% Developer, 20% Reward System
   private readonly PROFIT_SPLITS = {
-    SNEK: 0.25,
-    PLATFORM: 0.25,
-    DEVELOPER: 0.50
+    DEVELOPER: 0.80,
+    REWARD_SYSTEM: 0.20
   };
 
   private constructor() {}
@@ -188,27 +187,20 @@ class WidgetProfitSharingService {
       }
 
       // Calculate profit shares
-      const snekShare = totalFees * this.PROFIT_SPLITS.SNEK;
-      const platformShare = totalFees * this.PROFIT_SPLITS.PLATFORM;
       const developerShare = totalFees * this.PROFIT_SPLITS.DEVELOPER;
+      const rewardSystemShare = totalFees * this.PROFIT_SPLITS.REWARD_SYSTEM;
 
       // Send payouts
-      const snekTxHash = await this.sendPayout(
-        process.env.SNEK_WALLET_ADDRESS || '',
-        snekShare,
-        `Widget profit share - Snek (${widgetId})`
-      );
-
-      const platformTxHash = await this.sendPayout(
-        process.env.PLATFORM_WALLET_ADDRESS || '',
-        platformShare,
-        `Widget profit share - Platform (${widgetId})`
-      );
-
       const developerTxHash = await this.sendPayout(
         developer.customWalletAddress,
         developerShare,
         `Widget profit share - Developer (${widgetId})`
+      );
+
+      const rewardSystemTxHash = await this.sendPayout(
+        process.env.REWARD_SYSTEM_WALLET_ADDRESS || '',
+        rewardSystemShare,
+        `Widget profit share - Reward System (${widgetId})`
       );
 
       // Create profit share record
@@ -217,8 +209,8 @@ class WidgetProfitSharingService {
         developerId,
         developerWallet: developer.customWalletAddress,
         totalFees,
-        snekShare,
-        platformShare,
+        snekShare: 0, // Deprecated
+        platformShare: 0, // Deprecated
         developerShare,
         payoutDate: new Date().toISOString(),
         transactionHash: developerTxHash
@@ -229,9 +221,8 @@ class WidgetProfitSharingService {
 
       console.log(`Widget profit share processed for ${widgetId}:`, {
         totalFees,
-        snekShare,
-        platformShare,
-        developerShare
+        developerShare,
+        rewardSystemShare
       });
 
       return profitShare;

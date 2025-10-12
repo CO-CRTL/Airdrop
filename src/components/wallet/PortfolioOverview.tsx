@@ -20,6 +20,12 @@ interface Props {
   // New: toggles for value source (Holdings vs Plays)
   valueSource?: 'wallet' | 'unclaimed';
   onValueSourceChange?: (s: 'wallet' | 'unclaimed') => void;
+  // OAuth stats
+  oauthStats?: {
+    connected: number;
+    total: number;
+    onPress: () => void;
+  };
 }
 
 const tfLabels: Timeframe[] = ['1D', '7D', '1M', 'ALL'];
@@ -39,6 +45,7 @@ const PortfolioOverview: React.FC<Props> = ({
   onStakePress,
   valueSource = 'wallet',
   onValueSourceChange,
+  oauthStats,
 }) => {
   const pnlColor = useMemo(() => (pnlAda >= 0 ? '#10B981' : '#EF4444'), [pnlAda]);
 
@@ -133,6 +140,18 @@ const PortfolioOverview: React.FC<Props> = ({
             Last Epoch: ‡{displayValue(lastEpochReward)}
           </Text>
         </View>
+        {oauthStats && (
+          <TouchableOpacity 
+            style={[styles.metric, styles.oauthStatsCard]} 
+            onPress={oauthStats.onPress}
+          >
+            <Text style={styles.oauthStatsLabel}>OAuth Connections</Text>
+            <Text style={styles.oauthStatsValue}>
+              {oauthStats.connected}/{oauthStats.total}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color="#6B7280" />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={[styles.metric, styles.stakeBtn]} onPress={onStakePress}>
           <Ionicons name="trending-up-outline" size={16} color="#fff" />
           <Text style={styles.stakeText}>Stake</Text>
@@ -220,6 +239,30 @@ const styles = StyleSheet.create({
   lastEpochText: {
     fontSize: 14,
     color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  oauthStatsCard: {
+    flex: 1,
+    padding: 16,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  oauthStatsLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  oauthStatsValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#10B981',
     textAlign: 'center',
   },
 });

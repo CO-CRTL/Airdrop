@@ -42,6 +42,9 @@ import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
 import PortfolioFilter from '../components/wallet/PortfolioFilter';
 import ZapInModal from '../components/wallet/ZapInModal';
 import ZapPositions from '../components/wallet/ZapPositions';
+import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
+import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
+import OAuthService from '../services/OAuthService';
 
 type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap';
 
@@ -93,6 +96,11 @@ const WalletScreen: React.FC = () => {
       description: string;
     }>;
   } | null>(null);
+  
+  // OAuth states
+  const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
+  const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<string[]>([]);
+  const [totalOAuthProviders] = useState(4); // Google, Discord, Twitter, GitHub
   
   // Claiming system states
   const [claimingMode, setClaimingMode] = useState<'native' | 'co' | null>(null);
@@ -199,7 +207,7 @@ const WalletScreen: React.FC = () => {
           // CO: Cardano Native Assets (filter to CO-earned assets only)
           filteredHoldings = await portfolio.filterToCOAssets(rawHoldings);
         } else {
-          // PY or FUN: Use the new filtering system
+          // Py or FUN: Use the new filtering system
           filteredHoldings = await portfolio.getFilteredWalletHoldings(claimingAddress, portfolioFilter);
         }
         
@@ -238,6 +246,25 @@ const WalletScreen: React.FC = () => {
   useEffect(() => {
     loadUserData();
   }, []);
+
+  // Load OAuth providers
+  useEffect(() => {
+    const loadOAuthProviders = async () => {
+      try {
+        const oauthService = OAuthService.getInstance();
+        // Mock implementation - replace with actual method when available
+        const providers = await (oauthService as any).getConnectedProviders?.() || [];
+        setConnectedOAuthProviders(providers);
+      } catch (error) {
+        console.error('Error loading OAuth providers:', error);
+        setConnectedOAuthProviders([]);
+      }
+    };
+
+    if (isAuthenticated) {
+      loadOAuthProviders();
+    }
+  }, [isAuthenticated]);
 
   // Check for Py window popup on first daily wallet visit
   useEffect(() => {
@@ -447,13 +474,23 @@ const WalletScreen: React.FC = () => {
         onStakePress={() => handleStakeWallet(selectedWalletProvider)}
         valueSource={valueSource}
         onValueSourceChange={(s) => setValueSource(s)}
+        oauthStats={{
+          connected: connectedOAuthProviders.length,
+          total: totalOAuthProviders,
+          onPress: () => setShowOAuthConnectionsModal(true)
+        }}
       />
 
       <View style={{ height: 12 }} />
 
       {pieSlices.length > 0 && (
         <Card title="Portfolio Weighting">
-          <PortfolioPie slices={pieSlices} />
+          <PortfolioPie 
+            slices={pieSlices} 
+            autoCycle={true}
+            cycleDuration={3000}
+            highlightDuration={800}
+          />
         </Card>
       )}
 
@@ -487,6 +524,14 @@ const WalletScreen: React.FC = () => {
 
   const renderAirdropTab = () => (
     <View style={styles.tabContent}>
+      <DailyGuildEarning 
+        userId={currentUserId || ''} 
+        hasActiveTransaction={true} // TODO: Check actual active transaction status
+        onGuildEarned={(amount) => {
+          console.log(`Guild reward earned: ${amount} Py`);
+          // TODO: Refresh wallet data or show success message
+        }}
+      />
       <ClaimAirdropPanel 
         userId={currentUserId || ''} 
         userAddress={claimingAddress || ''} 
@@ -711,7 +756,7 @@ const WalletScreen: React.FC = () => {
 
   // Robinhood tab removed
 
-  // Mock user PY balance
+  // Mock user Py balance
   const userPYBalance = 1250.75;
 
   // Show welcome message for non-authenticated users
@@ -722,12 +767,12 @@ const WalletScreen: React.FC = () => {
         <View style={styles.welcomePrompt}>
           <Text style={styles.welcomeTitle}>Copy (Play): Airdrop Coins Online Wallet</Text>
           <Text style={styles.welcomeText}>
-            Sign in to access your wallet, manage your PY tokens, and track your mining rewards.
+            Sign in to access your wallet, manage your Py tokens, and track your mining rewards.
           </Text>
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
               <Ionicons name="wallet" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Manage your PY tokens</Text>
+              <Text style={styles.featureText}>Manage your Py tokens</Text>
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="trending-up" size={20} color="#10B981" />
@@ -837,6 +882,12 @@ const WalletScreen: React.FC = () => {
           </View>
         </Modal>
       )}
+
+      {/* OAuth Connections Modal */}
+      <OAuthConnectionsPage
+        visible={showOAuthConnectionsModal}
+        onClose={() => setShowOAuthConnectionsModal(false)}
+      />
     </SafeAreaView>
   );
 };

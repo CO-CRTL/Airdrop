@@ -13,6 +13,7 @@ export interface GuildStatus {
   availableReward: number;
   lastClaimed?: Date;
   totalClaimed: number;
+  totalGuildEarned: number;
 }
 
 export default class GuildService {
@@ -32,29 +33,30 @@ export default class GuildService {
 
   /**
    * Check if user can claim guild reward for a provider
+   * Requires Active (on-chain) transaction to be completed
    */
-  async canClaimGuildReward(provider: string): Promise<boolean> {
+  async canClaimGuildReward(provider: string, hasActiveTransaction: boolean = false): Promise<boolean> {
     try {
-      const guildStatus = await this.getGuildStatus();
-      const rewards = await this.getGuildRewards();
-      
-      // Check if already claimed for this provider
-      const existingReward = rewards.find(r => r.provider === provider);
-      if (existingReward) {
+      // Guild requires Active (on-chain) transaction
+      if (!hasActiveTransaction) {
         return false;
       }
 
-      // Check if user has already claimed guild reward today
+      const guildStatus = await this.getGuildStatus();
+      const rewards = await this.getGuildRewards();
+      
+      // Check if already claimed for this provider today
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
-      if (guildStatus.lastClaimed) {
-        const lastClaimed = new Date(guildStatus.lastClaimed);
-        lastClaimed.setHours(0, 0, 0, 0);
-        
-        if (lastClaimed.getTime() === today.getTime()) {
-          return false;
-        }
+      const existingReward = rewards.find(r => {
+        const rewardDate = new Date(r.claimedAt);
+        rewardDate.setHours(0, 0, 0, 0);
+        return r.provider === provider && rewardDate.getTime() === today.getTime();
+      });
+      
+      if (existingReward) {
+        return false;
       }
 
       return true;
@@ -66,14 +68,17 @@ export default class GuildService {
 
   /**
    * Claim guild reward for a provider
+   * Requires Active (on-chain) transaction to be completed
    */
-  async claimGuildReward(provider: string, buffs: number = 1, benefits: number = 1): Promise<{ success: boolean; reward?: number; error?: string }> {
+  async claimGuildReward(provider: string, hasActiveTransaction: boolean = false, buffs: number = 1, benefits: number = 1): Promise<{ success: boolean; reward?: number; error?: string }> {
     try {
-      const canClaim = await this.canClaimGuildReward(provider);
+      const canClaim = await this.canClaimGuildReward(provider, hasActiveTransaction);
       if (!canClaim) {
         return {
           success: false,
-          error: 'Guild reward not available for this provider or already claimed today'
+          error: hasActiveTransaction 
+            ? 'Guild reward not available for this provider or already claimed today'
+            : 'Guild reward requires Active (on-chain) transaction to be completed first'
         };
       }
 
@@ -126,14 +131,16 @@ export default class GuildService {
       return {
         hasClaimedGuild: false,
         availableReward: this.GUILD_BASE_REWARD,
-        totalClaimed: 0
+        totalClaimed: 0,
+        totalGuildEarned: 0
       };
     } catch (error) {
       console.error('Error getting guild status:', error);
       return {
         hasClaimedGuild: false,
         availableReward: this.GUILD_BASE_REWARD,
-        totalClaimed: 0
+        totalClaimed: 0,
+        totalGuildEarned: 0
       };
     }
   }
@@ -255,7 +262,8 @@ export default class GuildService {
         hasClaimedGuild: true,
         availableReward: this.GUILD_BASE_REWARD,
         lastClaimed: new Date(),
-        totalClaimed: status.totalClaimed + rewardAmount
+        totalClaimed: status.totalClaimed + rewardAmount,
+        totalGuildEarned: status.totalGuildEarned + rewardAmount
       };
       
       await AsyncStorage.setItem(this.GUILD_KEY, JSON.stringify(updatedStatus));

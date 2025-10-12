@@ -13,11 +13,28 @@
       },
       "ios": {
         "simulator": false,
-        "buildConfiguration": "Debug"
+        "buildConfiguration": "Debug",
+        "infoPlist": {
+          "NSCameraUsageDescription": "This app needs access to camera for Discord video calls and screen sharing.",
+          "NSMicrophoneUsageDescription": "This app needs access to microphone for Discord voice calls.",
+          "NSPhotoLibraryUsageDescription": "This app needs access to photo library for sharing media in Discord calls."
+        }
       },
       "android": {
         "buildType": "apk",
-        "gradleCommand": ":app:assembleDebug"
+        "gradleCommand": ":app:assembleDebug",
+        "permissions": [
+          "android.permission.RECORD_AUDIO",
+          "android.permission.CAMERA",
+          "android.permission.MODIFY_AUDIO_SETTINGS",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.INTERNET",
+          "android.permission.WAKE_LOCK",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+          "android.permission.READ_EXTERNAL_STORAGE",
+          "android.permission.WRITE_EXTERNAL_STORAGE"
+        ]
       }
     },
     "preview": {
@@ -30,11 +47,28 @@
       "ios": {
         "simulator": false,
         "resourceClass": "m-medium",
-        "buildConfiguration": "Release"
+        "buildConfiguration": "Release",
+        "infoPlist": {
+          "NSCameraUsageDescription": "This app needs access to camera for Discord video calls and screen sharing.",
+          "NSMicrophoneUsageDescription": "This app needs access to microphone for Discord voice calls.",
+          "NSPhotoLibraryUsageDescription": "This app needs access to photo library for sharing media in Discord calls."
+        }
       },
       "android": {
         "buildType": "apk",
-        "gradleCommand": ":app:assembleRelease"
+        "gradleCommand": ":app:assembleRelease",
+        "permissions": [
+          "android.permission.RECORD_AUDIO",
+          "android.permission.CAMERA",
+          "android.permission.MODIFY_AUDIO_SETTINGS",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.INTERNET",
+          "android.permission.WAKE_LOCK",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+          "android.permission.READ_EXTERNAL_STORAGE",
+          "android.permission.WRITE_EXTERNAL_STORAGE"
+        ]
       }
     },
     "preview-dev": {
@@ -50,7 +84,19 @@
       },
       "android": {
         "buildType": "apk",
-        "gradleCommand": ":app:assembleDebug"
+        "gradleCommand": ":app:assembleDebug",
+        "permissions": [
+          "android.permission.RECORD_AUDIO",
+          "android.permission.CAMERA",
+          "android.permission.MODIFY_AUDIO_SETTINGS",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.INTERNET",
+          "android.permission.WAKE_LOCK",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+          "android.permission.READ_EXTERNAL_STORAGE",
+          "android.permission.WRITE_EXTERNAL_STORAGE"
+        ]
       }
     },
     "production": {
@@ -66,7 +112,19 @@
       },
       "android": {
         "buildType": "app-bundle",
-        "gradleCommand": ":app:bundleRelease"
+        "gradleCommand": ":app:bundleRelease",
+        "permissions": [
+          "android.permission.RECORD_AUDIO",
+          "android.permission.CAMERA",
+          "android.permission.MODIFY_AUDIO_SETTINGS",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.INTERNET",
+          "android.permission.WAKE_LOCK",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+          "android.permission.READ_EXTERNAL_STORAGE",
+          "android.permission.WRITE_EXTERNAL_STORAGE"
+        ]
       }
     }
   },

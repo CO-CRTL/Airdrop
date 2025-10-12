@@ -14,6 +14,7 @@ import OAuthService from '../services/OAuthService';
 import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
+import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
 
 interface OAuthLoginModalProps {
   visible: boolean;
@@ -41,8 +42,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [ageVerified, setAgeVerified] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
 
   // Group providers by rows as specified
   const providerRows = [
@@ -64,10 +64,10 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     if (isLoading) return;
     
     // Check if all required agreements are accepted
-    if (!ageVerified || !termsAccepted || !privacyAccepted) {
+    if (!ageVerified || !legalAccepted) {
       Alert.alert(
         'Agreement Required',
-        'Please confirm you are 18+ and accept our Terms & Conditions and Privacy Policy to continue.'
+        'Please confirm you are 18+ and accept our legal terms and conditions to continue.'
       );
       return;
     }
@@ -324,49 +324,12 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 </Text>
               </TouchableOpacity>
 
-              {/* Terms and Conditions */}
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setTermsAccepted(!termsAccepted)}
-              >
-                <View style={[
-                  styles.checkbox,
-                  { borderColor: theme.colors.border },
-                  termsAccepted && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                ]}>
-                  {termsAccepted && (
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                  )}
-                </View>
-                <Text style={[styles.checkboxText, { color: theme.colors.text }]}>
-                  I accept the{' '}
-                  <Text style={[styles.linkText, { color: theme.colors.primary }]}>
-                    Terms & Conditions
-                  </Text>
-                </Text>
-              </TouchableOpacity>
-
-              {/* Privacy Policy */}
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setPrivacyAccepted(!privacyAccepted)}
-              >
-                <View style={[
-                  styles.checkbox,
-                  { borderColor: theme.colors.border },
-                  privacyAccepted && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                ]}>
-                  {privacyAccepted && (
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                  )}
-                </View>
-                <Text style={[styles.checkboxText, { color: theme.colors.text }]}>
-                  I accept the{' '}
-                  <Text style={[styles.linkText, { color: theme.colors.primary }]}>
-                    Privacy Policy
-                  </Text>
-                </Text>
-              </TouchableOpacity>
+              {/* Legal Acceptance */}
+              <LegalAcceptanceCheckbox
+                onAcceptanceChange={setLegalAccepted}
+                showLicensingAgreement={true}
+                style={styles.legalSection}
+              />
             </View>
 
             {/* Info Text */}
@@ -527,28 +490,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     paddingHorizontal: 8,
   },
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 2,
-    marginRight: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxText: {
-    fontSize: 14,
-    flex: 1,
-    lineHeight: 20,
-  },
-  linkText: {
-    textDecorationLine: 'underline',
-    fontWeight: '600',
+  legalSection: {
+    marginTop: 16,
+    marginBottom: 16,
   },
 });
 

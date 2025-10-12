@@ -8,7 +8,7 @@ import PinService from './PinService';
 export interface OAuthUser {
   id: string;
   name: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -501,7 +501,7 @@ export default class OAuthService {
    * Delete Magic Wallet
    */
   async deleteMagicWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'vespr' | 'eternl' | 'tokeo' | 'metamask' | 'begin' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -1923,40 +1923,6 @@ export default class OAuthService {
   // ADDITIONAL PROVIDERS FROM CORRECTED LAYOUT
   // ========================================
 
-  /**
-   * Sign in with Vespr
-   */
-  async signInWithVespr(): Promise<OAuthResult> {
-    return { success: false, error: 'Vespr integration coming soon' };
-  }
-
-  /**
-   * Sign in with Eternl
-   */
-  async signInWithEternl(): Promise<OAuthResult> {
-    return { success: false, error: 'Eternl integration coming soon' };
-  }
-
-  /**
-   * Sign in with Tokeo
-   */
-  async signInWithTokeo(): Promise<OAuthResult> {
-    return { success: false, error: 'Tokeo integration coming soon' };
-  }
-
-  /**
-   * Sign in with MetaMask
-   */
-  async signInWithMetaMask(): Promise<OAuthResult> {
-    return { success: false, error: 'MetaMask integration coming soon' };
-  }
-
-  /**
-   * Sign in with Begin
-   */
-  async signInWithBegin(): Promise<OAuthResult> {
-    return { success: false, error: 'Begin integration coming soon' };
-  }
 
   /**
    * Sign in with Facebook
@@ -2012,5 +1978,23 @@ export default class OAuthService {
    */
   async signInWithCreateWallet(): Promise<OAuthResult> {
     return { success: false, error: 'Create wallet integration coming soon' };
+  }
+
+  /**
+   * Get current authenticated user
+   */
+  async getCurrentUser(): Promise<any> {
+    try {
+      // This would integrate with your authentication system
+      // For now, returning a placeholder
+      return {
+        id: 'current_user',
+        email: 'user@example.com',
+        name: 'Current User'
+      };
+    } catch (error) {
+      console.error('Error getting current user:', error);
+      return null;
+    }
   }
 }
