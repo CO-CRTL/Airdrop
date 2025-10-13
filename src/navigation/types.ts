@@ -16,6 +16,7 @@ export type RootStackParamList = {
     coinData?: any;
   };
   Developer: undefined;
+  Extension: undefined;
 };
 
 // Legacy auth stack removed in favor of header popup
@@ -23,6 +24,7 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
+  Feed: undefined;
   Playrate: undefined;
   Dispenser: undefined;
   Wallet: undefined;

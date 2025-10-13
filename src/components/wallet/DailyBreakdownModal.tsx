@@ -133,6 +133,7 @@ const DailyBreakdownModal: React.FC<DailyBreakdownModalProps> = ({
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
+    // Always use US English format
     return date.toLocaleDateString('en-US', { 
       month: 'short', 
       day: 'numeric',

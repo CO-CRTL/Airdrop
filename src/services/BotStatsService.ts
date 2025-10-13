@@ -4,7 +4,7 @@ import type { Schema } from '../../amplify/data/resource';
 const client = generateClient<Schema>();
 
 export interface BotStats {
-  platform: 'discord' | 'slack' | 'whatsapp';
+  platform: 'discord' | 'meta' | 'slack' | 'all-for-2';
   totalBots: number;
   activeBots: number;
   totalPy: number;
@@ -20,8 +20,8 @@ export interface TotalBotStats {
   totalPy: number;
   totalPlays: number;
   discordStats: BotStats;
+  metaStats: BotStats;
   slackStats: BotStats;
-  whatsappStats: BotStats;
   lastUpdated: string;
 }
 
@@ -42,7 +42,7 @@ class BotStatsService {
   /**
    * Get stats for a specific platform
    */
-  public async getPlatformStats(platform: 'discord' | 'slack' | 'whatsapp'): Promise<BotStats> {
+  public async getPlatformStats(platform: 'discord' | 'meta' | 'slack' | 'all-for-2'): Promise<BotStats> {
     const cacheKey = `bot_stats_${platform}`;
     
     // Check cache first
@@ -79,20 +79,20 @@ class BotStatsService {
     }
 
     try {
-      const [discordStats, slackStats, whatsappStats] = await Promise.all([
+      const [discordStats, metaStats, slackStats] = await Promise.all([
         this.getPlatformStats('discord'),
-        this.getPlatformStats('slack'),
-        this.getPlatformStats('whatsapp')
+        this.getPlatformStats('meta'),
+        this.getPlatformStats('slack')
       ]);
 
       const totalStats: TotalBotStats = {
-        totalBots: discordStats.totalBots + slackStats.totalBots + whatsappStats.totalBots,
-        activeBots: discordStats.activeBots + slackStats.activeBots + whatsappStats.activeBots,
-        totalPy: discordStats.totalPy + slackStats.totalPy + whatsappStats.totalPy,
-        totalPlays: discordStats.totalPlays + slackStats.totalPlays + whatsappStats.totalPlays,
+        totalBots: discordStats.totalBots + metaStats.totalBots + slackStats.totalBots,
+        activeBots: discordStats.activeBots + metaStats.activeBots + slackStats.activeBots,
+        totalPy: discordStats.totalPy + metaStats.totalPy + slackStats.totalPy,
+        totalPlays: discordStats.totalPlays + metaStats.totalPlays + slackStats.totalPlays,
         discordStats,
+        metaStats,
         slackStats,
-        whatsappStats,
         lastUpdated: new Date().toISOString()
       };
 
@@ -135,7 +135,7 @@ class BotStatsService {
   /**
    * Get mock data for platforms (defaults to 0)
    */
-  private getMockPlatformData(platform: 'discord' | 'slack' | 'whatsapp'): {
+  private getMockPlatformData(platform: 'discord' | 'meta' | 'slack' | 'all-for-2'): {
     totalBots: number;
     activeBots: number;
     totalPy: number;
@@ -153,7 +153,7 @@ class BotStatsService {
   /**
    * Get empty stats for a platform
    */
-  private getEmptyStats(platform: 'discord' | 'slack' | 'whatsapp'): BotStats {
+  private getEmptyStats(platform: 'discord' | 'meta' | 'slack' | 'all-for-2'): BotStats {
     return {
       platform,
       totalBots: 0,
@@ -171,22 +171,22 @@ class BotStatsService {
    */
   private getEmptyTotalStats(): TotalBotStats {
     const emptyPlatformStats = this.getEmptyStats('discord');
-    return {
-      totalBots: 0,
-      activeBots: 0,
-      totalPy: 0,
-      totalPlays: 0,
-      discordStats: emptyPlatformStats,
-      slackStats: { ...emptyPlatformStats, platform: 'slack' },
-      whatsappStats: { ...emptyPlatformStats, platform: 'whatsapp' },
-      lastUpdated: new Date().toISOString()
-    };
+      return {
+        totalBots: 0,
+        activeBots: 0,
+        totalPy: 0,
+        totalPlays: 0,
+        discordStats: emptyPlatformStats,
+        metaStats: { ...emptyPlatformStats, platform: 'meta' },
+        slackStats: { ...emptyPlatformStats, platform: 'slack' },
+        lastUpdated: new Date().toISOString()
+      };
   }
 
   /**
    * Record Py earned for a platform
    */
-  public async recordPyEarned(platform: 'discord' | 'slack' | 'whatsapp', amount: number): Promise<void> {
+  public async recordPyEarned(platform: 'discord' | 'meta' | 'slack' | 'all-for-2', amount: number): Promise<void> {
     try {
       await client.models.BotPyEarning.create({
         platform,
@@ -204,7 +204,7 @@ class BotStatsService {
   /**
    * Record play for a platform
    */
-  public async recordPlay(platform: 'discord' | 'slack' | 'whatsapp', userId: string): Promise<void> {
+  public async recordPlay(platform: 'discord' | 'meta' | 'slack' | 'all-for-2', userId: string): Promise<void> {
     try {
       await client.models.BotPlay.create({
         platform,
@@ -242,19 +242,19 @@ class BotStatsService {
             : 0
         },
         {
+          platform: 'meta' as const,
+          totalPy: totalStats.metaStats.totalPy,
+          totalPlays: totalStats.metaStats.totalPlays,
+          averagePyPerPlay: totalStats.metaStats.totalPlays > 0 
+            ? totalStats.metaStats.totalPy / totalStats.metaStats.totalPlays 
+            : 0
+        },
+        {
           platform: 'slack' as const,
           totalPy: totalStats.slackStats.totalPy,
           totalPlays: totalStats.slackStats.totalPlays,
           averagePyPerPlay: totalStats.slackStats.totalPlays > 0 
             ? totalStats.slackStats.totalPy / totalStats.slackStats.totalPlays 
-            : 0
-        },
-        {
-          platform: 'whatsapp' as const,
-          totalPy: totalStats.whatsappStats.totalPy,
-          totalPlays: totalStats.whatsappStats.totalPlays,
-          averagePyPerPlay: totalStats.whatsappStats.totalPlays > 0 
-            ? totalStats.whatsappStats.totalPy / totalStats.whatsappStats.totalPlays 
             : 0
         }
       ];

@@ -119,25 +119,29 @@ const ChatBubble = ({
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const messageDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     
+    // Always use US English format
+    const usLocale = 'en-US';
+    
     // If message is from today, show time only
     if (messageDate.getTime() === today.getTime()) {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString(usLocale, { hour: '2-digit', minute: '2-digit', hour12: true });
     }
     
     // If message is from yesterday, show "Yesterday" + time
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
     if (messageDate.getTime() === yesterday.getTime()) {
-      return `Yesterday ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      return `Yesterday ${date.toLocaleTimeString(usLocale, { hour: '2-digit', minute: '2-digit', hour12: true })}`;
     }
     
     // Otherwise show date + time
-    return date.toLocaleDateString([], { 
+    return date.toLocaleDateString(usLocale, { 
       month: 'short', 
       day: 'numeric' 
-    }) + ' ' + date.toLocaleTimeString([], { 
+    }) + ' ' + date.toLocaleTimeString(usLocale, { 
       hour: '2-digit', 
-      minute: '2-digit' 
+      minute: '2-digit',
+      hour12: true
     });
   };
 

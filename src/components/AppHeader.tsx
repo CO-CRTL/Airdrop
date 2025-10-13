@@ -13,6 +13,7 @@ import MiningSystemService from '../services/MiningSystemService';
 import WalletConnectionModal from './WalletConnectionModal';
 import RewardsHistoryModal from './wallet/RewardsHistoryModal';
 import CoinGeckoService from '../services/CoinGeckoService';
+import CoinbasePriceService from '../services/CoinbasePriceService';
 import GuildService from '../services/GuildService';
 import FriendsService from '../services/FriendsService';
 import SocialLinksService from '../services/SocialLinksService';
@@ -20,10 +21,14 @@ import MagicWalletService from '../services/MagicWalletService';
 import SpendingPasswordService from '../services/SpendingPasswordService';
 import SeedPhraseExportService from '../services/SeedPhraseExportService';
 import OAuthConnectionsPage from './OAuthConnectionsPage';
-import CommunityPage from './CommunityPage';
+import CommunityScreen from '../screens/CommunityScreen';
 import DeveloperScreen from '../screens/DeveloperScreen';
 import OAuthService from '../services/OAuthService';
 import RecoveryModal from './RecoveryModal';
+import ClaudeHelpChatModal from './ClaudeHelpChatModal';
+import CurrencyService from '../services/CurrencyService';
+import CurrencySelectorModal from './CurrencySelectorModal';
+import CurrencyCyclingService from '../services/CurrencyCyclingService';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -57,11 +62,27 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showRecoverModal, setShowRecoverModal] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
+  const [showClaudeHelpModal, setShowClaudeHelpModal] = useState(false);
+  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
+  
+  // Currency state
+  const [currencyPreference, setCurrencyPreference] = useState(() => {
+    const currencyService = CurrencyService.getInstance();
+    currencyService.loadUserPreference();
+    return currencyService.getUserPreference();
+  });
+  const [conversionRate, setConversionRate] = useState(2.0); // Default ADA rate
+  const [loadingRate, setLoadingRate] = useState(false);
+  
+  // Currency cycling state
+  const [currencyCyclingService] = useState(() => CurrencyCyclingService.getInstance());
+  const [currentCurrencyDisplay, setCurrentCurrencyDisplay] = useState('₳1 = $0.50');
+  const [isCurrencyCycling, setIsCurrencyCycling] = useState(false);
   const [newBondUsername, setNewBondUsername] = useState('');
   const [friends, setFriends] = useState<Bond[]>([]);
   const [skipAdsEnabled, setSkipAdsEnabled] = useState(false);
@@ -75,37 +96,76 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   }>({});
   const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<string[]>([]);
   const [totalOAuthProviders] = useState(4); // Google, Discord, Twitter, GitHub
+  const [showWalletAddress, setShowWalletAddress] = useState(true);
 
-  // Load ADA price from CoinGecko
+  // Load currency rates and preferences
   useEffect(() => {
-    const loadAdaPrice = async () => {
+    const loadCurrencyData = async () => {
       try {
-        setLoadingPrice(true);
-        const gecko = CoinGeckoService.getInstance();
-        const ada = await gecko.getCoinDetails('cardano');
-        const marketData = ada?.market_data;
-        const price = marketData?.current_price?.usd ?? 0;
-        setAdaPrice(typeof price === 'number' ? price : 0);
-      } catch (error) {
-        console.error('Error loading ADA price from CoinGecko:', error);
-        // Fallback to TapTools if Robinhood fails
+        setLoadingRate(true);
+        const currencyService = CurrencyService.getInstance();
+        
+        // Load conversion rate for display currency
+        const rate = await currencyService.getExchangeRate(currencyPreference.conversionCurrency);
+        setConversionRate(rate);
+        
+        // Load ADA price - Coinbase primary, CoinGecko fallback
         try {
-          const TapToolsService = require('../services/TapToolsService').default;
-          const price = await TapToolsService.getAdaPrice();
-          setAdaPrice(typeof price === 'number' ? price : (price?.usd ?? 0));
-        } catch (fallbackError) {
-          console.error('Fallback price loading failed:', fallbackError);
+          const coinbaseService = CoinbasePriceService.getInstance();
+          const adaPrice = await coinbaseService.getTokenPrice('ADA');
+          setAdaPrice(adaPrice.price);
+        } catch (coinbaseError) {
+          console.log('Coinbase price failed, using CoinGecko fallback:', coinbaseError);
+          // Fallback to CoinGecko
+          const gecko = CoinGeckoService.getInstance();
+          const ada = await gecko.getCoinDetails('cardano');
+          const marketData = ada?.market_data;
+          const price = marketData?.current_price?.usd ?? 0;
+          setAdaPrice(typeof price === 'number' ? price : 0);
         }
+      } catch (error) {
+        console.error('Error loading currency data:', error);
+        setConversionRate(2.0); // Fallback rate
+        setAdaPrice(0.50); // Fallback price
       } finally {
-        setLoadingPrice(false);
+        setLoadingRate(false);
       }
     };
 
-    loadAdaPrice();
-    // Refresh price every 30 seconds
-    const interval = setInterval(loadAdaPrice, 30000);
+    loadCurrencyData();
+    // Refresh rates every 30 seconds
+    const interval = setInterval(loadCurrencyData, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [currencyPreference.conversionCurrency]);
+
+  // Currency cycling effect
+  useEffect(() => {
+    const updateCurrencyDisplay = async () => {
+      try {
+        const display = await currencyCyclingService.getCurrentDisplay();
+        setCurrentCurrencyDisplay(display);
+      } catch (error) {
+        console.error('Error updating currency display:', error);
+        setCurrentCurrencyDisplay('₳1 = $0.50');
+      }
+    };
+
+    // Start currency cycling
+    currencyCyclingService.startCycling();
+    setIsCurrencyCycling(true);
+
+    // Update display every 10 seconds to match language cycling
+    const updateInterval = setInterval(updateCurrencyDisplay, 10000);
+    
+    // Initial update
+    updateCurrencyDisplay();
+
+    return () => {
+      currencyCyclingService.stopCycling();
+      setIsCurrencyCycling(false);
+      clearInterval(updateInterval);
+    };
+  }, [currencyCyclingService]);
 
   // Load social links
   useEffect(() => {
@@ -287,8 +347,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         {title && <Text style={styles.title}>{title}</Text>}
 
         <View style={styles.rightActions}>
-          <TouchableOpacity onPress={() => setShowInfoModal(true)} style={styles.iconButton}>
-            <Ionicons name="information-circle-outline" size={24} color="#6B7280" />
+          <TouchableOpacity onPress={() => setShowClaudeHelpModal(true)} style={styles.iconButton}>
+            <Ionicons name="chatbubble-outline" size={24} color="#6B7280" />
           </TouchableOpacity>
 
           {isAuthenticated && (
@@ -297,11 +357,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* ADA Price Display */}
+          {/* Currency Display - Cycling */}
           <View style={styles.priceContainer}>
-            <Text style={styles.priceLabel}>ADA = </Text>
             <Text style={styles.priceValue}>
-              {loadingPrice ? '...' : `$${adaPrice.toFixed(2)}`}
+              {loadingRate ? '...' : currentCurrencyDisplay}
             </Text>
           </View>
 
@@ -362,7 +421,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {showSettings && onSettingsPress && (
             <TouchableOpacity onPress={onSettingsPress} style={styles.iconButton}>
-              <Ionicons name="settings" size={24} color="#6B7280" />
+              <Ionicons name="rocket" size={24} color="#3154A5" />
             </TouchableOpacity>
           )}
         </View>
@@ -420,6 +479,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           </View>
         </View>
       </Modal>
+
+        {/* Claude Help Chat Modal */}
+        <ClaudeHelpChatModal
+          visible={showClaudeHelpModal}
+          onClose={() => setShowClaudeHelpModal(false)}
+        />
+
+        {/* Currency Selector Modal */}
+        <CurrencySelectorModal
+          visible={showCurrencyModal}
+          onClose={() => setShowCurrencyModal(false)}
+          onCurrencySelect={(currency) => {
+            // Update currency preference
+            const newPreference = CurrencyService.getInstance().getUserPreference();
+            setCurrencyPreference(newPreference);
+          }}
+          currentPreference={currencyPreference}
+        />
 
       {/* Info Modal - Streamlined Getting Started Guide */}
       <Modal visible={showInfoModal} transparent animationType="fade" onRequestClose={() => setShowInfoModal(false)}>
@@ -774,6 +851,40 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Settings</Text>
             <ScrollView style={styles.scrollableContent}>
+                {/* Currency Section */}
+                <View style={styles.settingsSection}>
+                  <Text style={styles.settingsLabel}>Currency</Text>
+                  <View style={styles.settingsOptions}>
+                    <TouchableOpacity
+                      style={styles.settingOption}
+                      onPress={() => setShowCurrencyModal(true)}
+                    >
+                      <Ionicons name="cash" size={24} color="#3154A5" />
+                      <Text style={styles.settingOptionText}>
+                        {isCurrencyCycling ? 'Cycling: ' : ''}{currentCurrencyDisplay}
+                      </Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Share Section */}
+                <View style={styles.settingsSection}>
+                  <Text style={styles.settingsLabel}>Share</Text>
+                  <View style={styles.settingsOptions}>
+                    <TouchableOpacity
+                      style={styles.settingOption}
+                      onPress={() => {
+                        // TODO: Implement share functionality
+                        Alert.alert('Share', 'Share functionality coming soon!');
+                      }}
+                    >
+                      <Ionicons name="share" size={24} color="#3154A5" />
+                      <Text style={styles.settingOptionText}>Share Platform</Text>
+                      <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
               {/* Notifications Section */}
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Notifications</Text>
@@ -948,6 +1059,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </View>
               </View>
 
+
               {/* PRO Mode Settings */}
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>PRO Mode</Text>
@@ -1046,6 +1158,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </View>
               )}
 
+              {/* Extension Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Extension</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {
+                      setShowSettingsModal(false);
+                      navigation.navigate('Extension' as never);
+                    }}
+                  >
+                    <Ionicons name="extension-puzzle" size={24} color="#8B5CF6" />
+                    <Text style={styles.settingOptionText}>Browser Extension</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               {/* Disconnect Wallet Section */}
               {isAuthenticated && (
                 <View style={styles.settingsSection}>
@@ -1067,6 +1197,25 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Privacy</Text>
                 <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowWalletAddress(!showWalletAddress)}
+                  >
+                    <Ionicons name={showWalletAddress ? "eye" : "eye-off"} size={24} color="#3154A5" />
+                    <Text style={styles.settingOptionText}>Private Address</Text>
+                    <View style={[
+                      styles.toggleSwitch,
+                      { backgroundColor: showWalletAddress ? '#3154A5' : '#E5E7EB' }
+                    ]}>
+                      <View style={[
+                        styles.toggleThumb,
+                        { 
+                          backgroundColor: '#FFFFFF',
+                          transform: [{ translateX: showWalletAddress ? 16 : 0 }]
+                        }
+                      ]} />
+                    </View>
+                  </TouchableOpacity>
                   <TouchableOpacity 
                     style={styles.settingOption}
                     onPress={() => {
@@ -1132,7 +1281,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 <Ionicons name="close" size={24} color="#6B7280" />
               </TouchableOpacity>
             </View>
-            <CommunityPage onBack={() => setShowCommunityModal(false)} />
+            <CommunityScreen navigation={{ goBack: () => setShowCommunityModal(false) }} />
           </View>
         </View>
       </Modal>

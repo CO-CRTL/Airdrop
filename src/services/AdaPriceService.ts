@@ -1,6 +1,8 @@
+import CoinbasePriceService from './CoinbasePriceService';
+
 interface AdaPriceData {
-  adaToGbp: number;
-  gbpToAda: number;
+  adaToUsd: number;
+  usdToAda: number;
   lastUpdated: string;
   source: string;
 }
@@ -10,8 +12,11 @@ class AdaPriceService {
   private priceCache: AdaPriceData | null = null;
   private cacheExpiry: number = 0;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+  private coinbaseService: CoinbasePriceService;
 
-  private constructor() {}
+  private constructor() {
+    this.coinbaseService = CoinbasePriceService.getInstance();
+  }
 
   public static getInstance(): AdaPriceService {
     if (!AdaPriceService.instance) {
@@ -21,59 +26,76 @@ class AdaPriceService {
   }
 
   /**
-   * Get current ADA to GBP exchange rate
+   * Get current ADA to USD exchange rate
    */
-  public async getAdaToGbpRate(): Promise<number> {
+  public async getAdaToUsdRate(): Promise<number> {
     try {
       // Check cache first
       if (this.priceCache && Date.now() < this.cacheExpiry) {
-        return this.priceCache.adaToGbp;
+        return this.priceCache.adaToUsd;
       }
 
-      // Fetch from Blockfrost and CoinGecko
-      const pricePromises = [
-        this.fetchFromCoinGecko(),
-        this.fetchFromBlockfrost()
-      ];
-
-      const results = await Promise.allSettled(pricePromises);
-      const successfulResults = results
-        .filter((result): result is PromiseFulfilledResult<number> => 
-          result.status === 'fulfilled' && typeof result.value === 'number')
-        .map(result => result.value);
-
-      if (successfulResults.length === 0) {
-        throw new Error('All price sources failed');
-      }
-
-      // Use average of successful results
-      const averageRate = successfulResults.reduce((sum, rate) => sum + rate, 0) / successfulResults.length;
-
+      // Fetch from Coinbase API
+      const adaPrice = await this.coinbaseService.getTokenPrice('ADA');
+      
       // Cache the result
       this.priceCache = {
-        adaToGbp: averageRate,
-        gbpToAda: 1 / averageRate,
-        lastUpdated: new Date().toISOString(),
-        source: 'blockfrost+coingecko'
+        adaToUsd: adaPrice.price,
+        usdToAda: 1 / adaPrice.price,
+        lastUpdated: adaPrice.lastUpdated,
+        source: 'coinbase'
       };
       this.cacheExpiry = Date.now() + this.CACHE_DURATION;
 
-      return averageRate;
+      return adaPrice.price;
     } catch (error) {
-      console.error('Error fetching ADA price:', error);
+      console.error('Error fetching ADA price from Coinbase:', error);
       
       // Fallback to cached price or default
       if (this.priceCache) {
-        return this.priceCache.adaToGbp;
+        return this.priceCache.adaToUsd;
       }
       
-      // Default fallback rate (example: £0.40 per ADA)
-      return 0.40;
+      // Default fallback rate (example: $0.50 per ADA)
+      return 0.50;
     }
   }
 
   /**
-   * Get current GBP to ADA exchange rate
+   * Get current USD to ADA exchange rate
+   */
+  public async getUsdToAdaRate(): Promise<number> {
+    const adaToUsd = await this.getAdaToUsdRate();
+    return 1 / adaToUsd;
+  }
+
+  /**
+   * Calculate ADA amount for a given USD price
+   */
+  public async calculateAdaAmountFromUsd(usdAmount: number): Promise<number> {
+    const usdToAda = await this.getUsdToAdaRate();
+    return usdAmount * usdToAda;
+  }
+
+  /**
+   * Calculate USD amount for a given ADA amount
+   */
+  public async calculateUsdAmountFromAda(adaAmount: number): Promise<number> {
+    const adaToUsd = await this.getAdaToUsdRate();
+    return adaAmount * adaToUsd;
+  }
+
+  /**
+   * Get current ADA to GBP exchange rate (legacy method for compatibility)
+   */
+  public async getAdaToGbpRate(): Promise<number> {
+    // Convert USD to GBP using approximate rate (1 USD = 0.8 GBP)
+    const adaToUsd = await this.getAdaToUsdRate();
+    return adaToUsd * 0.8;
+  }
+
+  /**
+   * Get current GBP to ADA exchange rate (legacy method for compatibility)
    */
   public async getGbpToAdaRate(): Promise<number> {
     const adaToGbp = await this.getAdaToGbpRate();
@@ -81,7 +103,7 @@ class AdaPriceService {
   }
 
   /**
-   * Calculate ADA amount for a given GBP price
+   * Calculate ADA amount for a given GBP price (legacy method for compatibility)
    */
   public async calculateAdaAmount(gbpAmount: number): Promise<number> {
     const gbpToAda = await this.getGbpToAdaRate();
@@ -89,41 +111,11 @@ class AdaPriceService {
   }
 
   /**
-   * Calculate GBP amount for a given ADA amount
+   * Calculate GBP amount for a given ADA amount (legacy method for compatibility)
    */
   public async calculateGbpAmount(adaAmount: number): Promise<number> {
     const adaToGbp = await this.getAdaToGbpRate();
     return adaAmount * adaToGbp;
-  }
-
-  /**
-   * Fetch price from CoinGecko API
-   */
-  private async fetchFromCoinGecko(): Promise<number> {
-    try {
-      const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=gbp');
-      const data = await response.json();
-      return data.cardano.gbp;
-    } catch (error) {
-      console.error('CoinGecko API error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Fetch price from Blockfrost API
-   */
-  private async fetchFromBlockfrost(): Promise<number> {
-    try {
-      // Blockfrost doesn't provide direct price data, so we'll use a fallback
-      // In production, you might want to use a different approach or API
-      const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=gbp');
-      const data = await response.json();
-      return data.cardano.gbp;
-    } catch (error) {
-      console.error('Blockfrost API error:', error);
-      throw error;
-    }
   }
 
   /**

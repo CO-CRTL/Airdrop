@@ -4,6 +4,10 @@ export interface WidgetConfig {
   size: 'small' | 'medium' | 'large';
   showWatermark: boolean;
   userId: string;
+  donationEnabled?: boolean;
+  recipientAddress?: string;
+  recipientName?: string;
+  suggestedAmounts?: number[];
 }
 
 export interface WidgetCode {
@@ -35,6 +39,10 @@ class DiscordWidgetService {
       showBalance?: boolean;
       showPrice?: boolean;
       showActions?: boolean;
+      donationEnabled?: boolean;
+      recipientAddress?: string;
+      recipientName?: string;
+      suggestedAmounts?: number[];
     }
   ): WidgetConfig {
     return {
@@ -42,7 +50,11 @@ class DiscordWidgetService {
       theme: options.theme || 'snek-blue',
       size: (options.size as any) || 'medium',
       showWatermark: false,
-      userId
+      userId,
+      donationEnabled: options.donationEnabled || false,
+      recipientAddress: options.recipientAddress,
+      recipientName: options.recipientName,
+      suggestedAmounts: options.suggestedAmounts || [5, 10, 25, 50, 100]
     };
   }
 
@@ -99,7 +111,7 @@ class DiscordWidgetService {
         await profitService.trackWidgetUsage(
           config.userId,
           config.projectName || 'default-widget',
-          'verification', // Default widget type
+          'donation', // Widget donation type
           1.0 // 1 ADA DON fee
         );
       }
@@ -172,6 +184,9 @@ export default CoinsOnlineVerificationWidget;`;
    * Generate verification widget button embed
    */
   generateWidgetButtonEmbed(config: WidgetConfig): any {
+    const donationFeatures = config.donationEnabled ? 
+      '\n• Donation support\n• Direct recipient payments\n• 0% platform fees' : '';
+    
     return {
       title: '🎮 Verification Widget',
       description: 'Interactive Play button for verification flow on other platforms',
@@ -184,7 +199,7 @@ export default CoinsOnlineVerificationWidget;`;
         },
         {
           name: 'Features',
-          value: '• Iconic Play button\n• Complete verification flow\n• Cross-platform integration\n• Toggleable watermark',
+          value: `• Iconic Play button\n• Complete verification flow\n• Cross-platform integration\n• Toggleable watermark${donationFeatures}`,
           inline: false
         },
         {
@@ -195,6 +210,46 @@ export default CoinsOnlineVerificationWidget;`;
       ],
       footer: {
         text: 'Coins Online - Discord Bot'
+      }
+    };
+  }
+
+  /**
+   * Generate donation widget embed
+   */
+  generateDonationWidgetEmbed(config: WidgetConfig): any {
+    if (!config.donationEnabled) {
+      throw new Error('Donation widget requires donationEnabled to be true');
+    }
+
+    return {
+      title: '💝 Donation Widget',
+      description: `Support ${config.recipientName || 'this creator'} with a donation`,
+      color: this.getThemeColor(config.theme),
+      fields: [
+        {
+          name: 'Donation Features',
+          value: '• Direct ADA/USD donations\n• 80:20 Developer:Dispenser split\n• Custom amounts\n• Optional messages\n• Instant processing',
+          inline: false
+        },
+        {
+          name: 'Suggested Amounts',
+          value: config.suggestedAmounts?.map(amount => `$${amount}`).join(' • ') || '$5 • $10 • $25 • $50 • $100',
+          inline: false
+        },
+        {
+          name: 'Recipient',
+          value: `**Name:** ${config.recipientName || 'Anonymous'}\n**Address:** \`${config.recipientAddress?.slice(0, 20)}...\``,
+          inline: false
+        },
+        {
+          name: 'Quick Actions',
+          value: `[View Widget](${this.generateWidgetCode(config).iframe})\n[Copy HTML](${this.generateWidgetCode(config).html})`,
+          inline: false
+        }
+      ],
+      footer: {
+        text: 'Coins Online - Donation Widget'
       }
     };
   }

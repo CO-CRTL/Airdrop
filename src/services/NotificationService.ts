@@ -1,280 +1,402 @@
-import { Platform, Alert } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
-import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getCurrentUser } from 'aws-amplify/auth';
 
-// Configure notification behavior
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
-
-export interface NotificationData {
+export interface Notification {
   id: string;
+  userId: string;
+  type: 'post' | 'donation' | 'viral' | 'ecommerce' | 'ai_generation' | 'livestream';
   title: string;
-  body: string;
-  type: 'wallet_influx' | 'price_alert' | 'reward_boost' | 'social_activity' | 'system_update' | 'achievement' | 'market_trend';
-  priority: 'high' | 'medium' | 'low';
+  message: string;
   data?: any;
-  scheduledFor?: Date;
+  read: boolean;
+  timestamp: string;
+  priority: 'low' | 'medium' | 'high';
+}
+
+export interface NotificationSettings {
+  userId: string;
+  enablePushNotifications: boolean;
+  enableEmailNotifications: boolean;
+  notificationTypes: {
+    posts: boolean;
+    donations: boolean;
+    viral: boolean;
+    ecommerce: boolean;
+    aiGeneration: boolean;
+    livestream: boolean;
+  };
+  quietHours: {
+    enabled: boolean;
+    startTime: string; // HH:MM format
+    endTime: string;   // HH:MM format
+  };
 }
 
 class NotificationService {
   private static instance: NotificationService;
-  private isInitialized = false;
-  private notificationListeners: any[] = [];
+  private readonly STORAGE_KEY = 'notifications';
+  private readonly SETTINGS_KEY = 'notification_settings';
 
-  static getInstance(): NotificationService {
+  private constructor() {}
+
+  public static getInstance(): NotificationService {
     if (!NotificationService.instance) {
       NotificationService.instance = new NotificationService();
     }
     return NotificationService.instance;
   }
 
-  async initialize(): Promise<boolean> {
-    if (this.isInitialized) return true;
-
+  /**
+   * Send notification to user
+   */
+  public async sendNotification(notification: Omit<Notification, 'id' | 'userId' | 'timestamp' | 'read'>): Promise<void> {
     try {
-      // Request permissions
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
+      const user = await getCurrentUser();
+      const settings = await this.getNotificationSettings();
+      
+      // Check if user wants this type of notification
+      if (!this.shouldSendNotification(notification.type, settings)) {
+        return;
       }
 
-      if (finalStatus !== 'granted') {
-        console.log('Notification permission denied');
-        return false;
+      // Check quiet hours
+      if (this.isQuietHours(settings.quietHours)) {
+        return;
       }
 
-      // Configure notification channel for Android
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'Cardano Wallet',
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-          lightColor: '#3154A5',
-        });
+      const fullNotification: Notification = {
+        ...notification,
+        id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        userId: user.userId,
+        timestamp: new Date().toISOString(),
+        read: false
+      };
 
-        // High priority channel for important notifications
-        await Notifications.setNotificationChannelAsync('high-priority', {
-          name: 'High Priority',
-          importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-          lightColor: '#FF6B6B',
-        });
+      await this.storeNotification(fullNotification);
+      
+      // Send push notification if enabled
+      if (settings.enablePushNotifications) {
+        await this.sendPushNotification(fullNotification);
       }
-
-      this.isInitialized = true;
-      return true;
-    } catch (error) {
-      console.error('Error initializing notifications:', error);
-      return false;
-    }
-  }
-
-  // Send immediate notification
-  async sendNotification(notification: Omit<NotificationData, 'id'>): Promise<string | null> {
-    try {
-      if (!this.isInitialized) {
-        const initialized = await this.initialize();
-        if (!initialized) return null;
-      }
-
-      const notificationId = await Notifications.scheduleNotificationAsync({
-        content: {
-          title: notification.title,
-          body: notification.body,
-          data: notification.data || {},
-          sound: 'default',
-          priority: notification.priority === 'high' ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT,
-        },
-        trigger: null, // Send immediately
-      });
-
-      return notificationId;
     } catch (error) {
       console.error('Error sending notification:', error);
-      return null;
     }
   }
 
-  // Schedule notification for later
-  async scheduleNotification(notification: Omit<NotificationData, 'id'>, scheduledFor: Date): Promise<string | null> {
+  /**
+   * Get user's notifications
+   */
+  public async getUserNotifications(limit: number = 50): Promise<Notification[]> {
     try {
-      if (!this.isInitialized) {
-        const initialized = await this.initialize();
-        if (!initialized) return null;
-      }
+      const user = await getCurrentUser();
+      const key = `${this.STORAGE_KEY}_${user.userId}`;
+      const data = await AsyncStorage.getItem(key);
+      
+      if (!data) return [];
 
-      const notificationId = await Notifications.scheduleNotificationAsync({
-        content: {
-          title: notification.title,
-          body: notification.body,
-          data: notification.data || {},
-          sound: 'default',
-          priority: notification.priority === 'high' ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT,
-        },
-        trigger: {
-          date: scheduledFor,
-        },
-      });
-
-      return notificationId;
+      const notifications: Notification[] = JSON.parse(data);
+      return notifications
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .slice(0, limit);
     } catch (error) {
-      console.error('Error scheduling notification:', error);
-      return null;
-    }
-  }
-
-  // Cancel notification
-  async cancelNotification(notificationId: string): Promise<void> {
-    try {
-      await Notifications.cancelScheduledNotificationAsync(notificationId);
-    } catch (error) {
-      console.error('Error canceling notification:', error);
-    }
-  }
-
-  // Cancel all notifications
-  async cancelAllNotifications(): Promise<void> {
-    try {
-      await Notifications.cancelAllScheduledNotificationsAsync();
-    } catch (error) {
-      console.error('Error canceling all notifications:', error);
-    }
-  }
-
-  // Get notification history
-  async getNotificationHistory(): Promise<NotificationData[]> {
-    try {
-      const notifications = await Notifications.getAllScheduledNotificationsAsync();
-      return notifications.map(notification => ({
-        id: notification.identifier,
-        title: notification.content.title || '',
-        body: notification.content.body || '',
-        type: notification.content.data?.type || 'system_update',
-        priority: notification.content.data?.priority || 'medium',
-        data: notification.content.data,
-        scheduledFor: notification.trigger ? new Date(notification.trigger.date || Date.now()) : undefined,
-      }));
-    } catch (error) {
-      console.error('Error getting notification history:', error);
+      console.error('Error getting notifications:', error);
       return [];
     }
   }
 
-  // Predefined notification templates
-  async sendWalletInfluxNotification(newWalletCount: number): Promise<string | null> {
-    return this.sendNotification({
-      title: '🚀 HUGE INFLUX OF NEW WALLETS!',
-      body: `${newWalletCount.toLocaleString()} NEW WALLETS IN THE LAST 24 HOURS! Remember to support newcomers and earn increased rewards!`,
-      type: 'wallet_influx',
-      priority: 'high',
-      data: { walletCount: newWalletCount, timestamp: Date.now() },
+  /**
+   * Mark notification as read
+   */
+  public async markAsRead(notificationId: string): Promise<void> {
+    try {
+      const user = await getCurrentUser();
+      const key = `${this.STORAGE_KEY}_${user.userId}`;
+      const data = await AsyncStorage.getItem(key);
+      
+      if (!data) return;
+
+      const notifications: Notification[] = JSON.parse(data);
+      const updatedNotifications = notifications.map(notif => 
+        notif.id === notificationId ? { ...notif, read: true } : notif
+      );
+
+      await AsyncStorage.setItem(key, JSON.stringify(updatedNotifications));
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  }
+
+  /**
+   * Mark all notifications as read
+   */
+  public async markAllAsRead(): Promise<void> {
+    try {
+      const user = await getCurrentUser();
+      const key = `${this.STORAGE_KEY}_${user.userId}`;
+      const data = await AsyncStorage.getItem(key);
+      
+      if (!data) return;
+
+      const notifications: Notification[] = JSON.parse(data);
+      const updatedNotifications = notifications.map(notif => ({ ...notif, read: true }));
+
+      await AsyncStorage.setItem(key, JSON.stringify(updatedNotifications));
+    } catch (error) {
+      console.error('Error marking all notifications as read:', error);
+    }
+  }
+
+  /**
+   * Get unread notification count
+   */
+  public async getUnreadCount(): Promise<number> {
+    try {
+      const notifications = await this.getUserNotifications();
+      return notifications.filter(notif => !notif.read).length;
+    } catch (error) {
+      console.error('Error getting unread count:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Get notification settings
+   */
+  public async getNotificationSettings(): Promise<NotificationSettings> {
+    try {
+      const user = await getCurrentUser();
+      const key = `${this.SETTINGS_KEY}_${user.userId}`;
+      const data = await AsyncStorage.getItem(key);
+      
+      if (data) {
+        return JSON.parse(data);
+      }
+
+      // Default settings
+      const defaultSettings: NotificationSettings = {
+        userId: user.userId,
+        enablePushNotifications: true,
+        enableEmailNotifications: false,
+        notificationTypes: {
+          posts: true,
+          donations: true,
+          viral: true,
+          ecommerce: true,
+          aiGeneration: false,
+          livestream: true
+        },
+        quietHours: {
+          enabled: false,
+          startTime: '22:00',
+          endTime: '08:00'
+        }
+      };
+
+      await this.updateNotificationSettings(defaultSettings);
+      return defaultSettings;
+    } catch (error) {
+      console.error('Error getting notification settings:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update notification settings
+   */
+  public async updateNotificationSettings(settings: NotificationSettings): Promise<void> {
+    try {
+      const user = await getCurrentUser();
+      const key = `${this.SETTINGS_KEY}_${user.userId}`;
+      await AsyncStorage.setItem(key, JSON.stringify(settings));
+    } catch (error) {
+      console.error('Error updating notification settings:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send post notification
+   */
+  public async sendPostNotification(postId: string, postTitle: string, creatorName: string): Promise<void> {
+    await this.sendNotification({
+      type: 'post',
+      title: 'New Post',
+      message: `${creatorName} posted: "${postTitle}"`,
+      data: { postId, creatorName },
+      priority: 'medium'
     });
   }
 
-  async sendPriceAlertNotification(coinSymbol: string, priceChange: number, currentPrice: number): Promise<string | null> {
-    const isPositive = priceChange >= 0;
-    const emoji = isPositive ? '📈' : '📉';
-    const direction = isPositive ? 'increased' : 'decreased';
+  /**
+   * Send donation notification
+   */
+  public async sendDonationNotification(
+    donationId: string, 
+    amount: number, 
+    currency: string, 
+    donorName: string,
+    contentTitle: string
+  ): Promise<void> {
+    await this.sendNotification({
+      type: 'donation',
+      title: 'Donation Received',
+      message: `${donorName} donated ${amount} ${currency} for "${contentTitle}"`,
+      data: { donationId, amount, currency, donorName, contentTitle },
+      priority: 'high'
+    });
+  }
+
+  /**
+   * Send viral content notification
+   */
+  public async sendViralNotification(
+    contentId: string, 
+    contentTitle: string, 
+    views: number,
+    earnings: number
+  ): Promise<void> {
+    await this.sendNotification({
+      type: 'viral',
+      title: 'Content Going Viral!',
+      message: `"${contentTitle}" has ${views.toLocaleString()} views and earned ${earnings} ADA`,
+      data: { contentId, contentTitle, views, earnings },
+      priority: 'high'
+    });
+  }
+
+  /**
+   * Send ecommerce notification
+   */
+  public async sendEcommerceNotification(
+    transactionId: string,
+    productName: string,
+    amount: number,
+    currency: string,
+    buyerName: string
+  ): Promise<void> {
+    await this.sendNotification({
+      type: 'ecommerce',
+      title: 'Product Sold',
+      message: `${buyerName} bought "${productName}" for ${amount} ${currency}`,
+      data: { transactionId, productName, amount, currency, buyerName },
+      priority: 'high'
+    });
+  }
+
+  /**
+   * Send AI generation notification
+   */
+  public async sendAIGenerationNotification(
+    generationId: string,
+    generationType: string,
+    pointsUsed: number
+  ): Promise<void> {
+    await this.sendNotification({
+      type: 'ai_generation',
+      title: 'AI Generation Complete',
+      message: `Your ${generationType} has been generated successfully (${pointsUsed} points used)`,
+      data: { generationId, generationType, pointsUsed },
+      priority: 'low'
+    });
+  }
+
+  /**
+   * Send livestream notification
+   */
+  public async sendLivestreamNotification(
+    streamId: string,
+    streamTitle: string,
+    streamerName: string,
+    viewers: number
+  ): Promise<void> {
+    await this.sendNotification({
+      type: 'livestream',
+      title: 'Live Stream',
+      message: `${streamerName} is live: "${streamTitle}" (${viewers} viewers)`,
+      data: { streamId, streamTitle, streamerName, viewers },
+      priority: 'medium'
+    });
+  }
+
+  /**
+   * Check if notification should be sent based on settings
+   */
+  private shouldSendNotification(type: Notification['type'], settings: NotificationSettings): boolean {
+    switch (type) {
+      case 'post':
+        return settings.notificationTypes.posts;
+      case 'donation':
+        return settings.notificationTypes.donations;
+      case 'viral':
+        return settings.notificationTypes.viral;
+      case 'ecommerce':
+        return settings.notificationTypes.ecommerce;
+      case 'ai_generation':
+        return settings.notificationTypes.aiGeneration;
+      case 'livestream':
+        return settings.notificationTypes.livestream;
+      default:
+        return true;
+    }
+  }
+
+  /**
+   * Check if current time is within quiet hours
+   */
+  private isQuietHours(quietHours: NotificationSettings['quietHours']): boolean {
+    if (!quietHours.enabled) return false;
+
+    const now = new Date();
+    const currentTime = now.getHours() * 60 + now.getMinutes();
     
-    return this.sendNotification({
-      title: `${emoji} ${coinSymbol} Price Alert`,
-      body: `${coinSymbol} has ${direction} by ${Math.abs(priceChange).toFixed(2)}% to $${currentPrice.toFixed(4)}`,
-      type: 'price_alert',
-      priority: 'medium',
-      data: { symbol: coinSymbol, priceChange, currentPrice, timestamp: Date.now() },
-    });
-  }
+    const [startHour, startMin] = quietHours.startTime.split(':').map(Number);
+    const [endHour, endMin] = quietHours.endTime.split(':').map(Number);
+    
+    const startTime = startHour * 60 + startMin;
+    const endTime = endHour * 60 + endMin;
 
-  async sendRewardBoostNotification(boostAmount: number, reason: string): Promise<string | null> {
-    return this.sendNotification({
-      title: '💰 REWARD BOOST ACTIVATED!',
-      body: `You're earning ${boostAmount}% more rewards! ${reason}`,
-      type: 'reward_boost',
-      priority: 'high',
-      data: { boostAmount, reason, timestamp: Date.now() },
-    });
-  }
-
-  async sendSocialActivityNotification(activityType: string, count: number): Promise<string | null> {
-    return this.sendNotification({
-      title: '👥 Social Activity Update',
-      body: `${count} new ${activityType} in the last hour! Stay connected with the community.`,
-      type: 'social_activity',
-      priority: 'medium',
-      data: { activityType, count, timestamp: Date.now() },
-    });
-  }
-
-  async sendAchievementNotification(achievement: string, reward?: string): Promise<string | null> {
-    return this.sendNotification({
-      title: '🏆 Achievement Unlocked!',
-      body: `${achievement}${reward ? ` - Earned ${reward}` : ''}`,
-      type: 'achievement',
-      priority: 'high',
-      data: { achievement, reward, timestamp: Date.now() },
-    });
-  }
-
-  async sendMarketTrendNotification(trend: string, percentage: number): Promise<string | null> {
-    const emoji = percentage >= 0 ? '📈' : '📉';
-    return this.sendNotification({
-      title: `${emoji} Market Trend Alert`,
-      body: `${trend} - Market ${percentage >= 0 ? 'up' : 'down'} ${Math.abs(percentage).toFixed(2)}% in 24h`,
-      type: 'market_trend',
-      priority: 'medium',
-      data: { trend, percentage, timestamp: Date.now() },
-    });
-  }
-
-  async sendSystemUpdateNotification(update: string): Promise<string | null> {
-    return this.sendNotification({
-      title: '🔧 System Update',
-      body: update,
-      type: 'system_update',
-      priority: 'low',
-      data: { update, timestamp: Date.now() },
-    });
-  }
-
-  // Add notification listener
-  addNotificationListener(listener: (notification: any) => void): void {
-    this.notificationListeners.push(listener);
-  }
-
-  // Remove notification listener
-  removeNotificationListener(listener: (notification: any) => void): void {
-    this.notificationListeners = this.notificationListeners.filter(l => l !== listener);
-  }
-
-  // Check if notifications are enabled
-  async areNotificationsEnabled(): Promise<boolean> {
-    try {
-      const { status } = await Notifications.getPermissionsAsync();
-      return status === 'granted';
-    } catch (error) {
-      console.error('Error checking notification permissions:', error);
-      return false;
+    if (startTime <= endTime) {
+      // Same day quiet hours (e.g., 22:00 to 08:00)
+      return currentTime >= startTime || currentTime <= endTime;
+    } else {
+      // Overnight quiet hours (e.g., 22:00 to 08:00)
+      return currentTime >= startTime || currentTime <= endTime;
     }
   }
 
-  // Request notification permissions
-  async requestPermissions(): Promise<boolean> {
+  /**
+   * Store notification locally
+   */
+  private async storeNotification(notification: Notification): Promise<void> {
     try {
-      const { status } = await Notifications.requestPermissionsAsync();
-      return status === 'granted';
+      const user = await getCurrentUser();
+      const key = `${this.STORAGE_KEY}_${user.userId}`;
+      const data = await AsyncStorage.getItem(key);
+      
+      let notifications: Notification[] = [];
+      if (data) {
+        notifications = JSON.parse(data);
+      }
+
+      notifications.unshift(notification);
+      
+      // Keep only last 100 notifications
+      if (notifications.length > 100) {
+        notifications = notifications.slice(0, 100);
+      }
+
+      await AsyncStorage.setItem(key, JSON.stringify(notifications));
     } catch (error) {
-      console.error('Error requesting notification permissions:', error);
-      return false;
+      console.error('Error storing notification:', error);
     }
+  }
+
+  /**
+   * Send push notification (placeholder)
+   */
+  private async sendPushNotification(notification: Notification): Promise<void> {
+    // This would integrate with your push notification service
+    console.log('Sending push notification:', notification);
   }
 }
 

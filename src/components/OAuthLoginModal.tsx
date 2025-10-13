@@ -279,8 +279,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                   style={[styles.alternativeButton, { backgroundColor: theme.colors.primary }]}
                   onPress={onEmailLogin}
                 >
-                  <Ionicons name="mail" size={20} color="#FFFFFF" />
-                  <Text style={styles.alternativeText}>EMAIL</Text>
+                  <Ionicons name="keypad" size={20} color="#FFFFFF" />
+                  <Text style={styles.alternativeText}>ONE TIME CODE</Text>
                 </TouchableOpacity>
               </View>
 

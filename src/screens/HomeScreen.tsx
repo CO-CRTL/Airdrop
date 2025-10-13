@@ -5,11 +5,27 @@ import AppHeader from '../components/AppHeader';
 import PlayButton from '../components/PlayButton';
 import MarketSection from '../components/home/MarketSection';
 import SettingsModal from '../components/SettingsModal';
+import MiningSystemService from '../services/MiningSystemService';
 
 const HomeScreen: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [showSettings, setShowSettings] = useState(false);
   const userPYBalance = 1250.75; // Mock Py balance (replace with live)
+
+  // Check if user is Connected (Start > Play > Message-sign)
+  const isConnected = () => {
+    if (!isAuthenticated) return false;
+    try {
+      const rates = MiningSystemService.getMiningRates();
+      // Connected is after completing: Start (login) > Play (AD) > Message-sign
+      const isConnectedState = (rates?.baseRates?.connect || 0) > 0;
+      const isActiveState = (rates?.baseRates?.active || 0) > 0;
+      // User is Connected if they have completed the Message-sign step
+      return isConnectedState || isActiveState;
+    } catch {
+      return false;
+    }
+  };
 
   const handleLoginRequired = () => {
     // User should use Login button in AppHeader
@@ -21,8 +37,8 @@ const HomeScreen: React.FC = () => {
       <AppHeader 
         userPYBalance={userPYBalance} 
         onSettingsPress={() => setShowSettings(true)}
-        showSettings={isAuthenticated}
-        showBondsChip={isAuthenticated}
+        showSettings={isConnected()}
+        showFriendsChip={isAuthenticated}
       />
       <ScrollView style={styles.content}>
         <PlayButton onLoginRequired={handleLoginRequired} />

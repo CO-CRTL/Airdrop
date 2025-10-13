@@ -15,10 +15,8 @@ const formatPy = (n: number) => `${n.toFixed(2)} Py`;
 const formatDate = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '-';
-  const deviceLocale = (typeof Intl !== 'undefined' && typeof (Intl as any).DateTimeFormat === 'function')
-    ? (Intl as any).DateTimeFormat().resolvedOptions().locale
-    : 'en-GB';
-  return d.toLocaleDateString(deviceLocale || 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+  // Always use US English format regardless of device locale
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 };
 const formatTimeOnline = (minutes: number) => {
   if (minutes < 60) return `${minutes}m`;

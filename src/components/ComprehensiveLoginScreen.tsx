@@ -163,8 +163,8 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
     },
     {
       id: 'email',
-      name: 'Email',
-      icon: 'mail',
+      name: 'One time code',
+      icon: 'keypad',
       color: '#007AFF',
       method: () => oauthService.signInWithEmail(),
       isAvailable: false,

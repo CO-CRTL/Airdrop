@@ -16,6 +16,8 @@ import DispenserScreen from '../screens/DispenserScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
 import ServersScreen from '../screens/ServersScreen';
 import DeveloperScreen from '../screens/DeveloperScreen';
+import FeedScreen from '../screens/FeedScreen';
+import ExtensionScreen from '../screens/ExtensionScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -82,6 +84,8 @@ const MainNavigator = () => {
             iconName = focused ? 'rocket' : 'rocket-outline';
           } else if (route.name === 'Message') {
             iconName = focused ? 'server' : 'server-outline';
+          } else if (route.name === 'Feed') {
+            iconName = focused ? 'grid' : 'grid-outline';
           } else if (route.name === 'Playrate') {
             iconName = focused ? 'flash' : 'flash-outline';
           } else if (route.name === 'Dispenser') {
@@ -101,6 +105,7 @@ const MainNavigator = () => {
     >
       <Tab.Screen name="Landing" component={HomeScreen} />
       <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+      <Tab.Screen name="Feed" component={FeedScreen} />
       <Tab.Screen name="Playrate" component={PlayRateScreen} />
       <Tab.Screen name="Dispenser" component={DispenserScreen} />
       <Tab.Screen name="Wallet" component={ProfileScreen} />
@@ -136,6 +141,7 @@ const AppNavigator = () => {
             <Stack.Screen name="Playrate" component={PlayRateScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
             <Stack.Screen name="Developer" component={DeveloperScreen} />
+            <Stack.Screen name="Extension" component={ExtensionScreen} />
           </>
         )}
         

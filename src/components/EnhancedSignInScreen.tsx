@@ -235,7 +235,7 @@ const EnhancedSignInScreen: React.FC<EnhancedSignInScreenProps> = ({
                   method === 'email_otp' && styles.methodButtonTextActive,
                 ]}
               >
-                Email Only
+                One time code
               </Text>
             </TouchableOpacity>
           </View>

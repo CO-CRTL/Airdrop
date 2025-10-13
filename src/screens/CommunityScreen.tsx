@@ -24,8 +24,8 @@ interface CommunityScreenProps {
 }
 
 const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState<'widgets' | 'bots'>('widgets');
-  const [botTab, setBotTab] = useState<'discord' | 'slack' | 'whatsapp'>('discord');
+  const [activeTab, setActiveTab] = useState<'widgets' | 'bots' | 'extension'>('widgets');
+  const [botTab, setBotTab] = useState<'discord' | 'meta' | 'slack' | 'all-for-2'>('discord');
   const [isVerified, setIsVerified] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [walletConnected, setWalletConnected] = useState(false);
@@ -153,11 +153,27 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
     setTermsAccepted(accepted);
   };
 
-  const loadBotStats = async (platform: 'discord' | 'slack' | 'whatsapp') => {
+  const loadBotStats = async (platform: 'discord' | 'meta' | 'slack' | 'all-for-2') => {
     try {
-      const botStatsService = BotStatsService.getInstance();
-      const platformStats = await botStatsService.getPlatformStats(platform);
-      setPlatformBotStats(platformStats);
+      if (platform === 'all-for-2') {
+        // For ALL-FOR-2, show combined stats from all platforms
+        const botStatsService = BotStatsService.getInstance();
+        const totalStats = await botStatsService.getTotalStats();
+        setPlatformBotStats({
+          platform: 'all-for-2',
+          totalBots: totalStats.totalBots,
+          activeBots: totalStats.activeBots,
+          totalPy: totalStats.totalPy,
+          totalPlays: totalStats.totalPlays,
+          pyPerBot: totalStats.totalBots > 0 ? totalStats.totalPy / totalStats.totalBots : 0,
+          playsPerBot: totalStats.totalBots > 0 ? totalStats.totalPlays / totalStats.totalBots : 0,
+          lastUpdated: totalStats.lastUpdated
+        });
+      } else {
+        const botStatsService = BotStatsService.getInstance();
+        const platformStats = await botStatsService.getPlatformStats(platform);
+        setPlatformBotStats(platformStats);
+      }
     } catch (error) {
       console.error(`Error loading ${platform} stats:`, error);
     }
@@ -165,6 +181,11 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
 
   const canAccessFeatures = () => {
     return isVerified && walletConnected && termsAccepted;
+  };
+
+  const canAccessExtension = () => {
+    // Extension can be accessed without wallet/terms requirements
+    return true;
   };
 
   const renderAccessRequired = () => (
@@ -274,6 +295,10 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
             <Text style={styles.featureText}>Customizable themes</Text>
           </View>
           <View style={styles.featureItem}>
+            <Ionicons name="heart" size={20} color="#EF4444" />
+            <Text style={styles.featureText}>Donation widgets with 0% fees</Text>
+          </View>
+          <View style={styles.featureItem}>
             <Ionicons name="checkmark-circle" size={20} color="#10B981" />
             <Text style={styles.featureText}>API integration</Text>
           </View>
@@ -287,14 +312,98 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
     </ScrollView>
   );
 
+  const renderExtensionTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={styles.statsHeader}>
+        <Text style={styles.statsTitle}>Browser Extension</Text>
+        <Text style={styles.statsSubtitle}>Connect your wallet to any website</Text>
+      </View>
+
+      <View style={styles.extensionFeatures}>
+        <Text style={styles.sectionTitle}>Extension Features</Text>
+        <View style={styles.featureList}>
+          <View style={styles.featureItem}>
+            <Ionicons name="wallet" size={20} color="#10B981" />
+            <Text style={styles.featureText}>Crypto payments on any website</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="shield-checkmark" size={20} color="#10B981" />
+            <Text style={styles.featureText}>Secure transaction signing</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="flash" size={20} color="#10B981" />
+            <Text style={styles.featureText}>Instant wallet connections</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="eye" size={20} color="#10B981" />
+            <Text style={styles.featureText}>Real-time balance display</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="key" size={20} color="#10B981" />
+            <Text style={styles.featureText}>Private key management</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="link" size={20} color="#10B981" />
+            <Text style={styles.featureText}>dApp integration</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.extensionSteps}>
+        <Text style={styles.sectionTitle}>How to Install</Text>
+        <View style={styles.stepItem}>
+          <View style={styles.stepNumber}>
+            <Text style={styles.stepNumberText}>1</Text>
+          </View>
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>Install Extension</Text>
+            <Text style={styles.stepDescription}>
+              Add the extension to your browser from the store
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.stepItem}>
+          <View style={styles.stepNumber}>
+            <Text style={styles.stepNumberText}>2</Text>
+          </View>
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>Connect Wallet</Text>
+            <Text style={styles.stepDescription}>
+              Link your existing wallet or create a new one
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.stepItem}>
+          <View style={styles.stepNumber}>
+            <Text style={styles.stepNumberText}>3</Text>
+          </View>
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>Start Using</Text>
+            <Text style={styles.stepDescription}>
+              Make payments and interact with dApps instantly
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <TouchableOpacity style={styles.actionButton}>
+        <Ionicons name="download" size={20} color="#FFFFFF" />
+        <Text style={styles.actionButtonText}>Install Extension</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+
   const renderBotsTab = () => (
     <ScrollView style={styles.tabContent}>
       {/* Platform Tabs */}
       <View style={styles.platformTabContainer}>
         {[
           { id: 'discord', label: 'Discord', icon: 'logo-discord' },
+          { id: 'meta', label: 'Meta', icon: 'logo-facebook' },
           { id: 'slack', label: 'Slack', icon: 'logo-slack' },
-          { id: 'whatsapp', label: 'WhatsApp', icon: 'logo-whatsapp' }
+          { id: 'all-for-2', label: 'ALL-FOR-2', icon: 'star' }
         ].map((tab) => (
           <TouchableOpacity
             key={tab.id}
@@ -325,10 +434,13 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
       {/* Platform Stats Header */}
       <View style={styles.statsHeader}>
         <Text style={styles.statsTitle}>
-          {botTab.charAt(0).toUpperCase() + botTab.slice(1)} Bot Statistics
+          {botTab === 'all-for-2' ? 'ALL-FOR-2 Bundle' : botTab.charAt(0).toUpperCase() + botTab.slice(1)} Bot Statistics
         </Text>
-        <Text style={styles.statsSubtitle}>
-          Total {platformBotStats?.totalBots || 0} {botTab} bots
+            <Text style={styles.statsSubtitle}>
+          {botTab === 'all-for-2' 
+            ? `Total ${platformBotStats?.totalBots || 0} bots across Discord + Meta + Slack`
+            : `Total ${platformBotStats?.totalBots || 0} ${botTab === 'meta' ? 'Meta (Facebook, WhatsApp, Instagram)' : botTab} bots`
+          }
         </Text>
       </View>
 
@@ -387,8 +499,19 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
 
       {/* Pricing Tiers */}
       <View style={styles.pricingSection}>
-        <Text style={styles.sectionTitle}>Bot Pricing</Text>
-        {pricingTiers.map((tier) => (
+        <Text style={styles.sectionTitle}>
+          {botTab === 'all-for-2' ? 'ALL-FOR-2 Bundle Pricing' : 'Bot Pricing'}
+        </Text>
+        {pricingTiers
+          .filter(tier => {
+            if (botTab === 'all-for-2') {
+              // Show only ALL-FOR-2 related tiers
+              return tier.id === 'all_for_2' || tier.id === 'all_for_2_plus';
+            }
+            // Show all tiers except ALL-FOR-2 specific ones
+            return tier.id !== 'all_for_2' && tier.id !== 'all_for_2_plus';
+          })
+          .map((tier) => (
           <View key={tier.id} style={[styles.pricingCard, tier.popular && styles.popularCard]}>
             <View style={styles.pricingHeader}>
               <Text style={styles.pricingName}>{tier.name}</Text>
@@ -399,7 +522,7 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
               )}
             </View>
             <Text style={styles.pricingPrice}>
-              {tier.price === 0 ? 'FREE' : `${tier.price} ADA/${tier.type === 'monthly' ? 'month' : 'year'}`}
+              {tier.price === 0 ? 'FREE' : `$${tier.price}/${tier.type === 'monthly' ? 'month' : 'year'}`}
             </Text>
             <Text style={styles.pricingDescription}>{tier.description}</Text>
             <View style={styles.pricingFeatures}>
@@ -442,10 +565,10 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
               <Text style={styles.platformNotes}>{platformCompatibility.slack.notes}</Text>
             </View>
             <View style={styles.platformCard}>
-              <Ionicons name="logo-whatsapp" size={32} color="#25D366" />
-              <Text style={styles.platformName}>WhatsApp</Text>
+              <Ionicons name="logo-facebook" size={32} color="#1877F2" />
+              <Text style={styles.platformName}>Meta</Text>
               <Text style={styles.platformStatus}>✅ Supported</Text>
-              <Text style={styles.platformNotes}>{platformCompatibility.whatsapp.notes}</Text>
+              <Text style={styles.platformNotes}>Facebook, WhatsApp, Instagram, Messenger</Text>
             </View>
           </View>
         </View>
@@ -472,14 +595,15 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
         <View style={styles.headerSpacer} />
       </View>
 
-      {!canAccessFeatures() ? (
+      {!canAccessFeatures() && activeTab !== 'extension' ? (
         renderAccessRequired()
       ) : (
         <>
           <View style={styles.tabContainer}>
             {[
               { id: 'widgets', label: 'Widgets', icon: 'grid' },
-              { id: 'bots', label: 'Bots', icon: 'chatbubbles' }
+              { id: 'bots', label: 'Bots', icon: 'chatbubbles' },
+              { id: 'extension', label: 'Extension', icon: 'extension-puzzle' }
             ].map((tab) => (
               <TouchableOpacity
                 key={tab.id}
@@ -504,8 +628,9 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
             ))}
           </View>
 
-          {activeTab === 'widgets' && renderWidgetsTab()}
-          {activeTab === 'bots' && renderBotsTab()}
+          {activeTab === 'widgets' && canAccessFeatures() && renderWidgetsTab()}
+          {activeTab === 'bots' && canAccessFeatures() && renderBotsTab()}
+          {activeTab === 'extension' && canAccessExtension() && renderExtensionTab()}
         </>
       )}
     </View>
@@ -927,6 +1052,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     color: '#D97706',
+  },
+  extensionFeatures: {
+    marginBottom: 24,
+  },
+  extensionSteps: {
+    marginBottom: 24,
+  },
+  stepItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  stepNumber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3154A5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  stepNumberText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  stepContent: {
+    flex: 1,
+  },
+  stepTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  stepDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
   },
 });
 

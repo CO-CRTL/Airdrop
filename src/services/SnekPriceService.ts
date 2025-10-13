@@ -1,4 +1,5 @@
 import TapToolsService from './TapToolsService';
+import CoinbasePriceService from './CoinbasePriceService';
 
 interface SnekPriceData {
   snekToUsd: number;
@@ -10,6 +11,7 @@ interface SnekPriceData {
 class SnekPriceService {
   private static instance: SnekPriceService;
   private tapToolsService = TapToolsService.getInstance();
+  private coinbaseService = CoinbasePriceService.getInstance();
   private priceCache: SnekPriceData | null = null;
   private cacheExpiry: number = 0;
   private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
@@ -33,15 +35,26 @@ class SnekPriceService {
         return this.priceCache.snekToUsd;
       }
 
-      // Fetch from TapTools
-      const snekPrice = await this.tapToolsService.getSnekPrice();
+      // Try Coinbase first, fallback to TapTools
+      let snekPrice: number;
+      let source: string;
+      
+      try {
+        const coinbasePrice = await this.coinbaseService.getTokenPrice('SNEK');
+        snekPrice = coinbasePrice.price;
+        source = 'coinbase';
+      } catch (error) {
+        console.log('Coinbase SNEK price failed, falling back to TapTools');
+        snekPrice = await this.tapToolsService.getSnekPrice();
+        source = 'taptools';
+      }
 
       // Cache the result
       this.priceCache = {
         snekToUsd: snekPrice,
         usdToSnek: 1 / snekPrice,
         lastUpdated: new Date().toISOString(),
-        source: 'taptools'
+        source: source
       };
       this.cacheExpiry = Date.now() + this.CACHE_DURATION;
 

@@ -2,7 +2,7 @@ import BotPricingService from './BotPricingService';
 import ClaudeAIService from './ClaudeAIService';
 
 export interface PlatformConfig {
-  platform: 'discord' | 'slack' | 'whatsapp';
+  platform: 'discord' | 'meta' | 'slack';
   botToken: string;
   webhookUrl?: string;
   apiKey?: string;
@@ -30,7 +30,7 @@ export interface PlatformLimitations {
     supportsModals: true;
     apiRateLimit: 1; // per second
   };
-  whatsapp: {
+  meta: {
     maxMessageLength: 4096;
     supportsEmbeds: false;
     supportsReactions: false;
@@ -38,6 +38,7 @@ export interface PlatformLimitations {
     supportsButtons: true;
     supportsModals: false;
     apiRateLimit: 80; // per minute
+    platforms: ['facebook', 'whatsapp', 'instagram', 'messenger'];
   };
 }
 
@@ -73,14 +74,15 @@ class MultiPlatformBotService {
       supportsModals: true,
       apiRateLimit: 1
     },
-    whatsapp: {
+    meta: {
       maxMessageLength: 4096,
       supportsEmbeds: false,
       supportsReactions: false,
       supportsSlashCommands: false,
       supportsButtons: true,
       supportsModals: false,
-      apiRateLimit: 80
+      apiRateLimit: 80,
+      platforms: ['facebook', 'whatsapp', 'instagram', 'messenger']
     }
   };
 
@@ -147,7 +149,7 @@ class MultiPlatformBotService {
    * Process message from any platform
    */
   public async processMessage(params: {
-    platform: 'discord' | 'slack' | 'whatsapp';
+    platform: 'discord' | 'meta' | 'slack';
     serverId: string;
     userId: string;
     message: string;
@@ -228,7 +230,7 @@ class MultiPlatformBotService {
    * Process donation for any platform
    */
   public async processDonation(params: {
-    platform: 'discord' | 'slack' | 'whatsapp';
+    platform: 'discord' | 'meta' | 'slack';
     serverId: string;
     userId: string;
     amount: number;
@@ -265,14 +267,14 @@ class MultiPlatformBotService {
   /**
    * Get platform-specific limitations
    */
-  public getPlatformLimitations(platform: 'discord' | 'slack' | 'whatsapp') {
+  public getPlatformLimitations(platform: 'discord' | 'meta' | 'slack') {
     return this.PLATFORM_LIMITATIONS[platform];
   }
 
   /**
    * Check if platform supports a feature
    */
-  public supportsFeature(platform: 'discord' | 'slack' | 'whatsapp', feature: keyof PlatformLimitations['discord']): boolean {
+  public supportsFeature(platform: 'discord' | 'meta' | 'slack', feature: keyof PlatformLimitations['discord']): boolean {
     return this.PLATFORM_LIMITATIONS[platform][feature] as boolean;
   }
 
@@ -291,9 +293,9 @@ class MultiPlatformBotService {
           return { valid: false, error: 'Slack bot token or webhook URL is required' };
         }
         break;
-      case 'whatsapp':
+      case 'meta':
         if (!config.apiKey) {
-          return { valid: false, error: 'WhatsApp API key is required' };
+          return { valid: false, error: 'Meta API key is required for Facebook, WhatsApp, Instagram, Messenger' };
         }
         break;
       default:
@@ -310,7 +312,7 @@ class MultiPlatformBotService {
   /**
    * Format response for specific platform
    */
-  private formatResponseForPlatform(content: string, platform: 'discord' | 'slack' | 'whatsapp', limitations: any): string {
+  private formatResponseForPlatform(content: string, platform: 'discord' | 'meta' | 'slack', limitations: any): string {
     let formatted = content;
 
     // Truncate if too long
@@ -330,8 +332,8 @@ class MultiPlatformBotService {
         formatted = formatted.replace(/\*\*(.*?)\*\*/g, '*$1*'); // Bold
         formatted = formatted.replace(/\*(.*?)\*/g, '_$1_'); // Italic
         break;
-      case 'whatsapp':
-        // WhatsApp has limited formatting
+      case 'meta':
+        // Meta platforms (Facebook, WhatsApp, Instagram, Messenger) have limited formatting
         formatted = formatted.replace(/\*\*(.*?)\*\*/g, '*$1*'); // Bold
         formatted = formatted.replace(/\*(.*?)\*/g, '_$1_'); // Italic
         break;
@@ -344,7 +346,7 @@ class MultiPlatformBotService {
    * Send message to specific platform
    */
   private async sendPlatformMessage(params: {
-    platform: 'discord' | 'slack' | 'whatsapp';
+    platform: 'discord' | 'meta' | 'slack';
     serverId: string;
     channelId?: string;
     threadId?: string;
@@ -362,8 +364,8 @@ class MultiPlatformBotService {
           return await this.sendDiscordMessage(config, params);
         case 'slack':
           return await this.sendSlackMessage(config, params);
-        case 'whatsapp':
-          return await this.sendWhatsAppMessage(config, params);
+        case 'meta':
+          return await this.sendMetaMessage(config, params);
         default:
           return false;
       }
@@ -434,9 +436,9 @@ class MultiPlatformBotService {
   }
 
   /**
-   * Send WhatsApp message
+   * Send Meta message (Facebook, WhatsApp, Instagram, Messenger)
    */
-  private async sendWhatsAppMessage(config: PlatformConfig, params: any): Promise<boolean> {
+  private async sendMetaMessage(config: PlatformConfig, params: any): Promise<boolean> {
     try {
       const url = `https://graph.facebook.com/v17.0/${config.serverId}/messages`;
       
@@ -447,7 +449,7 @@ class MultiPlatformBotService {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          messaging_product: 'whatsapp',
+          messaging_product: 'whatsapp', // Can be 'whatsapp', 'messenger', 'instagram'
           to: params.channelId,
           type: 'text',
           text: {
@@ -458,7 +460,7 @@ class MultiPlatformBotService {
 
       return response.ok;
     } catch (error) {
-      console.error('Error sending WhatsApp message:', error);
+      console.error('Error sending Meta message:', error);
       return false;
     }
   }
@@ -468,21 +470,21 @@ class MultiPlatformBotService {
    */
   public getPricingCompatibility(): {
     discord: { supported: true; notes: string };
+    meta: { supported: true; notes: string };
     slack: { supported: true; notes: string };
-    whatsapp: { supported: true; notes: string };
   } {
     return {
       discord: {
         supported: true,
         notes: 'Full feature support including slash commands, embeds, and reactions'
       },
+      meta: {
+        supported: true,
+        notes: 'Full feature support via Meta Business API (Facebook, WhatsApp, Instagram, Messenger)'
+      },
       slack: {
         supported: true,
         notes: 'Full feature support with webhook or bot token authentication'
-      },
-      whatsapp: {
-        supported: true,
-        notes: 'Full feature support via WhatsApp Business API'
       }
     };
   }
@@ -490,7 +492,7 @@ class MultiPlatformBotService {
   /**
    * Get platform-specific setup requirements
    */
-  public getPlatformRequirements(platform: 'discord' | 'slack' | 'whatsapp'): {
+  public getPlatformRequirements(platform: 'discord' | 'meta' | 'slack'): {
     requirements: string[];
     pricing: string;
     limitations: string[];
@@ -516,9 +518,9 @@ class MultiPlatformBotService {
           pricing: basePricing,
           limitations: ['4000 character message limit', '1 request/second API limit', 'No embeds support']
         };
-      case 'whatsapp':
+      case 'meta':
         return {
-          requirements: [...baseRequirements, 'WhatsApp Business API key', 'Phone number verification'],
+          requirements: [...baseRequirements, 'Meta Business API key', 'Platform verification (Facebook/WhatsApp/Instagram/Messenger)'],
           pricing: basePricing,
           limitations: ['4096 character message limit', '80 requests/minute API limit', 'No embeds or reactions']
         };

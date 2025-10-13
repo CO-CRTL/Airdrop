@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import OAuthLoginModal from '../components/OAuthLoginModal';
+import CurrencyCyclingService from '../services/CurrencyCyclingService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -100,6 +101,9 @@ const LandingScreen: React.FC = () => {
   const [showOAuthModal, setShowOAuthModal] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // Currency cycling integration
+  const [currencyCyclingService] = useState(() => CurrencyCyclingService.getInstance());
 
   useEffect(() => {
     if (isCycling) {
@@ -112,8 +116,15 @@ const LandingScreen: React.FC = () => {
   }, [isCycling]);
 
   const startCycling = () => {
+    // Start currency cycling
+    currencyCyclingService.startCycling();
+    
     intervalRef.current = setInterval(() => {
       setCurrentLanguageIndex(prev => (prev + 1) % LANGUAGES.length);
+      
+      // Sync currency with language
+      const currentLanguage = LANGUAGES[currentLanguageIndex];
+      currencyCyclingService.setCurrencyForLanguage(currentLanguage.code);
       
       // Fade animation
       Animated.sequence([
@@ -136,6 +147,8 @@ const LandingScreen: React.FC = () => {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
+    // Stop currency cycling
+    currencyCyclingService.stopCycling();
   };
 
   const handleLanguageSelect = (languageCode: string) => {
