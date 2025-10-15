@@ -42,6 +42,7 @@ import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
 import PortfolioFilter from '../components/wallet/PortfolioFilter';
 import ZapInModal from '../components/wallet/ZapInModal';
 import ZapPositions from '../components/wallet/ZapPositions';
+import EnhancedDriveModal from '../components/EnhancedDriveModal';
 import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
 import OAuthService from '../services/OAuthService';
@@ -51,7 +52,7 @@ import PyBalanceDisplay from '../components/PyBalanceDisplay';
 import StakingModal from '../components/StakingModal';
 import BridgeModal from '../components/BridgeModal';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -101,6 +102,9 @@ const WalletScreen: React.FC = () => {
       description: string;
     }>;
   } | null>(null);
+  
+  // Documents/Drive states
+  const [showDriveModal, setShowDriveModal] = useState(false);
   
   // Py system states
   const [showStakingModal, setShowStakingModal] = useState<boolean>(false);
@@ -580,6 +584,22 @@ const WalletScreen: React.FC = () => {
         return renderPyTab();
       case 'bridge':
         return renderBridgeTab();
+      case 'documents':
+        return (
+          <View style={styles.tabContent}>
+            <View style={styles.documentsHeader}>
+              <Text style={styles.documentsTitle}>Documents & Drive</Text>
+              <Text style={styles.documentsSubtitle}>Create, share, and collaborate on documents</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.openDriveButton}
+              onPress={() => setShowDriveModal(true)}
+            >
+              <Ionicons name="folder-open" size={24} color="#FFFFFF" />
+              <Text style={styles.openDriveButtonText}>Open Drive</Text>
+            </TouchableOpacity>
+          </View>
+        );
       
       default:
         return renderPortfolioTab();
@@ -905,6 +925,16 @@ const WalletScreen: React.FC = () => {
         onClose={() => setShowZapModal(false)}
         walletAddress={claimingAddress}
         userTokens={userTokens}
+      />
+
+      {/* Enhanced Drive Modal */}
+      <EnhancedDriveModal
+        visible={showDriveModal}
+        onClose={() => setShowDriveModal(false)}
+        onFileSelect={(file) => {
+          console.log('File selected:', file);
+          setShowDriveModal(false);
+        }}
       />
 
       {/* Py Window Modal */}
@@ -1383,6 +1413,42 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
+  },
+  documentsHeader: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  documentsTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  documentsSubtitle: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  openDriveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3154A5',
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    marginHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  openDriveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });
 

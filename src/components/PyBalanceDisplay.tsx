@@ -35,6 +35,7 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
   });
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
 
   useEffect(() => {
     if (user?.userId) {
@@ -117,6 +118,10 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
       fontSize: 12,
       color: theme.colors.textSecondary,
       marginLeft: 4,
+    },
+    eyeletButton: {
+      padding: 4,
+      marginLeft: 8,
     },
     detailsContainer: {
       marginTop: 12,
@@ -258,27 +263,47 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
 
         <View style={styles.balanceContainer}>
           <Text style={styles.balanceLabel}>Total Py:</Text>
-          <Text style={styles.balanceValue}>{balance.totalPy.toFixed(2)}</Text>
+          <Text style={styles.balanceValue}>
+            {isBalanceHidden ? '****.****' : balance.totalPy.toFixed(2)}
+          </Text>
           <Text style={styles.balanceSubtext}>PY</Text>
+          <TouchableOpacity
+            onPress={() => setIsBalanceHidden(!isBalanceHidden)}
+            style={styles.eyeletButton}
+          >
+            <Ionicons
+              name={isBalanceHidden ? 'eye-off' : 'eye'}
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+          </TouchableOpacity>
         </View>
 
         {showDetails && (
           <View style={styles.detailsContainer}>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Unclaimed:</Text>
-              <Text style={styles.detailValue}>{balance.unclaimedPy.toFixed(2)} Py</Text>
+              <Text style={styles.detailValue}>
+                {isBalanceHidden ? '****.****' : balance.unclaimedPy.toFixed(2)} Py
+              </Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Claimed:</Text>
-              <Text style={styles.detailValue}>{balance.claimedPy.toFixed(2)} PY</Text>
+              <Text style={styles.detailValue}>
+                {isBalanceHidden ? '****.****' : balance.claimedPy.toFixed(2)} PY
+              </Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Staking Rewards:</Text>
-              <Text style={styles.detailValue}>{balance.stakingRewards.toFixed(2)} Py</Text>
+              <Text style={styles.detailValue}>
+                {isBalanceHidden ? '****.****' : balance.stakingRewards.toFixed(2)} Py
+              </Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Total Staked:</Text>
-              <Text style={styles.detailValue}>{balance.totalStaked.toFixed(2)} PY</Text>
+              <Text style={styles.detailValue}>
+                {isBalanceHidden ? '****.****' : balance.totalStaked.toFixed(2)} PY
+              </Text>
             </View>
           </View>
         )}
@@ -323,15 +348,21 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
                 <View style={styles.infoCard}>
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Total Py</Text>
-                    <Text style={styles.infoValue}>{balance.totalPy.toFixed(2)}</Text>
+                    <Text style={styles.infoValue}>
+                      {isBalanceHidden ? '****.****' : balance.totalPy.toFixed(2)}
+                    </Text>
                   </View>
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Unclaimed Py</Text>
-                    <Text style={styles.infoValue}>{balance.unclaimedPy.toFixed(2)}</Text>
+                    <Text style={styles.infoValue}>
+                      {isBalanceHidden ? '****.****' : balance.unclaimedPy.toFixed(2)}
+                    </Text>
                   </View>
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Claimed PY</Text>
-                    <Text style={styles.infoValue}>{balance.claimedPy.toFixed(2)}</Text>
+                    <Text style={styles.infoValue}>
+                      {isBalanceHidden ? '****.****' : balance.claimedPy.toFixed(2)}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -341,11 +372,15 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
                 <View style={styles.infoCard}>
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Total Staked</Text>
-                    <Text style={styles.infoValue}>{balance.totalStaked.toFixed(2)} PY</Text>
+                    <Text style={styles.infoValue}>
+                      {isBalanceHidden ? '****.****' : balance.totalStaked.toFixed(2)} PY
+                    </Text>
                   </View>
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Pending Rewards</Text>
-                    <Text style={styles.infoValue}>{balance.stakingRewards.toFixed(2)} Py</Text>
+                    <Text style={styles.infoValue}>
+                      {isBalanceHidden ? '****.****' : balance.stakingRewards.toFixed(2)} Py
+                    </Text>
                   </View>
                 </View>
               </View>

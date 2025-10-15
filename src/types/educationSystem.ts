@@ -22,6 +22,7 @@ export interface Lesson {
   title: string;
   description: string;
   content: string; // PDF content, video URL, or text content
+  splashArt?: string; // URL or base64 image
   questions: Question[];
   order: number;
   duration: number; // in minutes
@@ -33,8 +34,11 @@ export interface Question {
   id: string;
   lessonId: string;
   question: string;
-  options: string[];
-  correctAnswer: number;
+  type: 'multiple_choice' | 'written_answer' | 'complete_sheet';
+  options?: string[]; // for multiple choice
+  correctAnswer?: number; // index of correct option for multiple choice
+  writtenAnswer?: string; // for written answers
+  sheetContent?: string; // for complete sheet questions
   explanation: string;
   difficulty: 'easy' | 'medium' | 'hard';
   points: number;
@@ -49,6 +53,7 @@ export interface Course {
   tier: EducationTier['id'];
   format: 'pdf' | 'sheets' | 'powerpoint' | 'video' | 'interactive';
   content: string; // Main content file
+  splashArt?: string; // URL or base64 image
   lessons: Lesson[];
   testQuestions: Question[];
   duration: number; // total duration in minutes
@@ -62,6 +67,12 @@ export interface Course {
     hasInappropriateContent: boolean;
     scanScore: number;
     flaggedContent: string[];
+  };
+  quality: {
+    score: number; // 0-5 stars
+    upvotes: number;
+    downvotes: number;
+    totalVotes: number;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -214,5 +225,22 @@ export interface CourseAnalytics {
     comments: string[];
   };
   teacherEarnings: number;
+  lastUpdated: Date;
+}
+
+export interface CourseVote {
+  id: string;
+  userId: string;
+  courseId: string;
+  voteType: 'upvote' | 'downvote';
+  createdAt: Date;
+}
+
+export interface CourseQuality {
+  courseId: string;
+  score: number; // 0-5 stars
+  upvotes: number;
+  downvotes: number;
+  totalVotes: number;
   lastUpdated: Date;
 }

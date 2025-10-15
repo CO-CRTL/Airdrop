@@ -6,7 +6,9 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
+  Modal,
+  TextInput
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
@@ -18,12 +20,16 @@ import BotStatsService from '../services/BotStatsService';
 import OfflineService from '../services/OfflineService';
 import BotsPage from '../components/DeveloperScreen/BotsPage';
 import LegalAcceptanceCheckbox from '../components/LegalAcceptanceCheckbox';
+import { useAuth } from '../context/UnifiedAuthContext';
+import DriveService from '../services/DriveService';
+import { CloudDrivenFile } from '../types/driveSystem';
 
 interface CommunityScreenProps {
   navigation: any;
 }
 
 const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'widgets' | 'bots' | 'extension'>('widgets');
   const [botTab, setBotTab] = useState<'discord' | 'meta' | 'slack' | 'all-for-2'>('discord');
   const [isVerified, setIsVerified] = useState(false);
@@ -41,6 +47,13 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
   const [totalBotStats, setTotalBotStats] = useState<any>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [syncStatus, setSyncStatus] = useState<any>(null);
+  const [showConverter, setShowConverter] = useState(false);
+  const [cdJson, setCdJson] = useState('');
+  const [convertTarget, setConvertTarget] = useState<'type' | 'spread' | 'show'>('type');
+  const [convertId, setConvertId] = useState('');
+  const [convertDirection, setConvertDirection] = useState<'export' | 'import'>('export');
+  const [isConverting, setIsConverting] = useState(false);
+
 
   useEffect(() => {
     initializeOfflineService();
@@ -186,6 +199,59 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
   const canAccessExtension = () => {
     // Extension can be accessed without wallet/terms requirements
     return true;
+  };
+
+  const handleCloudDrivenConvert = async () => {
+    if (!user?.userId) return;
+    const drive = DriveService.getInstance();
+
+    try {
+      setIsConverting(true);
+      const rate = await drive.checkAndConsumeRate(user.userId, 'convert');
+      if (!rate.allowed) {
+        Alert.alert('Rate Limit', rate.error || 'Please try again later.');
+        return;
+      }
+
+      if (convertDirection === 'export') {
+        if (!convertId) {
+          Alert.alert('Missing ID', 'Enter a document/spreadsheet/presentation ID to export.');
+          return;
+        }
+        const res = await drive.exportToCloudDriven(user.userId, convertId, convertTarget === 'show' ? 'presentation' : convertTarget === 'spread' ? 'spreadsheet' : 'document');
+        if (!res.success || !res.file) {
+          Alert.alert('Export Failed', res.error || 'Unknown error');
+          return;
+        }
+        setCdJson(JSON.stringify(res.file, null, 2));
+        Alert.alert('Exported', '.cd JSON generated below. You can copy/save it.');
+      } else {
+        if (!cdJson.trim()) {
+          Alert.alert('Missing .cd JSON', 'Paste a valid Cloud Driven file JSON.');
+          return;
+        }
+        let parsed: CloudDrivenFile;
+        try {
+          parsed = JSON.parse(cdJson);
+        } catch {
+          Alert.alert('Invalid JSON', 'Please provide a valid .cd JSON.');
+          return;
+        }
+        const res = await drive.importFromCloudDriven(user.userId, parsed);
+        if (!res.success) {
+          Alert.alert('Import Failed', res.error || 'Unknown error');
+          return;
+        }
+        Alert.alert('Imported', `Created new item with id ${res.newId}`);
+        setCdJson('');
+        setConvertId('');
+      }
+    } catch (e) {
+      Alert.alert('Error', 'Conversion failed.');
+    } finally {
+      await drive.finishRate(user!.userId, 'convert');
+      setIsConverting(false);
+    }
   };
 
   const renderAccessRequired = () => (
@@ -633,6 +699,71 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
           {activeTab === 'extension' && canAccessExtension() && renderExtensionTab()}
         </>
       )}
+
+      <View style={{ paddingHorizontal: 16, marginTop: 12 }}>
+        <TouchableOpacity style={styles.converterCTA} onPress={() => setShowConverter(true)}>
+          <Ionicons name="document-text" size={22} color="#3154A5" />
+          <Text style={styles.converterCTAText}>Free Cloud Driven (.cd) Converter</Text>
+        </TouchableOpacity>
+        <Text style={styles.converterHint}>Fair-use: up to 3 at once, 20 per 5 minutes.</Text>
+      </View>
+
+      <Modal visible={showConverter} transparent animationType="fade" onRequestClose={() => setShowConverter(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Cloud Driven Converter</Text>
+            <Text style={styles.modalSubtitle}>Export your items to .cd or import from .cd JSON.</Text>
+
+            <View style={styles.row}>
+              <TouchableOpacity style={[styles.toggle, convertDirection==='export' && styles.toggleActive]} onPress={() => setConvertDirection('export')}>
+                <Text style={[styles.toggleText, convertDirection==='export' && styles.toggleTextActive]}>Export</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.toggle, convertDirection==='import' && styles.toggleActive]} onPress={() => setConvertDirection('import')}>
+                <Text style={[styles.toggleText, convertDirection==='import' && styles.toggleTextActive]}>Import</Text>
+              </TouchableOpacity>
+            </View>
+
+            {convertDirection === 'export' && (
+              <>
+                <View style={styles.row}>
+                  {(['type','spread','show'] as const).map(k => (
+                    <TouchableOpacity key={k} style={[styles.toggle, convertTarget===k && styles.toggleActive]} onPress={() => setConvertTarget(k)}>
+                      <Text style={[styles.toggleText, convertTarget===k && styles.toggleTextActive]}>{k.toUpperCase()}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter item ID to export"
+                  value={convertId}
+                  onChangeText={setConvertId}
+                />
+              </>
+            )}
+
+            {convertDirection === 'import' && (
+              <ScrollView style={styles.textArea}>
+                <TextInput
+                  style={styles.inputMultiline}
+                  placeholder="Paste .cd JSON here"
+                  value={cdJson}
+                  onChangeText={setCdJson}
+                  multiline
+                />
+              </ScrollView>
+            )}
+
+            <View style={styles.row}>
+              <TouchableOpacity style={[styles.primaryButton, isConverting && { opacity: 0.6 }]} onPress={handleCloudDrivenConvert} disabled={isConverting}>
+                <Text style={styles.primaryButtonText}>{isConverting ? 'Working...' : (convertDirection==='export' ? 'Export to .cd' : 'Import .cd')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowConverter(false)}>
+                <Text style={styles.secondaryButtonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1091,6 +1222,119 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     lineHeight: 20,
+  },
+  converterCTA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  converterCTAText: {
+    color: '#3154A5',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  converterHint: {
+    color: '#6B7280',
+    fontSize: 12,
+    marginTop: 6,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCard: {
+    width: '92%',
+    maxWidth: 520,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: 8,
+  },
+  toggle: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  toggleActive: {
+    backgroundColor: '#3154A5',
+  },
+  toggleText: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '600',
+  },
+  toggleTextActive: {
+    color: '#fff',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    padding: 12,
+    backgroundColor: '#fff',
+  },
+  textArea: {
+    maxHeight: 240,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    backgroundColor: '#fff',
+  },
+  inputMultiline: {
+    minHeight: 120,
+    padding: 12,
+    color: '#111827',
+  },
+  primaryButton: {
+    flex: 1,
+    backgroundColor: '#3154A5',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  secondaryButtonText: {
+    color: '#374151',
+    fontWeight: '700',
   },
 });
 

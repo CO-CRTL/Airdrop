@@ -1,43 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getCurrentUser } from 'aws-amplify/auth';
-
-export interface Notification {
-  id: string;
-  userId: string;
-  type: 'post' | 'donation' | 'viral' | 'ecommerce' | 'ai_generation' | 'livestream';
-  title: string;
-  message: string;
-  data?: any;
-  read: boolean;
-  timestamp: string;
-  priority: 'low' | 'medium' | 'high';
-}
-
-export interface NotificationSettings {
-  userId: string;
-  enablePushNotifications: boolean;
-  enableEmailNotifications: boolean;
-  notificationTypes: {
-    posts: boolean;
-    donations: boolean;
-    viral: boolean;
-    ecommerce: boolean;
-    aiGeneration: boolean;
-    livestream: boolean;
-  };
-  quietHours: {
-    enabled: boolean;
-    startTime: string; // HH:MM format
-    endTime: string;   // HH:MM format
-  };
-}
+import { Notification } from '../types/notificationSystem';
 
 class NotificationService {
   private static instance: NotificationService;
-  private readonly STORAGE_KEY = 'notifications';
-  private readonly SETTINGS_KEY = 'notification_settings';
-
-  private constructor() {}
+  private readonly NOTIFICATIONS_KEY = 'notifications';
 
   public static getInstance(): NotificationService {
     if (!NotificationService.instance) {
@@ -47,56 +13,55 @@ class NotificationService {
   }
 
   /**
-   * Send notification to user
+   * Send notification
    */
-  public async sendNotification(notification: Omit<Notification, 'id' | 'userId' | 'timestamp' | 'read'>): Promise<void> {
+  public async sendNotification(
+    userId: string,
+    type: Notification['type'],
+    title: string,
+    message: string,
+    data?: any
+  ): Promise<{ success: boolean; notificationId?: string; error?: string }> {
     try {
-      const user = await getCurrentUser();
-      const settings = await this.getNotificationSettings();
+      const notificationId = `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
-      // Check if user wants this type of notification
-      if (!this.shouldSendNotification(notification.type, settings)) {
-        return;
-      }
-
-      // Check quiet hours
-      if (this.isQuietHours(settings.quietHours)) {
-        return;
-      }
-
-      const fullNotification: Notification = {
-        ...notification,
-        id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        userId: user.userId,
-        timestamp: new Date().toISOString(),
-        read: false
+      const notification: Notification = {
+        id: notificationId,
+        userId,
+        type,
+        title,
+        message,
+        data,
+        isRead: false,
+        createdAt: new Date(),
       };
 
-      await this.storeNotification(fullNotification);
+      // Save notification
+      const existingNotifications = await this.getNotifications(userId);
+      const updatedNotifications = [notification, ...existingNotifications].slice(0, 1000); // Keep last 1000
       
-      // Send push notification if enabled
-      if (settings.enablePushNotifications) {
-        await this.sendPushNotification(fullNotification);
-      }
+      await AsyncStorage.setItem(
+        `${this.NOTIFICATIONS_KEY}_${userId}`,
+        JSON.stringify(updatedNotifications)
+      );
+
+      return { success: true, notificationId };
     } catch (error) {
       console.error('Error sending notification:', error);
+      return { success: false, error: 'Failed to send notification' };
     }
   }
 
   /**
-   * Get user's notifications
+   * Get notifications for a user
    */
-  public async getUserNotifications(limit: number = 50): Promise<Notification[]> {
+  public async getNotifications(userId: string, limit: number = 50): Promise<Notification[]> {
     try {
-      const user = await getCurrentUser();
-      const key = `${this.STORAGE_KEY}_${user.userId}`;
-      const data = await AsyncStorage.getItem(key);
-      
+      const data = await AsyncStorage.getItem(`${this.NOTIFICATIONS_KEY}_${userId}`);
       if (!data) return [];
-
-      const notifications: Notification[] = JSON.parse(data);
+      const notifications = JSON.parse(data);
       return notifications
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .sort((a: Notification, b: Notification) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, limit);
     } catch (error) {
       console.error('Error getting notifications:', error);
@@ -107,52 +72,78 @@ class NotificationService {
   /**
    * Mark notification as read
    */
-  public async markAsRead(notificationId: string): Promise<void> {
+  public async markAsRead(userId: string, notificationId: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const user = await getCurrentUser();
-      const key = `${this.STORAGE_KEY}_${user.userId}`;
-      const data = await AsyncStorage.getItem(key);
-      
-      if (!data) return;
+      const notifications = await this.getNotifications(userId, 1000);
+      const updatedNotifications = notifications.map(notification => {
+        if (notification.id === notificationId) {
+          notification.isRead = true;
+        }
+        return notification;
+      });
 
-      const notifications: Notification[] = JSON.parse(data);
-      const updatedNotifications = notifications.map(notif => 
-        notif.id === notificationId ? { ...notif, read: true } : notif
+      await AsyncStorage.setItem(
+        `${this.NOTIFICATIONS_KEY}_${userId}`,
+        JSON.stringify(updatedNotifications)
       );
 
-      await AsyncStorage.setItem(key, JSON.stringify(updatedNotifications));
+      return { success: true };
     } catch (error) {
       console.error('Error marking notification as read:', error);
+      return { success: false, error: 'Failed to mark notification as read' };
     }
   }
 
   /**
    * Mark all notifications as read
    */
-  public async markAllAsRead(): Promise<void> {
+  public async markAllAsRead(userId: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const user = await getCurrentUser();
-      const key = `${this.STORAGE_KEY}_${user.userId}`;
-      const data = await AsyncStorage.getItem(key);
-      
-      if (!data) return;
+      const notifications = await this.getNotifications(userId, 1000);
+      const updatedNotifications = notifications.map(notification => ({
+        ...notification,
+        isRead: true,
+      }));
 
-      const notifications: Notification[] = JSON.parse(data);
-      const updatedNotifications = notifications.map(notif => ({ ...notif, read: true }));
+      await AsyncStorage.setItem(
+        `${this.NOTIFICATIONS_KEY}_${userId}`,
+        JSON.stringify(updatedNotifications)
+      );
 
-      await AsyncStorage.setItem(key, JSON.stringify(updatedNotifications));
+      return { success: true };
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
+      return { success: false, error: 'Failed to mark all notifications as read' };
+    }
+  }
+
+  /**
+   * Delete notification
+   */
+  public async deleteNotification(userId: string, notificationId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const notifications = await this.getNotifications(userId, 1000);
+      const updatedNotifications = notifications.filter(notification => notification.id !== notificationId);
+
+      await AsyncStorage.setItem(
+        `${this.NOTIFICATIONS_KEY}_${userId}`,
+        JSON.stringify(updatedNotifications)
+      );
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error deleting notification:', error);
+      return { success: false, error: 'Failed to delete notification' };
     }
   }
 
   /**
    * Get unread notification count
    */
-  public async getUnreadCount(): Promise<number> {
+  public async getUnreadCount(userId: string): Promise<number> {
     try {
-      const notifications = await this.getUserNotifications();
-      return notifications.filter(notif => !notif.read).length;
+      const notifications = await this.getNotifications(userId, 1000);
+      return notifications.filter(notification => !notification.isRead).length;
     } catch (error) {
       console.error('Error getting unread count:', error);
       return 0;
@@ -160,243 +151,159 @@ class NotificationService {
   }
 
   /**
-   * Get notification settings
+   * Send quest completion notification
    */
-  public async getNotificationSettings(): Promise<NotificationSettings> {
-    try {
-      const user = await getCurrentUser();
-      const key = `${this.SETTINGS_KEY}_${user.userId}`;
-      const data = await AsyncStorage.getItem(key);
-      
-      if (data) {
-        return JSON.parse(data);
-      }
-
-      // Default settings
-      const defaultSettings: NotificationSettings = {
-        userId: user.userId,
-        enablePushNotifications: true,
-        enableEmailNotifications: false,
-        notificationTypes: {
-          posts: true,
-          donations: true,
-          viral: true,
-          ecommerce: true,
-          aiGeneration: false,
-          livestream: true
-        },
-        quietHours: {
-          enabled: false,
-          startTime: '22:00',
-          endTime: '08:00'
-        }
-      };
-
-      await this.updateNotificationSettings(defaultSettings);
-      return defaultSettings;
-    } catch (error) {
-      console.error('Error getting notification settings:', error);
-      throw error;
-    }
+  public async sendQuestCompletionNotification(
+    userId: string,
+    questTitle: string,
+    pyReward: number
+  ): Promise<void> {
+    await this.sendNotification(
+      userId,
+      'quest_completion',
+      'Quest Completed!',
+      `You completed "${questTitle}" and earned ${pyReward} Py tokens!`,
+      { questTitle, pyReward }
+    );
   }
 
   /**
-   * Update notification settings
+   * Send achievement unlock notification
    */
-  public async updateNotificationSettings(settings: NotificationSettings): Promise<void> {
-    try {
-      const user = await getCurrentUser();
-      const key = `${this.SETTINGS_KEY}_${user.userId}`;
-      await AsyncStorage.setItem(key, JSON.stringify(settings));
-    } catch (error) {
-      console.error('Error updating notification settings:', error);
-      throw error;
-    }
+  public async sendAchievementUnlockNotification(
+    userId: string,
+    achievementTitle: string,
+    rarity: string,
+    pyReward: number
+  ): Promise<void> {
+    await this.sendNotification(
+      userId,
+      'achievement_unlock',
+      'Achievement Unlocked!',
+      `You unlocked "${achievementTitle}" (${rarity}) and earned ${pyReward} Py tokens!`,
+      { achievementTitle, rarity, pyReward }
+    );
   }
 
   /**
-   * Send post notification
+   * Send course completion notification
    */
-  public async sendPostNotification(postId: string, postTitle: string, creatorName: string): Promise<void> {
-    await this.sendNotification({
-      type: 'post',
-      title: 'New Post',
-      message: `${creatorName} posted: "${postTitle}"`,
-      data: { postId, creatorName },
-      priority: 'medium'
-    });
+  public async sendCourseCompletionNotification(
+    userId: string,
+    courseTitle: string,
+    grade: string,
+    edPoints: number
+  ): Promise<void> {
+    await this.sendNotification(
+      userId,
+      'course_completion',
+      'Course Completed!',
+      `You completed "${courseTitle}" with grade ${grade} and earned ${edPoints} ED points!`,
+      { courseTitle, grade, edPoints }
+    );
   }
 
   /**
-   * Send donation notification
+   * Send AI token earned notification
    */
-  public async sendDonationNotification(
-    donationId: string, 
+  public async sendAITokenEarnedNotification(
+    userId: string,
     amount: number, 
-    currency: string, 
-    donorName: string,
-    contentTitle: string
+    source: string
   ): Promise<void> {
-    await this.sendNotification({
-      type: 'donation',
-      title: 'Donation Received',
-      message: `${donorName} donated ${amount} ${currency} for "${contentTitle}"`,
-      data: { donationId, amount, currency, donorName, contentTitle },
-      priority: 'high'
-    });
+    await this.sendNotification(
+      userId,
+      'ai_token_earned',
+      'AI Tokens Earned!',
+      `You earned ${amount} AI tokens from ${source}!`,
+      { amount, source }
+    );
   }
 
   /**
-   * Send viral content notification
+   * Send staking reward notification
    */
-  public async sendViralNotification(
-    contentId: string, 
-    contentTitle: string, 
-    views: number,
-    earnings: number
+  public async sendStakingRewardNotification(
+    userId: string,
+    pyReward: number,
+    stakedAmount: number
   ): Promise<void> {
-    await this.sendNotification({
-      type: 'viral',
-      title: 'Content Going Viral!',
-      message: `"${contentTitle}" has ${views.toLocaleString()} views and earned ${earnings} ADA`,
-      data: { contentId, contentTitle, views, earnings },
-      priority: 'high'
-    });
+    await this.sendNotification(
+      userId,
+      'staking_reward',
+      'Staking Reward!',
+      `You earned ${pyReward} Py tokens from staking ${stakedAmount} PY!`,
+      { pyReward, stakedAmount }
+    );
   }
 
   /**
-   * Send ecommerce notification
+   * Send bridge completion notification
    */
-  public async sendEcommerceNotification(
-    transactionId: string,
-    productName: string,
+  public async sendBridgeCompletionNotification(
+    userId: string,
+    asset: string,
     amount: number,
-    currency: string,
-    buyerName: string
+    fromChain: string,
+    toChain: string
   ): Promise<void> {
-    await this.sendNotification({
-      type: 'ecommerce',
-      title: 'Product Sold',
-      message: `${buyerName} bought "${productName}" for ${amount} ${currency}`,
-      data: { transactionId, productName, amount, currency, buyerName },
-      priority: 'high'
-    });
+    await this.sendNotification(
+      userId,
+      'bridge_completion',
+      'Bridge Complete!',
+      `Successfully bridged ${amount} ${asset} from ${fromChain} to ${toChain}!`,
+      { asset, amount, fromChain, toChain }
+    );
   }
 
   /**
-   * Send AI generation notification
+   * Send class invitation notification
    */
-  public async sendAIGenerationNotification(
-    generationId: string,
-    generationType: string,
-    pointsUsed: number
+  public async sendClassInvitationNotification(
+    userId: string,
+    className: string,
+    teacherName: string
   ): Promise<void> {
-    await this.sendNotification({
-      type: 'ai_generation',
-      title: 'AI Generation Complete',
-      message: `Your ${generationType} has been generated successfully (${pointsUsed} points used)`,
-      data: { generationId, generationType, pointsUsed },
-      priority: 'low'
-    });
+    await this.sendNotification(
+      userId,
+      'class_invitation',
+      'Class Invitation',
+      `${teacherName} invited you to join "${className}"`,
+      { className, teacherName }
+    );
   }
 
   /**
-   * Send livestream notification
+   * Send daily quest reset notification
    */
-  public async sendLivestreamNotification(
-    streamId: string,
-    streamTitle: string,
-    streamerName: string,
-    viewers: number
+  public async sendDailyQuestResetNotification(
+    userId: string,
+    questCount: number
   ): Promise<void> {
-    await this.sendNotification({
-      type: 'livestream',
-      title: 'Live Stream',
-      message: `${streamerName} is live: "${streamTitle}" (${viewers} viewers)`,
-      data: { streamId, streamTitle, streamerName, viewers },
-      priority: 'medium'
-    });
+    await this.sendNotification(
+      userId,
+      'daily_reset',
+      'New Daily Quests Available!',
+      `${questCount} new daily quests are now available!`,
+      { questCount }
+    );
   }
 
   /**
-   * Check if notification should be sent based on settings
+   * Send education rank up notification
    */
-  private shouldSendNotification(type: Notification['type'], settings: NotificationSettings): boolean {
-    switch (type) {
-      case 'post':
-        return settings.notificationTypes.posts;
-      case 'donation':
-        return settings.notificationTypes.donations;
-      case 'viral':
-        return settings.notificationTypes.viral;
-      case 'ecommerce':
-        return settings.notificationTypes.ecommerce;
-      case 'ai_generation':
-        return settings.notificationTypes.aiGeneration;
-      case 'livestream':
-        return settings.notificationTypes.livestream;
-      default:
-        return true;
-    }
-  }
-
-  /**
-   * Check if current time is within quiet hours
-   */
-  private isQuietHours(quietHours: NotificationSettings['quietHours']): boolean {
-    if (!quietHours.enabled) return false;
-
-    const now = new Date();
-    const currentTime = now.getHours() * 60 + now.getMinutes();
-    
-    const [startHour, startMin] = quietHours.startTime.split(':').map(Number);
-    const [endHour, endMin] = quietHours.endTime.split(':').map(Number);
-    
-    const startTime = startHour * 60 + startMin;
-    const endTime = endHour * 60 + endMin;
-
-    if (startTime <= endTime) {
-      // Same day quiet hours (e.g., 22:00 to 08:00)
-      return currentTime >= startTime || currentTime <= endTime;
-    } else {
-      // Overnight quiet hours (e.g., 22:00 to 08:00)
-      return currentTime >= startTime || currentTime <= endTime;
-    }
-  }
-
-  /**
-   * Store notification locally
-   */
-  private async storeNotification(notification: Notification): Promise<void> {
-    try {
-      const user = await getCurrentUser();
-      const key = `${this.STORAGE_KEY}_${user.userId}`;
-      const data = await AsyncStorage.getItem(key);
-      
-      let notifications: Notification[] = [];
-      if (data) {
-        notifications = JSON.parse(data);
-      }
-
-      notifications.unshift(notification);
-      
-      // Keep only last 100 notifications
-      if (notifications.length > 100) {
-        notifications = notifications.slice(0, 100);
-      }
-
-      await AsyncStorage.setItem(key, JSON.stringify(notifications));
-    } catch (error) {
-      console.error('Error storing notification:', error);
-    }
-  }
-
-  /**
-   * Send push notification (placeholder)
-   */
-  private async sendPushNotification(notification: Notification): Promise<void> {
-    // This would integrate with your push notification service
-    console.log('Sending push notification:', notification);
+  public async sendEducationRankUpNotification(
+    userId: string,
+    newLevel: number,
+    rankName: string
+  ): Promise<void> {
+    await this.sendNotification(
+      userId,
+      'education_rank_up',
+      'Education Rank Up!',
+      `Congratulations! You reached Education Rank ${newLevel} (${rankName})!`,
+      { newLevel, rankName }
+    );
   }
 }
 

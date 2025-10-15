@@ -47,7 +47,7 @@ class BridgeService {
       },
       {
         id: 'dai',
-        symbol: 'DAI',
+        symbol: 'DAI+',
         name: 'Dai Stablecoin',
         chain: 'ethereum',
         contractAddress: '0x6B175474E89094C44Da98b954EedeAC495271d0F',
@@ -61,7 +61,7 @@ class BridgeService {
       // Major cryptocurrencies
       {
         id: 'btc',
-        symbol: 'BTC',
+        symbol: 'BTC+',
         name: 'Bitcoin',
         chain: 'bitcoin',
         decimals: 8,
@@ -72,7 +72,7 @@ class BridgeService {
       },
       {
         id: 'eth',
-        symbol: 'ETH',
+        symbol: 'ETH+',
         name: 'Ethereum',
         chain: 'ethereum',
         decimals: 18,
@@ -94,11 +94,22 @@ class BridgeService {
       },
       {
         id: 'sol',
-        symbol: 'SOL',
+        symbol: 'SOL+',
         name: 'Solana',
         chain: 'solana',
         decimals: 9,
         icon: '◎',
+        isStable: false,
+        isGold: false,
+        isRealWorldAsset: false,
+      },
+      {
+        id: 'near',
+        symbol: 'NEAR+',
+        name: 'NEAR Protocol',
+        chain: 'near',
+        decimals: 24,
+        icon: '🟡',
         isStable: false,
         isGold: false,
         isRealWorldAsset: false,

@@ -31,6 +31,7 @@ import CurrencySelectorModal from './CurrencySelectorModal';
 import CurrencyCyclingService from '../services/CurrencyCyclingService';
 import NotificationsModal from './NotificationsModal';
 import ParentalGuidanceModal from './ParentalGuidanceModal';
+import EnhancedDriveModal from './EnhancedDriveModal';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -68,6 +69,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showParentalGuidance, setShowParentalGuidance] = useState(false);
+  const [showDriveModal, setShowDriveModal] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -1071,6 +1073,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </View>
               </View>
 
+              {/* Documents & Drive Section */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Documents & Drive</Text>
+                <View style={styles.settingsOptions}>
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowDriveModal(true)}
+                  >
+                    <Ionicons name="document-text" size={24} color="#3154A5" />
+                    <Text style={styles.settingOptionText}>Open Drive</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               {/* Developer Section */}
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Developer</Text>
@@ -1476,6 +1493,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           </View>
         </View>
       </Modal>
+
+      {/* Enhanced Drive Modal */}
+      <EnhancedDriveModal
+        visible={showDriveModal}
+        onClose={() => setShowDriveModal(false)}
+        onFileSelect={(file) => {
+          console.log('File selected:', file);
+          setShowDriveModal(false);
+        }}
+      />
     </View>
   );
 };
