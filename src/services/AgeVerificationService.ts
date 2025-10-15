@@ -1,33 +1,47 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export interface AgeVerificationData {
+interface AgeVerificationData {
   isVerified: boolean;
+  birthDate?: Date;
   age?: number;
-  birthDate?: string;
-  verificationMethod?: 'self_declared' | 'document' | 'parental_consent';
-  parentalConsent?: boolean;
-  restrictionsAccepted: boolean;
-  timestamp: string;
+  verificationMethod?: 'self_declaration' | 'parental_consent' | 'document_upload' | 'teacher_verified' | 'id_verified';
+  parentId?: string;
+  teacherId?: string;
+  canClaimRewards: boolean;
+  canSpendCoins: boolean;
+  canAccessTrading: boolean;
+  canWithdrawFunds: boolean;
+  restrictions: string[];
+  suspiciousFlags?: string[];
+  accountCreatedAt?: Date;
+  lastActivityAt?: Date;
 }
 
-export interface UserRestrictions {
-  canAccessPublicChats: boolean;
-  canAccessSwaps: boolean;
-  canAccessTrading: boolean;
-  canAccessAdvancedFeatures: boolean;
-  canAccessCommunityFeatures: boolean;
-  canAccessFeed: boolean;
-  canAccessMessaging: boolean;
-  canAccessMining: boolean;
-  canAccessWallet: boolean;
-  canAccessDispenser: boolean;
-  canAccessPlayrate: boolean;
+interface RiskAssessmentResult {
+  passed: boolean;
+  score: number;
+  maxScore: number;
+  completedAt: Date;
+  topics: {
+    volatility: boolean;
+    regulations: boolean;
+    security: boolean;
+    taxes: boolean;
+    scams: boolean;
+  };
+}
+
+interface SuspiciousAgeDetection {
+  isSuspicious: boolean;
+  flags: string[];
+  confidence: number;
+  recommendation: 'allow' | 'verify' | 'ban';
 }
 
 class AgeVerificationService {
   private static instance: AgeVerificationService;
   private readonly STORAGE_KEY = 'age_verification_data';
-  private readonly MIN_AGE = 18;
+  private readonly RISK_ASSESSMENT_KEY = 'risk_assessment_result';
 
   private constructor() {}
 
@@ -39,251 +53,368 @@ class AgeVerificationService {
   }
 
   /**
-   * Verify user age and store verification data
+   * Detect suspicious age patterns (both underage and suspiciously old ages)
+   */
+  public async detectSuspiciousAge(
+    declaredAge: number,
+    accountCreatedAt: Date,
+    lastActivityAt: Date,
+    accountHistory?: any,
+    locationData?: any
+  ): Promise<SuspiciousAgeDetection> {
+    const flags: string[] = [];
+    let confidence = 0;
+
+    // Check for suspiciously old ages (99+)
+    if (declaredAge >= 99) {
+      flags.push('Suspiciously old age (99+)');
+      confidence += 0.8;
+    }
+
+    // Check for long-term usage patterns that don't match declared age
+    const accountAge = Date.now() - accountCreatedAt.getTime();
+    const accountAgeYears = accountAge / (365 * 24 * 60 * 60 * 1000);
+    
+    // If account is older than declared age, that's suspicious
+    if (accountAgeYears > declaredAge) {
+      flags.push('Account older than declared age');
+      confidence += 0.9;
+    }
+
+    // Check for very old ages with recent activity (likely fake)
+    if (declaredAge >= 80 && accountHistory?.recentActivity) {
+      flags.push('Very old age with recent high activity');
+      confidence += 0.6;
+    }
+
+    // Check for ages that don't match typical user patterns
+    if (declaredAge >= 70 && accountHistory?.socialBehaviorScore > 0.7) {
+      flags.push('Old age with social media behavior patterns');
+      confidence += 0.5;
+    }
+
+    // Check for suspicious age ranges
+    const suspiciousAges = [99, 100, 101, 102, 103, 104, 105];
+    if (suspiciousAges.includes(declaredAge)) {
+      flags.push('Common fake age for elderly users');
+      confidence += 0.4;
+    }
+
+    // For under-18 users, check if they're claiming to be 18+
+    if (declaredAge < 18) {
+      return {
+        isSuspicious: false,
+        flags: ['Under 18 - legitimate'],
+        confidence: 0,
+        recommendation: 'allow',
+      };
+    }
+
+    // Check for suspicious patterns that suggest underage user claiming 18+
+
+    // Very new account with high activity (typical of kids)
+    if (accountAgeYears < 0.1 && accountHistory?.highActivity) {
+      flags.push('Very new account with high activity');
+      confidence += 0.4;
+    }
+
+    // Activity patterns typical of minors
+    const daysSinceActivity = (Date.now() - lastActivityAt.getTime()) / (24 * 60 * 60 * 1000);
+    
+    // High activity during school hours
+    if (accountHistory?.schoolHourActivity > 0.6) {
+      flags.push('High activity during school hours');
+      confidence += 0.5;
+    }
+
+    // Weekend-heavy activity
+    if (accountHistory?.weekendActivity > 0.7) {
+      flags.push('Heavy weekend activity');
+      confidence += 0.3;
+    }
+
+    // Late night activity (10 PM - 2 AM)
+    if (accountHistory?.lateNightActivity > 0.4) {
+      flags.push('High late night activity');
+      confidence += 0.4;
+    }
+
+    // Location-based detection
+    if (locationData) {
+      // Scattered locations (typical of kids with multiple devices)
+      if (locationData.pattern === 'scattered' && locationData.confidence > 0.6) {
+        flags.push('Scattered location pattern');
+        confidence += 0.4;
+      }
+
+      // Rapid location changes
+      if (locationData.rapidChanges > 5) {
+        flags.push('Rapid location changes');
+        confidence += 0.3;
+      }
+
+      // School location during non-school hours
+      if (locationData.schoolLocationAfterHours) {
+        flags.push('School location detected after hours');
+        confidence += 0.5;
+      }
+    }
+
+    // Common fake ages for 18+ claims
+    const commonFakeAges = [18, 19, 20, 21];
+    if (commonFakeAges.includes(declaredAge)) {
+      flags.push('Common fake age for underage users');
+      confidence += 0.2;
+    }
+
+    // Account behavior patterns
+    if (accountHistory) {
+      // High frequency of short sessions (typical of kids)
+      if (accountHistory.averageSessionLength < 300) { // Less than 5 minutes
+        flags.push('Very short session lengths');
+        confidence += 0.3;
+      }
+
+      // Multiple device usage
+      if (accountHistory.deviceCount > 3) {
+        flags.push('Multiple device usage');
+        confidence += 0.4;
+      }
+
+      // Social media style behavior
+      if (accountHistory.socialBehaviorScore > 0.8) {
+        flags.push('Social media style behavior patterns');
+        confidence += 0.3;
+      }
+    }
+
+    // Determine recommendation
+    let recommendation: 'allow' | 'verify' | 'ban' = 'allow';
+    if (confidence >= 0.7) {
+      recommendation = 'ban';
+    } else if (confidence >= 0.4) {
+      recommendation = 'verify';
+    }
+
+    return {
+      isSuspicious: confidence > 0.3,
+      flags,
+      confidence,
+      recommendation,
+    };
+  }
+
+  /**
+   * Verify user age and set appropriate restrictions
    */
   public async verifyAge(
-    birthDate: string,
-    verificationMethod: 'self_declared' | 'document' | 'parental_consent' = 'self_declared',
-    parentalConsent: boolean = false
+    birthDate: Date, 
+    verificationMethod: 'self_declaration' | 'parental_consent' | 'document_upload' | 'teacher_verified' | 'id_verified' = 'self_declaration', 
+    parentId?: string,
+    teacherId?: string
   ): Promise<AgeVerificationData> {
-    const age = this.calculateAge(birthDate);
-    const isVerified = age >= this.MIN_AGE || (age < this.MIN_AGE && parentalConsent);
+    const today = new Date();
+    const age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    
+    // Adjust age if birthday hasn't occurred this year
+    const actualAge = monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate()) ? age - 1 : age;
 
     const verificationData: AgeVerificationData = {
-      isVerified,
-      age,
+      isVerified: true,
       birthDate,
+      age: actualAge,
       verificationMethod,
-      parentalConsent,
-      restrictionsAccepted: !isVerified,
-      timestamp: new Date().toISOString()
+      parentId,
+      teacherId,
+      canClaimRewards: actualAge >= 18,
+      canSpendCoins: actualAge >= 18,
+      canAccessTrading: actualAge >= 18,
+      canWithdrawFunds: actualAge >= 18,
+      restrictions: this.getRestrictions(actualAge),
+      accountCreatedAt: new Date(),
+      lastActivityAt: new Date(),
     };
 
-    await this.storeVerificationData(verificationData);
+    // Special case for 16-17 year olds with parental consent
+    if (actualAge >= 16 && actualAge < 18 && verificationMethod === 'parental_consent' && parentId) {
+      verificationData.canClaimRewards = false; // Can earn but not claim
+      verificationData.canSpendCoins = false;
+      verificationData.canAccessTrading = false;
+      verificationData.canWithdrawFunds = false;
+    }
+
+    // Teacher verification - cannot withdraw until 21 unless parent also verifies
+    if (verificationMethod === 'teacher_verified' && teacherId && !parentId) {
+      verificationData.canWithdrawFunds = actualAge >= 21;
+    }
+
+    await AsyncStorage.setItem(this.STORAGE_KEY, JSON.stringify(verificationData));
     return verificationData;
   }
 
   /**
    * Get current age verification status
    */
-  public async getVerificationStatus(): Promise<AgeVerificationData | null> {
+  public async getAgeVerification(): Promise<AgeVerificationData | null> {
     try {
       const data = await AsyncStorage.getItem(this.STORAGE_KEY);
-      return data ? JSON.parse(data) : null;
+      if (!data) {
+        return null;
+      }
+
+      const verificationData: AgeVerificationData = JSON.parse(data);
+      return {
+        ...verificationData,
+        birthDate: verificationData.birthDate ? new Date(verificationData.birthDate) : undefined,
+      };
     } catch (error) {
-      console.error('Error getting age verification status:', error);
+      console.error('Error getting age verification:', error);
       return null;
     }
   }
 
   /**
-   * Check if user is under 18 and has restrictions
+   * Check if user can perform a specific action
    */
-  public async isUnder18WithRestrictions(): Promise<boolean> {
-    const verificationData = await this.getVerificationStatus();
-    return verificationData ? !verificationData.isVerified : false;
+  public async canPerformAction(action: 'claim_rewards' | 'spend_coins' | 'access_trading' | 'withdraw_funds'): Promise<boolean> {
+    const verification = await this.getAgeVerification();
+    if (!verification || !verification.isVerified) {
+      return false;
+    }
+
+    switch (action) {
+      case 'claim_rewards':
+        return verification.canClaimRewards;
+      case 'spend_coins':
+        return verification.canSpendCoins;
+      case 'access_trading':
+        return verification.canAccessTrading;
+      case 'withdraw_funds':
+        return verification.canWithdrawFunds;
+      default:
+        return false;
+    }
   }
 
   /**
-   * Get user restrictions based on age verification
+   * Complete risk assessment for 18+ users
    */
-  public async getUserRestrictions(): Promise<UserRestrictions> {
-    const verificationData = await this.getVerificationStatus();
-    const isUnder18 = verificationData ? !verificationData.isVerified : false;
+  public async completeRiskAssessment(answers: {
+    volatility: boolean;
+    regulations: boolean;
+    security: boolean;
+    taxes: boolean;
+    scams: boolean;
+  }): Promise<RiskAssessmentResult> {
+    const score = Object.values(answers).filter(Boolean).length;
+    const maxScore = Object.keys(answers).length;
+    const passed = score >= Math.ceil(maxScore * 0.8); // 80% pass rate
 
-    if (!isUnder18) {
-      // Full access for users 18+
-      return {
-        canAccessPublicChats: true,
-        canAccessSwaps: true,
-        canAccessTrading: true,
-        canAccessAdvancedFeatures: true,
-        canAccessCommunityFeatures: true,
-        canAccessFeed: true,
-        canAccessMessaging: true,
-        canAccessMining: true,
-        canAccessWallet: true,
-        canAccessDispenser: true,
-        canAccessPlayrate: true,
-      };
-    }
-
-    // Restricted access for users under 18
-    return {
-      canAccessPublicChats: false,
-      canAccessSwaps: false,
-      canAccessTrading: false,
-      canAccessAdvancedFeatures: false,
-      canAccessCommunityFeatures: true, // Allow community features with moderation
-      canAccessFeed: true, // Feed is allowed with content moderation
-      canAccessMessaging: true, // Allow messaging with parental oversight
-      canAccessMining: true, // Mining is allowed
-      canAccessWallet: true, // Wallet is allowed
-      canAccessDispenser: true, // Dispenser is allowed
-      canAccessPlayrate: true, // Playrate is allowed
+    const result: RiskAssessmentResult = {
+      passed,
+      score,
+      maxScore,
+      completedAt: new Date(),
+      topics: answers,
     };
+
+    await AsyncStorage.setItem(this.RISK_ASSESSMENT_KEY, JSON.stringify(result));
+    return result;
   }
 
   /**
-   * Check if user can access a specific feature
+   * Get risk assessment result
    */
-  public async canAccessFeature(feature: keyof UserRestrictions): Promise<boolean> {
-    const restrictions = await this.getUserRestrictions();
-    return restrictions[feature];
-  }
-
-  /**
-   * Update parental consent status
-   */
-  public async updateParentalConsent(hasConsent: boolean): Promise<void> {
-    const verificationData = await this.getVerificationStatus();
-    if (verificationData) {
-      verificationData.parentalConsent = hasConsent;
-      verificationData.isVerified = verificationData.age >= this.MIN_AGE || hasConsent;
-      verificationData.timestamp = new Date().toISOString();
-      await this.storeVerificationData(verificationData);
-    }
-  }
-
-  /**
-   * Clear age verification data (for testing or account reset)
-   */
-  public async clearVerificationData(): Promise<void> {
+  public async getRiskAssessment(): Promise<RiskAssessmentResult | null> {
     try {
-      await AsyncStorage.removeItem(this.STORAGE_KEY);
-    } catch (error) {
-      console.error('Error clearing age verification data:', error);
-    }
-  }
-
-  /**
-   * Get age-appropriate content filters
-   */
-  public async getContentFilters(): Promise<{
-    allowMatureContent: boolean;
-    allowFinancialAdvice: boolean;
-    allowTradingContent: boolean;
-    allowCommunityFeatures: boolean;
-  }> {
-    const verificationData = await this.getVerificationStatus();
-    const isUnder18 = verificationData ? !verificationData.isVerified : false;
-
-    return {
-      allowMatureContent: !isUnder18,
-      allowFinancialAdvice: !isUnder18,
-      allowTradingContent: !isUnder18,
-      allowCommunityFeatures: !isUnder18,
-    };
-  }
-
-  /**
-   * Get educational content recommendations for under-18 users
-   */
-  public getEducationalContent(): {
-    title: string;
-    description: string;
-    type: 'info' | 'warning' | 'educational';
-  }[] {
-    return [
-      {
-        title: 'Learning About Cryptocurrency',
-        description: 'Discover the basics of blockchain technology and digital currencies in a safe, educational environment.',
-        type: 'educational'
-      },
-      {
-        title: 'Safe Online Practices',
-        description: 'Learn about online safety, privacy, and responsible digital citizenship.',
-        type: 'educational'
-      },
-      {
-        title: 'Financial Literacy',
-        description: 'Build foundational knowledge about money, savings, and basic financial concepts.',
-        type: 'educational'
-      },
-      {
-        title: 'Parental Guidance Recommended',
-        description: 'Some features are restricted for users under 18. Parental consent may be required for full access.',
-        type: 'info'
+      const data = await AsyncStorage.getItem(this.RISK_ASSESSMENT_KEY);
+      if (!data) {
+        return null;
       }
-    ];
-  }
 
-  /**
-   * Calculate age from birth date
-   */
-  private calculateAge(birthDate: string): number {
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--;
-    }
-    
-    return age;
-  }
-
-  /**
-   * Store verification data
-   */
-  private async storeVerificationData(data: AgeVerificationData): Promise<void> {
-    try {
-      await AsyncStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+      const result: RiskAssessmentResult = JSON.parse(data);
+      return {
+        ...result,
+        completedAt: new Date(result.completedAt),
+      };
     } catch (error) {
-      console.error('Error storing age verification data:', error);
-      throw error;
+      console.error('Error getting risk assessment:', error);
+      return null;
     }
   }
 
   /**
-   * Validate birth date format
+   * Check if user has completed risk assessment
    */
-  public validateBirthDate(birthDate: string): { isValid: boolean; error?: string } {
-    const date = new Date(birthDate);
-    const today = new Date();
-    
-    if (isNaN(date.getTime())) {
-      return { isValid: false, error: 'Invalid date format' };
-    }
-    
-    if (date > today) {
-      return { isValid: false, error: 'Birth date cannot be in the future' };
-    }
-    
-    const age = this.calculateAge(birthDate);
-    if (age < 0) {
-      return { isValid: false, error: 'Invalid age' };
-    }
-    
-    if (age > 120) {
-      return { isValid: false, error: 'Age seems unrealistic' };
-    }
-    
-    return { isValid: true };
+  public async hasCompletedRiskAssessment(): Promise<boolean> {
+    const assessment = await this.getRiskAssessment();
+    return assessment !== null && assessment.passed;
   }
 
   /**
-   * Get age verification requirements
+   * Update parental consent for child account
    */
-  public getVerificationRequirements(): {
-    minAge: number;
-    requiredDocuments: string[];
-    parentalConsentRequired: boolean;
-    restrictions: string[];
+  public async updateParentalConsent(childUserId: string, consent: boolean): Promise<void> {
+    // This would typically involve updating the child's account in the backend
+    // For now, we'll store it locally
+    const verification = await this.getAgeVerification();
+    if (verification && verification.parentId) {
+      const updatedVerification = {
+        ...verification,
+        canClaimRewards: consent && verification.age! >= 16,
+      };
+      await AsyncStorage.setItem(this.STORAGE_KEY, JSON.stringify(updatedVerification));
+    }
+  }
+
+  /**
+   * Get age-appropriate restrictions
+   */
+  private getRestrictions(age: number): string[] {
+    const restrictions: string[] = [];
+
+    if (age < 16) {
+      restrictions.push('No live streaming');
+      restrictions.push('Limited social features');
+    }
+
+    if (age < 18) {
+      restrictions.push('Cannot spend coins');
+      restrictions.push('Cannot claim rewards');
+      restrictions.push('Cannot access trading');
+      restrictions.push('Cannot withdraw funds');
+    }
+
+    if (age < 21) {
+      restrictions.push('Parental consent required for withdrawals');
+    }
+
+    return restrictions;
+  }
+
+  /**
+   * Reset age verification (for testing)
+   */
+  public async resetAgeVerification(): Promise<void> {
+    await AsyncStorage.removeItem(this.STORAGE_KEY);
+    await AsyncStorage.removeItem(this.RISK_ASSESSMENT_KEY);
+  }
+
+  /**
+   * Get age verification requirements for display
+   */
+  public getAgeRequirements(): {
+    minimumAge: number;
+    claimAge: number;
+    independentAge: number;
+    streamingAge: number;
   } {
     return {
-      minAge: this.MIN_AGE,
-      requiredDocuments: ['Birth certificate', 'Government ID'],
-      parentalConsentRequired: true,
-      restrictions: [
-        'No public chat access',
-        'No trading or swap features',
-        'No advanced financial tools',
-        'No community features',
-        'Content moderation enabled',
-        'Educational content prioritized'
-      ]
+      minimumAge: 13, // Minimum age to use the platform
+      claimAge: 18,   // Age to claim rewards with parental consent
+      independentAge: 21, // Age to claim rewards independently
+      streamingAge: 16,  // Age to participate in live streaming
     };
   }
 }

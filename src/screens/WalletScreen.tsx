@@ -46,7 +46,12 @@ import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
 import OAuthService from '../services/OAuthService';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap';
+// Import new Py system components
+import PyBalanceDisplay from '../components/PyBalanceDisplay';
+import StakingModal from '../components/StakingModal';
+import BridgeModal from '../components/BridgeModal';
+
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -96,6 +101,10 @@ const WalletScreen: React.FC = () => {
       description: string;
     }>;
   } | null>(null);
+  
+  // Py system states
+  const [showStakingModal, setShowStakingModal] = useState<boolean>(false);
+  const [showBridgeModal, setShowBridgeModal] = useState<boolean>(false);
   
   // OAuth states
   const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
@@ -567,6 +576,10 @@ const WalletScreen: React.FC = () => {
         return renderStakeTab();
       case 'zap':
         return renderZapTab();
+      case 'py':
+        return renderPyTab();
+      case 'bridge':
+        return renderBridgeTab();
       
       default:
         return renderPortfolioTab();
@@ -754,6 +767,64 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
+  const renderPyTab = () => (
+    <View style={styles.tabContent}>
+      <PyBalanceDisplay 
+        showDetails={true}
+        onClaimPress={() => {
+          // Refresh Py balance after claiming
+          console.log('Py claimed successfully');
+        }}
+        onStakePress={() => setShowStakingModal(true)}
+      />
+      
+      <View style={{ height: 16 }} />
+      
+      <Card title="Py System Overview">
+        <View style={styles.pyContainer}>
+          <Text style={styles.pyDescription}>
+            Py tokens are earned through quests, achievements, and staking. When you claim Py tokens, they become PY tokens that can be staked for additional rewards or transferred off-platform.
+          </Text>
+          
+          <View style={styles.pyHighlight}>
+            <Text style={styles.pyHighlightText}>
+              💎 Py → PY: Claim unclaimed Py tokens to convert them to PY{'\n'}
+              🔒 PY Staking: Stake PY tokens to earn additional Py rewards{'\n'}
+              🌉 Bridge: Transfer PY tokens to other chains
+            </Text>
+          </View>
+        </View>
+      </Card>
+    </View>
+  );
+
+  const renderBridgeTab = () => (
+    <View style={styles.tabContent}>
+      <Card title="Bridge Assets">
+        <View style={styles.bridgeContainer}>
+          <Text style={styles.bridgeDescription}>
+            Bridge your assets between different blockchains. We support stablecoins, cryptocurrencies, gold tokens, and real-world assets from CoinGecko.
+          </Text>
+          
+          <View style={styles.bridgeHighlight}>
+            <Text style={styles.bridgeHighlightText}>
+              🔗 Cross-chain transfers with one-time addresses{'\n'}
+              💵 Support for stablecoins (USDT, USDC, DAI){'\n'}
+              🥇 Gold tokens (PAXG, TGOLD){'\n'}
+              🏠 Real-world assets (RWA tokens)
+            </Text>
+          </View>
+          
+          <Button
+            title="Open Bridge"
+            onPress={() => setShowBridgeModal(true)}
+            style={styles.bridgeButton}
+          />
+        </View>
+      </Card>
+    </View>
+  );
+
   // Robinhood tab removed
 
   // Mock user Py balance
@@ -887,6 +958,23 @@ const WalletScreen: React.FC = () => {
       <OAuthConnectionsPage
         visible={showOAuthConnectionsModal}
         onClose={() => setShowOAuthConnectionsModal(false)}
+      />
+
+      {/* Py System Modals */}
+      <StakingModal
+        visible={showStakingModal}
+        onClose={() => setShowStakingModal(false)}
+        onStakeComplete={() => {
+          console.log('Staking completed successfully');
+        }}
+      />
+
+      <BridgeModal
+        visible={showBridgeModal}
+        onClose={() => setShowBridgeModal(false)}
+        onBridgeComplete={() => {
+          console.log('Bridge transaction completed successfully');
+        }}
       />
     </SafeAreaView>
   );
@@ -1241,6 +1329,60 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#92400E',
     textAlign: 'center',
+  },
+  // Py system styles
+  pyContainer: {
+    padding: 16,
+  },
+  pyDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  pyHighlight: {
+    backgroundColor: '#F0F9FF',
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3B82F6',
+  },
+  pyHighlightText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E40AF',
+    textAlign: 'center',
+  },
+  // Bridge styles
+  bridgeContainer: {
+    padding: 16,
+  },
+  bridgeDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  bridgeHighlight: {
+    backgroundColor: '#F0FDF4',
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#10B981',
+  },
+  bridgeHighlightText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#059669',
+    textAlign: 'center',
+  },
+  bridgeButton: {
+    backgroundColor: '#10B981',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
   },
 });
 

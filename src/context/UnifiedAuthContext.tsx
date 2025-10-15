@@ -174,7 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Start auto sign-out tracking
       AutoSignOutService.startActivityTracking();
       
-      return { success: true };
+      return { success: true, user: authUser };
     } catch (error: any) {
       console.error('Auth: Sign-in failed:', error);
       return { 

@@ -53,6 +53,7 @@ import WalletSection from '../components/profile/WalletSection';
 import SettingsSection from '../components/profile/SettingsSection';
 import BondsSection from '../components/profile/BondsSection';
 import PrivacySettingsSection from '../components/profile/PrivacySettingsSection';
+import ParentalGuidanceModal from '../components/ParentalGuidanceModal';
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -127,6 +128,9 @@ const ProfileScreen: React.FC = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [miningVerificationMethod, setMiningVerificationMethod] = useState<'online' | 'onchain'>('online');
+  
+  // Parental guidance modal state
+  const [showParentalGuidance, setShowParentalGuidance] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -846,6 +850,7 @@ const ProfileScreen: React.FC = () => {
           onToggleDarkMode={handleToggleDarkMode}
           miningVerificationMethod={miningVerificationMethod}
           onToggleMiningVerification={handleToggleMiningVerification}
+          onOpenParentalGuidance={() => setShowParentalGuidance(true)}
         />
       </ScrollView>
 

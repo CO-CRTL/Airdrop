@@ -19,6 +19,10 @@ import { ThemeProvider } from './src/context/ThemeContext';
 import { EpochProvider } from './src/context/EpochContext';
 import Button from './src/components/Button';
 
+// Import modals
+import CookieConsentModal from './src/components/CookieConsentModal';
+import CookieConsentService from './src/services/CookieConsentService';
+
 // Import app initialization service
 import AppInitializationService from './src/services/AppInitializationService';
 
@@ -124,6 +128,7 @@ async function registerForPushNotificationsAsync() {
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCookieConsent, setShowCookieConsent] = useState(false);
   
   useEffect(() => {
     const initializeApp = async () => {
@@ -136,6 +141,13 @@ export default function App() {
         // Initialize app services (including cron job for daily settlement)
         console.log('App: Initializing services...');
         await AppInitializationService.initialize();
+
+        // Check cookie consent
+        const cookieService = CookieConsentService.getInstance();
+        const hasAcceptedCookies = await cookieService.hasAcceptedCookies();
+        if (!hasAcceptedCookies) {
+          setShowCookieConsent(true);
+        }
 
         // Set ready state after AWS configuration and service initialization
         console.log('App: Setting ready state');
@@ -200,6 +212,16 @@ export default function App() {
     );
   }
 
+  const handleCookieAccept = async () => {
+    try {
+      const cookieService = CookieConsentService.getInstance();
+      await cookieService.acceptCookies();
+      setShowCookieConsent(false);
+    } catch (error) {
+      console.error('Failed to accept cookies:', error);
+    }
+  };
+
   // Main app with error boundary
   return (
     <ErrorBoundary>
@@ -216,6 +238,12 @@ export default function App() {
             </EpochProvider>
           </ThemeProvider>
         </GestureHandlerRootView>
+        
+        {/* Cookie Consent Modal */}
+        <CookieConsentModal
+          visible={showCookieConsent}
+          onAccept={handleCookieAccept}
+        />
       </SafeAreaProvider>
     </ErrorBoundary>
   );

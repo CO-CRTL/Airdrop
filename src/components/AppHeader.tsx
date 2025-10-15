@@ -29,6 +29,8 @@ import ClaudeHelpChatModal from './ClaudeHelpChatModal';
 import CurrencyService from '../services/CurrencyService';
 import CurrencySelectorModal from './CurrencySelectorModal';
 import CurrencyCyclingService from '../services/CurrencyCyclingService';
+import NotificationsModal from './NotificationsModal';
+import ParentalGuidanceModal from './ParentalGuidanceModal';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -64,6 +66,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
   const [showClaudeHelpModal, setShowClaudeHelpModal] = useState(false);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [showParentalGuidance, setShowParentalGuidance] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -330,9 +334,19 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     }
   };
 
+
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
+        {/* Notification Bell - Far Left */}
+        <TouchableOpacity onPress={() => setShowNotificationsModal(true)} style={styles.iconButton}>
+          <Ionicons name="notifications-outline" size={24} color="#6B7280" />
+          {/* Notification badge */}
+          <View style={styles.notificationBadge}>
+            <Text style={styles.notificationBadgeText}>3</Text>
+          </View>
+        </TouchableOpacity>
+
         {showBackButton ? (
           <TouchableOpacity onPress={handleBackPress} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color="#111827" />
@@ -497,6 +511,19 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           }}
           currentPreference={currencyPreference}
         />
+
+        {/* Notifications Modal */}
+        <NotificationsModal
+          visible={showNotificationsModal}
+          onClose={() => setShowNotificationsModal(false)}
+        />
+
+        {/* Parental Guidance Modal */}
+        <ParentalGuidanceModal
+          visible={showParentalGuidance}
+          onClose={() => setShowParentalGuidance(false)}
+        />
+
 
       {/* Info Modal - Streamlined Getting Started Guide */}
       <Modal visible={showInfoModal} transparent animationType="fade" onRequestClose={() => setShowInfoModal(false)}>
@@ -1216,18 +1243,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                       ]} />
                     </View>
                   </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={styles.settingOption}
-                    onPress={() => {
-                      // Minimal cookies toggle
-                      console.log('Toggle minimal cookies');
-                    }}
-                  >
-                    <Ionicons name="shield-checkmark" size={24} color="#10B981" />
-                    <Text style={styles.settingOptionText}>Minimal Cookies</Text>
-                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                  </TouchableOpacity>
                 </View>
+              </View>
+
+              {/* Parental Guidance */}
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>Family</Text>
+                <TouchableOpacity 
+                  style={styles.settingOption}
+                  onPress={() => setShowParentalGuidance(true)}
+                >
+                  <Ionicons name="people-outline" size={24} color="#8B5CF6" />
+                  <Text style={styles.settingOptionText}>Parental Guidance</Text>
+                  <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                </TouchableOpacity>
               </View>
 
               {/* App Information - At the very bottom */}
@@ -1470,6 +1499,24 @@ const styles = StyleSheet.create({
   iconButton: {
     alignItems: 'center',
     padding: 4,
+    position: 'relative',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  notificationBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
   iconLabel: {
     fontSize: 10,

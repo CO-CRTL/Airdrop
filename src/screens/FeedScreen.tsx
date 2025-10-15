@@ -3,15 +3,15 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   TouchableOpacity,
   Image,
-  Dimensions,
   Alert,
   TextInput,
   Modal,
   ScrollView,
-  ActivityIndicator
+  ActivityIndicator,
+  Dimensions,
+  FlatList
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,6 +48,7 @@ interface FeedPost {
   streamUrl?: string;
   recommendationScore?: number;
   trendingScore?: number;
+  isAIGenerated?: boolean;
 }
 
 interface Comment {
@@ -116,8 +117,71 @@ const FeedScreen: React.FC = () => {
         const validPosts = personalizedPosts.filter(post => post !== null) as FeedPost[];
         
         if (validPosts.length === 0) {
-          // No posts available, show empty state
-          setPosts([]);
+          // No posts available, show sample posts with AI-generated content
+          const samplePosts: FeedPost[] = [
+            {
+              id: '1',
+              userId: 'ai-user-1',
+              username: 'AI Artist',
+              content: 'Just created this beautiful landscape using AI! The colors and composition turned out amazing.',
+              imageUrl: 'https://picsum.photos/400/300?random=1',
+              likes: 42,
+              comments: 8,
+              shares: 12,
+              views: 156,
+              timestamp: new Date(Date.now() - 1000 * 60 * 30),
+              isLiked: false,
+              type: 'image',
+              isAIGenerated: true,
+            },
+            {
+              id: '2',
+              userId: 'ai-user-2',
+              username: 'CreativeBot',
+              content: 'AI-generated poetry: "In the digital realm where dreams take flight, algorithms dance in the moonlight."',
+              likes: 28,
+              comments: 15,
+              shares: 6,
+              views: 89,
+              timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2),
+              isLiked: true,
+              type: 'text',
+              isAIGenerated: true,
+            },
+            {
+              id: '3',
+              userId: 'user-3',
+              username: 'RegularUser',
+              content: 'Beautiful sunset from my vacation! 🌅',
+              imageUrl: 'https://picsum.photos/400/300?random=2',
+              likes: 67,
+              comments: 12,
+              shares: 8,
+              views: 234,
+              timestamp: new Date(Date.now() - 1000 * 60 * 60 * 4),
+              isLiked: false,
+              type: 'image',
+              isAIGenerated: false,
+            },
+            {
+              id: '4',
+              userId: 'ai-user-3',
+              username: 'VideoGenAI',
+              content: 'Check out this AI-generated animation! The movement and timing are perfect.',
+              videoUrl: 'https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_1mb.mp4',
+              thumbnailUrl: 'https://picsum.photos/400/300?random=3',
+              duration: 30,
+              likes: 89,
+              comments: 23,
+              shares: 18,
+              views: 445,
+              timestamp: new Date(Date.now() - 1000 * 60 * 60 * 6),
+              isLiked: false,
+              type: 'video',
+              isAIGenerated: true,
+            },
+          ];
+          setPosts(samplePosts);
         } else {
           setPosts(validPosts);
         }
@@ -435,7 +499,14 @@ const FeedScreen: React.FC = () => {
             </Text>
           </View>
           <View style={styles.userDetails}>
-            <Text style={styles.username}>{item.username}</Text>
+            <View style={styles.userNameRow}>
+              <Text style={styles.username}>{item.username}</Text>
+              {item.isAIGenerated && (
+                <View style={styles.aiTag}>
+                  <Text style={styles.aiTagText}>∞</Text>
+                </View>
+              )}
+            </View>
             <Text style={styles.timestamp}>{formatTimeAgo(item.timestamp)}</Text>
           </View>
         </View>
@@ -451,6 +522,11 @@ const FeedScreen: React.FC = () => {
       {item.imageUrl && (
         <View style={styles.imageContainer}>
           <Image source={{ uri: item.imageUrl }} style={styles.postImage} />
+          {item.isAIGenerated && (
+            <View style={styles.aiImageTag}>
+              <Text style={styles.aiImageTagText}>∞</Text>
+            </View>
+          )}
         </View>
       )}
       
@@ -473,6 +549,11 @@ const FeedScreen: React.FC = () => {
                 <Text style={styles.durationText}>
                   {Math.floor(item.duration / 60)}:{(item.duration % 60).toString().padStart(2, '0')}
                 </Text>
+              </View>
+            )}
+            {item.isAIGenerated && (
+              <View style={styles.aiVideoTag}>
+                <Text style={styles.aiVideoTagText}>∞</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -1102,6 +1183,50 @@ const styles = StyleSheet.create({
   },
   sendCommentButton: {
     padding: 8,
+  },
+  userNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiTag: {
+    backgroundColor: '#8B5CF6',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  aiTagText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  aiImageTag: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(139, 92, 246, 0.9)',
+    borderRadius: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  aiImageTagText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  aiVideoTag: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(139, 92, 246, 0.9)',
+    borderRadius: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  aiVideoTagText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 
