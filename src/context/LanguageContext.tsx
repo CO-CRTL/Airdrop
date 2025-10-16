@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { normalizeToBaseLang } from '../utils/locale';
 
 // Translation keys and their translations in all supported languages
 const TRANSLATIONS = {
@@ -394,7 +395,7 @@ interface LanguageProviderProps {
 }
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
-  const [currentLanguage, setCurrentLanguage] = useState('en');
+  const [currentLanguage, setCurrentLanguage] = useState('en-US');
 
   useEffect(() => {
     loadLanguage();
@@ -404,7 +405,8 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     try {
       const savedLanguage = await AsyncStorage.getItem('selected_language');
       if (savedLanguage) {
-        setCurrentLanguage(savedLanguage);
+        // Map legacy 'en' to 'en-US' for backward compatibility
+        setCurrentLanguage(savedLanguage === 'en' ? 'en-US' : savedLanguage);
       }
     } catch (error) {
       console.error('Error loading language:', error);
@@ -427,10 +429,13 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       return key;
     }
     
-    const translatedText = translation[currentLanguage as keyof typeof translation];
+    // Map region-specific locales to base language for translations
+    const baseLanguage = normalizeToBaseLang(currentLanguage);
+    const translatedText = (translation as any)[baseLanguage] || (translation as any).en;
+    
     if (!translatedText) {
-      console.warn(`Translation missing for key: ${key} in language: ${currentLanguage}`);
-      return translation.en || key;
+      console.warn(`Translation missing for key: ${key} in language: ${currentLanguage} (base: ${baseLanguage})`);
+      return (translation as any).en || key;
     }
     
     return translatedText;
@@ -438,7 +443,9 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
   const getAvailableLanguages = () => {
     return [
-      { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
+      { code: 'en-US', name: 'English (US)', nativeName: 'English (US)', flag: '🇺🇸' },
+      { code: 'en-GB', name: 'English (UK)', nativeName: 'English (UK)', flag: '🇬🇧' },
+      { code: 'ko-KR', name: 'Korean', nativeName: '한국어', flag: '🇰🇷' },
       { code: 'zh', name: 'Chinese', nativeName: '中文', flag: '🇨🇳' },
       { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
       { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },

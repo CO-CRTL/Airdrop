@@ -11,10 +11,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
-import AITradingBotModal from './AITradingBotModal';
 import CoinAnalysisModal from './CoinAnalysisModal';
-import { CoinAnalysis } from '../types/aiTradingBot';
-import AITradingBotService from '../services/AITradingBotService';
+import InvestmentDisclaimer from './InvestmentDisclaimer';
+import EducationalLabel from './EducationalLabel';
 
 interface CoinPageProps {
   coinSymbol: string;
@@ -48,6 +47,7 @@ const CoinPage: React.FC<CoinPageProps> = ({
   const [hasInvestorTest, setHasInvestorTest] = useState(false);
   const [isAdult, setIsAdult] = useState(false);
   const [aiBalance, setAiBalance] = useState(0);
+  const [hasTradingGrant, setHasTradingGrant] = useState(false);
 
   useEffect(() => {
     if (user?.userId) {
@@ -73,46 +73,16 @@ const CoinPage: React.FC<CoinPageProps> = ({
 
   const handleAnalysis = async () => {
     if (aiBalance < 1) {
-      Alert.alert('Insufficient AI Tokens', 'You need at least 1 AI token for analysis');
+      Alert.alert('Insufficient Credits', 'You need at least 1 Credit for analysis');
       return;
     }
 
-    try {
-      setIsLoading(true);
-      const tradingBotService = AITradingBotService.getInstance();
-      const result = await tradingBotService.getCoinAnalysis(coinSymbol, user!.userId);
-      
-      if (result.success && result.analysis) {
-        setAnalysis(result.analysis);
-        setShowAnalysisModal(true);
-      } else {
-        Alert.alert('Error', result.error || 'Failed to get analysis');
-      }
-    } catch (error) {
-      console.error('Error getting analysis:', error);
-      Alert.alert('Error', 'Failed to get analysis');
-    } finally {
-      setIsLoading(false);
-    }
+    // Analysis feature temporarily disabled
+    Alert.alert('Coming Soon', 'Coin analysis feature will be available soon');
   };
 
   const handleTrading = () => {
-    if (!hasInvestorTest) {
-      Alert.alert('Investor Test Required', 'You must complete the Investor Test before trading');
-      return;
-    }
-
-    if (!isAdult) {
-      Alert.alert('Age Requirement', 'You must be 18+ to use the trading bot');
-      return;
-    }
-
-    if (aiBalance < 10) {
-      Alert.alert('Insufficient AI Tokens', 'You need at least 10 AI tokens to start trading');
-      return;
-    }
-
-    setShowTradingModal(true);
+    Alert.alert('Trading Disabled', 'Trading features are temporarily disabled for compliance review');
   };
 
   const formatNumber = (num: number): string => {
@@ -332,8 +302,9 @@ const CoinPage: React.FC<CoinPageProps> = ({
             disabled={aiBalance < 1}
           >
             <Ionicons name="analytics" size={20} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Analysis (1 AI)</Text>
+            <Text style={styles.buttonText}>Analysis (1 Credit)</Text>
           </TouchableOpacity>
+          <EducationalLabel compact />
           
           <TouchableOpacity
             style={[styles.actionButton, styles.tradingButton]}
@@ -341,9 +312,11 @@ const CoinPage: React.FC<CoinPageProps> = ({
             disabled={!hasInvestorTest || !isAdult || aiBalance < 10}
           >
             <Ionicons name="trending-up" size={20} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Trade (10 AI)</Text>
+            <Text style={styles.buttonText}>Trade (10 Credits){hasTradingGrant ? '' : ' • Simulation'}</Text>
           </TouchableOpacity>
         </View>
+
+        <InvestmentDisclaimer />
 
         <View style={styles.requirements}>
           <Text style={styles.requirementsTitle}>Trading Requirements</Text>
@@ -374,21 +347,22 @@ const CoinPage: React.FC<CoinPageProps> = ({
               color={aiBalance >= 10 ? (theme.colors.success || '#00AA00') : (theme.colors.error || '#FF4444')} 
             />
             <Text style={[styles.requirementText, aiBalance >= 10 ? styles.requirementMet : styles.requirementNotMet]}>
-              AI Tokens: {aiBalance.toFixed(2)}/10
+              Credits: {aiBalance.toFixed(2)}/10
+            </Text>
+          </View>
+          <View style={styles.requirement}>
+            <Ionicons 
+              name={hasTradingGrant ? "checkmark-circle" : "alert-circle"} 
+              size={16} 
+              color={hasTradingGrant ? (theme.colors.success || '#00AA00') : (theme.colors.warning || '#FFA500')} 
+            />
+            <Text style={styles.requirementText}>
+              {hasTradingGrant ? 'Trading grant active' : 'No grant: Simulation mode only'}
             </Text>
           </View>
         </View>
       </ScrollView>
 
-      <AITradingBotModal
-        visible={showTradingModal}
-        onClose={() => setShowTradingModal(false)}
-        coinSymbol={coinSymbol}
-        onAnalysisPress={(analysis) => {
-          setAnalysis(analysis);
-          setShowAnalysisModal(true);
-        }}
-      />
 
       {analysis && (
         <CoinAnalysisModal
@@ -402,3 +376,5 @@ const CoinPage: React.FC<CoinPageProps> = ({
 };
 
 export default CoinPage;
+
+

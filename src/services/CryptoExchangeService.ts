@@ -53,7 +53,8 @@ class CryptoExchangeService {
   private static instance: CryptoExchangeService;
   private orders: Map<string, ExchangeOrder> = new Map();
   
-  // Direct dispenser address where crypto goes (0% fees)
+  // Direct dispenser address where crypto goes (0% platform fees - all for the people!)
+  // This goes to founder's wallet for personal donations to dispenser pool (100% compliant)
   private readonly DISPENSER_ADDRESS = process.env.DISPENSER_ADDRESS || 'addr1q9...';
   
   // Supported trading pairs
@@ -97,7 +98,7 @@ class CryptoExchangeService {
       const rate = await this.getCurrentRate(fromToken, toToken);
       const toAmount = fromAmount * rate;
       
-      // Calculate estimated fee (0% for direct dispenser)
+      // Calculate estimated fee (0% platform fees - all for the people!)
       const estimatedFee = 0;
       
       // Apply minimal slippage (0.1% for stability)
@@ -187,7 +188,7 @@ class CryptoExchangeService {
         throw new Error('Crypto purchase failed');
       }
 
-      // Step 3: Send crypto directly to dispenser (0% fees)
+      // Step 3: Send crypto directly to dispenser (0% platform fees - all for the people!)
       const dispenserResult = await this.sendToDispenser(
         order.toToken,
         order.toAmount,
@@ -282,7 +283,7 @@ class CryptoExchangeService {
   }
 
   /**
-   * Send crypto directly to dispenser (0% fees)
+   * Send crypto directly to dispenser (0% platform fees - all for the people!)
    */
   private async sendToDispenser(
     token: string,
@@ -296,7 +297,7 @@ class CryptoExchangeService {
   }> {
     try {
       // Send crypto directly to dispenser address
-      // This is where the 0% fee model comes from - direct transfer
+      // This is where the 0% platform fee model comes from - direct transfer, all for the people!
       
       const transactionHash = `dispenser_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
@@ -304,7 +305,7 @@ class CryptoExchangeService {
       await new Promise(resolve => setTimeout(resolve, 5000));
       
       // Log the direct transfer to dispenser
-      console.log(`Direct transfer: ${amount} ${token} → ${dispenserAddress} (0% fees)`);
+      console.log(`Direct transfer: ${amount} ${token} → ${dispenserAddress} (0% platform fees - all for the people!)`);
       
       return {
         success: true,

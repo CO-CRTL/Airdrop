@@ -13,7 +13,7 @@ export interface PlayratCalculation {
     stake: number;
     total: number;
   };
-  benefits: {
+  boosters: {
     friends: number;
     chain: number;
     total: number;
@@ -36,7 +36,7 @@ export interface BuffsStats {
   isStaked: boolean;
 }
 
-export interface BenefitsStats {
+export interface BoostersStats {
   activeFriends: number;
   chainDays: number;
 }
@@ -56,7 +56,7 @@ export default class PlayratService {
   private readonly PARTY_MULTIPLIER_PER_MEMBER = 14.285714285; // 100% / 7 members
   private readonly STAKE_MULTIPLIER = 1; // 100%
 
-  // Benefits multipliers
+  // Boosters multipliers
   private readonly FRIENDS_MAX = 100;
   private readonly FRIENDS_MULTIPLIER_PER_FRIEND = 1; // 1% per friend
   private readonly CHAIN_MULTIPLIER_PER_DAY = 1; // 1% per day
@@ -75,12 +75,12 @@ export default class PlayratService {
 
   /**
    * Calculate daily Py rewards using the new formula:
-   * BASE(Connect+Active+Guild) x BUFFS(Party+Stake) x BENEFITS(Friends+Chain) = Py/day
+   * BASE(Connect+Active+Guild) x BUFFS(Party+Stake) x BOOSTERS(Friends+Chain) = Py/day
    */
   async calculatePlayrat(
     baseStats: BaseStats,
     buffsStats: BuffsStats,
-    benefitsStats: BenefitsStats
+    boostersStats: BoostersStats
   ): Promise<PlayratCalculation> {
     try {
       // Calculate BASE components
@@ -89,16 +89,16 @@ export default class PlayratService {
       // Calculate BUFFS components
       const buffs = this.calculateBuffs(buffsStats);
       
-      // Calculate BENEFITS components
-      const benefits = await this.calculateBenefits(benefitsStats);
+      // Calculate BOOSTERS components
+      const boosters = await this.calculateBoosters(boostersStats);
       
       // Calculate final Py
-      const final = this.calculateFinal(base, buffs, benefits);
+      const final = this.calculateFinal(base, buffs, boosters);
 
       return {
         base,
         buffs,
-        benefits,
+        boosters,
         final
       };
     } catch (error) {
@@ -145,9 +145,9 @@ export default class PlayratService {
   }
 
   /**
-   * Calculate BENEFITS components
+   * Calculate BOOSTERS components
    */
-  private async calculateBenefits(stats: BenefitsStats): Promise<PlayratCalculation['benefits']> {
+  private async calculateBoosters(stats: BoostersStats): Promise<PlayratCalculation['boosters']> {
     // Friends calculation: 100 friends = 100% bonus
     const friendsPercentage = Math.min(
       stats.activeFriends * this.FRIENDS_MULTIPLIER_PER_FRIEND,
@@ -175,7 +175,7 @@ export default class PlayratService {
   private calculateFinal(
     base: PlayratCalculation['base'],
     buffs: PlayratCalculation['buffs'],
-    benefits: PlayratCalculation['benefits']
+    boosters: PlayratCalculation['boosters']
   ): PlayratCalculation['final'] {
     // Base Py calculation (Connect + Active = 20 Py base)
     const basePy = (base.connect + base.active) * 10; // 10 Py per component
@@ -183,8 +183,8 @@ export default class PlayratService {
     // Apply buffs multiplier
     const buffedPy = basePy * (1 + buffs.total);
     
-    // Apply benefits multiplier
-    const dailyPy = Math.floor(buffedPy * (1 + benefits.total));
+    // Apply boosters multiplier
+    const dailyPy = Math.floor(buffedPy * (1 + boosters.total));
     
     // Guild reward is separate (+100 Py one-time)
     const guildReward = base.guild * this.GUILD_BASE_REWARD;
@@ -254,9 +254,9 @@ export default class PlayratService {
   }
 
   /**
-   * Get current benefits stats
+   * Get current boosters stats
    */
-  async getCurrentBenefitsStats(): Promise<BenefitsStats> {
+  async getCurrentBoostersStats(): Promise<BoostersStats> {
     try {
       // Get active friends count
       const activeFriends = await this.friendsService.getActiveFriends();
@@ -270,7 +270,7 @@ export default class PlayratService {
         chainDays
       };
     } catch (error) {
-      console.error('Error getting benefits stats:', error);
+      console.error('Error getting boosters stats:', error);
       return {
         activeFriends: 0,
         chainDays: 0
@@ -285,9 +285,9 @@ export default class PlayratService {
     try {
       const baseStats = await this.getCurrentBaseStats();
       const buffsStats = await this.getCurrentBuffsStats();
-      const benefitsStats = await this.getCurrentBenefitsStats();
+      const boostersStats = await this.getCurrentBoostersStats();
 
-      return await this.calculatePlayrat(baseStats, buffsStats, benefitsStats);
+      return await this.calculatePlayrat(baseStats, buffsStats, boostersStats);
     } catch (error) {
       console.error('Error calculating current playrat:', error);
       throw error;
@@ -300,7 +300,7 @@ export default class PlayratService {
   async getPlayratBreakdown(): Promise<{
     base: string;
     buffs: string;
-    benefits: string;
+    boosters: string;
     total: string;
   }> {
     try {
@@ -309,7 +309,7 @@ export default class PlayratService {
       return {
         base: `BASE (${calculation.base.connect}+${calculation.base.active}+${calculation.base.guild}) = ${calculation.base.total}`,
         buffs: `BUFFS (${calculation.buffs.party.toFixed(2)}+${calculation.buffs.stake.toFixed(2)}) = ${calculation.buffs.total.toFixed(2)}`,
-        benefits: `BENEFITS (${calculation.benefits.friends.toFixed(2)}+${calculation.benefits.chain.toFixed(2)}) = ${calculation.benefits.total.toFixed(2)}`,
+        boosters: `BOOSTERS (${calculation.boosters.friends.toFixed(2)}+${calculation.boosters.chain.toFixed(2)}) = ${calculation.boosters.total.toFixed(2)}`,
         total: `TOTAL: ${calculation.final.dailyPy} Py/day + ${calculation.final.guildReward} Guild = ${calculation.final.totalPy} Py`
       };
     } catch (error) {
@@ -317,7 +317,7 @@ export default class PlayratService {
       return {
         base: 'BASE: Error calculating',
         buffs: 'BUFFS: Error calculating',
-        benefits: 'BENEFITS: Error calculating',
+        boosters: 'BOOSTERS: Error calculating',
         total: 'TOTAL: Error calculating'
       };
     }

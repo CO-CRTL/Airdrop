@@ -45,7 +45,7 @@ class QuestSystemService {
       {
         id: 'mythic',
         name: 'Mythic',
-        color: '#8B5CF6', // Purple
+        color: '#87CEEB', // Baby Blue
         baseReward: 5,
         multiplier: 3,
       },
@@ -88,7 +88,7 @@ class QuestSystemService {
       {
         id: 'mythic',
         name: 'Mythic',
-        color: '#EC4899', // Pink
+        color: '#87CEEB', // Baby Blue
         pyReward: 10,
         multiplier: 3,
       },

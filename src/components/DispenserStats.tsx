@@ -135,7 +135,7 @@ const DispenserStats: React.FC<DispenserStatsProps> = ({ userId }) => {
       <View style={styles.totalRewardsCard}>
         <View style={styles.totalRewardsHeader}>
           <Ionicons name="gift" size={24} color="#3154A5" />
-          <Text style={styles.totalRewardsTitle}>Total Rewards to Dispense</Text>
+          <Text style={styles.totalRewardsTitle}>Pure Donation System - 100% Donations Only</Text>
         </View>
         
         <View style={styles.totalRewardsStats}>
@@ -145,7 +145,7 @@ const DispenserStats: React.FC<DispenserStatsProps> = ({ userId }) => {
           </View>
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{stats.pendingCount}</Text>
-            <Text style={styles.statLabel}>Pending Orders</Text>
+            <Text style={styles.statLabel}>Pending Donations</Text>
           </View>
         </View>
       </View>
@@ -154,7 +154,7 @@ const DispenserStats: React.FC<DispenserStatsProps> = ({ userId }) => {
       <View style={styles.prevDayCard}>
         <View style={styles.prevHeader}>
           <Ionicons name="sparkles" size={20} color="#8B5CF6" />
-          <Text style={styles.prevTitle}>Airdrop Minimum (Today)</Text>
+          <Text style={styles.prevTitle}>Dispense Minimum (Today)</Text>
         </View>
         <View style={styles.prevStats}>
           <View style={styles.prevItem}>
@@ -163,7 +163,7 @@ const DispenserStats: React.FC<DispenserStatsProps> = ({ userId }) => {
           </View>
           <View style={styles.prevItem}>
             <Text style={styles.prevValue}>${todayMinAirdropUSD.toFixed(6)}</Text>
-            <Text style={styles.prevLabel}>Today min airdrop</Text>
+            <Text style={styles.prevLabel}>Today min dispense</Text>
           </View>
         </View>
       </View>

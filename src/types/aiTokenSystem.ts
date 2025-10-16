@@ -62,25 +62,6 @@ export interface DispenserConfig {
   lastUpdated: Date;
 }
 
-export interface AITradingBot {
-  id: string;
-  userId: string;
-  name: string;
-  strategy: 'conservative' | 'moderate' | 'aggressive';
-  funds: {
-    onChain: number;
-    offChain: number;
-    dummy: number;
-  };
-  isActive: boolean;
-  performance: {
-    totalReturn: number;
-    winRate: number;
-    trades: number;
-  };
-  createdAt: Date;
-  lastActive: Date;
-}
 
 export interface AITutorSession {
   id: string;

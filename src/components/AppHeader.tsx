@@ -1040,6 +1040,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.settingOptionText}>Explore Ecosystem</Text>
                     <Ionicons name="chevron-forward" size={20} color="#6B7280" />
                   </TouchableOpacity>
+                  
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {/* Navigate to content preferences */}}
+                  >
+                    <Ionicons name="settings" size={24} color="#F59E0B" />
+                    <Text style={styles.settingOptionText}>Customise Grant</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => {/* Navigate to content toggles */}}
+                  >
+                    <Ionicons name="toggle" size={24} color="#10B981" />
+                    <Text style={styles.settingOptionText}>Content Toggles</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
                   {socialLinks.discord && (
                     <TouchableOpacity 
                       style={styles.settingOption}

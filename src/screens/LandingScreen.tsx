@@ -13,12 +13,16 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import OAuthLoginModal from '../components/OAuthLoginModal';
 import CurrencyCyclingService from '../services/CurrencyCyclingService';
+import { assertGeoAllowed, GeoDecision } from '../services/ComplianceService';
+import GeoBlockedScreen from '../components/GeoBlockedScreen';
 
 const { width, height } = Dimensions.get('window');
 
 // Most commonly spoken languages in order of global usage
 const LANGUAGES = [
-  { code: 'en', name: 'English', nativeName: 'English', flag: '🇺🇸' },
+  { code: 'en-US', name: 'English (US)', nativeName: 'English (US)', flag: '🇺🇸' },
+  { code: 'en-GB', name: 'English (UK)', nativeName: 'English (UK)', flag: '🇬🇧' },
+  { code: 'ko-KR', name: 'Korean', nativeName: '한국어', flag: '🇰🇷' },
   { code: 'zh', name: 'Chinese', nativeName: '中文', flag: '🇨🇳' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
   { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },
@@ -29,7 +33,6 @@ const LANGUAGES = [
   { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺' },
   { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵' },
   { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪' },
-  { code: 'ko', name: 'Korean', nativeName: '한국어', flag: '🇰🇷' },
   { code: 'it', name: 'Italian', nativeName: 'Italiano', flag: '🇮🇹' },
   { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', flag: '🇹🇷' },
   { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt', flag: '🇻🇳' },
@@ -99,11 +102,32 @@ const LandingScreen: React.FC = () => {
   const [currentLanguageIndex, setCurrentLanguageIndex] = useState(0);
   const [isCycling, setIsCycling] = useState(true);
   const [showOAuthModal, setShowOAuthModal] = useState(false);
+  const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
+  const [isCheckingGeo, setIsCheckingGeo] = useState(true);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   
   // Currency cycling integration
   const [currencyCyclingService] = useState(() => CurrencyCyclingService.getInstance());
+
+  // Check geo-compliance on component mount
+  useEffect(() => {
+    const checkGeoCompliance = async () => {
+      try {
+        setIsCheckingGeo(true);
+        const decision = await assertGeoAllowed();
+        setGeoDecision(decision);
+      } catch (error) {
+        console.error('Error checking geo compliance:', error);
+        // Allow access if geo check fails (fail open for better UX)
+        setGeoDecision({ allowed: true });
+      } finally {
+        setIsCheckingGeo(false);
+      }
+    };
+
+    checkGeoCompliance();
+  }, []);
 
   useEffect(() => {
     if (isCycling) {
@@ -198,6 +222,38 @@ const LandingScreen: React.FC = () => {
   };
 
   const currentLanguage = LANGUAGES[currentLanguageIndex];
+
+  // Show geo-blocked screen if access is not allowed
+  if (geoDecision && !geoDecision.allowed) {
+    return (
+      <GeoBlockedScreen
+        reason={geoDecision.reason}
+        country={geoDecision.country}
+        onRetry={() => {
+          setGeoDecision(null);
+          setIsCheckingGeo(true);
+          // Re-check geo compliance
+          assertGeoAllowed().then(setGeoDecision).finally(() => setIsCheckingGeo(false));
+        }}
+        onContactSupport={() => {
+          // Open support contact
+          console.log('Contact support');
+        }}
+      />
+    );
+  }
+
+  // Show loading screen while checking geo compliance
+  if (isCheckingGeo) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
+        <Text style={[styles.loadingText, { color: theme.colors.text }]}>
+          Checking access...
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -418,6 +474,10 @@ const styles = StyleSheet.create({
   },
   cyclingText: {
     fontSize: 12,
+  },
+  loadingText: {
+    fontSize: 18,
+    fontWeight: '500',
   },
   actionButtons: {
     gap: 16,

@@ -25,6 +25,7 @@ import LanguageSelector from '../components/LanguageSelector';
 import Button from '../components/Button';
 import TransactionItem from '../components/TransactionItem';
 import AppHeader from '../components/AppHeader';
+import InvestmentDisclaimer from '../components/InvestmentDisclaimer';
 
 // Import our new components
 import WalletConnectionModal from '../components/wallet/WalletConnectionModal';
@@ -52,7 +53,7 @@ import PyBalanceDisplay from '../components/PyBalanceDisplay';
 import StakingModal from '../components/StakingModal';
 import BridgeModal from '../components/BridgeModal';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'airdrop' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -535,7 +536,7 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  const renderAirdropTab = () => (
+  const renderDispenseTab = () => (
     <View style={styles.tabContent}>
       <DailyGuildEarning 
         userId={currentUserId || ''} 
@@ -572,8 +573,8 @@ const WalletScreen: React.FC = () => {
             {React.createElement(require('../components/wallet/PortfolioTransactions').default, { rows: txRows })}
           </View>
         );
-      case 'airdrop':
-        return renderAirdropTab();
+      case 'dispense':
+        return renderDispenseTab();
       case 'claim':
         return renderClaimTab();
       case 'stake':
@@ -889,6 +890,7 @@ const WalletScreen: React.FC = () => {
       <ScrollView style={styles.scrollView}>
 
         <View style={styles.content}>
+          <InvestmentDisclaimer />
           <Card>
             <View style={styles.walletContent}>
               <WalletTabs

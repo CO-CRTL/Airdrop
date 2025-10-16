@@ -69,7 +69,7 @@ export interface RevenueDistribution {
   totalRevenue: number;
   creatorShare: number;
   protocolShare: number;
-  dispenserShare: number;
+  platformShare: number; // protocol fee destination; NOT the dispenser
   timestamp: string;
   transactionHash?: string;
 }
@@ -391,17 +391,17 @@ class ContentCreatorRevenueService {
       console.log('Processing on-chain settlement:', ecommerceRevenue);
       
       // In real implementation:
-      // 1. Send creatorEarnings to creator wallet
-      // 2. Send protocolEarnings to dispenser
-      // 3. Cover on-chain fees from customer payment
+      // 1. Send creatorEarnings directly to creator wallet (peer-to-peer)
+      // 2. Send protocolEarnings to platform ops wallet (NOT to dispenser)
+      // 3. Cover on-chain fees from buyer's payment
       // 4. Update creator's account instantly
       
       const distribution: RevenueDistribution = {
-        creatorId: ecommerceRevenue.buyerId, // This should be the creator ID
+        creatorId: ecommerceRevenue.buyerId, // TODO: replace with actual creator ID
         totalRevenue: ecommerceRevenue.amount,
         creatorShare: ecommerceRevenue.creatorEarnings,
         protocolShare: ecommerceRevenue.protocolEarnings,
-        dispenserShare: ecommerceRevenue.protocolEarnings,
+        platformShare: ecommerceRevenue.protocolEarnings,
         timestamp: new Date().toISOString(),
         transactionHash: `tx_${Date.now()}`
       };

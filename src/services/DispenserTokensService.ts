@@ -41,7 +41,7 @@ class DispenserTokensService {
   }
 
   /**
-   * Get top dispenser tokens for a specific time period
+   * Get top dispenser tokens for a specific time period (Pure Donation System - 0% Platform Fees)
    */
   public async getTopDispenserTokens(timePeriod: TimePeriod): Promise<TopDispenserTokens> {
     const now = Date.now();

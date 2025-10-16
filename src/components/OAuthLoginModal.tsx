@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,8 @@ import AgeVerificationService from '../services/AgeVerificationService';
 import RiskAssessmentModal from './RiskAssessmentModal';
 import AgeVerificationLoginModal from './AgeVerificationLoginModal';
 import AgeVerificationLoginService from '../services/AgeVerificationLoginService';
+import { assertGeoAllowed, GeoDecision } from '../services/ComplianceService';
+import GeoBlockedScreen from './GeoBlockedScreen';
 
 interface OAuthLoginModalProps {
   visible: boolean;
@@ -96,6 +98,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [userAge, setUserAge] = useState<number | null>(null);
   const [showAgeVerification, setShowAgeVerification] = useState(false);
   const [pendingUser, setPendingUser] = useState<any>(null);
+  const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
+  const [isCheckingGeo, setIsCheckingGeo] = useState(false);
 
   // Group providers by rows as specified
   const providerRows = [
@@ -123,6 +127,22 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         'Please confirm you are 18+ and accept our legal terms and conditions to continue.'
       );
       return;
+    }
+    
+    // Check geo-compliance before proceeding
+    setIsCheckingGeo(true);
+    try {
+      const geoDecision = await assertGeoAllowed(selectedCountry);
+      if (!geoDecision.allowed) {
+        setGeoDecision(geoDecision);
+        setIsCheckingGeo(false);
+        return;
+      }
+    } catch (error) {
+      console.error('Error checking geo compliance:', error);
+      // Allow access if geo check fails (fail open for better UX)
+    } finally {
+      setIsCheckingGeo(false);
     }
     
     setIsLoading(providerId);
@@ -275,6 +295,37 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     setShowAgeVerification(false);
     setPendingUser(null);
   };
+
+  // Show geo-blocked screen if access is not allowed
+  if (geoDecision && !geoDecision.allowed) {
+    return (
+      <Modal
+        visible={visible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={onClose}
+      >
+        <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
+          <View style={[styles.modal, { backgroundColor: theme.colors.surface }]}>
+            <GeoBlockedScreen
+              reason={geoDecision.reason}
+              country={geoDecision.country}
+              onRetry={() => {
+                setGeoDecision(null);
+                setIsCheckingGeo(true);
+                // Re-check geo compliance
+                assertGeoAllowed(selectedCountry).then(setGeoDecision).finally(() => setIsCheckingGeo(false));
+              }}
+              onContactSupport={() => {
+                // Open support contact
+                console.log('Contact support');
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

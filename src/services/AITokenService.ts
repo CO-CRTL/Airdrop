@@ -162,25 +162,6 @@ class AITokenService {
   public async getAIPackages(): Promise<AIPackage[]> {
     return [
       {
-        id: 'ai_trading_bot',
-        name: 'AI Trading Bot',
-        description: 'Automated trading bot for on-chain, off-chain, and dummy funds',
-        type: 'ai_trading_bot',
-        aiCost: 10,
-        usdPrice: 10,
-        aiTokens: 200,
-        quantity: 1,
-        isActive: true,
-        features: [
-          'On-chain trading',
-          'Off-chain trading',
-          'Dummy fund trading',
-          'Multiple strategies',
-          'Performance analytics'
-        ],
-        icon: '🤖',
-      },
-      {
         id: 'ai_tutor',
         name: 'AI Tutor',
         description: 'Personalized learning assistant for homework and education',
@@ -217,25 +198,6 @@ class AITokenService {
           'Multiple formats'
         ],
         icon: '🎨',
-      },
-      {
-        id: 'ai_tax',
-        name: 'AI Tax',
-        description: 'Financial recommendations and tax assistance',
-        type: 'ai_tax',
-        aiCost: 10,
-        usdPrice: 10,
-        aiTokens: 200,
-        quantity: 1,
-        isActive: true,
-        features: [
-          'Finance recommendations',
-          'Recurring payments',
-          'Tax value claims',
-          'Tax help',
-          'Financial planning'
-        ],
-        icon: '💰',
       },
     ];
   }
@@ -382,7 +344,7 @@ class AITokenService {
   }
 
   /**
-   * Get AI tokens from dispenser (BTC/ADA purchase)
+   * Get AI tokens from dispenser (BTC/ADA donation - 0% platform fees)
    */
   public async getAiFromDispenser(
     userId: string,

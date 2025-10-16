@@ -179,10 +179,11 @@ const B2COcommerceWidget: React.FC<B2COcommerceWidgetProps> = ({
     console.log('Processing on-chain settlement:', transaction);
     
     // In real implementation:
-    // 1. Send payment to creator wallet (50% of 2% = 1%)
-    // 2. Send protocol fee to dispenser (50% of 2% = 1%)
+    // 1. Send creatorEarnings directly to creator's wallet (peer-to-peer)
+    // 2. Send protocolEarnings to platform ops wallet (NOT to dispenser)
     // 3. Cover on-chain fees from customer payment
     // 4. Update creator's account instantly
+    // NOTE: Dispenser is separate (pure donations only, 0% platform fees)
   };
 
   const handleCreateProduct = async () => {
@@ -202,8 +203,8 @@ const B2COcommerceWidget: React.FC<B2COcommerceWidgetProps> = ({
         priceBTC: newProduct.priceADA * 0.00002, // Mock BTC conversion
         imageUrl: newProduct.imageUrl || 'https://via.placeholder.com/200x200',
         category: newProduct.category,
-        creatorEarnings: newProduct.priceADA * 0.01, // 1% to creator
-        protocolEarnings: newProduct.priceADA * 0.01  // 1% to protocol
+        creatorEarnings: newProduct.priceADA, // 100% to creator (Pure P2P)
+        protocolEarnings: 0  // 0% fees - Pure P2P
       };
 
       setProducts(prev => [product, ...prev]);
@@ -231,7 +232,7 @@ const B2COcommerceWidget: React.FC<B2COcommerceWidgetProps> = ({
       <View style={styles.headerSection}>
         <Text style={styles.sectionTitle}>B2C Ocommerce</Text>
         <Text style={styles.sectionSubtitle}>
-          Buy products with BTC+ and ADA. Creators earn 1% of sales.
+          Buy products with BTC+ and ADA. Peer-to-peer settlement: creators earn 1% directly; protocol 1% goes to the platform ops wallet. Dispenser is separate (pure donations, 0% platform fees).
         </Text>
       </View>
 
@@ -339,7 +340,7 @@ const B2COcommerceWidget: React.FC<B2COcommerceWidgetProps> = ({
       <View style={styles.infoCard}>
         <Ionicons name="information-circle" size={20} color="#007AFF" />
         <Text style={styles.infoText}>
-          Earnings are distributed instantly on-chain. Protocol fees go to the dispenser for airdrops.
+          Earnings are P2P and settle on-chain: creator earnings go directly to creators; protocol fees go to the platform ops wallet. The donation dispenser is separate and takes 0% platform fees.
         </Text>
       </View>
     </ScrollView>
@@ -776,3 +777,781 @@ const styles = StyleSheet.create({
 });
 
 export default B2COcommerceWidget;
+
+          <TouchableOpacity
+
+            style={styles.createButton}
+
+            onPress={handleCreateProduct}
+
+            disabled={loading}
+
+          >
+
+            <Text style={styles.createButtonText}>
+
+              {loading ? 'Creating...' : 'Create Product'}
+
+            </Text>
+
+          </TouchableOpacity>
+
+        </ScrollView>
+
+      </View>
+
+    </Modal>
+
+  );
+
+
+
+  return (
+
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+
+      <View style={styles.container}>
+
+        <View style={styles.header}>
+
+          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+
+            <Ionicons name="close" size={24} color="#666" />
+
+          </TouchableOpacity>
+
+          <Text style={styles.headerTitle}>B2C Ocommerce</Text>
+
+          <View style={styles.placeholder} />
+
+        </View>
+
+
+
+        <View style={styles.tabBar}>
+
+          <TouchableOpacity
+
+            style={[styles.tab, activeTab === 'browse' && styles.tabActive]}
+
+            onPress={() => setActiveTab('browse')}
+
+          >
+
+            <Ionicons name="storefront" size={20} color={activeTab === 'browse' ? '#007AFF' : '#666'} />
+
+            <Text style={[styles.tabText, activeTab === 'browse' && styles.tabTextActive]}>
+
+              Browse
+
+            </Text>
+
+          </TouchableOpacity>
+
+          <TouchableOpacity
+
+            style={[styles.tab, activeTab === 'sell' && styles.tabActive]}
+
+            onPress={() => setActiveTab('sell')}
+
+          >
+
+            <Ionicons name="add-circle" size={20} color={activeTab === 'sell' ? '#007AFF' : '#666'} />
+
+            <Text style={[styles.tabText, activeTab === 'sell' && styles.tabTextActive]}>
+
+              Sell
+
+            </Text>
+
+          </TouchableOpacity>
+
+          <TouchableOpacity
+
+            style={[styles.tab, activeTab === 'earnings' && styles.tabActive]}
+
+            onPress={() => setActiveTab('earnings')}
+
+          >
+
+            <Ionicons name="trending-up" size={20} color={activeTab === 'earnings' ? '#007AFF' : '#666'} />
+
+            <Text style={[styles.tabText, activeTab === 'earnings' && styles.tabTextActive]}>
+
+              Earnings
+
+            </Text>
+
+          </TouchableOpacity>
+
+        </View>
+
+
+
+        {activeTab === 'browse' && renderBrowseTab()}
+
+        {activeTab === 'sell' && renderSellTab()}
+
+        {activeTab === 'earnings' && renderEarningsTab()}
+
+
+
+        {renderCreateProductModal()}
+
+      </View>
+
+    </Modal>
+
+  );
+
+};
+
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    flex: 1,
+
+    backgroundColor: '#f5f5f5',
+
+  },
+
+  header: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'space-between',
+
+    paddingHorizontal: 20,
+
+    paddingVertical: 16,
+
+    backgroundColor: '#fff',
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: '#e0e0e0',
+
+  },
+
+  closeButton: {
+
+    padding: 8,
+
+  },
+
+  headerTitle: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+  },
+
+  placeholder: {
+
+    width: 40,
+
+  },
+
+  tabBar: {
+
+    flexDirection: 'row',
+
+    backgroundColor: '#fff',
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: '#e0e0e0',
+
+  },
+
+  tab: {
+
+    flex: 1,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    paddingVertical: 16,
+
+    gap: 8,
+
+  },
+
+  tabActive: {
+
+    borderBottomWidth: 2,
+
+    borderBottomColor: '#007AFF',
+
+  },
+
+  tabText: {
+
+    fontSize: 14,
+
+    color: '#666',
+
+    fontWeight: '500',
+
+  },
+
+  tabTextActive: {
+
+    color: '#007AFF',
+
+  },
+
+  tabContent: {
+
+    flex: 1,
+
+    padding: 20,
+
+  },
+
+  headerSection: {
+
+    marginBottom: 20,
+
+  },
+
+  sectionTitle: {
+
+    fontSize: 24,
+
+    fontWeight: '700',
+
+    color: '#333',
+
+    marginBottom: 8,
+
+  },
+
+  sectionSubtitle: {
+
+    fontSize: 16,
+
+    color: '#666',
+
+    lineHeight: 22,
+
+  },
+
+  productsGrid: {
+
+    gap: 16,
+
+  },
+
+  productCard: {
+
+    backgroundColor: '#fff',
+
+    borderRadius: 12,
+
+    padding: 16,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 4,
+
+    elevation: 3,
+
+  },
+
+  productImage: {
+
+    width: '100%',
+
+    height: 200,
+
+    borderRadius: 8,
+
+    marginBottom: 12,
+
+  },
+
+  productInfo: {
+
+    gap: 8,
+
+  },
+
+  productName: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+  },
+
+  productDescription: {
+
+    fontSize: 14,
+
+    color: '#666',
+
+    lineHeight: 20,
+
+  },
+
+  productPricing: {
+
+    flexDirection: 'row',
+
+    gap: 16,
+
+    marginVertical: 8,
+
+  },
+
+  priceADA: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#0033AD',
+
+  },
+
+  priceBTC: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#F7931A',
+
+  },
+
+  buyButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    backgroundColor: '#007AFF',
+
+    paddingVertical: 12,
+
+    borderRadius: 8,
+
+    gap: 8,
+
+    marginTop: 8,
+
+  },
+
+  buyButtonText: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#fff',
+
+  },
+
+  createProductButton: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    backgroundColor: '#4CAF50',
+
+    paddingVertical: 16,
+
+    borderRadius: 12,
+
+    gap: 8,
+
+    marginBottom: 24,
+
+  },
+
+  createProductButtonText: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#fff',
+
+  },
+
+  myProducts: {
+
+    gap: 12,
+
+  },
+
+  subsectionTitle: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+    marginBottom: 12,
+
+  },
+
+  myProductCard: {
+
+    flexDirection: 'row',
+
+    backgroundColor: '#fff',
+
+    borderRadius: 12,
+
+    padding: 16,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 4,
+
+    elevation: 3,
+
+  },
+
+  myProductImage: {
+
+    width: 80,
+
+    height: 80,
+
+    borderRadius: 8,
+
+    marginRight: 12,
+
+  },
+
+  myProductInfo: {
+
+    flex: 1,
+
+    justifyContent: 'center',
+
+  },
+
+  myProductName: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+    marginBottom: 4,
+
+  },
+
+  myProductPrice: {
+
+    fontSize: 14,
+
+    color: '#0033AD',
+
+    fontWeight: '500',
+
+    marginBottom: 4,
+
+  },
+
+  myProductEarnings: {
+
+    fontSize: 12,
+
+    color: '#4CAF50',
+
+    fontWeight: '500',
+
+  },
+
+  earningsCard: {
+
+    backgroundColor: '#fff',
+
+    borderRadius: 12,
+
+    padding: 20,
+
+    marginBottom: 16,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 4,
+
+    elevation: 3,
+
+  },
+
+  earningsTitle: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+    marginBottom: 16,
+
+  },
+
+  earningsRow: {
+
+    flexDirection: 'row',
+
+    gap: 24,
+
+  },
+
+  earningsItem: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    gap: 8,
+
+  },
+
+  earningsAmount: {
+
+    fontSize: 20,
+
+    fontWeight: '700',
+
+    color: '#333',
+
+  },
+
+  breakdownCard: {
+
+    backgroundColor: '#fff',
+
+    borderRadius: 12,
+
+    padding: 20,
+
+    marginBottom: 16,
+
+    shadowColor: '#000',
+
+    shadowOffset: { width: 0, height: 2 },
+
+    shadowOpacity: 0.1,
+
+    shadowRadius: 4,
+
+    elevation: 3,
+
+  },
+
+  breakdownTitle: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+    marginBottom: 16,
+
+  },
+
+  breakdownRow: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'space-between',
+
+    alignItems: 'center',
+
+    paddingVertical: 8,
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: '#f0f0f0',
+
+  },
+
+  breakdownLabel: {
+
+    fontSize: 14,
+
+    color: '#666',
+
+  },
+
+  breakdownValue: {
+
+    fontSize: 14,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+  },
+
+  infoCard: {
+
+    flexDirection: 'row',
+
+    backgroundColor: '#E3F2FD',
+
+    borderRadius: 12,
+
+    padding: 16,
+
+    gap: 12,
+
+  },
+
+  infoText: {
+
+    flex: 1,
+
+    fontSize: 14,
+
+    color: '#1976D2',
+
+    lineHeight: 20,
+
+  },
+
+  modalContainer: {
+
+    flex: 1,
+
+    backgroundColor: '#f5f5f5',
+
+  },
+
+  modalHeader: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'space-between',
+
+    paddingHorizontal: 20,
+
+    paddingVertical: 16,
+
+    backgroundColor: '#fff',
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: '#e0e0e0',
+
+  },
+
+  modalTitle: {
+
+    fontSize: 18,
+
+    fontWeight: '600',
+
+    color: '#333',
+
+  },
+
+  modalContent: {
+
+    flex: 1,
+
+    padding: 20,
+
+  },
+
+  input: {
+
+    backgroundColor: '#fff',
+
+    borderWidth: 1,
+
+    borderColor: '#e0e0e0',
+
+    borderRadius: 8,
+
+    padding: 12,
+
+    fontSize: 16,
+
+    marginBottom: 16,
+
+  },
+
+  textArea: {
+
+    height: 80,
+
+    textAlignVertical: 'top',
+
+  },
+
+  createButton: {
+
+    backgroundColor: '#4CAF50',
+
+    paddingVertical: 16,
+
+    borderRadius: 8,
+
+    alignItems: 'center',
+
+    marginTop: 20,
+
+  },
+
+  createButtonText: {
+
+    fontSize: 16,
+
+    fontWeight: '600',
+
+    color: '#fff',
+
+  },
+
+});
+
+
+
+export default B2COcommerceWidget;
+
+

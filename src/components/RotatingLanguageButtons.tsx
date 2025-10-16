@@ -10,7 +10,9 @@ interface RotatingLanguageButtonsProps {
 
 // 20 core languages in rotation order
 const ROTATING_LANGUAGES = [
-  { code: 'en', name: 'English', flag: '🇺🇸', login: 'Login', play: 'Play' },
+  { code: 'en-US', name: 'English (US)', flag: '🇺🇸', login: 'Login', play: 'Play' },
+  { code: 'en-GB', name: 'English (UK)', flag: '🇬🇧', login: 'Login', play: 'Play' },
+  { code: 'ko-KR', name: 'Korean', flag: '🇰🇷', login: '로그인', play: '플레이' },
   { code: 'zh', name: 'Chinese', flag: '🇨🇳', login: '登录', play: '玩' },
   { code: 'hi', name: 'Hindi', flag: '🇮🇳', login: 'लॉगिन', play: 'खेलें' },
   { code: 'es', name: 'Spanish', flag: '🇪🇸', login: 'Iniciar sesión', play: 'Jugar' },
@@ -21,7 +23,6 @@ const ROTATING_LANGUAGES = [
   { code: 'ru', name: 'Russian', flag: '🇷🇺', login: 'Войти', play: 'Играть' },
   { code: 'ja', name: 'Japanese', flag: '🇯🇵', login: 'ログイン', play: 'プレイ' },
   { code: 'de', name: 'German', flag: '🇩🇪', login: 'Anmelden', play: 'Spielen' },
-  { code: 'ko', name: 'Korean', flag: '🇰🇷', login: '로그인', play: '플레이' },
   { code: 'it', name: 'Italian', flag: '🇮🇹', login: 'Accedi', play: 'Gioca' },
   { code: 'tr', name: 'Turkish', flag: '🇹🇷', login: 'Giriş', play: 'Oyna' },
   { code: 'vi', name: 'Vietnamese', flag: '🇻🇳', login: 'Đăng nhập', play: 'Chơi' },

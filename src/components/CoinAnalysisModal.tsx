@@ -456,3 +456,5 @@ const CoinAnalysisModal: React.FC<CoinAnalysisModalProps> = ({
 };
 
 export default CoinAnalysisModal;
+
+

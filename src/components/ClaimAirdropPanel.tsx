@@ -129,7 +129,7 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
 
   return (
     <div style={{ display: 'grid', gap: '12px' }}>
-      <h3 style={{ margin: 0 }}>Claim Airdrop</h3>
+      <h3 style={{ margin: 0 }}>Claim Dispense</h3>
       {error && (
         <div style={{ color: '#b00020' }}>{error}</div>
       )}
@@ -254,8 +254,8 @@ export const ClaimAirdropPanel: React.FC<Props> = ({ userId, userAddress }) => {
           </div>
 
           <div style={{ marginTop: 8, color: '#6B7280', fontSize: '0.85rem' }}>
-            Note: We don't take a cut. You may incur Py burn penalties per your selected mode and
-            on-chain network fees that are outside of our control.
+            <strong>Pure Donation System:</strong> 0% platform fees - 100% for the people! 
+            You may incur Py burn penalties per your selected mode and on-chain network fees that are outside of our control.
           </div>
 
           {txHash && (

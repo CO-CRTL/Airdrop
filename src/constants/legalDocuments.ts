@@ -283,6 +283,8 @@ Financial Disclaimers:
 • CO tokens have no guaranteed monetary value
 • Token values may fluctuate or become worthless
 • We are not providing financial, investment, or tax advice
+• We do not facilitate, execute, or recommend any trading activities
+• All trading features are for educational/simulation purposes only
 • You participate at your own risk and should consult professionals for financial decisions
 
 Limitation of Liability:

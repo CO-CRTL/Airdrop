@@ -5,10 +5,11 @@ import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import ClaimingProcess from '../components/wallet/ClaimingProcess';
 import DispenserStats from '../components/DispenserStats';
+import TaxDisclaimer from '../components/TaxDisclaimer';
 import { useAuth } from '../context/UnifiedAuthContext';
 
 const DispenserScreen: React.FC = () => {
-  const [active, setActive] = useState<'airdrop'|'redeem'>('airdrop');
+  const [active, setActive] = useState<'dispense'|'redeem'>('dispense');
   const { user } = useAuth();
   const userId = user?.userId || '';
   const walletAddress = user?.walletAddress || '';
@@ -17,21 +18,22 @@ const DispenserScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <AppHeader title="Dispenser" />
       <View style={styles.tabsRow}>
-        <TouchableOpacity onPress={() => setActive('airdrop')} style={[styles.tabBtn, active==='airdrop' && styles.tabActive]}>
-          <Text style={[styles.tabText, active==='airdrop' && styles.tabTextActive]}>Airdrop</Text>
+        <TouchableOpacity onPress={() => setActive('dispense')} style={[styles.tabBtn, active==='dispense' && styles.tabActive]}>
+          <Text style={[styles.tabText, active==='dispense' && styles.tabTextActive]}>Dispense</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setActive('redeem')} style={[styles.tabBtn, active==='redeem' && styles.tabActive]}>
           <Text style={[styles.tabText, active==='redeem' && styles.tabTextActive]}>Redeem</Text>
         </TouchableOpacity>
       </View>
       <ScrollView style={styles.content}>
-        {active === 'airdrop' ? (
+        {active === 'dispense' ? (
           <View>
             <DispenserStats userId={userId} />
             <View style={{ height: 12 }} />
             <WindowRewardsPanel userId={userId} />
             <View style={{ height: 12 }} />
             <ClaimAirdropPanel userId={userId} userAddress={walletAddress} />
+            <TaxDisclaimer />
           </View>
         ) : (
           <View style={{ padding: 16 }}>

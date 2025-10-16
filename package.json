@@ -71,7 +71,7 @@
     "@babel/runtime": "^7.26.0",
     "@tsconfig/react-native": "^3.0.0",
     "@types/node": "20.0.0",
-    "@types/react": "^19.1.0",
+    "@types/react": "~19.1.10",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "esbuild": "^0.25.9",

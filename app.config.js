@@ -82,6 +82,7 @@ export default {
       bundler: "metro"
     },
     plugins: [
+      "expo-font",
       [
         "react-native-google-mobile-ads",
         {
