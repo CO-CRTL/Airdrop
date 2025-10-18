@@ -33,6 +33,8 @@ const ZapModal: React.FC<ZapModalProps> = ({
   const [zapAmount, setZapAmount] = useState(10);
   const [pyBalance, setPyBalance] = useState(0);
   const [aiBalance, setAiBalance] = useState(0);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [hasWallet, setHasWallet] = useState(false);
 
   const supportedTokens = [
     { id: 'ADA', name: 'ADA', symbol: 'ADA', icon: '🟣' },
@@ -62,6 +64,11 @@ const ZapModal: React.FC<ZapModalProps> = ({
       
       // Load Py balance (simulated)
       setPyBalance(1000); // Simulated Py balance
+      
+      // Check wallet connection and balance
+      // In production, this would check actual wallet connection
+      setHasWallet(true); // Simulated wallet connection
+      setWalletBalance(500); // Simulated wallet balance
     } catch (error) {
       console.error('Error loading Zap data:', error);
     } finally {
@@ -78,6 +85,27 @@ const ZapModal: React.FC<ZapModalProps> = ({
           { text: 'Take Test', onPress: () => {/* Navigate to investor test */} },
           { text: 'Cancel', style: 'cancel' }
         ]
+      );
+      return;
+    }
+
+    if (!hasWallet) {
+      Alert.alert(
+        'Wallet Required',
+        'You must connect a wallet to use Zap features. Zap-in, Zap-out, and Enchant operations require wallet-held coins only.',
+        [
+          { text: 'Connect Wallet', onPress: () => {/* Navigate to wallet connection */} },
+          { text: 'Cancel', style: 'cancel' }
+        ]
+      );
+      return;
+    }
+
+    if (walletBalance < zapAmount) {
+      Alert.alert(
+        'Insufficient Wallet Balance',
+        `You need at least ${zapAmount} ${selectedToken} in your wallet to perform this operation.`,
+        [{ text: 'OK' }]
       );
       return;
     }
@@ -343,6 +371,10 @@ const ZapModal: React.FC<ZapModalProps> = ({
               <View style={styles.balanceItem}>
                 <Text style={styles.balanceValue}>{aiBalance.toFixed(2)}</Text>
                 <Text style={styles.balanceLabel}>AI Balance</Text>
+              </View>
+              <View style={styles.balanceItem}>
+                <Text style={styles.balanceValue}>{walletBalance.toFixed(2)}</Text>
+                <Text style={styles.balanceLabel}>Wallet Balance</Text>
               </View>
             </View>
 

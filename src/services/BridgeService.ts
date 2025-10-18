@@ -20,7 +20,7 @@ class BridgeService {
     // In production, this would fetch from CoinGecko API
     // For now, returning mock data with various asset types
     return [
-      // Stablecoins
+      // Stablecoins - Bridge to Cardano as USDT+/USDC+
       {
         id: 'usdt',
         symbol: 'USDT',
@@ -32,6 +32,8 @@ class BridgeService {
         isStable: true,
         isGold: false,
         isRealWorldAsset: false,
+        bridgedSymbol: 'USDT+',
+        bridgedName: 'Tether USD (Cardano)',
       },
       {
         id: 'usdc',
@@ -44,6 +46,8 @@ class BridgeService {
         isStable: true,
         isGold: false,
         isRealWorldAsset: false,
+        bridgedSymbol: 'USDC+',
+        bridgedName: 'USD Coin (Cardano)',
       },
       {
         id: 'dai',

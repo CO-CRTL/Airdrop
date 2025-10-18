@@ -6,6 +6,8 @@ import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import ClaimingProcess from '../components/wallet/ClaimingProcess';
 import DispenserStats from '../components/DispenserStats';
 import TaxDisclaimer from '../components/TaxDisclaimer';
+import SimplifiedClaimPanel from '../components/SimplifiedClaimPanel';
+import DonationAdFreePanel from '../components/DonationAdFreePanel';
 import { useAuth } from '../context/UnifiedAuthContext';
 
 const DispenserScreen: React.FC = () => {
@@ -28,6 +30,13 @@ const DispenserScreen: React.FC = () => {
       <ScrollView style={styles.content}>
         {active === 'dispense' ? (
           <View>
+            <DonationAdFreePanel 
+              userId={userId} 
+              onDonationComplete={(donationId) => {
+                Alert.alert('Donation Complete', `Thank you for your donation! ID: ${donationId}`);
+              }}
+            />
+            <View style={{ height: 12 }} />
             <DispenserStats userId={userId} />
             <View style={{ height: 12 }} />
             <WindowRewardsPanel userId={userId} />
@@ -37,21 +46,12 @@ const DispenserScreen: React.FC = () => {
           </View>
         ) : (
           <View style={{ padding: 16 }}>
-            <Text style={styles.sectionTitle}>Redeem</Text>
-            <Text style={styles.muted}>Select tokens and follow the steps to redeem your rewards.</Text>
-            <View style={{ height: 12 }} />
-            <ClaimingProcess
-              claimingMode={null}
-              claimingStep={'select'}
-              selectedClaimTokens={{}}
-              onTokenToggle={() => {}}
-              onStepChange={() => {}}
-              onClaimingComplete={() => Alert.alert('Redeem', 'Redeem complete')}
-              userNativeAssets={[]}
-              blockfrostLoading={false}
-              totalAdaRequired={0}
-              claimingAddress={walletAddress}
-              claimingLoading={false}
+            <SimplifiedClaimPanel 
+              userId={userId} 
+              userAddress={walletAddress}
+              onClaimSuccess={(txHash) => {
+                Alert.alert('Redeem Successful', `Transaction: ${txHash}`);
+              }}
             />
           </View>
         )}

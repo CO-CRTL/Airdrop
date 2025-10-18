@@ -385,9 +385,9 @@ class BotPricingService {
       let split: DonationSplit;
 
       if (params.donationType === 'command') {
-        // Discord command donations: 80:20 BotOwner:Dispenser
+        // Bot command donations: 80:20 ServerOwner:Dispenser (server/channel gets the money!)
         split = {
-          botOwner: 80,
+          botOwner: 80, // Server/Channel owner (Discord server, Slack workspace, GitHub repo, WhatsApp channel)
           dispenser: 20,
           snekBurn: 0,
           platform: 0

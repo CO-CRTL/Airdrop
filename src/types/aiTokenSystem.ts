@@ -31,7 +31,7 @@ export interface AIPackage {
   id: string;
   name: string;
   description: string;
-  type: 'ai_trading_bot' | 'ai_tutor' | 'ai_generation' | 'ai_tax';
+  type: 'ai_tutor' | 'ai_generation';
   aiCost: number;
   usdPrice: number;
   aiTokens: number; // $10 = 200 AI tokens
@@ -87,15 +87,4 @@ export interface AIGeneration {
   completedAt?: Date;
 }
 
-export interface AITax {
-  id: string;
-  userId: string;
-  packageId: string;
-  type: 'finance_recommendations' | 'recurring_payments' | 'tax_values' | 'tax_help';
-  data: any; // Tax-related data
-  recommendations: string[];
-  isCompleted: boolean;
-  createdAt: Date;
-  completedAt?: Date;
-}
 

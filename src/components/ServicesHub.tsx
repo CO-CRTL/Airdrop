@@ -92,14 +92,6 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
       onPress: () => setShowConverter(true),
     },
     {
-      id: 'ai-tax-bot',
-      title: 'AI Tax Bot',
-      description: 'Tax assistance (dispensed coins are tax-free)',
-      icon: 'calculator',
-      color: '#10B981',
-      onPress: () => Alert.alert('Tax Bot', 'Dispensed coins are tax-free donations!'),
-    },
-    {
       id: 'document-collaboration',
       title: 'Document Collaboration',
       description: 'Real-time document editing and sharing',

@@ -13,7 +13,6 @@ interface ContentControls {
   canGenerateAIContent: boolean;
   canUseAITools: boolean;
   canAccessAITutor: boolean;
-  canUseAITradingBot: boolean;
   canCreateAIImages: boolean;
   canCreateAIVideos: boolean;
   canCreateAIAudio: boolean;
@@ -96,7 +95,6 @@ class ParentalControlsService {
         canGenerateAIContent: false,
         canUseAITools: false,
         canAccessAITutor: true,
-        canUseAITradingBot: false,
         canCreateAIImages: false,
         canCreateAIVideos: false,
         canCreateAIAudio: false,
@@ -139,7 +137,6 @@ class ParentalControlsService {
         canGenerateAIContent: false,
         canUseAITools: false,
         canAccessAITutor: true,
-        canUseAITradingBot: false,
         canCreateAIImages: false,
         canCreateAIVideos: false,
         canCreateAIAudio: false,
@@ -182,7 +179,6 @@ class ParentalControlsService {
         canGenerateAIContent: true,
         canUseAITools: true,
         canAccessAITutor: true,
-        canUseAITradingBot: false,
         canCreateAIImages: true,
         canCreateAIVideos: true,
         canCreateAIAudio: true,

@@ -31,7 +31,6 @@ interface ContentControls {
   canGenerateAIContent: boolean;
   canUseAITools: boolean;
   canAccessAITutor: boolean;
-  canUseAITradingBot: boolean;
   canCreateAIImages: boolean;
   canCreateAIVideos: boolean;
   canCreateAIAudio: boolean;
@@ -85,7 +84,6 @@ const ContentControlsModal: React.FC<ContentControlsModalProps> = ({
     canGenerateAIContent: false,
     canUseAITools: false,
     canAccessAITutor: true,
-    canUseAITradingBot: false,
     canCreateAIImages: false,
     canCreateAIVideos: false,
     canCreateAIAudio: false,
@@ -257,7 +255,6 @@ const ContentControlsModal: React.FC<ContentControlsModalProps> = ({
             { key: 'canGenerateAIContent', label: 'Generate AI Content', description: 'Can use AI to create content', type: 'toggle' },
             { key: 'canUseAITools', label: 'AI Tools', description: 'Can access general AI tools', type: 'toggle' },
             { key: 'canAccessAITutor', label: 'AI Tutor', description: 'Can use AI for homework help', type: 'toggle' },
-            { key: 'canUseAITradingBot', label: 'AI Trading Bot', description: 'Can use AI for trading assistance', type: 'toggle' },
             { key: 'canCreateAIImages', label: 'AI Images', description: 'Can generate images with AI', type: 'toggle' },
             { key: 'canCreateAIVideos', label: 'AI Videos', description: 'Can generate videos with AI', type: 'toggle' },
             { key: 'canCreateAIAudio', label: 'AI Audio', description: 'Can generate audio with AI', type: 'toggle' },

@@ -522,11 +522,11 @@ const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
         <Text style={styles.inputLabel}>Content Format</Text>
         <View style={styles.pickerContainer}>
           {[
-            { id: 'pdf', name: 'PDF Document' },
-            { id: 'sheets', name: 'Spreadsheet' },
-            { id: 'powerpoint', name: 'PowerPoint' },
-            { id: 'video', name: 'Video' },
-            { id: 'interactive', name: 'Interactive Content' },
+            { id: 'pdf', name: 'PDF Document', icon: 'document-text', recommended: true },
+            { id: 'sheets', name: 'Spreadsheet', icon: 'grid' },
+            { id: 'powerpoint', name: 'PowerPoint', icon: 'easel' },
+            { id: 'video', name: 'Video', icon: 'play-circle' },
+            { id: 'interactive', name: 'Interactive Content', icon: 'game-controller' },
           ].map((format) => (
             <TouchableOpacity
               key={format.id}
@@ -536,10 +536,25 @@ const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
               ]}
               onPress={() => setFormData({ ...formData, format: format.id as any })}
             >
-              <Text style={styles.pickerOptionText}>{format.name}</Text>
+              <View style={styles.formatOptionContent}>
+                <Ionicons 
+                  name={format.icon as any} 
+                  size={20} 
+                  color={formData.format === format.id ? theme.colors.primary : theme.colors.textSecondary} 
+                />
+                <Text style={styles.pickerOptionText}>{format.name}</Text>
+                {format.recommended && (
+                  <View style={styles.recommendedBadge}>
+                    <Text style={styles.recommendedText}>RECOMMENDED</Text>
+                  </View>
+                )}
+              </View>
             </TouchableOpacity>
           ))}
         </View>
+        <Text style={styles.formatHelpText}>
+          PDF format is recommended for course materials. Upload your PDF files and they will be automatically processed for the course.
+        </Text>
       </View>
     </ScrollView>
   );
@@ -597,10 +612,30 @@ const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
             />
           </View>
 
+          <View style={styles.lessonQuestionsHeader}>
+            <Text style={styles.lessonQuestionsTitle}>
+              Lesson Questions ({lesson.questions.length}/10 minimum)
+            </Text>
+            <View style={styles.lessonRequirementsBadge}>
+              <Ionicons 
+                name={lesson.questions.length >= 10 ? "checkmark-circle" : "alert-circle"} 
+                size={14} 
+                color={lesson.questions.length >= 10 ? "#10B981" : "#F59E0B"} 
+              />
+              <Text style={[
+                styles.lessonRequirementsText,
+                lesson.questions.length >= 10 ? styles.requirementsMet : styles.requirementsNotMet
+              ]}>
+                {lesson.questions.length >= 10 ? "Complete" : "Need " + (10 - lesson.questions.length) + " more"}
+              </Text>
+            </View>
+          </View>
+
           <TouchableOpacity
             style={styles.addButton}
             onPress={() => addLessonQuestion(index)}
           >
+            <Ionicons name="add" size={16} color="#FFFFFF" />
             <Text style={styles.addButtonText}>Add Question</Text>
           </TouchableOpacity>
 
@@ -671,11 +706,32 @@ const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
 
   const renderStep3 = () => (
     <ScrollView style={styles.formContainer} showsVerticalScrollIndicator={false}>
-      <Text style={styles.inputLabel}>
-        Test Questions ({testQuestions.length}/10 minimum)
-      </Text>
+      <View style={styles.requirementsHeader}>
+        <Text style={styles.requirementsTitle}>Test Questions</Text>
+        <View style={styles.requirementsBadge}>
+          <Ionicons 
+            name={testQuestions.length >= 10 ? "checkmark-circle" : "alert-circle"} 
+            size={16} 
+            color={testQuestions.length >= 10 ? "#10B981" : "#F59E0B"} 
+          />
+          <Text style={[
+            styles.requirementsText,
+            testQuestions.length >= 10 ? styles.requirementsMet : styles.requirementsNotMet
+          ]}>
+            {testQuestions.length}/10 minimum required
+          </Text>
+        </View>
+      </View>
+      
+      <View style={styles.requirementsInfo}>
+        <Text style={styles.requirementsDescription}>
+          Each course must have at least 10 test questions to ensure comprehensive assessment. 
+          Questions should cover all major topics from your lessons.
+        </Text>
+      </View>
       
       <TouchableOpacity style={styles.addButton} onPress={addTestQuestion}>
+        <Ionicons name="add" size={20} color="#FFFFFF" />
         <Text style={styles.addButtonText}>Add Test Question</Text>
       </TouchableOpacity>
 
@@ -869,5 +925,320 @@ const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    width: '95%',
+    maxWidth: 600,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  closeButton: {
+    padding: 4,
+  },
+  stepIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  step: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeStep: {
+    backgroundColor: '#3B82F6',
+  },
+  completedStep: {
+    backgroundColor: '#10B981',
+  },
+  inactiveStep: {
+    backgroundColor: '#E5E7EB',
+  },
+  stepText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  stepConnector: {
+    width: 20,
+    height: 2,
+    backgroundColor: '#E5E7EB',
+  },
+  activeConnector: {
+    backgroundColor: '#3B82F6',
+  },
+  formContainer: {
+    flex: 1,
+  },
+  inputContainer: {
+    marginBottom: 16,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  textInput: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#1F2937',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  textArea: {
+    height: 100,
+    textAlignVertical: 'top',
+  },
+  pickerContainer: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  pickerOption: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  pickerOptionText: {
+    fontSize: 16,
+    color: '#374151',
+  },
+  selectedOption: {
+    backgroundColor: '#EBF4FF',
+  },
+  formatOptionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  recommendedBadge: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  recommendedText: {
+    fontSize: 10,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  formatHelpText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
+  addButton: {
+    backgroundColor: '#3B82F6',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 16,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  addButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    marginLeft: 8,
+  },
+  lessonCard: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  lessonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  lessonTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  deleteButton: {
+    padding: 8,
+  },
+  lessonQuestionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  lessonQuestionsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  lessonRequirementsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  lessonRequirementsText: {
+    fontSize: 12,
+    marginLeft: 4,
+  },
+  requirementsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  requirementsTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  requirementsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  requirementsText: {
+    fontSize: 14,
+    marginLeft: 6,
+    fontWeight: '500',
+  },
+  requirementsMet: {
+    color: '#10B981',
+  },
+  requirementsNotMet: {
+    color: '#F59E0B',
+  },
+  requirementsInfo: {
+    backgroundColor: '#EBF4FF',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  requirementsDescription: {
+    fontSize: 14,
+    color: '#1E40AF',
+    lineHeight: 20,
+  },
+  questionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  questionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  questionNumber: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  questionInput: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 6,
+    padding: 10,
+    fontSize: 14,
+    color: '#1F2937',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    marginBottom: 8,
+  },
+  optionInput: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 6,
+    padding: 10,
+    fontSize: 14,
+    color: '#1F2937',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    marginBottom: 8,
+  },
+  navigationButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 20,
+  },
+  navButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 100,
+  },
+  primaryButton: {
+    backgroundColor: '#3B82F6',
+  },
+  secondaryButton: {
+    backgroundColor: '#6B7280',
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#374151',
+    marginTop: 12,
+  },
+});
 
 export default CourseCreationModal;

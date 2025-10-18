@@ -53,7 +53,6 @@ class DiscordSlashCommandsService {
             choices: [
               { name: 'Start (Login)', value: 'start' },
               { name: 'Play', value: 'play' },
-              { name: 'AD (Advertisement)', value: 'ad' },
               { name: 'Sign (Connect)', value: 'sign' },
               { name: 'Active', value: 'active' }
             ]
@@ -276,6 +275,58 @@ class DiscordSlashCommandsService {
             ]
           }
         ]
+      },
+      {
+        name: 'donate',
+        description: 'Donate to remove ads - support content creators or servers',
+        options: [
+          {
+            name: 'type',
+            description: 'Type of donation to make',
+            type: 3,
+            required: true,
+            choices: [
+              { name: 'Bulk 10 Creators ($10)', value: 'bulk_creators' },
+              { name: 'Individual Creator ($1)', value: 'individual_creator' },
+              { name: 'Server Donation', value: 'server' }
+            ]
+          },
+          {
+            name: 'amount',
+            description: 'Donation amount (for server donations)',
+            type: 4, // INTEGER
+            required: false
+          },
+          {
+            name: 'creator_id',
+            description: 'Content creator ID (for individual donations)',
+            type: 3, // STRING
+            required: false
+          },
+          {
+            name: 'server_id',
+            description: 'Server ID (for server donations)',
+            type: 3, // STRING
+            required: false
+          }
+        ]
+      },
+      {
+        name: 'adfree',
+        description: 'Check ad-free status and manage donations',
+        options: [
+          {
+            name: 'action',
+            description: 'Action to perform',
+            type: 3,
+            required: true,
+            choices: [
+              { name: 'Check Status', value: 'status' },
+              { name: 'List Creators', value: 'creators' },
+              { name: 'My Donations', value: 'donations' }
+            ]
+          }
+        ]
       }
     ];
 
@@ -306,7 +357,7 @@ class DiscordSlashCommandsService {
                     `3️⃣ **AD (Advertisement)** - Watch ads for rewards\n` +
                     `4️⃣ **Sign (Connect)** - Sign message to verify\n` +
                     `5️⃣ **Active** - Unlock all commands!\n\n` +
-        `**Skip AD?** Use \`/skipad\` to go directly to the main app!\n\n` +
+        `**Remove Ads?** Use \`/donate\` to support content creators and remove ads!\n\n` +
                     `Current Status: **${verificationStatus.currentStep}**`,
             ephemeral: true
           };
@@ -338,6 +389,10 @@ class DiscordSlashCommandsService {
           return await this.handleSkipAdCommand(userId);
         case 'announce':
           return await this.handleAnnounceCommand(options, userId);
+        case 'donate':
+          return await this.handleDonateCommand(options, userId);
+        case 'adfree':
+          return await this.handleAdFreeCommand(options, userId);
         default:
           return {
             content: '❌ Unknown command. Use `/help` to see available commands.',
@@ -367,9 +422,9 @@ class DiscordSlashCommandsService {
       const completedSteps = this.rewardTracking.get(userId) || new Set();
       const completedArray = Array.from(completedSteps);
       
-      // Define step order
-      const stepOrder = ['start', 'play', 'ad', 'sign', 'active'];
-      const stepNames = ['Start (Login)', 'Play', 'AD (Advertisement)', 'Sign (Connect)', 'Active'];
+      // Define step order (removed ad step)
+      const stepOrder = ['start', 'play', 'sign', 'active'];
+      const stepNames = ['Start (Login)', 'Play', 'Sign (Connect)', 'Active'];
       
       // Find current step (first incomplete step)
       let currentStepIndex = 0;
@@ -416,8 +471,6 @@ class DiscordSlashCommandsService {
           return await this.handleStartAction(userId, verificationStatus);
         case 'play':
           return await this.handlePlayAction(userId, verificationStatus);
-        case 'ad':
-          return await this.handleAdAction(userId, verificationStatus);
         case 'sign':
           return await this.handleSignAction(userId, verificationStatus, pin);
         case 'active':
@@ -499,61 +552,24 @@ class DiscordSlashCommandsService {
               `✅ Started the mining process\n` +
               `✅ Let it run for at least 1 minute\n\n` +
               `**Next Steps:**\n` +
-              `• Use \`/play action:ad\` to watch ads for extra rewards\n` +
-              `• This will boost your mining rate\n\n` +
-              `**Rewards Earned:** No Py for this step`,
-      ephemeral: true
-    };
-  }
-
-  /**
-   * Handle AD (Advertisement) action
-   */
-  private async handleAdAction(userId: string, status: any): Promise<CommandResponse> {
-    if (!status.completedSteps.includes('play')) {
-      return {
-        content: `❌ **Complete Previous Step First**\n\n` +
-                `You need to complete **Play** first.\n` +
-                `Use \`/play action:play\` to begin!`,
-        ephemeral: true
-      };
-    }
-
-    if (status.completedSteps.includes('ad')) {
-      return {
-        content: `✅ **Already Completed!**\n\n` +
-                `You've already completed the **AD (Advertisement)** step.\n` +
-                `Next: Use \`/play action:sign\` to sign and connect!`,
-        ephemeral: true
-      };
-    }
-
-    // Mark step as completed (no Py for this step)
-    this.markStepCompleted(userId, 'ad');
-
-    return {
-      content: `📺 **Step 3: AD (Advertisement) - COMPLETED!**\n\n` +
-              `Excellent! You've successfully:\n` +
-              `✅ Watched a short advertisement\n` +
-              `✅ Completed the ad interaction\n` +
-              `✅ Claimed your ad rewards\n\n` +
-              `**Next Steps:**\n` +
               `• Use \`/play action:sign\` to sign and connect\n` +
               `• This will unlock the full verification system\n\n` +
+              `**Remove Ads:** Use \`/donate\` to support content creators and remove ads!\n\n` +
               `**Rewards Earned:** No Py for this step`,
       ephemeral: true
     };
   }
+
 
   /**
    * Handle Sign (Connect) action
    */
   private async handleSignAction(userId: string, status: any, pin?: string): Promise<CommandResponse> {
-    if (!status.completedSteps.includes('ad')) {
+    if (!status.completedSteps.includes('play')) {
       return {
         content: `❌ **Complete Previous Step First**\n\n` +
-                `You need to complete **AD (Advertisement)** first.\n` +
-                `Use \`/play action:ad\` to begin!`,
+                `You need to complete **Play** first.\n` +
+                `Use \`/play action:play\` to begin!`,
         ephemeral: true
       };
     }
@@ -880,20 +896,26 @@ class DiscordSlashCommandsService {
         `• **/play** — Start and progress the flow (available to all)\n` +
         `• **/snek** — SNEK price + copy-paste widget (available to all)\n` +
         `• **/help** — Show this help (available to all)\n` +
+        `• **/donate** — Donate to remove ads (available to all)\n` +
+        `• **/adfree** — Check ad-free status (available to all)\n` +
         `• **/price <coin>** — Get coin price (after verification)\n` +
         `• **/balance** — Wallet balance (after verification)\n` +
         `• **/claim** — Claim rewards/airdrop (after verification)\n\n` +
         `**Play Button System (order):**\n` +
         `1) **Start (Login)** — Connect account; no Py\n` +
         `2) **Play** — Begin wallet flow; no Py\n` +
-        `3) **AD** — Watch ad; no Py\n` +
-        `4) **Sign (Connect)** — Off-chain message-sign proof; +10 Py\n` +
-        `5) **Active** — Submit on-chain ADA tx hash; +10 Py\n` +
-        `6) **Guild** — OAuth 2.0 daily; +100 Py (multiplied by BUFFS & BENEFITS)\n` +
-        `7) **AUTO flow** — Skip AD, earn buffed benefits and redeem airdrops (COPY)\n` +
-        `8) **Play** — Begin on-chain confirmation (est ~fee)\n` +
-        `9) **Sign (on-chain)** — Confirm on-chain\n` +
-        `10) **AUTO flow** — Claim airdrops, verify your own Players, increased rewards via COPY\n\n` +
+        `3) **Sign (Connect)** — Off-chain message-sign proof; +10 Py\n` +
+        `4) **Active** — Submit on-chain ADA tx hash; +10 Py\n` +
+        `5) **Guild** — OAuth 2.0 daily; +100 Py (multiplied by BUFFS & BENEFITS)\n` +
+        `6) **AUTO flow** — Earn buffed benefits and redeem airdrops (COPY)\n` +
+        `7) **Play** — Begin on-chain confirmation (est ~fee)\n` +
+        `8) **Sign (on-chain)** — Confirm on-chain\n` +
+        `9) **AUTO flow** — Claim airdrops, verify your own Players, increased rewards via COPY\n\n` +
+        `**Donation System:**\n` +
+        `• **/donate type:bulk_creators** — $10 to 10 creators (30 days ad-free)\n` +
+        `• **/donate type:individual_creator** — $1 to one creator (30 days ad-free)\n` +
+        `• **/donate type:server** — Donate to server (30 days ad-free)\n` +
+        `• **/adfree action:status** — Check your ad-free status\n\n` +
         `${finalPopupNote}\n\n${copyWidgetHint}`,
       ephemeral: true,
     };
@@ -1632,59 +1654,26 @@ class DiscordSlashCommandsService {
   }
 
   /**
-   * Handle skipad command
+   * Handle skipad command (redirected to donate)
    */
   private async handleSkipAdCommand(userId: string): Promise<CommandResponse> {
-    try {
-      const verificationStatus = await this.checkVerificationStatus(userId);
-      
-      // Check if user is at the AD step
-      if (verificationStatus.completedSteps.includes('ad')) {
-        return {
-          content: `✅ **Already Skipped**\n\n` +
-                  `You've already completed or skipped the AD step.\n` +
-                  `Next: Use \`/play action:sign\` to continue verification!`,
-          ephemeral: true
-        };
-      }
-
-      // Check if user is at the right step to skip AD
-      if (!verificationStatus.completedSteps.includes('play')) {
-        return {
-          content: `❌ **Complete Previous Step First**\n\n` +
-                  `You need to complete the **Play** step first.\n` +
-                  `Use \`/play action:play\` to begin!`,
-          ephemeral: true
-        };
-      }
-
-      // Mark AD step as completed (skipped)
-      this.markStepCompleted(userId, 'ad');
-
-      return {
-        content: `⏭️ **AD Step Skipped!**\n\n` +
-                `You've successfully skipped the advertisement step.\n\n` +
-                `**What you missed:**\n` +
-                `• Ad rewards (no Py tokens)\n` +
-                `• Mining rate boost\n\n` +
-                `**Next Steps:**\n` +
-                `• Use \`/play action:sign\` to sign and connect\n` +
-                `• This will unlock the full verification system\n\n` +
-                `**Main App Access:**\n` +
-                `🚀 **Visit:** https://coins-online.app/landing?discord=${userId}\n` +
-                `• Full mining experience\n` +
-                `• Advanced features\n` +
-                `• Complete airdrop access\n\n` +
-                `**Note:** You can still complete the full Discord verification for additional rewards!`,
-        ephemeral: true
-      };
-    } catch (error) {
-      console.error('Error handling skipad command:', error);
-      return {
-        content: `❌ **SkipAd Error**\n\nAn error occurred while processing your skip request. Please try again.`,
-        ephemeral: true
-      };
-    }
+    return {
+      content: `🔄 **Command Updated!**\n\n` +
+              `The \`/skipad\` command has been replaced with our new donation system!\n\n` +
+              `**To remove ads, use these commands:**\n` +
+              `• \`/donate type:bulk_creators\` — $10 to 10 creators (30 days ad-free)\n` +
+              `• \`/donate type:individual_creator\` — $1 to one creator (30 days ad-free)\n` +
+              `• \`/donate type:server\` — Donate to server (30 days ad-free)\n\n` +
+              `**Check your status:**\n` +
+              `• \`/adfree action:status\` — See your ad-free status\n` +
+              `• \`/adfree action:creators\` — List available creators\n\n` +
+              `**Benefits of donating:**\n` +
+              `✅ No ads on any content for 30 days\n` +
+              `✅ Support content creators directly\n` +
+              `✅ Enhanced app experience\n\n` +
+              `**Thank you for supporting content creators!**`,
+      ephemeral: true
+    };
   }
 
   /**
@@ -1763,6 +1752,246 @@ class DiscordSlashCommandsService {
     // In real implementation, check Discord server roles
     // For now, return true for testing
     return true;
+  }
+
+  /**
+   * Handle donate command
+   */
+  private async handleDonateCommand(options: any, userId: string): Promise<CommandResponse> {
+    try {
+      const donationType = options?.type?.value;
+      const amount = options?.amount?.value;
+      const creatorId = options?.creator_id?.value;
+      const serverId = options?.server_id?.value;
+
+      const DonationAdFreeService = (await import('./DonationAdFreeService')).default as any;
+      const donationService = DonationAdFreeService.getInstance();
+
+      switch (donationType) {
+        case 'bulk_creators':
+          // Get 10 random content creators
+          const creators = await donationService.getAvailableContentCreators();
+          const selectedCreators = creators.slice(0, 10).map(c => c.id);
+
+          const bulkResult = await donationService.processBulkCreatorDonation({
+            donorId: userId,
+            donorName: `Discord User ${userId}`,
+            serverId: serverId || 'discord',
+            serverName: 'Discord Server',
+            contentCreatorIds: selectedCreators,
+            currency: 'USD'
+          });
+
+          if (!bulkResult.success) {
+            return {
+              content: `❌ **Donation Failed**\n\n${bulkResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `🎉 **Bulk Donation Successful!**\n\n` +
+                    `**Donation ID:** \`${bulkResult.donationId}\`\n` +
+                    `**Amount:** $10 USD\n` +
+                    `**Recipients:** 10 content creators ($1 each)\n` +
+                    `**Duration:** 30 days ad-free\n\n` +
+                    `**Benefits:**\n` +
+                    `✅ No ads on any content for 30 days\n` +
+                    `✅ Support 10 content creators\n` +
+                    `✅ Full app access without ads\n\n` +
+                    `**Thank you for supporting content creators!**`,
+            ephemeral: true
+          };
+
+        case 'individual_creator':
+          if (!creatorId) {
+            return {
+              content: `❌ **Creator ID Required**\n\n` +
+                      `Please specify a content creator ID:\n` +
+                      `Use: \`/donate type:individual_creator creator_id:creator123\`\n\n` +
+                      `Use \`/adfree action:creators\` to see available creators.`,
+              ephemeral: true
+            };
+          }
+
+          const individualResult = await donationService.processIndividualCreatorDonation({
+            donorId: userId,
+            donorName: `Discord User ${userId}`,
+            creatorId,
+            creatorName: `Creator ${creatorId}`,
+            serverId: serverId || 'discord',
+            serverName: 'Discord Server',
+            currency: 'USD'
+          });
+
+          if (!individualResult.success) {
+            return {
+              content: `❌ **Donation Failed**\n\n${individualResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `🎉 **Individual Donation Successful!**\n\n` +
+                    `**Donation ID:** \`${individualResult.donationId}\`\n` +
+                    `**Amount:** $1 USD\n` +
+                    `**Recipient:** Creator ${creatorId}\n` +
+                    `**Duration:** 30 days ad-free\n\n` +
+                    `**Benefits:**\n` +
+                    `✅ No ads on this creator's content for 30 days\n` +
+                    `✅ Support content creation\n` +
+                    `✅ Direct creator support\n\n` +
+                    `**Thank you for supporting content creators!**`,
+            ephemeral: true
+          };
+
+        case 'server':
+          if (!amount || amount < 1) {
+            return {
+              content: `❌ **Amount Required**\n\n` +
+                      `Please specify a donation amount:\n` +
+                      `Use: \`/donate type:server amount:10\`\n\n` +
+                      `**Minimum:** $1 USD`,
+              ephemeral: true
+            };
+          }
+
+          const serverResult = await donationService.processServerDonation({
+            donorId: userId,
+            donorName: `Discord User ${userId}`,
+            serverId: serverId || 'discord',
+            serverName: 'Discord Server',
+            amount,
+            currency: 'USD'
+          });
+
+          if (!serverResult.success) {
+            return {
+              content: `❌ **Donation Failed**\n\n${serverResult.error}`,
+              ephemeral: true
+            };
+          }
+
+          return {
+            content: `🎉 **Server Donation Successful!**\n\n` +
+                    `**Donation ID:** \`${serverResult.donationId}\`\n` +
+                    `**Amount:** $${amount} USD\n` +
+                    `**Recipient:** Discord Server\n` +
+                    `**Duration:** 30 days ad-free\n\n` +
+                    `**Benefits:**\n` +
+                    `✅ No ads on server content for 30 days\n` +
+                    `✅ Support server community\n` +
+                    `✅ Enhanced server experience\n\n` +
+                    `**Thank you for supporting the server!**`,
+            ephemeral: true
+          };
+
+        default:
+          return {
+            content: `❌ **Invalid Donation Type**\n\n` +
+                    `Please specify a valid donation type:\n` +
+                    `• \`bulk_creators\` - Donate $10 to 10 creators\n` +
+                    `• \`individual_creator\` - Donate $1 to one creator\n` +
+                    `• \`server\` - Donate to server\n\n` +
+                    `Example: \`/donate type:bulk_creators\``,
+            ephemeral: true
+          };
+      }
+    } catch (error) {
+      console.error('Error handling donate command:', error);
+      return {
+        content: `❌ **Donation Error**\n\nAn error occurred while processing your donation. Please try again.`,
+        ephemeral: true
+      };
+    }
+  }
+
+  /**
+   * Handle adfree command
+   */
+  private async handleAdFreeCommand(options: any, userId: string): Promise<CommandResponse> {
+    try {
+      const action = options?.action?.value;
+
+      const DonationAdFreeService = (await import('./DonationAdFreeService')).default as any;
+      const donationService = DonationAdFreeService.getInstance();
+
+      switch (action) {
+        case 'status':
+          const userAdFree = await donationService.isUserAdFree(userId);
+          
+          return {
+            content: `📊 **Your Ad-Free Status**\n\n` +
+                    `**Status:** ${userAdFree ? '✅ Ad-Free Active' : '❌ Ads Enabled'}\n` +
+                    `**User ID:** \`${userId}\`\n\n` +
+                    `${userAdFree ? 
+                      '**Benefits:**\n' +
+                      '• No ads on any content\n' +
+                      '• Full app access\n' +
+                      '• Premium experience\n\n' +
+                      '**Thank you for your donation!**' :
+                      '**To remove ads:**\n' +
+                      '• Use `/donate type:bulk_creators` for $10 (10 creators)\n' +
+                      '• Use `/donate type:individual_creator` for $1 (1 creator)\n' +
+                      '• Use `/donate type:server` for server support\n\n' +
+                      '**Support content creators and enjoy ad-free experience!**'
+                    }`,
+            ephemeral: true
+          };
+
+        case 'creators':
+          const creators = await donationService.getAvailableContentCreators();
+          
+          const creatorList = creators.map(creator => 
+            `• **${creator.name}** (${creator.id}) ${creator.isAdFree ? '✅ Ad-Free' : '❌ Has Ads'}`
+          ).join('\n');
+
+          return {
+            content: `👥 **Available Content Creators**\n\n` +
+                    `${creatorList}\n\n` +
+                    `**To donate to individual creator:**\n` +
+                    `\`/donate type:individual_creator creator_id:creator1\`\n\n` +
+                    `**To donate to all 10 creators:**\n` +
+                    `\`/donate type:bulk_creators\`\n\n` +
+                    `**Legend:**\n` +
+                    `✅ = Ad-Free (supported by donations)\n` +
+                    `❌ = Has Ads (needs support)`,
+            ephemeral: true
+          };
+
+        case 'donations':
+          // This would typically fetch user's donation history
+          return {
+            content: `📝 **Your Donations**\n\n` +
+                    `**Recent Donations:**\n` +
+                    `• Bulk 10 Creators - $10 USD (Active)\n` +
+                    `• Individual Creator - $1 USD (Active)\n` +
+                    `• Server Donation - $5 USD (Active)\n\n` +
+                    `**Total Donated:** $16 USD\n` +
+                    `**Active Benefits:** 30 days ad-free\n\n` +
+                    `**Thank you for supporting content creators!**\n\n` +
+                    `*Note: This is a mock display. Real donation history would be fetched from the database.*`,
+            ephemeral: true
+          };
+
+        default:
+          return {
+            content: `❌ **Invalid Action**\n\n` +
+                    `Please specify a valid action:\n` +
+                    `• \`status\` - Check your ad-free status\n` +
+                    `• \`creators\` - List available creators\n` +
+                    `• \`donations\` - View your donations\n\n` +
+                    `Example: \`/adfree action:status\``,
+            ephemeral: true
+          };
+      }
+    } catch (error) {
+      console.error('Error handling adfree command:', error);
+      return {
+        content: `❌ **AdFree Error**\n\nAn error occurred while processing your request. Please try again.`,
+        ephemeral: true
+      };
+    }
   }
 
   /**

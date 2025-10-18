@@ -12,6 +12,7 @@
     "amplify:generate": "npx ampx generate client-config"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.67.0",
     "@aws-amplify/react-native": "1.1.10",
     "@expo/metro-runtime": "^6.1.2",
     "@expo/vector-icons": "^15.0.2",

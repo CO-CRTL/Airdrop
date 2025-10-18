@@ -60,6 +60,8 @@ export interface BridgeAsset {
   isStable: boolean;
   isGold: boolean;
   isRealWorldAsset: boolean;
+  bridgedSymbol?: string;
+  bridgedName?: string;
 }
 
 export interface BridgeTransaction {

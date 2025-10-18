@@ -6,10 +6,8 @@ import {
   AIPackage, 
   AIPackagePurchase,
   DispenserConfig,
-  AITradingBot,
   AITutorSession,
-  AIGeneration,
-  AITax
+  AIGeneration
 } from '../types/aiTokenSystem';
 
 class AITokenService {
@@ -19,10 +17,8 @@ class AITokenService {
   private readonly AI_PACKAGES_KEY = 'ai_packages';
   private readonly AI_PURCHASES_KEY = 'ai_purchases';
   private readonly DISPENSER_CONFIG_KEY = 'dispenser_config';
-  private readonly AI_TRADING_BOTS_KEY = 'ai_trading_bots';
   private readonly AI_TUTOR_SESSIONS_KEY = 'ai_tutor_sessions';
   private readonly AI_GENERATIONS_KEY = 'ai_generations';
-  private readonly AI_TAX_KEY = 'ai_tax';
 
   public static getInstance(): AITokenService {
     if (!AITokenService.instance) {
@@ -116,7 +112,7 @@ class AITokenService {
       // Record transaction
       await this.recordTransaction(userId, 'claim', claimAmount, 'claim', 'completed');
 
-      return { success: true, claimedAmount };
+      return { success: true, claimedAmount: claimAmount };
     } catch (error) {
       console.error('Error claiming AI tokens:', error);
       return { success: false, claimedAmount: 0 };
@@ -538,21 +534,17 @@ class AITokenService {
    * Calculate dispenser profit share
    */
   public async calculateDispenserProfitShare(
-    packageType: 'ai_trading_bot' | 'ai_tutor' | 'ai_generation' | 'ai_tax',
+    packageType: 'ai_tutor' | 'ai_generation',
     totalRevenue: number
   ): Promise<{ profitShare: number }> {
     try {
       // AI PACKAGE profit splits:
-      // AI TRADING BOT: 100% Dispenser
       // AI TUTOR: 50:50 (already handled in course creator calculation)
       // AI GENERATION: 100% Dispenser  
-      // AI TAX: 100% Dispenser
       
       const dispenserPercentages = {
-        'ai_trading_bot': 1.0, // 100%
         'ai_tutor': 0.5, // 50%
         'ai_generation': 1.0, // 100%
-        'ai_tax': 1.0, // 100%
       };
 
       const percentage = dispenserPercentages[packageType];

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { client } from '../aws-config';
 import AdaPriceService from './AdaPriceService';
 import SnekPriceService from './SnekPriceService';
+import DynamicPricingService from './DynamicPricingService';
 
 export interface Subscription {
   id: string;
@@ -26,6 +27,7 @@ class SubscriptionService {
   private static instance: SubscriptionService;
   private readonly SUB_PRICE_ADA = 1.0; // 1 ADA for 30-day subscription (on-chain only)
   private readonly SUB_DURATION_DAYS = 30; // 30 days from settlement
+  private dynamicPricingService = DynamicPricingService.getInstance();
 
   private constructor() {}
 
@@ -328,6 +330,72 @@ class SubscriptionService {
       adaAmount: this.SUB_PRICE_ADA,
       durationDays: this.SUB_DURATION_DAYS
     };
+  }
+
+  /**
+   * Get dynamic player pricing (new system)
+   */
+  public async getPlayerPricing(): Promise<{
+    dailyRate: number;
+    yearlyRate: number;
+    currentRate: number;
+    isAboveThreshold: boolean;
+    playerCount: number;
+    treasuryAmount: number;
+  }> {
+    try {
+      const pricing = await this.dynamicPricingService.calculateCurrentPricing();
+      return {
+        dailyRate: pricing.baseRate,
+        yearlyRate: pricing.yearlyRate,
+        currentRate: pricing.currentRate,
+        isAboveThreshold: pricing.isAboveThreshold,
+        playerCount: pricing.playerCount,
+        treasuryAmount: pricing.treasuryAmount
+      };
+    } catch (error) {
+      console.error('Error getting player pricing:', error);
+      // Return fallback pricing
+      return {
+        dailyRate: 0.01,
+        yearlyRate: 3.65,
+        currentRate: 0.01,
+        isAboveThreshold: false,
+        playerCount: 0,
+        treasuryAmount: 0
+      };
+    }
+  }
+
+  /**
+   * Purchase player subscription with dynamic pricing
+   */
+  public async purchasePlayerSubscription(
+    userId: string,
+    paymentMethod: 'ada' | 'usd'
+  ): Promise<{
+    success: boolean;
+    transactionId?: string;
+    error?: string;
+  }> {
+    try {
+      const pricing = await this.dynamicPricingService.calculateCurrentPricing();
+      const amount = pricing.currentRate * 365; // Convert daily rate to yearly amount
+      
+      const result = await this.dynamicPricingService.processPlayerPayment(
+        userId,
+        amount,
+        paymentMethod
+      );
+
+      return result;
+    } catch (error) {
+      console.error('Error purchasing player subscription:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Player subscription purchase failed'
+      };
+    }
   }
 
   /**

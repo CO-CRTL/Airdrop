@@ -41,6 +41,7 @@ import PortfolioPie from '../components/wallet/PortfolioPie';
 import TapToolsService from '../services/TapToolsService';
 import PortfolioTokenList from '../components/wallet/PortfolioTokenList';
 import PortfolioFilter from '../components/wallet/PortfolioFilter';
+import PortfolioToggle, { PortfolioToggleType } from '../components/wallet/PortfolioToggle';
 import ZapInModal from '../components/wallet/ZapInModal';
 import ZapPositions from '../components/wallet/ZapPositions';
 import EnhancedDriveModal from '../components/EnhancedDriveModal';
@@ -86,6 +87,7 @@ const WalletScreen: React.FC = () => {
   const [unclaimedTotalAda, setUnclaimedTotalAda] = useState<number>(0);
   const [valueSource, setValueSource] = useState<'wallet'|'unclaimed'>('wallet');
   const [portfolioFilter, setPortfolioFilter] = useState<PortfolioFilterType>('CO');
+  const [portfolioToggle, setPortfolioToggle] = useState<PortfolioToggleType>('ALL');
   
   const [epochNumber, setEpochNumber] = useState<number>(0);
   
@@ -468,6 +470,11 @@ const WalletScreen: React.FC = () => {
 
   const renderPortfolioTab = () => (
     <View style={styles.tabContent}>
+      <PortfolioToggle
+        activeToggle={portfolioToggle}
+        onToggleChange={setPortfolioToggle}
+      />
+      
       <PortfolioFilter
         activeFilter={portfolioFilter}
         onFilterChange={setPortfolioFilter}

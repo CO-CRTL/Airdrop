@@ -161,6 +161,26 @@ class AdService {
 
   public async showRewardedAd(): Promise<boolean> {
     try {
+      // Check if user has ad-free status
+      const DonationAdFreeService = (await import('./DonationAdFreeService')).default as any;
+      const donationService = DonationAdFreeService.getInstance();
+      
+      // For now, we'll assume userId is available from context
+      // In a real implementation, you'd get this from your auth context
+      const userId = 'current_user'; // This should come from your auth context
+      const isAdFree = await donationService.isUserAdFree(userId);
+      
+      if (isAdFree) {
+        console.log('User has ad-free status, skipping ad');
+        return true; // Return true to indicate "ad completed" without showing ad
+      }
+
+      // By default, don't show ads - encourage donations instead
+      console.log('Ads disabled by default. Encourage users to donate to support content creators.');
+      return true; // Return true to indicate "ad completed" without showing ad
+      
+      // The following code is kept for reference but disabled by default
+      /*
       if (Platform.OS === 'web') {
         // For web, use Cardano wallet signing
         console.log('Showing web Cardano wallet signing verification...');
@@ -202,6 +222,7 @@ class AdService {
         console.warn('Ad not ready to show');
         return false;
       }
+      */
     } catch (error) {
       console.error('Error showing rewarded ad:', error);
       return false;

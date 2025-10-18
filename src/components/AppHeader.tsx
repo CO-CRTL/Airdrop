@@ -32,6 +32,8 @@ import CurrencyCyclingService from '../services/CurrencyCyclingService';
 import NotificationsModal from './NotificationsModal';
 import ParentalGuidanceModal from './ParentalGuidanceModal';
 import EnhancedDriveModal from './EnhancedDriveModal';
+import ContentPreferencesModal from './ContentPreferencesModal';
+import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -70,6 +72,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showParentalGuidance, setShowParentalGuidance] = useState(false);
   const [showDriveModal, setShowDriveModal] = useState(false);
+  const [showContentPreferencesModal, setShowContentPreferencesModal] = useState(false);
+  const [showBackgroundPlaybackSettings, setShowBackgroundPlaybackSettings] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -958,7 +962,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                       onPress={() => setShowOAuthConnectionsModal(true)}
                     >
                       <Ionicons name="link" size={24} color="#10B981" />
-                      <Text style={styles.settingOptionText}>OAuth+ ({connectedOAuthProviders.length}/{totalOAuthProviders})</Text>
+                      <Text style={styles.settingOptionText}>OAuth ({connectedOAuthProviders.length}/{totalOAuthProviders})</Text>
                       <Ionicons name="chevron-forward" size={20} color="#6B7280" />
                     </TouchableOpacity>
                   </View>
@@ -1043,6 +1047,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   
                   <TouchableOpacity 
                     style={styles.settingOption}
+                    onPress={() => setShowContentPreferencesModal(true)}
+                  >
+                    <Ionicons name="tune" size={24} color="#F59E0B" />
+                    <Text style={styles.settingOptionText}>Content Preferences</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowBackgroundPlaybackSettings(true)}
+                  >
+                    <Ionicons name="play-circle" size={24} color="#8B5CF6" />
+                    <Text style={styles.settingOptionText}>Background Playback</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity 
+                    style={styles.settingOption}
                     onPress={() => {/* Navigate to content preferences */}}
                   >
                     <Ionicons name="settings" size={24} color="#F59E0B" />
@@ -1050,14 +1072,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Ionicons name="chevron-forward" size={20} color="#6B7280" />
                   </TouchableOpacity>
                   
-                  <TouchableOpacity 
-                    style={styles.settingOption}
-                    onPress={() => {/* Navigate to content toggles */}}
-                  >
-                    <Ionicons name="toggle" size={24} color="#10B981" />
-                    <Text style={styles.settingOptionText}>Content Toggles</Text>
-                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                  </TouchableOpacity>
                   {socialLinks.discord && (
                     <TouchableOpacity 
                       style={styles.settingOption}
@@ -1520,6 +1534,18 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           console.log('File selected:', file);
           setShowDriveModal(false);
         }}
+      />
+
+      {/* Content Preferences Modal */}
+      <ContentPreferencesModal
+        visible={showContentPreferencesModal}
+        onClose={() => setShowContentPreferencesModal(false)}
+      />
+
+      {/* Background Playback Settings Modal */}
+      <BackgroundPlaybackSettingsModal
+        visible={showBackgroundPlaybackSettings}
+        onClose={() => setShowBackgroundPlaybackSettings(false)}
       />
     </View>
   );

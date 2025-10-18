@@ -1,23 +1,14 @@
 import BotPricingService from './BotPricingService';
 import ClaudeAIService from './ClaudeAIService';
-import GitHubBotService from './GitHubBotService';
 
 export interface PlatformConfig {
-  platform: 'discord' | 'meta' | 'slack' | 'github';
+  platform: 'discord' | 'meta' | 'slack';
   botToken: string;
   webhookUrl?: string;
   apiKey?: string;
   serverId: string;
   serverName: string;
   ownerId: string;
-  // GitHub-specific fields
-  appId?: string;
-  privateKey?: string;
-  webhookSecret?: string;
-  installationId?: string;
-  repositoryId?: string;
-  repositoryName?: string;
-  ownerName?: string;
 }
 
 export interface PlatformLimitations {
@@ -49,16 +40,6 @@ export interface PlatformLimitations {
     apiRateLimit: 80; // per minute
     platforms: ['facebook', 'whatsapp', 'instagram', 'messenger'];
   };
-  github: {
-    maxMessageLength: 65536;
-    supportsEmbeds: true;
-    supportsReactions: true;
-    supportsSlashCommands: true;
-    supportsButtons: false;
-    supportsModals: false;
-    apiRateLimit: 5000; // per hour
-    features: ['issues', 'prs', 'labels', 'milestones', 'reviews', 'webhooks'];
-  };
 }
 
 export interface BotResponse {
@@ -73,7 +54,6 @@ class MultiPlatformBotService {
   private static instance: MultiPlatformBotService;
   private pricingService: BotPricingService;
   private aiService: ClaudeAIService;
-  private githubService: GitHubBotService;
   private platformConfigs: Map<string, PlatformConfig> = new Map();
   private readonly PLATFORM_LIMITATIONS: PlatformLimitations = {
     discord: {
@@ -103,23 +83,12 @@ class MultiPlatformBotService {
       supportsModals: false,
       apiRateLimit: 80,
       platforms: ['facebook', 'whatsapp', 'instagram', 'messenger']
-    },
-    github: {
-      maxMessageLength: 65536,
-      supportsEmbeds: true,
-      supportsReactions: true,
-      supportsSlashCommands: true,
-      supportsButtons: false,
-      supportsModals: false,
-      apiRateLimit: 5000,
-      features: ['issues', 'prs', 'labels', 'milestones', 'reviews', 'webhooks']
     }
   };
 
   private constructor() {
     this.pricingService = BotPricingService.getInstance();
     this.aiService = ClaudeAIService.getInstance();
-    this.githubService = GitHubBotService.getInstance();
   }
 
   public static getInstance(): MultiPlatformBotService {
@@ -145,29 +114,6 @@ class MultiPlatformBotService {
         };
       }
 
-      // Handle GitHub-specific registration
-      if (config.platform === 'github') {
-        const githubConfig = {
-          appId: config.appId,
-          privateKey: config.privateKey,
-          webhookSecret: config.webhookSecret,
-          installationId: config.installationId,
-          repositoryId: config.repositoryId!,
-          repositoryName: config.repositoryName!,
-          ownerId: config.ownerId,
-          ownerName: config.ownerName!
-        };
-
-        const githubResult = await this.githubService.registerBot(githubConfig);
-        if (!githubResult.success) {
-          return {
-            success: false,
-            error: githubResult.error,
-            platform: config.platform,
-            timestamp: new Date().toISOString()
-          };
-        }
-      }
 
       // Store platform configuration
       this.platformConfigs.set(`${config.platform}_${config.serverId}`, config);
@@ -204,7 +150,7 @@ class MultiPlatformBotService {
    * Process message from any platform
    */
   public async processMessage(params: {
-    platform: 'discord' | 'meta' | 'slack' | 'github';
+    platform: 'discord' | 'meta' | 'slack';
     serverId: string;
     userId: string;
     message: string;
@@ -285,7 +231,7 @@ class MultiPlatformBotService {
    * Process donation for any platform
    */
   public async processDonation(params: {
-    platform: 'discord' | 'meta' | 'slack' | 'github';
+    platform: 'discord' | 'meta' | 'slack';
     serverId: string;
     userId: string;
     amount: number;
@@ -322,7 +268,7 @@ class MultiPlatformBotService {
   /**
    * Get platform-specific limitations
    */
-  public getPlatformLimitations(platform: 'discord' | 'meta' | 'slack' | 'github') {
+  public getPlatformLimitations(platform: 'discord' | 'meta' | 'slack') {
     return this.PLATFORM_LIMITATIONS[platform];
   }
 

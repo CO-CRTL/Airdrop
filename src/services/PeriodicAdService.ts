@@ -157,6 +157,29 @@ class PeriodicAdService {
       return false;
     }
 
+    // Check if user has ad-free status
+    try {
+      const DonationAdFreeService = (await import('./DonationAdFreeService')).default as any;
+      const donationService = DonationAdFreeService.getInstance();
+      
+      // For now, we'll assume userId is available from context
+      const userId = 'current_user'; // This should come from your auth context
+      const isAdFree = await donationService.isUserAdFree(userId);
+      
+      if (isAdFree) {
+        console.log('User has ad-free status, skipping periodic ad');
+        return false;
+      }
+    } catch (error) {
+      console.error('Error checking ad-free status:', error);
+    }
+
+    // By default, don't show periodic ads - encourage donations instead
+    console.log('Periodic ads disabled by default. Encourage users to donate to support content creators.');
+    return false;
+
+    // The following code is kept for reference but disabled by default
+    /*
     if (!this.state.isAdAvailable) {
       console.log('No periodic ad available yet');
       return false;

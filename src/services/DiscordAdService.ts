@@ -158,6 +158,22 @@ class DiscordAdService {
    */
   async showRandomAd(serverId: string, channelId: string): Promise<boolean> {
     try {
+      // Check if server has ad-free status
+      const DonationAdFreeService = (await import('./DonationAdFreeService')).default as any;
+      const donationService = DonationAdFreeService.getInstance();
+      
+      const serverStatus = await donationService.isServerAdFree(serverId);
+      if (serverStatus.isAdFree) {
+        console.log(`Server ${serverId} has ad-free status, skipping ad`);
+        return false;
+      }
+
+      // By default, don't show Discord ads - encourage donations instead
+      console.log('Discord ads disabled by default. Encourage users to donate to support content creators.');
+      return false;
+
+      // The following code is kept for reference but disabled by default
+      /*
       const ad = this.getRandomActiveAd();
       if (!ad) {
         console.log('No active ads available');
@@ -174,6 +190,7 @@ class DiscordAdService {
       }
 
       return success;
+      */
     } catch (error) {
       console.error('Error showing random ad:', error);
       return false;

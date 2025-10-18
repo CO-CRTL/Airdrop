@@ -54,6 +54,8 @@ import SettingsSection from '../components/profile/SettingsSection';
 import BondsSection from '../components/profile/BondsSection';
 import PrivacySettingsSection from '../components/profile/PrivacySettingsSection';
 import ParentalGuidanceModal from '../components/ParentalGuidanceModal';
+import ContentPreferencesModal from '../components/ContentPreferencesModal';
+import BackgroundPlaybackSettingsModal from '../components/BackgroundPlaybackSettingsModal';
 
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -131,6 +133,10 @@ const ProfileScreen: React.FC = () => {
   
   // Parental guidance modal state
   const [showParentalGuidance, setShowParentalGuidance] = useState(false);
+  
+  // Content preferences and background playback modal states
+  const [showContentPreferences, setShowContentPreferences] = useState(false);
+  const [showBackgroundPlaybackSettings, setShowBackgroundPlaybackSettings] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -453,6 +459,14 @@ const ProfileScreen: React.FC = () => {
       console.error('Nickname enforcement failed', e);
       setShowNicknameModal(true);
     }
+  };
+
+  const handleContentPreferences = () => {
+    setShowContentPreferences(true);
+  };
+
+  const handleBackgroundPlayback = () => {
+    setShowBackgroundPlaybackSettings(true);
   };
 
   const handleSubmitNickname = (proposedNickname: string) => {
@@ -844,6 +858,8 @@ const ProfileScreen: React.FC = () => {
           onManageBonds={handleManageBonds}
           onChangeNickname={handleChangeNickname}
           onChangeAvatar={handleChangeAvatar}
+          onContentPreferences={handleContentPreferences}
+          onBackgroundPlayback={handleBackgroundPlayback}
           notificationsEnabled={notificationsEnabled}
           onToggleNotifications={handleToggleNotifications}
           darkModeEnabled={darkModeEnabled}
@@ -939,6 +955,16 @@ const ProfileScreen: React.FC = () => {
           console.log('Staking completed:', stakeData);
           // TODO: Refresh wallet data or show success message
         }}
+      />
+
+      <ContentPreferencesModal
+        visible={showContentPreferences}
+        onClose={() => setShowContentPreferences(false)}
+      />
+
+      <BackgroundPlaybackSettingsModal
+        visible={showBackgroundPlaybackSettings}
+        onClose={() => setShowBackgroundPlaybackSettings(false)}
       />
     </SafeAreaView>
   );

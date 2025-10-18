@@ -14,6 +14,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import CoinAnalysisModal from './CoinAnalysisModal';
 import InvestmentDisclaimer from './InvestmentDisclaimer';
 import EducationalLabel from './EducationalLabel';
+import KOTLHighlights from './KOTLHighlights';
 
 interface CoinPageProps {
   coinSymbol: string;
@@ -24,6 +25,8 @@ interface CoinPageProps {
   marketCap: number;
   volume24h: number;
   rank: number;
+  category?: 'ALL' | 'CO' | 'PY' | 'FUN';
+  isKOTL?: boolean;
   onBack?: () => void;
 }
 
@@ -36,18 +39,18 @@ const CoinPage: React.FC<CoinPageProps> = ({
   marketCap,
   volume24h,
   rank,
+  category = 'ALL',
+  isKOTL = false,
   onBack,
 }) => {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const [showTradingModal, setShowTradingModal] = useState(false);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [analysis, setAnalysis] = useState<CoinAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [hasInvestorTest, setHasInvestorTest] = useState(false);
   const [isAdult, setIsAdult] = useState(false);
   const [aiBalance, setAiBalance] = useState(0);
-  const [hasTradingGrant, setHasTradingGrant] = useState(false);
+  const [showTicker, setShowTicker] = useState(true);
 
   useEffect(() => {
     if (user?.userId) {
@@ -57,8 +60,7 @@ const CoinPage: React.FC<CoinPageProps> = ({
 
   const loadUserData = async () => {
     try {
-      // Check investor test and age (simulated)
-      setHasInvestorTest(true);
+      // Check age (simulated)
       setIsAdult(true);
       
       // Load AI balance
@@ -81,8 +83,22 @@ const CoinPage: React.FC<CoinPageProps> = ({
     Alert.alert('Coming Soon', 'Coin analysis feature will be available soon');
   };
 
-  const handleTrading = () => {
-    Alert.alert('Trading Disabled', 'Trading features are temporarily disabled for compliance review');
+  const handleExternalTrading = () => {
+    Alert.alert(
+      'External Trading Platforms',
+      'For cryptocurrency trading, please use external platforms like Coinbase, Binance, or other regulated exchanges. This app provides educational content only.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Coinbase', onPress: () => {
+          // In a real app, this would open the Coinbase app or website
+          console.log('Opening Coinbase...');
+        }},
+        { text: 'Open Binance', onPress: () => {
+          // In a real app, this would open the Binance app or website
+          console.log('Opening Binance...');
+        }}
+      ]
+    );
   };
 
   const formatNumber = (num: number): string => {
@@ -236,6 +252,33 @@ const CoinPage: React.FC<CoinPageProps> = ({
       color: theme.colors.textSecondary,
       marginTop: 8,
     },
+    tickerToggleContainer: {
+      marginBottom: 16,
+      alignItems: 'center',
+    },
+    tickerToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      backgroundColor: theme.colors.background,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    tickerToggleActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    tickerToggleText: {
+      fontSize: 14,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+      marginLeft: 6,
+    },
+    tickerToggleTextActive: {
+      color: '#FFFFFF',
+    },
   });
 
   if (isLoading) {
@@ -269,6 +312,34 @@ const CoinPage: React.FC<CoinPageProps> = ({
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* KOTL Highlights */}
+        {isKOTL && (
+          <KOTLHighlights
+            coinSymbol={coinSymbol}
+            rank={rank}
+            category={category}
+            isKOTL={isKOTL}
+            onPress={() => {}}
+          />
+        )}
+
+        {/* Ticker Toggle */}
+        <View style={styles.tickerToggleContainer}>
+          <TouchableOpacity
+            style={[styles.tickerToggle, showTicker && styles.tickerToggleActive]}
+            onPress={() => setShowTicker(!showTicker)}
+          >
+            <Ionicons
+              name="pulse"
+              size={16}
+              color={showTicker ? '#FFFFFF' : theme.colors.textSecondary}
+            />
+            <Text style={[styles.tickerToggleText, showTicker && styles.tickerToggleTextActive]}>
+              Ticker
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.coinInfo}>
           <Text style={styles.coinSymbol}>{coinSymbol}</Text>
           <Text style={styles.coinName}>{coinName}</Text>
@@ -308,28 +379,18 @@ const CoinPage: React.FC<CoinPageProps> = ({
           
           <TouchableOpacity
             style={[styles.actionButton, styles.tradingButton]}
-            onPress={handleTrading}
-            disabled={!hasInvestorTest || !isAdult || aiBalance < 10}
+            onPress={handleExternalTrading}
+            disabled={!isAdult}
           >
             <Ionicons name="trending-up" size={20} color="#FFFFFF" />
-            <Text style={styles.buttonText}>Trade (10 Credits){hasTradingGrant ? '' : ' • Simulation'}</Text>
+            <Text style={styles.buttonText}>External Trading (18+)</Text>
           </TouchableOpacity>
         </View>
 
         <InvestmentDisclaimer />
 
         <View style={styles.requirements}>
-          <Text style={styles.requirementsTitle}>Trading Requirements</Text>
-          <View style={styles.requirement}>
-            <Ionicons 
-              name={hasInvestorTest ? "checkmark-circle" : "close-circle"} 
-              size={16} 
-              color={hasInvestorTest ? (theme.colors.success || '#00AA00') : (theme.colors.error || '#FF4444')} 
-            />
-            <Text style={[styles.requirementText, hasInvestorTest ? styles.requirementMet : styles.requirementNotMet]}>
-              Investor Test Completed
-            </Text>
-          </View>
+          <Text style={styles.requirementsTitle}>External Trading Requirements</Text>
           <View style={styles.requirement}>
             <Ionicons 
               name={isAdult ? "checkmark-circle" : "close-circle"} 
@@ -342,22 +403,22 @@ const CoinPage: React.FC<CoinPageProps> = ({
           </View>
           <View style={styles.requirement}>
             <Ionicons 
-              name={aiBalance >= 10 ? "checkmark-circle" : "close-circle"} 
+              name="information-circle" 
               size={16} 
-              color={aiBalance >= 10 ? (theme.colors.success || '#00AA00') : (theme.colors.error || '#FF4444')} 
+              color={theme.colors.textSecondary} 
             />
-            <Text style={[styles.requirementText, aiBalance >= 10 ? styles.requirementMet : styles.requirementNotMet]}>
-              Credits: {aiBalance.toFixed(2)}/10
+            <Text style={styles.requirementText}>
+              Use external regulated exchanges for actual trading
             </Text>
           </View>
           <View style={styles.requirement}>
             <Ionicons 
-              name={hasTradingGrant ? "checkmark-circle" : "alert-circle"} 
+              name="school" 
               size={16} 
-              color={hasTradingGrant ? (theme.colors.success || '#00AA00') : (theme.colors.warning || '#FFA500')} 
+              color={theme.colors.primary} 
             />
             <Text style={styles.requirementText}>
-              {hasTradingGrant ? 'Trading grant active' : 'No grant: Simulation mode only'}
+              This app provides educational content only
             </Text>
           </View>
         </View>
@@ -376,5 +437,4 @@ const CoinPage: React.FC<CoinPageProps> = ({
 };
 
 export default CoinPage;
-
 

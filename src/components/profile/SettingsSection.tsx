@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -16,6 +17,8 @@ interface SettingsSectionProps {
   onManageBonds: () => void;
   onChangeNickname: () => void;
   onChangeAvatar: () => void;
+  onContentPreferences: () => void;
+  onBackgroundPlayback: () => void;
   notificationsEnabled: boolean;
   onToggleNotifications: (enabled: boolean) => void;
   darkModeEnabled: boolean;
@@ -31,6 +34,8 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
   onManageBonds,
   onChangeNickname,
   onChangeAvatar,
+  onContentPreferences,
+  onBackgroundPlayback,
   notificationsEnabled,
   onToggleNotifications,
   darkModeEnabled,
@@ -74,6 +79,30 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
       icon: 'people-outline',
       color: '#10B981',
       onPress: onManageBonds,
+    },
+    {
+      id: 'content-preferences',
+      title: 'Content Preferences',
+      icon: 'tune-outline',
+      color: '#F59E0B',
+      onPress: onContentPreferences,
+    },
+    {
+      id: 'background-playback',
+      title: 'Background Playback',
+      icon: 'play-circle-outline',
+      color: '#8B5CF6',
+      onPress: onBackgroundPlayback,
+    },
+    {
+      id: 'cursor-ai',
+      title: 'Code w/ Cursor',
+      icon: 'code-slash',
+      color: '#00D4AA',
+      onPress: () => {
+        // Navigate to Cursor AI screen or redirect to Cursor website
+        Linking.openURL('https://cursor.sh');
+      },
     },
     {
       id: 'nickname',

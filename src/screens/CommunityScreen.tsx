@@ -24,6 +24,7 @@ import LegalAcceptanceCheckbox from '../components/LegalAcceptanceCheckbox';
 import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
 import { CloudDrivenFile } from '../types/driveSystem';
+import TeacherClassManagementModal from '../components/TeacherClassManagementModal';
 
 interface CommunityScreenProps {
   navigation: any;
@@ -49,6 +50,7 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
   const [totalBotStats, setTotalBotStats] = useState<any>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [syncStatus, setSyncStatus] = useState<any>(null);
+  const [showTeacherManagement, setShowTeacherManagement] = useState(false);
 
 
   useEffect(() => {
@@ -282,11 +284,12 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
           <Text style={styles.statLabel}>Dispensed coins</Text>
         </View>
         
-        <View style={styles.statCard}>
-          <Ionicons name="calculator" size={24} color="#F59E0B" />
-          <Text style={styles.statValue}>AI Tax Bot</Text>
-          <Text style={styles.statLabel}>Tax assistance</Text>
-        </View>
+        
+        <TouchableOpacity style={styles.statCard} onPress={() => setShowTeacherManagement(true)}>
+          <Ionicons name="school" size={24} color="#8B5CF6" />
+          <Text style={styles.statValue}>Teacher Management</Text>
+          <Text style={styles.statLabel}>Manage classes & students</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.featureSection}>
@@ -700,6 +703,11 @@ const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
       <ServicesHub
         visible={showServicesHub}
         onClose={() => setShowServicesHub(false)}
+      />
+
+      <TeacherClassManagementModal
+        visible={showTeacherManagement}
+        onClose={() => setShowTeacherManagement(false)}
       />
 
     </View>
