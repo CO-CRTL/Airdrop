@@ -54,7 +54,12 @@ import PyBalanceDisplay from '../components/PyBalanceDisplay';
 import StakingModal from '../components/StakingModal';
 import BridgeModal from '../components/BridgeModal';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents';
+// Import CALLERS Credits components
+import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
+import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
+import SnekBurnStats from '../components/credits/SnekBurnStats';
+
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -112,6 +117,11 @@ const WalletScreen: React.FC = () => {
   // Py system states
   const [showStakingModal, setShowStakingModal] = useState<boolean>(false);
   const [showBridgeModal, setShowBridgeModal] = useState<boolean>(false);
+  
+  // CALLERS Credits states
+  const [showCreditPurchaseModal, setShowCreditPurchaseModal] = useState<boolean>(false);
+  const [showCreditHistory, setShowCreditHistory] = useState<boolean>(false);
+  const [userCredits, setUserCredits] = useState<number>(0);
   
   // OAuth states
   const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
@@ -592,6 +602,8 @@ const WalletScreen: React.FC = () => {
         return renderPyTab();
       case 'bridge':
         return renderBridgeTab();
+      case 'credits':
+        return renderCreditsTab();
       case 'documents':
         return (
           <View style={styles.tabContent}>
@@ -826,6 +838,102 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
+  const renderCreditsTab = () => (
+    <View style={styles.tabContent}>
+      <CreditsDisplayCard
+        userId={currentUserId}
+        onPurchaseCredits={() => setShowCreditPurchaseModal(true)}
+        onViewHistory={() => setShowCreditHistory(true)}
+      />
+      
+      <View style={{ height: 16 }} />
+      
+      <SnekBurnStats
+        onViewDetails={() => {
+          // Navigate to detailed burn stats
+          console.log('View SNEK burn details');
+        }}
+      />
+      
+      <View style={{ height: 16 }} />
+      
+      <Card title="CALLERS Credits System">
+        <View style={styles.creditsContainer}>
+          <Text style={styles.creditsDescription}>
+            CALLERS Credits power all platform services. Use credits for OAuth connections, API calls, Claude AI, and bot integrations beyond the free tier limits.
+          </Text>
+          
+          <View style={styles.creditsHighlight}>
+            <Text style={styles.creditsHighlightText}>
+              💎 $1 = 1,000 CALLERS Credits
+            </Text>
+            <Text style={styles.creditsHighlightSubtext}>
+              Credits never expire • 10% bulk discount on 10,000+ credits
+            </Text>
+          </View>
+          
+          <View style={styles.paymentMethodsInfo}>
+            <Text style={styles.paymentMethodsTitle}>Payment Methods</Text>
+            <View style={styles.paymentMethodsGrid}>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>🐍</Text>
+                <Text style={styles.paymentMethodName}>SNEK</Text>
+                <Text style={styles.paymentMethodNote}>100% Burn</Text>
+              </View>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>₿</Text>
+                <Text style={styles.paymentMethodName}>BTC+</Text>
+                <Text style={styles.paymentMethodNote}>WANCHAIN</Text>
+              </View>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>₳</Text>
+                <Text style={styles.paymentMethodName}>ADA</Text>
+                <Text style={styles.paymentMethodNote}>Direct</Text>
+              </View>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>💵</Text>
+                <Text style={styles.paymentMethodName}>USDM</Text>
+                <Text style={styles.paymentMethodNote}>Stable</Text>
+              </View>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>💎</Text>
+                <Text style={styles.paymentMethodName}>PY</Text>
+                <Text style={styles.paymentMethodNote}>Native</Text>
+              </View>
+              <View style={styles.paymentMethodItem}>
+                <Text style={styles.paymentMethodIcon}>💳</Text>
+                <Text style={styles.paymentMethodName}>Cards</Text>
+                <Text style={styles.paymentMethodNote}>Local Currency</Text>
+              </View>
+            </View>
+          </View>
+          
+          <View style={styles.freeTierInfo}>
+            <Text style={styles.freeTierTitle}>Free Tier Limits</Text>
+            <View style={styles.freeTierGrid}>
+              <View style={styles.freeTierItem}>
+                <Text style={styles.freeTierService}>OAuth</Text>
+                <Text style={styles.freeTierLimit}>50/s</Text>
+              </View>
+              <View style={styles.freeTierItem}>
+                <Text style={styles.freeTierService}>API</Text>
+                <Text style={styles.freeTierLimit}>10/s</Text>
+              </View>
+              <View style={styles.freeTierItem}>
+                <Text style={styles.freeTierService}>Claude</Text>
+                <Text style={styles.freeTierLimit}>2/day</Text>
+              </View>
+              <View style={styles.freeTierItem}>
+                <Text style={styles.freeTierService}>Bots</Text>
+                <Text style={styles.freeTierLimit}>10/day</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Card>
+    </View>
+  );
+
   const renderBridgeTab = () => (
     <View style={styles.tabContent}>
       <Card title="Bridge Assets">
@@ -1014,6 +1122,17 @@ const WalletScreen: React.FC = () => {
         onBridgeComplete={() => {
           console.log('Bridge transaction completed successfully');
         }}
+      />
+
+      {/* CALLERS Credits Modals */}
+      <EnhancedCreditPurchaseModal
+        visible={showCreditPurchaseModal}
+        onClose={() => setShowCreditPurchaseModal(false)}
+        onPurchase={(credits, price, method) => {
+          console.log(`Purchased ${credits} credits for ${price} using ${method}`);
+          setUserCredits(prev => prev + credits);
+        }}
+        currentCredits={userCredits}
       />
     </SafeAreaView>
   );
@@ -1458,6 +1577,110 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     marginLeft: 8,
+  },
+  // CALLERS Credits styles
+  creditsContainer: {
+    padding: 16,
+  },
+  creditsDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  creditsHighlight: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3154A5',
+  },
+  creditsHighlightText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#3154A5',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  creditsHighlightSubtext: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  freeTierInfo: {
+    marginTop: 16,
+  },
+  freeTierTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  freeTierGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  freeTierItem: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 80,
+    flex: 1,
+  },
+  freeTierService: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  freeTierLimit: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#10B981',
+  },
+  // Payment Methods styles
+  paymentMethodsInfo: {
+    marginTop: 16,
+    marginBottom: 16,
+  },
+  paymentMethodsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  paymentMethodsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  paymentMethodItem: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    minWidth: 80,
+    flex: 1,
+  },
+  paymentMethodIcon: {
+    fontSize: 20,
+    marginBottom: 4,
+  },
+  paymentMethodName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  paymentMethodNote: {
+    fontSize: 10,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });
 
