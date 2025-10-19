@@ -878,7 +878,7 @@ const WalletScreen: React.FC = () => {
               <View style={styles.paymentMethodItem}>
                 <Text style={styles.paymentMethodIcon}>🐍</Text>
                 <Text style={styles.paymentMethodName}>SNEK</Text>
-                <Text style={styles.paymentMethodNote}>100% Burn</Text>
+                <Text style={styles.paymentMethodNote}>90% Burn</Text>
               </View>
               <View style={styles.paymentMethodItem}>
                 <Text style={styles.paymentMethodIcon}>₿</Text>
@@ -903,7 +903,7 @@ const WalletScreen: React.FC = () => {
               <View style={styles.paymentMethodItem}>
                 <Text style={styles.paymentMethodIcon}>💳</Text>
                 <Text style={styles.paymentMethodName}>Cards</Text>
-                <Text style={styles.paymentMethodNote}>Local Currency</Text>
+                <Text style={styles.paymentMethodNote}>$10 Min</Text>
               </View>
             </View>
           </View>

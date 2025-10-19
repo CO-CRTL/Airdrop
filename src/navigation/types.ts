@@ -28,6 +28,8 @@ export type MainTabParamList = {
   Playrate: undefined;
   Dispenser: undefined;
   Wallet: undefined;
+  OCommerce: undefined;
+  Developer: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

@@ -92,9 +92,9 @@ const SnekBurnStats: React.FC<SnekBurnStatsProps> = ({ onViewDetails }) => {
       </View>
 
       <View style={styles.burnInfo}>
-        <Text style={styles.burnInfoTitle}>100% Burn Policy</Text>
+        <Text style={styles.burnInfoTitle}>90% Burn, 10% Keep Policy</Text>
         <Text style={styles.burnInfoText}>
-          Every SNEK used to purchase CALLERS credits is permanently burned, reducing the total supply and increasing scarcity.
+          90% of SNEK used to purchase CALLERS credits is permanently burned, reducing the total supply and increasing scarcity. 10% goes to platform development.
         </Text>
       </View>
 

@@ -18,6 +18,7 @@ import ServersScreen from '../screens/ServersScreen';
 import DeveloperScreen from '../screens/DeveloperScreen';
 import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
+import OCommerceScreen from '../screens/OCommerceScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -92,6 +93,10 @@ const MainNavigator = () => {
             iconName = focused ? 'gift' : 'gift-outline';
           } else if (route.name === 'Wallet') {
             iconName = focused ? 'wallet' : 'wallet-outline';
+          } else if (route.name === 'Developer') {
+            iconName = focused ? 'code-slash' : 'code-slash-outline';
+          } else if (route.name === 'OCommerce') {
+            iconName = focused ? 'storefront' : 'storefront-outline';
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -109,6 +114,8 @@ const MainNavigator = () => {
       <Tab.Screen name="Playrate" component={PlayRateScreen} />
       <Tab.Screen name="Dispenser" component={DispenserScreen} />
       <Tab.Screen name="Wallet" component={ProfileScreen} />
+      <Tab.Screen name="OCommerce" component={OCommerceScreen} />
+      <Tab.Screen name="Developer" component={DeveloperScreen} />
     </Tab.Navigator>
   );
 };

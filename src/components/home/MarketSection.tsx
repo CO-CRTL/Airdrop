@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import CoinList from '../market/CoinList';
 import AppStatisticsDisplay from './AppStatisticsDisplay';
@@ -17,10 +16,14 @@ import type { RootStackParamList } from '../../navigation/types';
 import TickerVotingPage from '../TickerVotingPage';
 import TickerVotingService from '../../services/TickerVotingService';
 import OptimizedTickerService from '../../services/OptimizedTickerService';
+import TicketList from '../market/TicketList';
+import OCommerceService, { type OCommerceProduct } from '../../services/OCommerceService';
+import UnifiedMarketplaceService, { type MarketplaceItem } from '../../services/UnifiedMarketplaceService';
+import UnifiedMarketplaceCard from '../market/UnifiedMarketplaceCard';
 
-type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker';
+type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace';
 type AllTabMode = 'crypto';
-type NavigationProp = StackNavigationProp<RootStackParamList, 'CoinDetail'>;
+type NavigationProp = any;
 
 const COINS_PER_PAGE = 50;
 
@@ -51,12 +54,18 @@ const MarketSection: React.FC = () => {
   const [petitionLoading, setPetitionLoading] = useState(false);
   const [showTickerVoting, setShowTickerVoting] = useState(false);
   const [hasTickerData, setHasTickerData] = useState(false);
+  const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
+  const [ticketFavorites, setTicketFavorites] = useState<Set<string>>(new Set());
+  const [marketplaceItems, setMarketplaceItems] = useState<MarketplaceItem[]>([]);
+  const [marketplaceFavorites, setMarketplaceFavorites] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadMarketData();
     checkConnectionStatus();
     loadStocksPetitionData();
     checkTickerData();
+    loadTickets();
+    loadMarketplace();
   }, [isAuthenticated]);
 
   const checkTickerData = async () => {
@@ -212,6 +221,177 @@ const MarketSection: React.FC = () => {
     }
   };
 
+  const loadTickets = async () => {
+    try {
+      setLoading(true);
+      const oCommerceService = OCommerceService.getInstance();
+      
+      // Load IRL tickets and NFT tickets
+      const irlTickets = await oCommerceService.getIRLTicketsByDateRange(
+        new Date().toISOString(),
+        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() // Next year
+      );
+      
+      // For now, add some mock tickets to demonstrate the functionality
+      const mockTickets: OCommerceProduct[] = [
+        {
+          id: 'ticket_1',
+          sellerId: 'seller_1',
+          sellerName: 'Event Organizer',
+          title: 'Crypto Conference 2024',
+          description: 'Join us for the biggest crypto conference of the year!',
+          price: 299.99,
+          category: 'conference',
+          images: ['https://via.placeholder.com/400x200/3154A5/FFFFFF?text=Crypto+Conference'],
+          tags: ['crypto', 'conference', 'networking'],
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          salesCount: 45,
+          rating: 4.8,
+          reviews: 23,
+          acceptedCrypto: ['ADA', 'BTC', 'USDC'],
+          productType: 'irl_ticket',
+          ticketDetails: {
+            eventName: 'Crypto Conference 2024',
+            eventDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            eventTime: '09:00',
+            venue: 'Convention Center',
+            venueAddress: '123 Main St',
+            city: 'San Francisco',
+            state: 'CA',
+            country: 'USA',
+            ticketType: 'general',
+            seatSection: 'A',
+            seatNumber: '101',
+            ageRestriction: 18,
+            refundPolicy: 'partial_refund',
+            transferable: true,
+            maxTransfers: 3,
+            validFrom: new Date().toISOString(),
+            validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            specialInstructions: 'Please arrive 30 minutes early',
+            contactInfo: {
+              organizerName: 'Crypto Events Inc',
+              organizerEmail: 'info@cryptoevents.com',
+              organizerPhone: '+1-555-0123',
+              supportEmail: 'support@cryptoevents.com'
+            }
+          }
+        },
+        {
+          id: 'ticket_2',
+          sellerId: 'seller_2',
+          sellerName: 'Music Venue',
+          title: 'Blockchain Music Festival',
+          description: 'Experience the future of music with blockchain technology',
+          price: 89.99,
+          category: 'music',
+          images: ['https://via.placeholder.com/400x200/8B5CF6/FFFFFF?text=Music+Festival'],
+          tags: ['music', 'festival', 'blockchain'],
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          salesCount: 128,
+          rating: 4.6,
+          reviews: 67,
+          acceptedCrypto: ['ADA', 'BTC', 'ETH', 'USDC'],
+          productType: 'irl_ticket',
+          ticketDetails: {
+            eventName: 'Blockchain Music Festival',
+            eventDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+            eventTime: '18:00',
+            venue: 'Music Hall',
+            venueAddress: '456 Music Ave',
+            city: 'Los Angeles',
+            state: 'CA',
+            country: 'USA',
+            ticketType: 'vip',
+            seatSection: 'VIP',
+            seatNumber: 'A1',
+            ageRestriction: 21,
+            refundPolicy: 'no_refund',
+            transferable: true,
+            maxTransfers: 1,
+            validFrom: new Date().toISOString(),
+            validUntil: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+            specialInstructions: 'VIP includes backstage access',
+            contactInfo: {
+              organizerName: 'Music Venue LLC',
+              organizerEmail: 'tickets@musicvenue.com',
+              organizerPhone: '+1-555-0456',
+              supportEmail: 'help@musicvenue.com'
+            }
+          }
+        },
+        {
+          id: 'ticket_3',
+          sellerId: 'seller_3',
+          sellerName: 'NFT Gallery',
+          title: 'Digital Art Exhibition NFT',
+          description: 'Exclusive NFT ticket for digital art exhibition',
+          price: 49.99,
+          category: 'art',
+          images: ['https://via.placeholder.com/400x200/10B981/FFFFFF?text=NFT+Art'],
+          tags: ['nft', 'art', 'exhibition'],
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          salesCount: 89,
+          rating: 4.7,
+          reviews: 34,
+          acceptedCrypto: ['ADA', 'BTC', 'ETH'],
+          productType: 'nft',
+          ticketDetails: {
+            eventName: 'Digital Art Exhibition',
+            eventDate: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString(),
+            eventTime: '14:00',
+            venue: 'Art Gallery',
+            venueAddress: '789 Art St',
+            city: 'New York',
+            state: 'NY',
+            country: 'USA',
+            ticketType: 'general',
+            ageRestriction: 16,
+            refundPolicy: 'full_refund',
+            transferable: true,
+            maxTransfers: 5,
+            validFrom: new Date().toISOString(),
+            validUntil: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString(),
+            contactInfo: {
+              organizerName: 'NFT Gallery',
+              organizerEmail: 'info@nftgallery.com',
+              supportEmail: 'support@nftgallery.com'
+            }
+          }
+        }
+      ];
+      
+      setTickets(mockTickets);
+    } catch (error) {
+      console.error('Error loading tickets:', error);
+      setTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadMarketplace = async () => {
+    try {
+      setLoading(true);
+      const unifiedService = UnifiedMarketplaceService.getInstance();
+      
+      // Load featured items from all marketplaces
+      const result = await unifiedService.getFeaturedItems(20);
+      setMarketplaceItems(result.items);
+    } catch (error) {
+      console.error('Error loading marketplace items:', error);
+      setMarketplaceItems([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleStocksPetition = async () => {
     if (!isAuthenticated || hasPetitioned || petitionLoading) return;
 
@@ -319,7 +499,7 @@ const MarketSection: React.FC = () => {
       setHolderLeaderboard(holderData);
 
       // Calculate total market value
-      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda, playEarningsData, stocksData);
+      calculateTotalMarketValue(formattedGeckoCoins, cnas, coAssetsWithAda, playEarningsData, stocksData, tickets);
     } catch (error) {
       console.error('Error loading market data:', error);
     } finally {
@@ -327,7 +507,7 @@ const MarketSection: React.FC = () => {
     }
   };
 
-  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[], playEarnings: any[] = [], stocks: any[] = []) => {
+  const calculateTotalMarketValue = (allCoins: any[], cnas: any[], coTokens: any[], playEarnings: any[] = [], stocks: any[] = [], tickets: any[] = []) => {
     // Calculate both market cap and volume based on current tab
     let marketCap = 0;
     let volume = 0;
@@ -347,6 +527,16 @@ const MarketSection: React.FC = () => {
         // Sum from PY earnings: total earned (market cap) and 24h earnings (volume)
         marketCap = playEarnings.reduce((sum, earning) => sum + (earning.marketCap || 0), 0);
         volume = playEarnings.reduce((sum, earning) => sum + (earning.volume24h || 0), 0);
+        break;
+      case 'tickets':
+        // Sum from tickets: total value and sales count
+        marketCap = tickets.reduce((sum, ticket) => sum + (ticket.price * ticket.salesCount), 0);
+        volume = tickets.reduce((sum, ticket) => sum + ticket.salesCount, 0);
+        break;
+      case 'marketplace':
+        // Sum from marketplace items: total value and item count
+        marketCap = marketplaceItems.reduce((sum, item) => sum + (item.price || 0), 0);
+        volume = marketplaceItems.length;
         break;
     }
     
@@ -407,6 +597,12 @@ const MarketSection: React.FC = () => {
         break;
       case 'ticker':
         data = []; // TICKER tab will show TickerVotingPage
+        break;
+      case 'tickets':
+        data = tickets; // TICKETS tab will show tickets
+        break;
+      case 'marketplace':
+        data = marketplaceItems; // MARKETPLACE tab will show unified items
         break;
     }
 
@@ -471,6 +667,12 @@ const MarketSection: React.FC = () => {
       case 'fun':
         totalItems = cnaTokens.length;
         break;
+      case 'tickets':
+        totalItems = tickets.length;
+        break;
+      case 'marketplace':
+        totalItems = marketplaceItems.length;
+        break;
     }
     return Math.ceil(totalItems / COINS_PER_PAGE);
   };
@@ -489,6 +691,10 @@ const MarketSection: React.FC = () => {
         return `Total earned: ${formattedMarketCap} | 24h earnings: ${formattedVolume}`;
       case 'fun':
         return `Market cap: ${formattedMarketCap} | Volume: ${formattedVolume} (Today)`;
+      case 'tickets':
+        return `Available tickets: ${tickets.length} | IRL & NFT events`;
+      case 'marketplace':
+        return `Marketplace items: ${marketplaceItems.length} | Tickets & Services`;
       default:
         return '';
     }
@@ -541,7 +747,7 @@ const MarketSection: React.FC = () => {
     
     setActiveTab(tab);
     setCurrentPage(1);
-    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData);
+    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData, tickets);
     
     // Check ticker data for the new tab
     try {
@@ -559,7 +765,7 @@ const MarketSection: React.FC = () => {
   const handleAllTabModeChange = (mode: AllTabMode) => {
     setAllTabMode(mode);
     setCurrentPage(1);
-    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData);
+    calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData, tickets);
   };
 
   const currentData = getCurrentData();
@@ -625,6 +831,22 @@ const MarketSection: React.FC = () => {
             >
               <Text style={[styles.settingButtonText, activeTab === 'ticker' && styles.settingButtonTextActive]}>
                 TICKER
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'tickets' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('tickets')}
+            >
+              <Text style={[styles.settingButtonText, activeTab === 'tickets' && styles.settingButtonTextActive]}>
+                TICKETS
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'marketplace' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('marketplace')}
+            >
+              <Text style={[styles.settingButtonText, activeTab === 'marketplace' && styles.settingButtonTextActive]}>
+                MARKETPLACE
               </Text>
             </TouchableOpacity>
         <TouchableOpacity
@@ -814,6 +1036,47 @@ const MarketSection: React.FC = () => {
             marketType="ticker"
             onClose={() => {}}
           />
+        ) : activeTab === 'tickets' ? (
+          <TicketList
+            tickets={tickets}
+            onPressTicket={handlePressCoin}
+            onToggleFavorite={(ticketId) => {
+              setTicketFavorites(prev => {
+                const newFavorites = new Set(prev);
+                if (newFavorites.has(ticketId)) {
+                  newFavorites.delete(ticketId);
+                } else {
+                  newFavorites.add(ticketId);
+                }
+                return newFavorites;
+              });
+            }}
+            favorites={ticketFavorites}
+            loading={loading}
+            onRefresh={loadTickets}
+          />
+        ) : activeTab === 'marketplace' ? (
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollContent}>
+            {marketplaceItems.map((item) => (
+              <UnifiedMarketplaceCard
+                key={item.id}
+                item={item}
+                onPress={handlePressCoin}
+                onFavorite={(itemId) => {
+                  setMarketplaceFavorites(prev => {
+                    const newFavorites = new Set(prev);
+                    if (newFavorites.has(itemId)) {
+                      newFavorites.delete(itemId);
+                    } else {
+                      newFavorites.add(itemId);
+                    }
+                    return newFavorites;
+                  });
+                }}
+                isFavorite={marketplaceFavorites.has(item.id)}
+              />
+            ))}
+          </ScrollView>
         ) : currentData.length > 0 ? (
           <>
             {/* Stocks mode removed */}

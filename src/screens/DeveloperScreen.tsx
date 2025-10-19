@@ -1,968 +1,688 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-  Switch,
-  ActivityIndicator
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import OAuthService from '../services/OAuthService';
-import DiscordWidgetService from '../services/DiscordWidgetService';
-import DiscordAnalyticsService from '../services/DiscordAnalyticsService';
-import BotsPage from '../components/DeveloperScreen/BotsPage';
+import AppHeader from '../components/AppHeader';
+import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
+import DevelopmentPlatformService, { type UnifiedService, type ServiceSearchFilters } from '../services/DevelopmentPlatformService';
+import JobMarketService, { type JobListing, type JobSearchFilters } from '../services/JobMarketService';
+import type { MarketplaceItem } from '../services/UnifiedMarketplaceService';
 
-interface DeveloperScreenProps {
-  navigation: any;
-}
+const DeveloperScreen: React.FC = () => {
+  const [services, setServices] = useState<UnifiedService[]>([]);
+  const [jobs, setJobs] = useState<JobListing[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [activePlatform, setActivePlatform] = useState<string>('all');
+  const [activeTab, setActiveTab] = useState<'services' | 'jobs'>('services');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'popularity' | 'recent' | 'rating' | 'price'>('popularity');
 
-const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState<'custom' | 'widget' | 'data' | 'dashboard'>('custom');
-  const [isVerified, setIsVerified] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [projectName, setProjectName] = useState('');
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  const [licensingAccepted, setLicensingAccepted] = useState(false);
-  const [widgetConfig, setWidgetConfig] = useState({
-    theme: 'snek-blue',
-    size: 'medium',
-    showWatermark: false
-  });
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
-  const [timeframe, setTimeframe] = useState<'1d' | '7d' | '1m' | 'all'>('1d');
+  const serviceCategories = [
+    { id: 'all', name: 'All', icon: 'grid-outline' },
+    { id: 'repositories', name: 'Repositories', icon: 'code-slash' },
+    { id: 'packages', name: 'Packages', icon: 'cube' },
+    { id: 'containers', name: 'Containers', icon: 'layers' },
+    { id: 'saas', name: 'SaaS', icon: 'cloud' },
+    { id: 'infrastructure', name: 'Infrastructure', icon: 'server' },
+    { id: 'ci_cd', name: 'CI/CD', icon: 'git-branch' },
+    { id: 'monitoring', name: 'Monitoring', icon: 'analytics' }
+  ];
+
+  const jobCategories = [
+    { id: 'all', name: 'All Jobs', icon: 'briefcase-outline' },
+    { id: 'frontend', name: 'Frontend', icon: 'desktop-outline' },
+    { id: 'backend', name: 'Backend', icon: 'server-outline' },
+    { id: 'fullstack', name: 'Full Stack', icon: 'layers-outline' },
+    { id: 'mobile', name: 'Mobile', icon: 'phone-portrait-outline' },
+    { id: 'devops', name: 'DevOps', icon: 'settings-outline' },
+    { id: 'data', name: 'Data Science', icon: 'analytics-outline' },
+    { id: 'ai', name: 'AI/ML', icon: 'brain-outline' },
+    { id: 'security', name: 'Security', icon: 'shield-outline' },
+    { id: 'blockchain', name: 'Blockchain', icon: 'link-outline' }
+  ];
+
+  const platforms = [
+    { id: 'all', name: 'All Platforms', icon: 'globe-outline' },
+    { id: 'github', name: 'GitHub', icon: 'logo-github' },
+    { id: 'gitlab', name: 'GitLab', icon: 'git-branch' },
+    { id: 'bitbucket', name: 'Bitbucket', icon: 'logo-bitbucket' },
+    { id: 'npm', name: 'NPM', icon: 'logo-npm' },
+    { id: 'pypi', name: 'PyPI', icon: 'logo-python' },
+    { id: 'dockerhub', name: 'Docker Hub', icon: 'logo-docker' },
+    { id: 'aws_marketplace', name: 'AWS', icon: 'logo-aws' },
+    { id: 'azure_marketplace', name: 'Azure', icon: 'logo-microsoft' },
+    { id: 'gcp_marketplace', name: 'GCP', icon: 'logo-google' }
+  ];
 
   useEffect(() => {
-    checkVerificationStatus();
-  }, []);
+    if (activeTab === 'services') {
+      loadServices();
+    } else {
+      loadJobs();
+    }
+  }, [activeTab, activeCategory, activePlatform, searchQuery, sortBy]);
 
-  const checkVerificationStatus = async () => {
+  const loadServices = async () => {
     try {
-      const oauthService = OAuthService.getInstance();
-      const currentUser = await oauthService.getCurrentUser();
+      setLoading(true);
+      const devService = DevelopmentPlatformService.getInstance();
       
-      if (!currentUser) {
-        setIsVerified(false);
-        return;
-      }
+      const filters: ServiceSearchFilters = {
+        query: searchQuery || undefined,
+        category: activeCategory !== 'all' ? activeCategory : undefined,
+        platform: activePlatform !== 'all' ? activePlatform : undefined,
+        sortBy,
+        sortOrder: 'desc',
+        limit: 50
+      };
 
-      // Check if user has Active status and spending password
-      const apiSubscriptionService = (await import('../services/APISubscriptionService')).default.getInstance();
-      const accessCheck = await apiSubscriptionService.canAccessDeveloperFeatures();
-      
-      setIsVerified(accessCheck.allowed);
-      
-      if (!accessCheck.allowed) {
-        Alert.alert(
-          'Developer Access Required',
-          `You need Active status and spending password to access developer features.\n\nReason: ${accessCheck.reason}`,
-          [
-            { text: 'Get Active Status', onPress: () => navigation.navigate('Playrate' as any) },
-            { text: 'Cancel', style: 'cancel' }
-          ]
-        );
-      }
+      const result = await devService.searchServices(filters);
+      setServices(result.services);
     } catch (error) {
-      console.error('Error checking verification:', error);
-      setIsVerified(false);
+      console.error('Error loading developer services:', error);
+      setServices([]);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handlePlayButton = () => {
-    if (!isVerified) {
-      Alert.alert(
-        'Developer Access Required',
-        'You need Active status and spending password to access developer features!\n\n• Complete Connect step (+10 Py)\n• Complete Active step (+10 Py)\n• Set up spending password',
-        [
-          { text: 'Get Active Status', onPress: () => navigation.navigate('Playrate' as any) },
-          { text: 'Cancel', style: 'cancel' }
-        ]
-      );
-    }
-  };
-
-  const handleConfirmCustom = () => {
-    if (!projectName.trim()) {
-      Alert.alert('Error', 'Please enter a project name');
-      return;
-    }
-    if (!privacyAccepted || !licensingAccepted) {
-      Alert.alert('Error', 'Please accept both privacy policy and licensing agreement');
-      return;
-    }
-    
-    Alert.alert(
-      'Custom Configuration Complete!',
-      'Your project has been configured. You can now access Widget, Data, and Dashboard tabs.',
-      [{ text: 'OK', onPress: () => setActiveTab('widget') }]
-    );
-  };
-
-  const generateWidgetCode = () => {
-    const widgetService = DiscordWidgetService.getInstance();
-    const config = {
-      projectName,
-      theme: widgetConfig.theme,
-      size: widgetConfig.size,
-      showWatermark: widgetConfig.showWatermark,
-      userId: 'current_user' // Would be actual user ID
-    };
-    
-    return widgetService.generateWidgetCode(config);
-  };
-
-  const renderCustomTab = () => (
-    <ScrollView style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Project Configuration</Text>
+  const loadJobs = async () => {
+    try {
+      setLoading(true);
+      const jobService = JobMarketService.getInstance();
       
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Project Name</Text>
-        <TextInput
-          style={styles.textInput}
-          value={projectName}
-          onChangeText={setProjectName}
-          placeholder="Enter your project name"
-          placeholderTextColor="#8E8E93"
-        />
-      </View>
+      const filters: JobSearchFilters = {
+        query: searchQuery || undefined,
+        skills: activeCategory !== 'all' ? [activeCategory] : undefined,
+        sortBy: sortBy === 'recent' ? 'date' : sortBy === 'rating' ? 'popularity' : 'relevance',
+        sortOrder: 'desc',
+        limit: 50
+      };
 
-      <Text style={styles.sectionTitle}>Partner Projects</Text>
-      <View style={styles.partnerList}>
-        <View style={styles.partnerItem}>
-          <Ionicons name="logo-github" size={24} color="#333" />
-          <View style={styles.partnerInfo}>
-            <Text style={styles.partnerName}>GitHub Integration</Text>
-            <Text style={styles.partnerStatus}>Widget • Data</Text>
-          </View>
-        </View>
-        <View style={styles.partnerItem}>
-          <Ionicons name="logo-discord" size={24} color="#5865F2" />
-          <View style={styles.partnerInfo}>
-            <Text style={styles.partnerName}>Discord Bot</Text>
-            <Text style={styles.partnerStatus}>Widget • Data</Text>
-          </View>
-        </View>
-        <View style={styles.partnerItem}>
-          <Ionicons name="logo-twitter" size={24} color="#1DA1F2" />
-          <View style={styles.partnerInfo}>
-            <Text style={styles.partnerName}>Twitter Integration</Text>
-            <Text style={styles.partnerStatus}>Widget • Data</Text>
-          </View>
-        </View>
-      </View>
+      const result = await jobService.searchJobs(filters);
+      setJobs(result.jobs);
+    } catch (error) {
+      console.error('Error loading jobs:', error);
+      setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>12</Text>
-          <Text style={styles.statLabel}>Existing Partnerships</Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>1,247</Text>
-          <Text style={styles.statLabel}>Total Widgets</Text>
-        </View>
-      </View>
+  const handlePressService = (service: MarketplaceItem) => {
+    // Navigate to service details or open external link
+    console.log('Pressed service:', service);
+  };
 
-      <View style={styles.checkboxContainer}>
-        <TouchableOpacity 
-          style={styles.checkboxRow}
-          onPress={() => setPrivacyAccepted(!privacyAccepted)}
-        >
-          <Ionicons 
-            name={privacyAccepted ? "checkbox" : "square-outline"} 
-            size={24} 
-            color={privacyAccepted ? "#007AFF" : "#8E8E93"} 
-          />
-          <Text style={styles.checkboxText}>
-            I agree to the Privacy Policy and data handling terms
-          </Text>
-        </TouchableOpacity>
+  const handlePressJob = (job: JobListing) => {
+    // Navigate to job details or open application URL
+    console.log('Pressed job:', job);
+    if (job.application.url) {
+      // Open job application URL
+    }
+  };
 
-        <TouchableOpacity 
-          style={styles.checkboxRow}
-          onPress={() => setLicensingAccepted(!licensingAccepted)}
-        >
-          <Ionicons 
-            name={licensingAccepted ? "checkbox" : "square-outline"} 
-            size={24} 
-            color={licensingAccepted ? "#007AFF" : "#8E8E93"} 
-          />
-          <Text style={styles.checkboxText}>
-            I accept the Licensing Agreement for API usage
-          </Text>
-        </TouchableOpacity>
-      </View>
+  const handleToggleFavorite = (serviceId: string) => {
+    setFavorites(prev => {
+      const newFavorites = new Set(prev);
+      if (newFavorites.has(serviceId)) {
+        newFavorites.delete(serviceId);
+      } else {
+        newFavorites.add(serviceId);
+      }
+      return newFavorites;
+    });
+  };
 
-      {privacyAccepted && licensingAccepted && (
-        <View style={styles.snekTicketContainer}>
-          <Text style={styles.snekTicketText}>
-            🐍 Reach out in a SNEK Discord ticket to get listed here!
-          </Text>
-        </View>
-      )}
-
-      <TouchableOpacity 
-        style={[
-          styles.confirmButton,
-          (!projectName.trim() || !privacyAccepted || !licensingAccepted) && styles.confirmButtonDisabled
-        ]}
-        onPress={handleConfirmCustom}
-        disabled={!projectName.trim() || !privacyAccepted || !licensingAccepted}
-      >
-        <Text style={styles.confirmButtonText}>Confirm Configuration</Text>
-      </TouchableOpacity>
-    </ScrollView>
+  const renderService = ({ item }: { item: UnifiedService }) => (
+    <UnifiedMarketplaceCard
+      item={item}
+      onPress={handlePressService}
+      onFavorite={handleToggleFavorite}
+      isFavorite={favorites.has(item.id)}
+    />
   );
 
-  const renderWidgetTab = () => (
-    <ScrollView style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Widget Customization</Text>
-      
-      <View style={styles.widgetPreview}>
-        <Text style={styles.previewTitle}>Live Preview</Text>
-        <View style={[styles.widgetPreviewBox, { backgroundColor: getThemeColor(widgetConfig.theme) }]}>
-          <Text style={styles.widgetPreviewText}>SNEK Widget Preview</Text>
-          <Text style={styles.widgetPreviewSubtext}>Real-time data • Interactive</Text>
+  const renderJob = ({ item }: { item: JobListing }) => (
+    <TouchableOpacity
+      style={styles.jobCard}
+      onPress={() => handlePressJob(item)}
+    >
+      <View style={styles.jobHeader}>
+        <View style={styles.jobTitleContainer}>
+          <Text style={styles.jobTitle}>{item.title}</Text>
+          <Text style={styles.jobCompany}>{item.company}</Text>
+        </View>
+        <View style={styles.jobMeta}>
+          <Text style={styles.jobLocation}>
+            {item.location.city}, {item.location.state}
+          </Text>
+          {item.location.remote && (
+            <View style={styles.remoteBadge}>
+              <Text style={styles.remoteText}>Remote</Text>
+            </View>
+          )}
         </View>
       </View>
-
-      <Text style={styles.sectionTitle}>Theme Options</Text>
-      <View style={styles.themeGrid}>
-        {[
-          { id: 'snek-blue', name: 'SNEK Blue', color: '#007DFF' },
-          { id: 'rainbow-1', name: 'Rainbow 1', color: '#FF6B6B' },
-          { id: 'rainbow-2', name: 'Rainbow 2', color: '#4ECDC4' },
-          { id: 'rainbow-3', name: 'Rainbow 3', color: '#45B7D1' },
-          { id: 'rainbow-4', name: 'Rainbow 4', color: '#96CEB4' },
-          { id: 'rainbow-5', name: 'Rainbow 5', color: '#FFEAA7' },
-          { id: 'rainbow-6', name: 'Rainbow 6', color: '#DDA0DD' },
-          { id: 'rainbow-7', name: 'Rainbow 7', color: '#98D8C8' }
-        ].map((theme) => (
-          <TouchableOpacity
-            key={theme.id}
-            style={[
-              styles.themeOption,
-              widgetConfig.theme === theme.id && styles.themeOptionSelected
-            ]}
-            onPress={() => setWidgetConfig({...widgetConfig, theme: theme.id})}
-          >
-            <View style={[styles.themeColor, { backgroundColor: theme.color }]} />
-            <Text style={styles.themeName}>{theme.name}</Text>
+      
+      <Text style={styles.jobDescription} numberOfLines={2}>
+        {item.description}
+      </Text>
+      
+      <View style={styles.jobFooter}>
+        <View style={styles.jobDetails}>
+          <Text style={styles.jobType}>{item.employment.type}</Text>
+          <Text style={styles.jobLevel}>{item.employment.level}</Text>
+          {item.salary.min && (
+            <Text style={styles.jobSalary}>
+              ${item.salary.min.toLocaleString()}
+              {item.salary.max && ` - $${item.salary.max.toLocaleString()}`}
+            </Text>
+          )}
+        </View>
+        <View style={styles.jobActions}>
+          <TouchableOpacity style={styles.favoriteButton}>
+            <Ionicons 
+              name={favorites.has(item.id) ? 'heart' : 'heart-outline'} 
+              size={20} 
+              color={favorites.has(item.id) ? '#EF4444' : '#6B7280'} 
+            />
           </TouchableOpacity>
-        ))}
+          <TouchableOpacity style={styles.applyButton}>
+            <Text style={styles.applyButtonText}>Apply</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+    </TouchableOpacity>
+  );
 
-      <View style={styles.switchContainer}>
-        <Text style={styles.switchLabel}>Show Watermark</Text>
-        <Switch
-          value={widgetConfig.showWatermark}
-          onValueChange={(value) => setWidgetConfig({...widgetConfig, showWatermark: value})}
-        />
-      </View>
-
-      <Text style={styles.sectionTitle}>Generated Code</Text>
-      <View style={styles.codeContainer}>
-        <Text style={styles.codeTitle}>HTML Code</Text>
-        <Text style={styles.codeText}>{generateWidgetCode().html}</Text>
-        <TouchableOpacity style={styles.copyButton}>
-          <Ionicons name="copy" size={16} color="#007AFF" />
-          <Text style={styles.copyButtonText}>Copy HTML</Text>
+  const renderCategoryFilter = () => {
+    const categories = activeTab === 'services' ? serviceCategories : jobCategories;
+    
+    return (
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterContainer}
+        contentContainerStyle={styles.filterContent}
+      >
+        {categories.map((category) => (
+        <TouchableOpacity 
+          key={category.id}
+          style={[
+            styles.filterButton,
+            activeCategory === category.id && styles.filterButtonActive
+          ]}
+          onPress={() => setActiveCategory(category.id)}
+        >
+          <Ionicons 
+            name={category.icon as any} 
+            size={16} 
+            color={activeCategory === category.id ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.filterButtonText,
+            activeCategory === category.id && styles.filterButtonTextActive
+          ]}>
+            {category.name}
+          </Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.codeContainer}>
-        <Text style={styles.codeTitle}>React Component</Text>
-        <Text style={styles.codeText}>{generateWidgetCode().react}</Text>
-        <TouchableOpacity style={styles.copyButton}>
-          <Ionicons name="copy" size={16} color="#007AFF" />
-          <Text style={styles.copyButtonText}>Copy React</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity style={styles.cleanButton}>
-        <Ionicons name="refresh" size={16} color="#007AFF" />
-        <Text style={styles.cleanButtonText}>Clean & Reset</Text>
-      </TouchableOpacity>
+      ))}
     </ScrollView>
   );
 
-  const renderDataTab = () => (
-    <ScrollView style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Data Analytics API</Text>
-      
-      <View style={styles.apiInfoCard}>
-        <Text style={styles.apiTitle}>Free Tier Available</Text>
-        <Text style={styles.apiDescription}>
-          Access all platform analytics for your own platform via API
-        </Text>
-        <Text style={styles.apiCost}>
-          💰 Pay-as-you-go with transparent costs
-        </Text>
-        <Text style={styles.apiCost}>
-          📊 Competitive rates with no extra charges
-        </Text>
-      </View>
-
-      <Text style={styles.sectionTitle}>API Endpoints</Text>
-      <View style={styles.endpointList}>
-        <View style={styles.endpointItem}>
-          <Text style={styles.endpointMethod}>GET</Text>
-          <Text style={styles.endpointUrl}>/api/analytics/players</Text>
-          <Text style={styles.endpointDesc}>Player connection data</Text>
-        </View>
-        <View style={styles.endpointItem}>
-          <Text style={styles.endpointMethod}>GET</Text>
-          <Text style={styles.endpointUrl}>/api/analytics/activity</Text>
-          <Text style={styles.endpointDesc}>Activity metrics</Text>
-        </View>
-        <View style={styles.endpointItem}>
-          <Text style={styles.endpointMethod}>GET</Text>
-          <Text style={styles.endpointUrl}>/api/analytics/widgets</Text>
-          <Text style={styles.endpointDesc}>Widget usage stats</Text>
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>Cost Structure</Text>
-      <View style={styles.costTable}>
-        <View style={styles.costRow}>
-          <Text style={styles.costLabel}>API Calls</Text>
-          <Text style={styles.costValue}>$0.001 per 1000 calls</Text>
-        </View>
-        <View style={styles.costRow}>
-          <Text style={styles.costLabel}>Data Storage</Text>
-          <Text style={styles.costValue}>$0.01 per GB/month</Text>
-        </View>
-        <View style={styles.costRow}>
-          <Text style={styles.costLabel}>Real-time Updates</Text>
-          <Text style={styles.costValue}>$0.005 per update</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity style={styles.apiKeyButton}>
-        <Ionicons name="key" size={16} color="#007AFF" />
-        <Text style={styles.apiKeyButtonText}>Generate API Key</Text>
-      </TouchableOpacity>
+  const renderPlatformFilter = () => (
+    <ScrollView 
+      horizontal 
+      showsHorizontalScrollIndicator={false}
+      style={styles.filterContainer}
+      contentContainerStyle={styles.filterContent}
+    >
+      {platforms.map((platform) => (
+        <TouchableOpacity 
+          key={platform.id}
+          style={[
+            styles.filterButton,
+            activePlatform === platform.id && styles.filterButtonActive
+          ]}
+          onPress={() => setActivePlatform(platform.id)}
+        >
+          <Ionicons 
+            name={platform.icon as any} 
+            size={16} 
+            color={activePlatform === platform.id ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.filterButtonText,
+            activePlatform === platform.id && styles.filterButtonTextActive
+          ]}>
+            {platform.name}
+          </Text>
+        </TouchableOpacity>
+      ))}
     </ScrollView>
   );
 
-  const renderDashboardTab = () => (
-    <ScrollView style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Analytics Dashboard</Text>
-      
-      <View style={styles.timeframeContainer}>
-        {['1d', '7d', '1m', 'all'].map((period) => (
+  const renderSortOptions = () => (
+    <View style={styles.sortContainer}>
+      <Text style={styles.sortLabel}>Sort by:</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {[
+          { key: 'popularity', label: 'Popularity' },
+          { key: 'recent', label: 'Recent' },
+          { key: 'rating', label: 'Rating' },
+          { key: 'price', label: 'Price' }
+        ].map((option) => (
           <TouchableOpacity
-            key={period}
+            key={option.key}
             style={[
-              styles.timeframeButton,
-              timeframe === period && styles.timeframeButtonActive
+              styles.sortButton,
+              sortBy === option.key && styles.sortButtonActive
             ]}
-            onPress={() => setTimeframe(period as any)}
+            onPress={() => setSortBy(option.key as any)}
           >
             <Text style={[
-              styles.timeframeText,
-              timeframe === period && styles.timeframeTextActive
+              styles.sortButtonText,
+              sortBy === option.key && styles.sortButtonTextActive
             ]}>
-              {period.toUpperCase()}
+              {option.label}
             </Text>
           </TouchableOpacity>
         ))}
+      </ScrollView>
       </View>
-
-      <Text style={styles.updateNote}>
-        📅 Updates once a day at 00:00 UTC
-      </Text>
-
-      <View style={styles.metricsContainer}>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricTitle}>Players Connected</Text>
-          <Text style={styles.metricValue}>1,247</Text>
-          <Text style={styles.metricChange}>+12% from last period</Text>
-        </View>
-        
-        <View style={styles.metricCard}>
-          <Text style={styles.metricTitle}>Players Active</Text>
-          <Text style={styles.metricValue}>892</Text>
-          <Text style={styles.metricChange}>+8% from last period</Text>
-        </View>
-      </View>
-
-      <View style={styles.apiKeySection}>
-        <Text style={styles.apiKeyTitle}>Your API Key</Text>
-        <View style={styles.apiKeyContainer}>
-          <Text style={styles.apiKeyText}>sk_live_1234567890abcdef...</Text>
-          <TouchableOpacity style={styles.apiKeyCopy}>
-            <Ionicons name="copy" size={16} color="#007AFF" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <View style={styles.returnNote}>
-        <Ionicons name="information-circle" size={16} color="#FF9500" />
-        <Text style={styles.returnNoteText}>
-          Remember: Players must return to the application to receive Buffs and Benefits
-        </Text>
-      </View>
-    </ScrollView>
   );
 
-  const getThemeColor = (theme: string) => {
-    const colors: { [key: string]: string } = {
-      'snek-blue': '#007DFF',
-      'rainbow-1': '#FF6B6B',
-      'rainbow-2': '#4ECDC4',
-      'rainbow-3': '#45B7D1',
-      'rainbow-4': '#96CEB4',
-      'rainbow-5': '#FFEAA7',
-      'rainbow-6': '#DDA0DD',
-      'rainbow-7': '#98D8C8'
-    };
-    return colors[theme] || '#007DFF';
-  };
-
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#000" />
+    <SafeAreaView style={styles.container}>
+      <AppHeader title="Developer" />
+      
+      {/* Tab Selector */}
+      <View style={styles.tabContainer}>
+        <TouchableOpacity
+          style={[styles.tabButton, activeTab === 'services' && styles.tabButtonActive]}
+          onPress={() => setActiveTab('services')}
+        >
+          <Ionicons 
+            name={activeTab === 'services' ? 'code-slash' : 'code-slash-outline'} 
+            size={20} 
+            color={activeTab === 'services' ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.tabButtonText,
+            activeTab === 'services' && styles.tabButtonTextActive
+          ]}>
+            Services
+          </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Developer</Text>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity
+          style={[styles.tabButton, activeTab === 'jobs' && styles.tabButtonActive]}
+          onPress={() => setActiveTab('jobs')}
+        >
+          <Ionicons 
+            name={activeTab === 'jobs' ? 'briefcase' : 'briefcase-outline'} 
+            size={20} 
+            color={activeTab === 'jobs' ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.tabButtonText,
+            activeTab === 'jobs' && styles.tabButtonTextActive
+          ]}>
+            Jobs
+          </Text>
+        </TouchableOpacity>
       </View>
-
-      {!isVerified ? (
-        <View style={styles.playContainer}>
-          <TouchableOpacity style={styles.playButton} onPress={handlePlayButton}>
-            <Ionicons name="play" size={32} color="#FFF" />
-            <Text style={styles.playButtonText}>Play to Unlock Developer Features</Text>
-          </TouchableOpacity>
-          <Text style={styles.playDescription}>
-            Complete the Connect step to earn +10 Py and access developer tools
+      
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <View style={styles.searchInputContainer}>
+          <Ionicons name="search-outline" size={20} color="#6B7280" />
+          <Text style={styles.searchInput}>
+            {searchQuery || (activeTab === 'services' 
+              ? 'Search developer tools, packages, repositories...' 
+              : 'Search jobs, companies, skills...')}
           </Text>
         </View>
-      ) : (
-        <>
-          <View style={styles.tabContainer}>
-            {[
-              { id: 'custom', label: 'Custom', icon: 'settings' },
-              { id: 'widget', label: 'Widget', icon: 'grid' },
-              { id: 'data', label: 'Data', icon: 'analytics' },
-              { id: 'bots', label: 'Bots', icon: 'chatbubbles' },
-              { id: 'dashboard', label: 'Dashboard', icon: 'bar-chart' }
-            ].map((tab) => (
-              <TouchableOpacity
-                key={tab.id}
-                style={[
-                  styles.tab,
-                  activeTab === tab.id && styles.tabActive
-                ]}
-                onPress={() => setActiveTab(tab.id as any)}
-              >
-                <Ionicons 
-                  name={tab.icon as any} 
-                  size={20} 
-                  color={activeTab === tab.id ? '#007AFF' : '#8E8E93'} 
-                />
-                <Text style={[
-                  styles.tabLabel,
-                  activeTab === tab.id && styles.tabLabelActive
-                ]}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        <TouchableOpacity style={styles.searchButton}>
+          <Ionicons name="search" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
 
-          {activeTab === 'custom' && renderCustomTab()}
-          {activeTab === 'widget' && renderWidgetTab()}
-          {activeTab === 'data' && renderDataTab()}
-          {activeTab === 'bots' && <BotsPage />}
-          {activeTab === 'dashboard' && renderDashboardTab()}
-        </>
+      {/* Category Filter */}
+      {renderCategoryFilter()}
+
+      {/* Platform Filter */}
+      {renderPlatformFilter()}
+
+      {/* Sort Options */}
+      {renderSortOptions()}
+
+      {/* Services/Jobs List */}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#3154A5" />
+          <Text style={styles.loadingText}>
+            Loading {activeTab === 'services' ? 'developer tools' : 'jobs'}...
+          </Text>
+        </View>
+      ) : (activeTab === 'services' ? services : jobs).length > 0 ? (
+        <FlatList
+          data={activeTab === 'services' ? services : jobs}
+          renderItem={activeTab === 'services' ? renderService : renderJob}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContainer}
+          refreshing={loading}
+          onRefresh={activeTab === 'services' ? loadServices : loadJobs}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Ionicons 
+            name={activeTab === 'services' ? 'code-slash' : 'briefcase'} 
+            size={64} 
+            color="#D1D5DB" 
+          />
+          <Text style={styles.emptyTitle}>
+            No {activeTab === 'services' ? 'developer tools' : 'jobs'} found
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            Try adjusting your filters or search terms
+          </Text>
+          <TouchableOpacity 
+            style={styles.retryButton} 
+            onPress={activeTab === 'services' ? loadServices : loadJobs}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#000',
-  },
-  headerSpacer: {
-    flex: 1,
-  },
-  playContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  playButton: {
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  playButtonText: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  playDescription: {
-    fontSize: 14,
-    color: '#8E8E93',
-    textAlign: 'center',
-    lineHeight: 20,
+    backgroundColor: '#F9FAFB',
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
+    borderBottomColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  tab: {
+  tabButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 8,
+    paddingHorizontal: 16,
+    marginHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
   },
-  tabActive: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#007AFF',
+  tabButtonActive: {
+    backgroundColor: '#3154A5',
   },
-  tabLabel: {
-    fontSize: 12,
-    color: '#8E8E93',
-    marginLeft: 4,
-  },
-  tabLabelActive: {
-    color: '#007AFF',
-    fontWeight: '600',
-  },
-  tabContent: {
-    flex: 1,
-    padding: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#000',
-    marginBottom: 16,
-  },
-  inputGroup: {
-    marginBottom: 24,
-  },
-  label: {
+  tabButtonText: {
     fontSize: 14,
-    fontWeight: '500',
-    color: '#000',
+    fontWeight: '600',
+    color: '#6B7280',
+    marginLeft: 8,
+  },
+  tabButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  jobCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  jobHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: 8,
   },
-  textInput: {
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
+  jobTitleContainer: {
+    flex: 1,
+    marginRight: 12,
+  },
+  jobTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  jobCompany: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  jobMeta: {
+    alignItems: 'flex-end',
+  },
+  jobLocation: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  remoteBadge: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  remoteText: {
+    fontSize: 10,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  jobDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  jobFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  jobDetails: {
+    flex: 1,
+  },
+  jobType: {
+    fontSize: 12,
+    color: '#3154A5',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  jobLevel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  jobSalary: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '600',
+  },
+  jobActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  favoriteButton: {
+    padding: 8,
+    marginRight: 8,
+  },
+  applyButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 6,
+  },
+  applyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  searchInputContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
     fontSize: 16,
-    backgroundColor: '#FFF',
+    color: '#6B7280',
+    marginLeft: 8,
   },
-  partnerList: {
-    marginBottom: 24,
-  },
-  partnerItem: {
-    flexDirection: 'row',
+  searchButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 12,
+  },
+  filterContainer: {
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    borderBottomColor: '#E5E7EB',
   },
-  partnerInfo: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  partnerName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#000',
-  },
-  partnerStatus: {
-    fontSize: 14,
-    color: '#8E8E93',
-    marginTop: 2,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    marginBottom: 24,
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 16,
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    marginHorizontal: 4,
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#007AFF',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#8E8E93',
-    marginTop: 4,
-  },
-  checkboxContainer: {
-    marginBottom: 24,
-  },
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  checkboxText: {
-    fontSize: 14,
-    color: '#000',
-    marginLeft: 12,
-    flex: 1,
-  },
-  snekTicketContainer: {
-    backgroundColor: '#E3F2FD',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 24,
-    borderLeftWidth: 4,
-    borderLeftColor: '#007AFF',
-  },
-  snekTicketText: {
-    fontSize: 14,
-    color: '#1976D2',
-    textAlign: 'center',
-  },
-  confirmButton: {
-    backgroundColor: '#007AFF',
-    paddingVertical: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  confirmButtonDisabled: {
-    backgroundColor: '#8E8E93',
-  },
-  confirmButtonText: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  widgetPreview: {
-    marginBottom: 24,
-  },
-  previewTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#000',
-    marginBottom: 12,
-  },
-  widgetPreviewBox: {
-    padding: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  widgetPreviewText: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  widgetPreviewSubtext: {
-    color: '#FFF',
-    fontSize: 12,
-    opacity: 0.8,
-  },
-  themeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 24,
-  },
-  themeOption: {
-    width: '23%',
-    alignItems: 'center',
-    marginBottom: 16,
-    marginHorizontal: '1%',
-  },
-  themeOptionSelected: {
-    backgroundColor: '#E3F2FD',
-    borderRadius: 8,
-    padding: 8,
-  },
-  themeColor: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginBottom: 8,
-  },
-  themeName: {
-    fontSize: 12,
-    color: '#000',
-    textAlign: 'center',
-  },
-  switchContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-    paddingVertical: 12,
-  },
-  switchLabel: {
-    fontSize: 16,
-    color: '#000',
-  },
-  codeContainer: {
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
-  },
-  codeTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000',
-    marginBottom: 8,
-  },
-  codeText: {
-    fontSize: 12,
-    color: '#8E8E93',
-    fontFamily: 'monospace',
-    marginBottom: 12,
-  },
-  copyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-  },
-  copyButtonText: {
-    color: '#007AFF',
-    fontSize: 14,
-    marginLeft: 4,
-  },
-  cleanButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingVertical: 8,
-  },
-  cleanButtonText: {
-    color: '#007AFF',
-    fontSize: 14,
-    marginLeft: 4,
-  },
-  apiInfoCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 24,
-  },
-  apiTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#000',
-    marginBottom: 8,
-  },
-  apiDescription: {
-    fontSize: 14,
-    color: '#8E8E93',
-    marginBottom: 8,
-  },
-  apiCost: {
-    fontSize: 14,
-    color: '#007AFF',
-    marginBottom: 4,
-  },
-  endpointList: {
-    marginBottom: 24,
-  },
-  endpointItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
-  endpointMethod: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#007AFF',
-    backgroundColor: '#E3F2FD',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    marginRight: 12,
-  },
-  endpointUrl: {
-    fontSize: 14,
-    color: '#000',
-    flex: 1,
-  },
-  endpointDesc: {
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-  costTable: {
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 24,
-  },
-  costRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
-  costLabel: {
-    fontSize: 14,
-    color: '#000',
-  },
-  costValue: {
-    fontSize: 14,
-    color: '#007AFF',
-    fontWeight: '500',
-  },
-  apiKeyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#007AFF',
+  filterContent: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
   },
-  apiKeyButtonText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  timeframeContainer: {
+  filterButton: {
     flexDirection: 'row',
-    marginBottom: 16,
-  },
-  timeframeButton: {
-    flex: 1,
-    paddingVertical: 8,
+    alignItems: 'center',
     paddingHorizontal: 12,
-    borderRadius: 6,
-    marginHorizontal: 2,
-    backgroundColor: '#FFF',
-    alignItems: 'center',
+    paddingVertical: 8,
+    marginRight: 8,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  timeframeButtonActive: {
-    backgroundColor: '#007AFF',
+  filterButtonActive: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
   },
-  timeframeText: {
-    fontSize: 12,
-    color: '#8E8E93',
-    fontWeight: '500',
-  },
-  timeframeTextActive: {
-    color: '#FFF',
-  },
-  updateNote: {
-    fontSize: 12,
-    color: '#8E8E93',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  metricsContainer: {
-    marginBottom: 24,
-  },
-  metricCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 12,
-  },
-  metricTitle: {
+  filterButtonText: {
     fontSize: 14,
-    color: '#8E8E93',
-    marginBottom: 8,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginLeft: 6,
   },
-  metricValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#000',
-    marginBottom: 4,
+  filterButtonTextActive: {
+    color: '#FFFFFF',
   },
-  metricChange: {
-    fontSize: 12,
-    color: '#34C759',
+  sortContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
-  apiKeySection: {
-    backgroundColor: '#FFF',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 24,
-  },
-  apiKeyTitle: {
+  sortLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#000',
+    color: '#374151',
+    marginRight: 12,
+  },
+  sortButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 8,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+  },
+  sortButtonActive: {
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+  },
+  sortButtonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  sortButtonTextActive: {
+    color: '#3154A5',
+  },
+  listContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginTop: 16,
     marginBottom: 8,
   },
-  apiKeyContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 6,
-    padding: 12,
+  emptySubtitle: {
+    fontSize: 16,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
   },
-  apiKeyText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#8E8E93',
-    fontFamily: 'monospace',
-  },
-  apiKeyCopy: {
-    padding: 4,
-  },
-  returnNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF3E0',
-    padding: 12,
+  retryButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     borderRadius: 8,
-    borderLeftWidth: 4,
-    borderLeftColor: '#FF9500',
   },
-  returnNoteText: {
-    fontSize: 12,
-    color: '#E65100',
-    marginLeft: 8,
-    flex: 1,
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

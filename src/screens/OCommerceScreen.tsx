@@ -1,0 +1,579 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import AppHeader from '../components/AppHeader';
+import TicketList from '../components/market/TicketList';
+import OCommerceService, { type OCommerceProduct } from '../services/OCommerceService';
+import ComprehensiveMarketplaceService, { type MarketplaceProduct, type MarketplaceSearchFilters } from '../services/ComprehensiveMarketplaceService';
+import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
+
+type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys';
+
+const OCommerceScreen: React.FC = () => {
+  const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
+  const [products, setProducts] = useState<MarketplaceProduct[]>([]);
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<ProductTab>('all');
+  const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortBy, setSortBy] = useState<'price' | 'date' | 'popularity' | 'rating'>('date');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const ITEMS_PER_PAGE = 20;
+
+  useEffect(() => {
+    if (activeTab === 'tickets') {
+      loadTickets();
+    } else {
+      loadProducts();
+    }
+  }, [activeTab, sortBy, sortOrder, searchQuery]);
+
+  const loadTickets = async () => {
+    try {
+      setLoading(true);
+      const oCommerceService = OCommerceService.getInstance();
+      
+      // Load tickets based on active tab
+      let allTickets: OCommerceProduct[] = [];
+      
+      if (activeTab === 'all' || activeTab === 'irl') {
+        const irlTickets = await oCommerceService.getIRLTicketsByDateRange(
+          new Date(),
+          new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // Next year
+        );
+        allTickets = [...allTickets, ...irlTickets];
+      }
+      
+      if (activeTab === 'all' || activeTab === 'nft') {
+        const nftTickets = await oCommerceService.getProductsByType('nft');
+        allTickets = [...allTickets, ...nftTickets];
+      }
+
+      // Apply search filter
+      if (searchQuery) {
+        allTickets = allTickets.filter(ticket => 
+          ticket.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          ticket.description?.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+      }
+
+      // Apply sorting
+      allTickets.sort((a, b) => {
+        let comparison = 0;
+        
+        switch (sortBy) {
+          case 'price':
+            comparison = (a.price || 0) - (b.price || 0);
+            break;
+          case 'date':
+            comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            break;
+          case 'popularity':
+            comparison = (a.metadata?.popularity || 0) - (b.metadata?.popularity || 0);
+            break;
+        }
+        
+        return sortOrder === 'asc' ? comparison : -comparison;
+      });
+
+      setTickets(allTickets);
+    } catch (error) {
+      console.error('Error loading tickets:', error);
+      setTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      const marketplaceService = ComprehensiveMarketplaceService.getInstance();
+      
+      const filters: MarketplaceSearchFilters = {
+        query: searchQuery || undefined,
+        category: activeTab !== 'all' ? activeTab : undefined,
+        sortBy: sortBy === 'date' ? 'newest' : sortBy,
+        sortOrder,
+        limit: ITEMS_PER_PAGE,
+        offset: (currentPage - 1) * ITEMS_PER_PAGE
+      };
+
+      const result = await marketplaceService.searchProducts(filters);
+      setProducts(result.products);
+    } catch (error) {
+      console.error('Error loading products:', error);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePressTicket = (ticket: OCommerceProduct) => {
+    // Navigate to ticket details or purchase flow
+    console.log('Pressed ticket:', ticket);
+  };
+
+  const handlePressProduct = (product: MarketplaceProduct) => {
+    // Navigate to product details or purchase flow
+    console.log('Pressed product:', product);
+  };
+
+  const handleToggleFavorite = (itemId: string) => {
+    setFavorites(prev => {
+      const newFavorites = new Set(prev);
+      if (newFavorites.has(itemId)) {
+        newFavorites.delete(itemId);
+      } else {
+        newFavorites.add(itemId);
+      }
+      return newFavorites;
+    });
+  };
+
+  const renderTicket = ({ item }: { item: OCommerceProduct }) => (
+    <TicketList
+      tickets={[item]}
+      onPressTicket={handlePressTicket}
+      onToggleFavorite={handleToggleFavorite}
+      favorites={favorites}
+    />
+  );
+
+  const renderProduct = ({ item }: { item: MarketplaceProduct }) => (
+    <UnifiedMarketplaceCard
+      item={item}
+      onPress={handlePressProduct}
+      onFavorite={handleToggleFavorite}
+      isFavorite={favorites.has(item.id)}
+    />
+  );
+
+  const renderTabFilter = () => (
+    <ScrollView 
+      horizontal 
+      showsHorizontalScrollIndicator={false}
+      style={styles.filterContainer}
+      contentContainerStyle={styles.filterContent}
+    >
+      {[
+        { id: 'all', name: 'All Products', icon: 'grid' },
+        { id: 'tickets', name: 'Tickets', icon: 'ticket' },
+        { id: 'electronics', name: 'Electronics', icon: 'phone-portrait' },
+        { id: 'clothing', name: 'Clothing', icon: 'shirt' },
+        { id: 'home', name: 'Home & Garden', icon: 'home' },
+        { id: 'sports', name: 'Sports', icon: 'football' },
+        { id: 'books', name: 'Books', icon: 'book' },
+        { id: 'toys', name: 'Toys', icon: 'game-controller' }
+      ].map((tab) => (
+        <TouchableOpacity
+          key={tab.id}
+          style={[
+            styles.filterButton,
+            activeTab === tab.id && styles.filterButtonActive
+          ]}
+          onPress={() => setActiveTab(tab.id as ProductTab)}
+        >
+          <Ionicons 
+            name={tab.icon as any} 
+            size={16} 
+            color={activeTab === tab.id ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.filterButtonText,
+            activeTab === tab.id && styles.filterButtonTextActive
+          ]}>
+            {tab.name}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
+
+  const renderSortOptions = () => (
+    <View style={styles.sortContainer}>
+      <Text style={styles.sortLabel}>Sort by:</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {[
+          { key: 'date', label: 'Date' },
+          { key: 'price', label: 'Price' },
+          { key: 'popularity', label: 'Popularity' },
+          { key: 'rating', label: 'Rating' }
+        ].map((option) => (
+          <TouchableOpacity
+            key={option.key}
+            style={[
+              styles.sortButton,
+              sortBy === option.key && styles.sortButtonActive
+            ]}
+            onPress={() => setSortBy(option.key as any)}
+          >
+            <Text style={[
+              styles.sortButtonText,
+              sortBy === option.key && styles.sortButtonTextActive
+            ]}>
+              {option.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      <TouchableOpacity
+        style={styles.sortOrderButton}
+        onPress={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+      >
+        <Ionicons 
+          name={sortOrder === 'asc' ? 'arrow-up' : 'arrow-down'} 
+          size={16} 
+          color="#6B7280" 
+        />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const getFilteredTickets = () => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return tickets.slice(startIndex, endIndex);
+  };
+
+  const getTotalPages = () => {
+    const dataLength = activeTab === 'tickets' ? tickets.length : products.length;
+    return Math.ceil(dataLength / ITEMS_PER_PAGE);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <AppHeader title="O-Commerce" />
+      
+      {/* Search Bar */}
+      <View style={styles.searchContainer}>
+        <View style={styles.searchInputContainer}>
+          <Ionicons name="search-outline" size={20} color="#6B7280" />
+          <Text style={styles.searchInput}>
+            {searchQuery || (activeTab === 'tickets' 
+              ? 'Search events, concerts, sports...' 
+              : 'Search products, brands, categories...')}
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.searchButton}>
+          <Ionicons name="search" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Tab Filter */}
+      {renderTabFilter()}
+
+      {/* Sort Options */}
+      {renderSortOptions()}
+
+      {/* Stats */}
+      <View style={styles.statsContainer}>
+        <View style={styles.statItem}>
+          <Text style={styles.statValue}>
+            {activeTab === 'tickets' ? tickets.length : products.length}
+          </Text>
+          <Text style={styles.statLabel}>
+            {activeTab === 'tickets' ? 'Total Tickets' : 'Total Products'}
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={styles.statValue}>
+            {activeTab === 'tickets' 
+              ? tickets.filter(t => t.productType === 'irl_ticket').length
+              : products.filter(p => p.category === 'Electronics').length}
+          </Text>
+          <Text style={styles.statLabel}>
+            {activeTab === 'tickets' ? 'IRL Events' : 'Electronics'}
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={styles.statValue}>
+            {activeTab === 'tickets' 
+              ? tickets.filter(t => t.productType === 'nft').length
+              : products.filter(p => p.metadata.featured).length}
+          </Text>
+          <Text style={styles.statLabel}>
+            {activeTab === 'tickets' ? 'NFT Tickets' : 'Featured'}
+          </Text>
+        </View>
+      </View>
+
+      {/* Products/Tickets List */}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#3154A5" />
+          <Text style={styles.loadingText}>
+            Loading {activeTab === 'tickets' ? 'tickets' : 'products'}...
+          </Text>
+        </View>
+      ) : (activeTab === 'tickets' ? tickets : products).length > 0 ? (
+        <FlatList
+          data={activeTab === 'tickets' ? getFilteredTickets() : products}
+          renderItem={activeTab === 'tickets' ? renderTicket : renderProduct}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContainer}
+          refreshing={loading}
+          onRefresh={activeTab === 'tickets' ? loadTickets : loadProducts}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Ionicons 
+            name={activeTab === 'tickets' ? 'ticket' : 'storefront'} 
+            size={64} 
+            color="#D1D5DB" 
+          />
+          <Text style={styles.emptyTitle}>
+            No {activeTab === 'tickets' ? 'tickets' : 'products'} found
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            Try adjusting your filters or search terms
+          </Text>
+          <TouchableOpacity 
+            style={styles.retryButton} 
+            onPress={activeTab === 'tickets' ? loadTickets : loadProducts}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Pagination */}
+      {getTotalPages() > 1 && (
+        <View style={styles.paginationContainer}>
+          <TouchableOpacity
+            style={[styles.paginationButton, currentPage === 1 && styles.paginationButtonDisabled]}
+            onPress={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+          >
+            <Ionicons name="chevron-back" size={20} color={currentPage === 1 ? '#D1D5DB' : '#6B7280'} />
+          </TouchableOpacity>
+          
+          <Text style={styles.paginationText}>
+            Page {currentPage} of {getTotalPages()}
+          </Text>
+          
+          <TouchableOpacity
+            style={[styles.paginationButton, currentPage === getTotalPages() && styles.paginationButtonDisabled]}
+            onPress={() => setCurrentPage(prev => Math.min(getTotalPages(), prev + 1))}
+            disabled={currentPage === getTotalPages()}
+          >
+            <Ionicons name="chevron-forward" size={20} color={currentPage === getTotalPages() ? '#D1D5DB' : '#6B7280'} />
+          </TouchableOpacity>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  searchInputContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#6B7280',
+    marginLeft: 8,
+  },
+  searchButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterContainer: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  filterContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginRight: 8,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  filterButtonActive: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
+  },
+  filterButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginLeft: 6,
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  sortContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  sortLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginRight: 12,
+  },
+  sortButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 8,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+  },
+  sortButtonActive: {
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+  },
+  sortButtonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  sortButtonTextActive: {
+    color: '#3154A5',
+  },
+  sortOrderButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginLeft: 8,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#3154A5',
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  listContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 16,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  retryButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  paginationButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  paginationButtonDisabled: {
+    backgroundColor: '#F9FAFB',
+  },
+  paginationText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginHorizontal: 16,
+  },
+});
+
+export default OCommerceScreen;

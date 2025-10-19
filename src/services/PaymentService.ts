@@ -30,7 +30,9 @@ export interface PaymentResult {
   transactionId?: string;
   creditsAdded?: number;
   snekBurned?: number;
+  snekKept?: number;
   burnTransactionId?: string;
+  keepTransactionId?: string;
   error?: string;
   requiresBridge?: boolean;
   bridgeInstructions?: string;
@@ -276,7 +278,7 @@ class PaymentService {
   }
 
   /**
-   * Process SNEK payment with 100% burn
+   * Process SNEK payment with 90% burn, 10% keep
    */
   private async processSnekPayment(
     request: PaymentRequest,
@@ -296,11 +298,19 @@ class PaymentService {
         return { success: false, error: snekPayment.error };
       }
 
-      // 100% of SNEK goes to BURN
-      const burnResult = await this.burnSnek(snekAmount, snekPayment.transactionId!);
+      // 90% of SNEK goes to BURN, 10% goes to platform
+      const burnAmount = snekAmount * 0.9; // 90% burn
+      const keepAmount = snekAmount * 0.1; // 10% keep
+      
+      const burnResult = await this.burnSnek(burnAmount, snekPayment.transactionId!);
+      const keepResult = await this.keepSnek(keepAmount, snekPayment.transactionId!);
 
       if (!burnResult.success) {
         return { success: false, error: 'Failed to burn SNEK' };
+      }
+
+      if (!keepResult.success) {
+        return { success: false, error: 'Failed to process SNEK keep' };
       }
 
       // Add credits to user account
@@ -310,8 +320,10 @@ class PaymentService {
         success: true,
         transactionId: snekPayment.transactionId,
         creditsAdded: request.creditAmount,
-        snekBurned: snekAmount,
-        burnTransactionId: burnResult.burnTransactionId
+        snekBurned: burnAmount,
+        snekKept: keepAmount,
+        burnTransactionId: burnResult.burnTransactionId,
+        keepTransactionId: keepResult.keepTransactionId
       };
 
     } catch (error) {
@@ -372,6 +384,15 @@ class PaymentService {
     paymentInfo: any
   ): Promise<PaymentResult> {
     try {
+      // Check minimum amount for card payments ($10 USD)
+      const usdAmount = request.creditAmount * 0.001; // $0.001 per credit
+      if (usdAmount < 10) {
+        return { 
+          success: false, 
+          error: `Minimum card payment is $10.00. You need at least 10,000 credits for card payment.` 
+        };
+      }
+
       // Process card payment through Stripe/PayPal
       const cardPayment = await this.processCardTransaction(
         request.userId,
@@ -400,7 +421,7 @@ class PaymentService {
   }
 
   /**
-   * Burn SNEK tokens (100% goes to $BURNSNEK)
+   * Burn SNEK tokens (90% goes to $BURNSNEK)
    */
   private async burnSnek(amount: number, transactionId: string): Promise<{
     success: boolean;
@@ -412,7 +433,7 @@ class PaymentService {
       // In reality, this would send SNEK to a burn address
       const burnTransactionId = `burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
-      console.log(`🔥 BURNING ${amount} SNEK tokens to $BURNSNEK`);
+      console.log(`🔥 BURNING ${amount} SNEK tokens to $BURNSNEK (90%)`);
       console.log(`Burn Transaction ID: ${burnTransactionId}`);
       
       // Here you would:
@@ -428,6 +449,38 @@ class PaymentService {
     } catch (error) {
       console.error('SNEK burn error:', error);
       return { success: false, error: 'Failed to burn SNEK' };
+    }
+  }
+
+  /**
+   * Keep SNEK tokens (10% goes to platform)
+   */
+  private async keepSnek(amount: number, transactionId: string): Promise<{
+    success: boolean;
+    keepTransactionId?: string;
+    error?: string;
+  }> {
+    try {
+      // Mock SNEK keeping implementation
+      // In reality, this would send SNEK to platform treasury
+      const keepTransactionId = `keep_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      console.log(`💰 KEEPING ${amount} SNEK tokens for platform (10%)`);
+      console.log(`Keep Transaction ID: ${keepTransactionId}`);
+      
+      // Here you would:
+      // 1. Send SNEK to platform treasury
+      // 2. Update platform SNEK balance
+      // 3. Record keep transaction
+      
+      return {
+        success: true,
+        keepTransactionId
+      };
+
+    } catch (error) {
+      console.error('SNEK keep error:', error);
+      return { success: false, error: 'Failed to keep SNEK' };
     }
   }
 

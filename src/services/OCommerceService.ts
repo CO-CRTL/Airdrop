@@ -15,6 +15,38 @@ export interface OCommerceProduct {
   rating: number;
   reviews: number;
   acceptedCrypto: string[]; // Based on seller's watchlist
+  // IRL Ticket specific fields
+  productType: 'digital' | 'nft' | 'irl_ticket';
+  ticketDetails?: IRLTicketDetails;
+}
+
+export interface IRLTicketDetails {
+  eventName: string;
+  eventDate: string; // ISO string
+  eventTime: string;
+  venue: string;
+  venueAddress: string;
+  city: string;
+  state: string;
+  country: string;
+  ticketType: 'general' | 'vip' | 'backstage' | 'meet_greet' | 'premium';
+  seatSection?: string;
+  seatNumber?: string;
+  ageRestriction?: number;
+  refundPolicy: 'no_refund' | 'partial_refund' | 'full_refund';
+  transferable: boolean;
+  maxTransfers?: number;
+  qrCode?: string; // Generated after purchase
+  barcode?: string; // Alternative to QR code
+  validFrom: string; // ISO string - when ticket becomes valid
+  validUntil: string; // ISO string - when ticket expires
+  specialInstructions?: string;
+  contactInfo: {
+    organizerName: string;
+    organizerEmail: string;
+    organizerPhone?: string;
+    supportEmail: string;
+  };
 }
 
 export interface OCommerceOrder {
@@ -87,6 +119,8 @@ class OCommerceService {
       category: string;
       images: string[];
       tags: string[];
+      productType?: 'digital' | 'nft' | 'irl_ticket';
+      ticketDetails?: IRLTicketDetails;
     }
   ): Promise<{
     success: boolean;
@@ -115,7 +149,9 @@ class OCommerceService {
         salesCount: 0,
         rating: 0,
         reviews: 0,
-        acceptedCrypto: sellerWatchlist
+        acceptedCrypto: sellerWatchlist,
+        productType: productData.productType || 'digital',
+        ticketDetails: productData.ticketDetails
       };
 
       // Store product
@@ -680,11 +716,188 @@ class OCommerceService {
     if (!data.images || data.images.length === 0) {
       errors.push('At least one image is required');
     }
+
+    // IRL Ticket specific validation
+    if (data.productType === 'irl_ticket' && data.ticketDetails) {
+      const ticketErrors = this.validateTicketDetails(data.ticketDetails);
+      errors.push(...ticketErrors);
+    }
     
     return {
       isValid: errors.length === 0,
       errors
     };
+  }
+
+  /**
+   * Validate IRL ticket details
+   */
+  public validateTicketDetails(ticketDetails: IRLTicketDetails): string[] {
+    const errors: string[] = [];
+    
+    if (!ticketDetails.eventName || ticketDetails.eventName.length < 3) {
+      errors.push('Event name must be at least 3 characters');
+    }
+    
+    if (!ticketDetails.eventDate) {
+      errors.push('Event date is required');
+    } else {
+      const eventDate = new Date(ticketDetails.eventDate);
+      const now = new Date();
+      if (eventDate <= now) {
+        errors.push('Event date must be in the future');
+      }
+    }
+    
+    if (!ticketDetails.venue || ticketDetails.venue.length < 3) {
+      errors.push('Venue name must be at least 3 characters');
+    }
+    
+    if (!ticketDetails.venueAddress || ticketDetails.venueAddress.length < 10) {
+      errors.push('Venue address must be at least 10 characters');
+    }
+    
+    if (!ticketDetails.city || ticketDetails.city.length < 2) {
+      errors.push('City is required');
+    }
+    
+    if (!ticketDetails.country || ticketDetails.country.length < 2) {
+      errors.push('Country is required');
+    }
+    
+    if (!ticketDetails.contactInfo?.organizerName || ticketDetails.contactInfo.organizerName.length < 2) {
+      errors.push('Organizer name is required');
+    }
+    
+    if (!ticketDetails.contactInfo?.organizerEmail || !this.isValidEmail(ticketDetails.contactInfo.organizerEmail)) {
+      errors.push('Valid organizer email is required');
+    }
+    
+    if (!ticketDetails.contactInfo?.supportEmail || !this.isValidEmail(ticketDetails.contactInfo.supportEmail)) {
+      errors.push('Valid support email is required');
+    }
+    
+    return errors;
+  }
+
+  /**
+   * Generate QR code for IRL ticket
+   */
+  public async generateTicketQRCode(ticketId: string, orderId: string): Promise<string> {
+    try {
+      // In a real implementation, this would generate a QR code
+      // For now, return a mock QR code data URL
+      const qrData = {
+        ticketId,
+        orderId,
+        timestamp: new Date().toISOString(),
+        verification: this.generateVerificationHash(ticketId, orderId)
+      };
+      
+      // Mock QR code generation - in production, use a QR code library
+      return `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`;
+    } catch (error) {
+      console.error('Error generating QR code:', error);
+      throw new Error('Failed to generate QR code');
+    }
+  }
+
+  /**
+   * Generate barcode for IRL ticket
+   */
+  public async generateTicketBarcode(ticketId: string, orderId: string): Promise<string> {
+    try {
+      // In a real implementation, this would generate a barcode
+      // For now, return a mock barcode
+      return `${ticketId}-${orderId}-${Date.now()}`;
+    } catch (error) {
+      console.error('Error generating barcode:', error);
+      throw new Error('Failed to generate barcode');
+    }
+  }
+
+  /**
+   * Validate ticket at venue
+   */
+  public async validateTicketAtVenue(ticketId: string, orderId: string): Promise<{
+    isValid: boolean;
+    ticket?: OCommerceProduct;
+    order?: OCommerceOrder;
+    error?: string;
+  }> {
+    try {
+      // In a real implementation, this would check the database
+      // For now, return mock validation
+      return {
+        isValid: true,
+        ticket: undefined, // Would be populated from database
+        order: undefined   // Would be populated from database
+      };
+    } catch (error) {
+      console.error('Error validating ticket:', error);
+      return {
+        isValid: false,
+        error: 'Failed to validate ticket'
+      };
+    }
+  }
+
+  /**
+   * Get IRL tickets by event date range
+   */
+  public async getIRLTicketsByDateRange(
+    startDate: string,
+    endDate: string,
+    filters?: {
+      city?: string;
+      country?: string;
+      ticketType?: string;
+      maxPrice?: number;
+    }
+  ): Promise<OCommerceProduct[]> {
+    try {
+      // In a real implementation, this would query the database
+      // For now, return empty array
+      return [];
+    } catch (error) {
+      console.error('Error getting IRL tickets by date range:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get IRL tickets by location
+   */
+  public async getIRLTicketsByLocation(
+    city: string,
+    country: string,
+    radiusKm?: number
+  ): Promise<OCommerceProduct[]> {
+    try {
+      // In a real implementation, this would query the database with location filtering
+      // For now, return empty array
+      return [];
+    } catch (error) {
+      console.error('Error getting IRL tickets by location:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Helper method to validate email
+   */
+  private isValidEmail(email: string): boolean {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  }
+
+  /**
+   * Helper method to generate verification hash
+   */
+  private generateVerificationHash(ticketId: string, orderId: string): string {
+    // In a real implementation, this would generate a secure hash
+    // For now, return a mock hash
+    return `${ticketId}-${orderId}-${Date.now()}`.split('').reverse().join('');
   }
 }
 

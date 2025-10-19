@@ -78,6 +78,12 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
       return;
     }
 
+    // Check minimum for card payments
+    if ((selectedPaymentMethod === 'paypal' || selectedPaymentMethod === 'stripe') && amount < 10000) {
+      Alert.alert('Minimum Card Payment', 'Minimum card payment is $10.00 (10,000 CALLERS credits)');
+      return;
+    }
+
     setIsLoading(true);
     try {
       const result = await paymentService.processPayment({
@@ -92,7 +98,10 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
         let message = `You've purchased ${amount.toLocaleString()} CALLERS credits!`;
         
         if (selectedPaymentMethod === 'snek' && result.snekBurned) {
-          message += `\n\n🔥 ${result.snekBurned.toLocaleString()} SNEK tokens burned to $BURNSNEK!`;
+          message += `\n\n🔥 ${result.snekBurned.toLocaleString()} SNEK burned (90%)`;
+          if (result.snekKept) {
+            message += `\n💰 ${result.snekKept.toLocaleString()} SNEK kept (10%)`;
+          }
         }
         
         if (result.requiresBridge) {
@@ -304,15 +313,24 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
               <View style={styles.snekBurnInfo}>
                 <View style={styles.snekBurnHeader}>
                   <Text style={styles.snekBurnIcon}>🔥</Text>
-                  <Text style={styles.snekBurnTitle}>SNEK Burn</Text>
+                  <Text style={styles.snekBurnTitle}>SNEK Distribution</Text>
                 </View>
                 <Text style={styles.snekBurnDescription}>
-                  100% of your SNEK payment will be burned to $BURNSNEK, reducing the total supply and increasing scarcity.
+                  90% of your SNEK payment will be burned to $BURNSNEK, reducing the total supply and increasing scarcity. 10% goes to platform development.
                 </Text>
                 <View style={styles.snekBurnStats}>
-                  <Text style={styles.snekBurnAmount}>
-                    {pricing.paymentAmount.toLocaleString()} SNEK will be burned
-                  </Text>
+                  <View style={styles.snekBurnRow}>
+                    <Text style={styles.snekBurnLabel}>Burn (90%):</Text>
+                    <Text style={styles.snekBurnAmount}>
+                      {(pricing.paymentAmount * 0.9).toLocaleString()} SNEK
+                    </Text>
+                  </View>
+                  <View style={styles.snekBurnRow}>
+                    <Text style={styles.snekBurnLabel}>Keep (10%):</Text>
+                    <Text style={styles.snekKeepAmount}>
+                      {(pricing.paymentAmount * 0.1).toLocaleString()} SNEK
+                    </Text>
+                  </View>
                 </View>
               </View>
             )}
@@ -326,9 +344,9 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
                 </Text>
               </View>
               <View style={styles.infoRow}>
-                <Ionicons name="gift" size={16} color="#6B7280" />
+                <Ionicons name="shield-checkmark" size={16} color="#6B7280" />
                 <Text style={styles.infoText}>
-                  10% bulk discount on 10,000+ credits
+                  Secure payments • No hidden fees
                 </Text>
               </View>
               <View style={styles.infoRow}>
@@ -654,11 +672,26 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
   },
+  snekBurnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  snekBurnLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#7F1D1D',
+  },
   snekBurnAmount: {
     fontSize: 16,
     fontWeight: '700',
     color: '#DC2626',
-    textAlign: 'center',
+  },
+  snekKeepAmount: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#059669',
   },
   infoSection: {
     backgroundColor: '#F0F9FF',
