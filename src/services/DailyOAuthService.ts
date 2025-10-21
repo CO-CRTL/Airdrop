@@ -17,7 +17,7 @@ export interface OAuthLimitStatus {
 export default class DailyOAuthService {
   private static instance: DailyOAuthService;
   private readonly DAILY_OAUTH_KEY = 'daily_oauth_records';
-  private readonly MAX_OAUTH_PER_DAY = 1; // One OAuth method per day
+  private readonly MAX_OAUTH_PER_DAY = -1; // Unlimited OAuth connections per day (Guilds removed from rewards)
 
   private constructor() {}
 
@@ -38,8 +38,8 @@ export default class DailyOAuthService {
       const todayRecord = records.find(r => r.date === today);
 
       const todayCount = todayRecord ? todayRecord.count : 0;
-      const canAddOAuth = todayCount < this.MAX_OAUTH_PER_DAY;
-      const remainingToday = Math.max(0, this.MAX_OAUTH_PER_DAY - todayCount);
+      const canAddOAuth = this.MAX_OAUTH_PER_DAY === -1 || todayCount < this.MAX_OAUTH_PER_DAY;
+      const remainingToday = this.MAX_OAUTH_PER_DAY === -1 ? -1 : Math.max(0, this.MAX_OAUTH_PER_DAY - todayCount);
       
       const lastAdded = todayRecord && todayRecord.providers.length > 0 
         ? new Date(todayRecord.date) 
@@ -55,8 +55,8 @@ export default class DailyOAuthService {
     } catch (error) {
       console.error('Error checking OAuth limit:', error);
       return {
-        canAddOAuth: false,
-        remainingToday: 0,
+        canAddOAuth: true, // Always allow if unlimited
+        remainingToday: -1,
         todayCount: 0,
         maxPerDay: this.MAX_OAUTH_PER_DAY
       };
@@ -72,7 +72,7 @@ export default class DailyOAuthService {
       if (!canAdd.canAddOAuth) {
         return {
           success: false,
-          error: 'Daily OAuth limit reached. You can add one OAuth method per day.'
+          error: 'Daily OAuth limit reached.'
         };
       }
 

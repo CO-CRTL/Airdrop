@@ -340,29 +340,12 @@ class DiscordSlashCommandsService {
 
   /**
    * Handle slash command execution
+   * ALL COMMANDS ARE NOW FREE - NO VERIFICATION REQUIRED
    */
   async handleCommand(commandName: string, options: any, userId: string): Promise<CommandResponse> {
     try {
-      // Check if command requires verification (allow /play, /help, /snek, /account, /link, /wallet, /addbot, /skipad for everyone)
-      if (commandName !== 'play' && commandName !== 'help' && commandName !== 'snek' && commandName !== 'account' && commandName !== 'link' && commandName !== 'wallet' && commandName !== 'addbot' && commandName !== 'skipad') {
-        const verificationStatus = await this.checkVerificationStatus(userId);
-        if (!verificationStatus.isVerified) {
-          return {
-            content: `🔒 **Verification Required**\n\n` +
-                    `You need to complete the verification process first!\n` +
-                    `Use \`/play\` to start your journey:\n\n` +
-                    `**Steps:**\n` +
-                    `1️⃣ **Start (Login)** - Connect your wallet\n` +
-                    `2️⃣ **Play** - Begin mining\n` +
-                    `3️⃣ **AD (Advertisement)** - Watch ads for rewards\n` +
-                    `4️⃣ **Sign (Connect)** - Sign message to verify\n` +
-                    `5️⃣ **Active** - Unlock all commands!\n\n` +
-        `**Remove Ads?** Use \`/donate\` to support content creators and remove ads!\n\n` +
-                    `Current Status: **${verificationStatus.currentStep}**`,
-            ephemeral: true
-          };
-        }
-      }
+      // ALL COMMANDS ARE NOW FREE - NO VERIFICATION REQUIRED
+      // Discord bots are completely free to use for everyone
 
       switch (commandName) {
         case 'play':

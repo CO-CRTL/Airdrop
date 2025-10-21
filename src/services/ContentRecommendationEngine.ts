@@ -174,31 +174,37 @@ class ContentRecommendationEngine {
     const reasons: string[] = [];
     let confidence = 0.5;
 
-    // 1. Engagement Rate (40% weight)
+    // 1. Engagement Rate (35% weight)
     const engagementScore = this.calculateEngagementScore(contentMetrics);
-    score += engagementScore * 0.4;
+    score += engagementScore * 0.40;
     if (engagementScore > 0.7) reasons.push('High engagement');
-    confidence += 0.2;
+    confidence += 0.25;
 
-    // 2. User Interest Match (25% weight)
+    // 2. User Interest Match (25% weight) - Based on viewing history
     const interestScore = this.calculateInterestScore(postId, userProfile);
     score += interestScore * 0.25;
     if (interestScore > 0.6) reasons.push('Matches your interests');
-    confidence += 0.15;
+    confidence += 0.2;
 
-    // 3. Trending Score (20% weight)
-    const trendingScore = contentMetrics.trendingScore;
-    score += trendingScore * 0.2;
-    if (trendingScore > 0.8) reasons.push('Trending now');
+    // 2.5. OAuth Platform Boost (15% weight) - Enhanced for connected platforms
+    const oauthBoost = await this.calculateOAuthPlatformBoost(userProfile.userId, postId);
+    score += oauthBoost * 0.15;
+    if (oauthBoost > 0.7) reasons.push('From your connected platforms');
     confidence += 0.1;
 
-    // 4. Recency Boost (10% weight)
+    // 3. Trending Score (20% weight) - What's popular right now
+    const trendingScore = contentMetrics.trendingScore;
+    score += trendingScore * 0.20;
+    if (trendingScore > 0.8) reasons.push('Trending now');
+    confidence += 0.15;
+
+    // 5. Recency Boost (5% weight)
     const recencyScore = this.calculateRecencyScore(contentMetrics.createdAt);
-    score += recencyScore * 0.1;
+    score += recencyScore * 0.05;
     if (recencyScore > 0.8) reasons.push('Fresh content');
     confidence += 0.05;
 
-    // 5. Social Signals (5% weight)
+    // 6. Social Signals (5% weight)
     const socialScore = this.calculateSocialScore(postId, userProfile);
     score += socialScore * 0.05;
     if (socialScore > 0.6) reasons.push('Popular with your network');
@@ -214,6 +220,91 @@ class ContentRecommendationEngine {
       confidence
     };
   }
+
+  /**
+   * Calculate OAuth platform boost based on user's connected platforms
+   * Higher boost for platforms the user has actively connected via OAuth
+   */
+  private async calculateOAuthPlatformBoost(userId: string, postId: string): Promise<number> {
+    try {
+      const OAuthContentPreferencesService = (await import('./OAuthContentPreferencesService')).default;
+      const oauthService = OAuthContentPreferencesService.getInstance();
+      const platformId = this.getPostPlatform(postId);
+      
+      if (!platformId) return 0;
+      
+      // Check if user has this platform connected via OAuth
+      const connectedPlatforms = await oauthService.getAlgorithmAffectingPlatforms(userId);
+      if (!connectedPlatforms.includes(platformId)) {
+        return 0; // No boost if platform not connected
+      }
+      
+      // Calculate boost based on platform preferences and activity
+      const boost = await oauthService.calculateOAuthAlgorithmBoost(userId, platformId);
+      
+      // Additional boost for recently connected platforms (within last 7 days)
+      const recentBoost = await this.calculateRecentConnectionBoost(userId, platformId);
+      
+      return Math.min(boost + recentBoost, 2.0); // Cap at 2x boost
+    } catch (error) {
+      console.error('Error calculating OAuth platform boost:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Calculate additional boost for recently connected platforms
+   */
+  private async calculateRecentConnectionBoost(userId: string, platformId: string): Promise<number> {
+    try {
+      const { generateClient } = await import('aws-amplify/data');
+      const client = generateClient();
+      
+      // Get OAuth connections for this platform within last 7 days
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const { data: recentConnections } = await client.models.OAuthConnection.list({
+        filter: {
+          userId: { eq: userId },
+          provider: { eq: platformId },
+          createdAt: { ge: sevenDaysAgo.toISOString() }
+        }
+      });
+
+      if (recentConnections && recentConnections.length > 0) {
+        // Recent connection gets 0.3x additional boost
+        return 0.3;
+      }
+      
+      return 0;
+    } catch (error) {
+      console.error('Error calculating recent connection boost:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Get platform ID from post (mock implementation)
+   */
+  private getPostPlatform(postId: string): string | null {
+    // This would determine the platform from the post ID
+    // For now, return a mock platform
+    const platformMap: { [key: string]: string } = {
+      'youtube_': 'youtube',
+      'twitter_': 'twitter',
+      'instagram_': 'instagram',
+      'tiktok_': 'tiktok',
+      'discord_': 'discord',
+    };
+    
+    for (const [prefix, platform] of Object.entries(platformMap)) {
+      if (postId.startsWith(prefix)) {
+        return platform;
+      }
+    }
+    
+    return null;
+  }
+
 
   /**
    * Calculate engagement score based on various metrics

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput, Alert } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import navigationDefault from '@react-navigation/native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
@@ -22,7 +22,6 @@ import SpendingPasswordService from '../services/SpendingPasswordService';
 import SeedPhraseExportService from '../services/SeedPhraseExportService';
 import OAuthConnectionsPage from './OAuthConnectionsPage';
 import CommunityScreen from '../screens/CommunityScreen';
-import DeveloperScreen from '../screens/DeveloperScreen';
 import OAuthService from '../services/OAuthService';
 import RecoveryModal from './RecoveryModal';
 import ClaudeHelpChatModal from './ClaudeHelpChatModal';
@@ -52,7 +51,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   showSettings = false,
   showFriendsChip = false,
 }) => {
-  const navigation = useNavigation();
+  const navigation = (navigationDefault as any).useNavigation?.() ?? { navigate: () => {}, goBack: () => {} };
   const { isAuthenticated } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
@@ -344,106 +343,24 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-        {/* Notification Bell - Far Left */}
-        <TouchableOpacity onPress={() => setShowNotificationsModal(true)} style={styles.iconButton}>
-          <Ionicons name="notifications-outline" size={24} color="#6B7280" />
-          {/* Notification badge */}
-          <View style={styles.notificationBadge}>
-            <Text style={styles.notificationBadgeText}>3</Text>
-          </View>
-        </TouchableOpacity>
-
-        {showBackButton ? (
+        {/* Claude Search Bar Only */}
+        {showBackButton && (
           <TouchableOpacity onPress={handleBackPress} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color="#111827" />
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity onPress={handleAirdropPress} style={styles.iconButton}>
-            <Ionicons name="gift" size={24} color="#3154A5" />
-            <Text style={styles.iconLabel}>Airdrop</Text>
-          </TouchableOpacity>
         )}
-
-        {title && <Text style={styles.title}>{title}</Text>}
-
-        <View style={styles.rightActions}>
-          <TouchableOpacity onPress={() => setShowClaudeHelpModal(true)} style={styles.iconButton}>
-            <Ionicons name="chatbubble-outline" size={24} color="#6B7280" />
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={18} color="#6B7280" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Ask Claude anything..."
+            placeholderTextColor="#9CA3AF"
+            returnKeyType="search"
+            onSubmitEditing={() => setShowClaudeHelpModal(true)}
+          />
+          <TouchableOpacity onPress={() => setShowClaudeHelpModal(true)}>
+            <Ionicons name="sparkles-outline" size={18} color="#6B7280" />
           </TouchableOpacity>
-
-          {isAuthenticated && (
-            <TouchableOpacity onPress={handleCOBalancePress} style={styles.balanceButton}>
-              <Text style={styles.coBalance}>{userPYBalance?.toFixed(2) || '0.00'} Py</Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Currency Display - Cycling */}
-          <View style={styles.priceContainer}>
-            <Text style={styles.priceValue}>
-              {loadingRate ? '...' : currentCurrencyDisplay}
-            </Text>
-          </View>
-
-          <TouchableOpacity 
-            onPress={() => {
-              if (!isAuthenticated) {
-                setShowWalletConnectionModal(true);
-                return;
-              }
-              // Already authenticated → go to Wallet/Profile
-              handleCOBalancePress();
-            }} 
-            style={[styles.loginButton, isAuthenticated && styles.connectedButton]}
-          >
-            <Text style={styles.loginButtonText}>
-              {(() => {
-                if (!isAuthenticated) return 'Login';
-                try {
-                  const rates = MiningSystemService.getMiningRates();
-                  const isConnectedState = (rates?.baseRates?.connect || 0) > 0;
-                  const isActiveState = (rates?.baseRates?.active || 0) > 0;
-                  if (isActiveState) return 'Active';
-                  if (isConnectedState) return 'Connected';
-                } catch {}
-                return 'Connected';
-              })()}
-            </Text>
-          </TouchableOpacity>
-
-          {showFriendsChip && (
-            <TouchableOpacity onPress={handleFriendsModalOpen} style={styles.iconButton}>
-              <Ionicons name="people" size={24} color="#6B7280" />
-              {friends.length > 0 && (
-                <View style={styles.friendsBadge}>
-                  <Text style={styles.friendsBadgeText}>{friends.length}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          {/* Rewards History Button - Only show for connected users */}
-          {isAuthenticated && (() => {
-            try {
-              const miningRates = MiningSystemService.getMiningRates();
-              const hasConnected = miningRates?.baseRates?.connect > 0;
-              return hasConnected;
-            } catch {
-              return false;
-            }
-          })() && (
-            <TouchableOpacity 
-              onPress={() => setShowRewardsHistoryModal(true)} 
-              style={styles.iconButton}
-            >
-              <Ionicons name="pie-chart" size={24} color="#6B7280" />
-            </TouchableOpacity>
-          )}
-
-          {showSettings && onSettingsPress && (
-            <TouchableOpacity onPress={onSettingsPress} style={styles.iconButton}>
-              <Ionicons name="rocket" size={24} color="#3154A5" />
-            </TouchableOpacity>
-          )}
         </View>
       </View>
 
@@ -518,7 +435,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           currentPreference={currencyPreference}
         />
 
-        {/* Notifications Modal */}
+        {/* Notifications Modal (kept but unused in UI) */}
         <NotificationsModal
           visible={showNotificationsModal}
           onClose={() => setShowNotificationsModal(false)}
@@ -1126,7 +1043,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 <View style={styles.settingsOptions}>
                   <TouchableOpacity 
                     style={styles.settingOption}
-                    onPress={() => setShowDeveloperModal(true)}
+                    onPress={() => {
+                      setShowSettingsModal(false);
+                      try { navigation.navigate('Developer' as never); } catch {}
+                    }}
                   >
                     <Ionicons name="code-slash" size={24} color="#F59E0B" />
                     <Text style={styles.settingOptionText}>Developer Tools</Text>
@@ -1364,20 +1284,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </Modal>
 
-      {/* Developer Modal */}
-      <Modal visible={showDeveloperModal} transparent animationType="fade" onRequestClose={() => setShowDeveloperModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Developer Tools</Text>
-              <TouchableOpacity onPress={() => setShowDeveloperModal(false)} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-            <DeveloperScreen navigation={navigation as any} />
-          </View>
-        </View>
-      </Modal>
+      {/* Developer Modal removed; navigate to dedicated screen */}
 
       {/* Recovery Modal */}
       <RecoveryModal
@@ -1605,6 +1512,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8 as any,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8 as any,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flex: 1,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#111827',
   },
   balanceButton: {
     paddingHorizontal: 10,

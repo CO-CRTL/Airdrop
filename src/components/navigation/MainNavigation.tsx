@@ -24,25 +24,26 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ currentScreen, onNaviga
   const [showEmail, setShowEmail] = useState(false);
 
   const navigationScreens = [
-    { id: 'landing', name: 'Landing', icon: 'home', color: '#3B82F6' },
-    { id: 'message', name: 'Message', icon: 'chatbubbles', color: '#10B981' },
-    { id: 'playrate', name: 'Playrate', icon: 'play-circle', color: '#F59E0B' },
-    { id: 'feed', name: 'Feed', icon: 'newspaper', color: '#8B5CF6' },
-    { id: 'ocommerce', name: 'O-Commerce', icon: 'storefront', color: '#EF4444' },
-    { id: 'dispenser', name: 'Dispenser', icon: 'gift', color: '#06B6D4' },
-    { id: 'wallet', name: 'Wallet', icon: 'wallet', color: '#84CC16' },
-    { id: 'watch', name: 'Watch', icon: 'play', color: '#F97316' },
-    { id: 'write', name: 'Write', icon: 'create', color: '#EC4899' },
-    { id: 'listen', name: 'Listen', icon: 'headset', color: '#6366F1' },
-    { id: 'learn', name: 'Learn', icon: 'school', color: '#14B8A6' },
-    { id: 'live', name: 'Live', icon: 'radio', color: '#DC2626' },
-    { id: 'driven', name: 'Driven', icon: 'car', color: '#7C3AED' },
-    { id: 'community', name: 'Community', icon: 'people', color: '#059669' },
-    { id: 'maps', name: 'Maps', icon: 'map', color: '#0891B2' },
-    { id: 'health', name: 'Health', icon: 'heart', color: '#E11D48' },
-    { id: 'oauth', name: 'OAuth+', icon: 'key', color: '#9333EA' },
-    { id: 'omail', name: 'O-Mail', icon: 'mail', color: '#0EA5E9' },
-    { id: 'weather', name: 'Weather', icon: 'partly-sunny', color: '#F59E0B' }
+    { id: 'landing', name: 'Landing', icon: 'home', color: '#3B82F6', isMovable: false, isDeletable: false },
+    { id: 'message', name: 'Message', icon: 'chatbubbles', color: '#10B981', isMovable: true, isDeletable: false },
+    { id: 'playrate', name: 'Playrate', icon: 'play-circle', color: '#F59E0B', isMovable: true, isDeletable: false },
+    { id: 'feed', name: 'Feed', icon: 'newspaper', color: '#8B5CF6', isMovable: true, isDeletable: false },
+    { id: 'ocommerce', name: 'O-Commerce', icon: 'storefront', color: '#EF4444', isMovable: true, isDeletable: false },
+    { id: 'dispenser', name: 'Dispenser', icon: 'gift', color: '#06B6D4', isMovable: true, isDeletable: false },
+    { id: 'wallet', name: 'Wallet', icon: 'wallet', color: '#84CC16', isMovable: true, isDeletable: false },
+    { id: 'leaderboard', name: 'Leaderboard', icon: 'trophy', color: '#F59E0B', isMovable: true, isDeletable: false },
+    { id: 'watch', name: 'Watch', icon: 'play', color: '#F97316', isMovable: true, isDeletable: false },
+    { id: 'write', name: 'Write', icon: 'create', color: '#EC4899', isMovable: true, isDeletable: false },
+    { id: 'listen', name: 'Listen', icon: 'headset', color: '#6366F1', isMovable: true, isDeletable: false },
+    { id: 'learn', name: 'Learn', icon: 'school', color: '#14B8A6', isMovable: true, isDeletable: false },
+    { id: 'live', name: 'Live', icon: 'radio', color: '#DC2626', isMovable: true, isDeletable: false },
+    { id: 'driven', name: 'Driven', icon: 'car', color: '#7C3AED', isMovable: true, isDeletable: false },
+    { id: 'community', name: 'Community', icon: 'people', color: '#059669', isMovable: true, isDeletable: false },
+    { id: 'maps', name: 'Maps', icon: 'map', color: '#0891B2', isMovable: true, isDeletable: false },
+    { id: 'health', name: 'Health', icon: 'heart', color: '#E11D48', isMovable: true, isDeletable: false },
+    { id: 'oauth', name: 'OAuth+', icon: 'key', color: '#9333EA', isMovable: true, isDeletable: false },
+    { id: 'omail', name: 'O-Mail', icon: 'mail', color: '#0EA5E9', isMovable: true, isDeletable: false },
+    { id: 'weather', name: 'Weather', icon: 'partly-sunny', color: '#F59E0B', isMovable: true, isDeletable: false }
   ];
 
   const handleClaudeQuery = () => {

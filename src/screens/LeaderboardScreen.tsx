@@ -5,343 +5,353 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
-  RefreshControl
+  RefreshControl,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AWSAuthContext';
-import LeaderboardService, { LeaderboardData, LeaderboardCategory } from '../services/LeaderboardService';
+import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/UnifiedAuthContext';
+import TrophyService from '../services/TrophyService';
+import LeaderboardService from '../services/LeaderboardService';
+
+interface LeaderboardEntry {
+  id: string;
+  username: string;
+  rank: number;
+  totalPy: number;
+  trophies: number;
+  connectDays: number;
+  activeDays: number;
+  isCurrentUser: boolean;
+  avatar?: string;
+  platform?: string;
+}
+
+interface Trophy {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  points: number;
+  earnedAt?: Date;
+}
 
 const LeaderboardScreen: React.FC = () => {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
-  const [selectedCategory, setSelectedCategory] = useState<string>('playrate');
-  const [selectedPeriod, setSelectedPeriod] = useState<'24H' | '7D' | '1M' | 'ALL'>('7D');
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const leaderboardService = LeaderboardService.getInstance();
-  const categories = leaderboardService.getCategories();
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [trophies, setTrophies] = useState<Trophy[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedTab, setSelectedTab] = useState<'global' | 'friends' | 'platform' | 'seasons'>('global');
+  const [timeframe, setTimeframe] = useState<'daily' | 'weekly' | 'monthly' | 'all'>('weekly');
 
   useEffect(() => {
-    loadLeaderboardData();
-  }, [selectedCategory, selectedPeriod]);
+    loadLeaderboard();
+    loadTrophies();
+  }, [selectedTab, timeframe]);
 
-  const loadLeaderboardData = async () => {
+  const loadLeaderboard = async () => {
     try {
-      setIsLoading(true);
-      const data = await leaderboardService.getLeaderboard(
-        selectedCategory,
-        selectedPeriod,
-        user?.userId
-      );
-      setLeaderboardData(data);
+      setLoading(true);
+      const data = await LeaderboardService.getLeaderboard({
+        type: selectedTab,
+        timeframe,
+        limit: 100,
+      });
+      setLeaderboard(data);
     } catch (error) {
-      console.error('Error loading leaderboard data:', error);
+      console.error('Error loading leaderboard:', error);
+      Alert.alert('Error', 'Failed to load leaderboard data');
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await loadLeaderboardData();
-    setIsRefreshing(false);
+  const loadTrophies = async () => {
+    try {
+      const data = await TrophyService.getUserTrophies(user?.userId || '');
+      setTrophies(data);
+    } catch (error) {
+      console.error('Error loading trophies:', error);
+    }
   };
 
-  const renderPeriodTabs = () => (
-    <View style={[styles.periodTabs, { backgroundColor: theme.colors.surface }]}>
-      {(['24H', '7D', '1M', 'ALL'] as const).map((period) => (
-        <TouchableOpacity
-          key={period}
-          style={[
-            styles.periodTab,
-            {
-              backgroundColor: selectedPeriod === period ? theme.colors.primary : 'transparent',
-            }
-          ]}
-          onPress={() => setSelectedPeriod(period)}
-        >
-          <Text
-            style={[
-              styles.periodTabText,
-              {
-                color: selectedPeriod === period ? theme.colors.background : theme.colors.text,
-              }
-            ]}
-          >
-            {period}
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadLeaderboard(), loadTrophies()]);
+    setRefreshing(false);
+  };
+
+  const getRankIcon = (rank: number) => {
+    if (rank === 1) return 'trophy';
+    if (rank === 2) return 'medal';
+    if (rank === 3) return 'ribbon';
+    return 'person';
+  };
+
+  const getRankColor = (rank: number) => {
+    if (rank === 1) return '#FFD700';
+    if (rank === 2) return '#C0C0C0';
+    if (rank === 3) return '#CD7F32';
+    return '#6B7280';
+  };
+
+  const getTrophyRarityColor = (rarity: string) => {
+    switch (rarity) {
+      case 'common': return '#6B7280';
+      case 'rare': return '#3B82F6';
+      case 'epic': return '#8B5CF6';
+      case 'legendary': return '#F59E0B';
+      default: return '#6B7280';
+    }
+  };
+
+  const renderLeaderboardEntry = (entry: LeaderboardEntry, index: number) => (
+    <View
+      key={entry.id}
+      style={[
+        styles.leaderboardEntry,
+        entry.isCurrentUser && styles.currentUserEntry,
+        { backgroundColor: theme.colors.surface },
+      ]}
+    >
+      <View style={styles.rankContainer}>
+        <Ionicons
+          name={getRankIcon(entry.rank) as any}
+          size={24}
+          color={getRankColor(entry.rank)}
+        />
+        <Text style={[styles.rankText, { color: theme.colors.text }]}>
+          #{entry.rank}
+        </Text>
+      </View>
+
+      <View style={styles.userInfo}>
+        <Text style={[styles.username, { color: theme.colors.text }]}>
+          {entry.username}
+        </Text>
+        {entry.platform && (
+          <Text style={[styles.platform, { color: theme.colors.textSecondary }]}>
+            {entry.platform}
           </Text>
-        </TouchableOpacity>
-      ))}
+        )}
+      </View>
+
+      <View style={styles.statsContainer}>
+        <View style={styles.statItem}>
+          <Text style={[styles.statValue, { color: theme.colors.text }]}>
+            {entry.totalPy.toLocaleString()}
+          </Text>
+          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+            Py
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={[styles.statValue, { color: theme.colors.text }]}>
+            {entry.trophies}
+          </Text>
+          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+            Trophies
+          </Text>
+        </View>
+      </View>
     </View>
   );
 
-  const renderCategoryTabs = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.categoryTabs}
-      contentContainerStyle={styles.categoryTabsContent}
+  const renderTrophy = (trophy: Trophy) => (
+    <View
+      key={trophy.id}
+      style={[
+        styles.trophyItem,
+        { backgroundColor: theme.colors.surface },
+        trophy.earnedAt && styles.earnedTrophy,
+      ]}
     >
-      {categories.map((category) => (
-        <TouchableOpacity
-          key={category.id}
-          style={[
-            styles.categoryTab,
-            {
-              backgroundColor: selectedCategory === category.id ? category.color : theme.colors.surface,
-              borderColor: category.color,
-            }
-          ]}
-          onPress={() => setSelectedCategory(category.id)}
-        >
-          <Ionicons
-            name={category.icon as any}
-            size={20}
-            color={selectedCategory === category.id ? theme.colors.background : category.color}
-          />
-          <Text
-            style={[
-              styles.categoryTabText,
-              {
-                color: selectedCategory === category.id ? theme.colors.background : category.color,
-              }
-            ]}
-          >
-            {category.name}
+      <View style={styles.trophyIcon}>
+        <Ionicons
+          name={trophy.icon as any}
+          size={32}
+          color={trophy.earnedAt ? getTrophyRarityColor(trophy.rarity) : '#6B7280'}
+        />
+      </View>
+      <View style={styles.trophyInfo}>
+        <Text style={[styles.trophyName, { color: theme.colors.text }]}>
+          {trophy.name}
+        </Text>
+        <Text style={[styles.trophyDescription, { color: theme.colors.textSecondary }]}>
+          {trophy.description}
+        </Text>
+        <View style={styles.trophyMeta}>
+          <Text style={[styles.trophyRarity, { color: getTrophyRarityColor(trophy.rarity) }]}>
+            {trophy.rarity.toUpperCase()}
           </Text>
-        </TouchableOpacity>
-      ))}
-    </ScrollView>
+          <Text style={[styles.trophyPoints, { color: theme.colors.textSecondary }]}>
+            +{trophy.points} pts
+          </Text>
+        </View>
+      </View>
+      {trophy.earnedAt && (
+        <View style={styles.earnedBadge}>
+          <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+        </View>
+      )}
+    </View>
   );
-
-  const renderLeaderboardEntry = (entry: any, index: number) => {
-    const isCurrentUser = entry.userId === user?.userId;
-    const rankChange = entry.change > 0 ? 'up' : entry.change < 0 ? 'down' : 'same';
-    
-    return (
-      <View
-        key={entry.userId}
-        style={[
-          styles.leaderboardEntry,
-          {
-            backgroundColor: isCurrentUser ? theme.colors.primary + '20' : theme.colors.surface,
-            borderColor: isCurrentUser ? theme.colors.primary : theme.colors.border,
-          }
-        ]}
-      >
-        <View style={styles.entryLeft}>
-          <View style={styles.rankContainer}>
-            <Text
-              style={[
-                styles.rankText,
-                {
-                  color: index < 3 ? '#FFD700' : theme.colors.text,
-                }
-              ]}
-            >
-              {entry.rank}
-            </Text>
-            {index < 3 && (
-              <Ionicons
-                name={index === 0 ? 'trophy' : index === 1 ? 'medal' : 'ribbon'}
-                size={16}
-                color="#FFD700"
-                style={styles.rankIcon}
-              />
-            )}
-          </View>
-          
-          <View style={styles.userInfo}>
-            <Text
-              style={[
-                styles.userName,
-                {
-                  color: isCurrentUser ? theme.colors.primary : theme.colors.text,
-                  fontWeight: isCurrentUser ? 'bold' : 'normal',
-                }
-              ]}
-            >
-              {entry.userName}
-              {isCurrentUser && ' (You)'}
-            </Text>
-            <Text style={[styles.userValue, { color: theme.colors.textSecondary }]}>
-              {entry.value.toLocaleString()} {getValueUnit()}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.entryRight}>
-          {rankChange !== 'same' && (
-            <View style={styles.rankChange}>
-              <Ionicons
-                name={rankChange === 'up' ? 'trending-up' : 'trending-down'}
-                size={14}
-                color={rankChange === 'up' ? '#10B981' : '#EF4444'}
-              />
-              <Text
-                style={[
-                  styles.rankChangeText,
-                  {
-                    color: rankChange === 'up' ? '#10B981' : '#EF4444',
-                  }
-                ]}
-              >
-                {Math.abs(entry.change)}
-              </Text>
-            </View>
-          )}
-          
-          <Text style={[styles.entryCount, { color: theme.colors.textSecondary }]}>
-            {entry.count} {getCountUnit()}
-          </Text>
-        </View>
-      </View>
-    );
-  };
-
-  const getValueUnit = () => {
-    const category = categories.find(c => c.id === selectedCategory);
-    switch (category?.id) {
-      case 'playrate':
-        return 'Py';
-      case 'wallet':
-      case 'marketplace':
-        return 'ADA';
-      case 'message':
-      case 'feed':
-      case 'watch':
-      case 'listen':
-      case 'learn':
-        return 'pts';
-      default:
-        return '';
-    }
-  };
-
-  const getCountUnit = () => {
-    const category = categories.find(c => c.id === selectedCategory);
-    switch (category?.id) {
-      case 'playrate':
-        return 'plays';
-      case 'message':
-        return 'actions';
-      case 'feed':
-        return 'posts';
-      case 'marketplace':
-        return 'sales';
-      case 'dispenser':
-        return 'tokens';
-      case 'wallet':
-        return 'assets';
-      case 'watch':
-        return 'views';
-      case 'listen':
-        return 'listens';
-      case 'learn':
-        return 'achievements';
-      default:
-        return 'items';
-    }
-  };
-
-  const renderStats = () => {
-    if (!leaderboardData) return null;
-
-    return (
-      <View style={[styles.statsContainer, { backgroundColor: theme.colors.surface }]}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-            {leaderboardData.totalParticipants}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-            Participants
-          </Text>
-        </View>
-        
-        {leaderboardData.yourRank && (
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-              #{leaderboardData.yourRank}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-              Your Rank
-            </Text>
-          </View>
-        )}
-        
-        {leaderboardData.yourValue && (
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-              {leaderboardData.yourValue.toLocaleString()}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-              Your {getValueUnit()}
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  };
-
-  const renderContent = () => {
-    if (isLoading) {
-      return (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={[styles.loadingText, { color: theme.colors.text }]}>
-            Loading leaderboard...
-          </Text>
-        </View>
-      );
-    }
-
-    if (!leaderboardData || leaderboardData.entries.length === 0) {
-      return (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="trophy-outline" size={64} color={theme.colors.textSecondary} />
-          <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-            No data available for this period
-          </Text>
-        </View>
-      );
-    }
-
-    return (
-      <ScrollView
-        style={styles.leaderboardList}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={theme.colors.primary}
-          />
-        }
-      >
-        {leaderboardData.entries.map((entry, index) => renderLeaderboardEntry(entry, index))}
-      </ScrollView>
-    );
-  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.header}>
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
         <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
-          Leaderboards
+          Leaderboard
         </Text>
         <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}>
-          See who's leading the way
+          Compete and earn trophies
         </Text>
       </View>
 
-      {renderPeriodTabs()}
-      {renderCategoryTabs()}
-      {renderStats()}
-      {renderContent()}
+      {/* Tabs */}
+      <View style={[styles.tabContainer, { backgroundColor: theme.colors.surface }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <TouchableOpacity
+            style={[
+              styles.tab,
+              selectedTab === 'global' && styles.activeTab,
+              { backgroundColor: theme.colors.surface },
+            ]}
+            onPress={() => setSelectedTab('global')}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                { color: theme.colors.text },
+                selectedTab === 'global' && styles.activeTabText,
+              ]}
+            >
+              Global
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.tab,
+              selectedTab === 'friends' && styles.activeTab,
+              { backgroundColor: theme.colors.surface },
+            ]}
+            onPress={() => setSelectedTab('friends')}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                { color: theme.colors.text },
+                selectedTab === 'friends' && styles.activeTabText,
+              ]}
+            >
+              Friends
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.tab,
+              selectedTab === 'platform' && styles.activeTab,
+              { backgroundColor: theme.colors.surface },
+            ]}
+            onPress={() => setSelectedTab('platform')}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                { color: theme.colors.text },
+                selectedTab === 'platform' && styles.activeTabText,
+              ]}
+            >
+              Platform
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.tab,
+              selectedTab === 'seasons' && styles.activeTab,
+              { backgroundColor: theme.colors.surface },
+            ]}
+            onPress={() => setSelectedTab('seasons')}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                { color: theme.colors.text },
+                selectedTab === 'seasons' && styles.activeTabText,
+              ]}
+            >
+              Seasons
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+
+      {/* Timeframe Selector */}
+      <View style={[styles.timeframeContainer, { backgroundColor: theme.colors.surface }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {(['daily', 'weekly', 'monthly', 'all'] as const).map((period) => (
+            <TouchableOpacity
+              key={period}
+              style={[
+                styles.timeframeTab,
+                timeframe === period && styles.activeTimeframeTab,
+                { backgroundColor: theme.colors.surface },
+              ]}
+              onPress={() => setTimeframe(period)}
+            >
+              <Text
+                style={[
+                  styles.timeframeText,
+                  { color: theme.colors.text },
+                  timeframe === period && styles.activeTimeframeText,
+                ]}
+              >
+                {period.charAt(0).toUpperCase() + period.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* Content */}
+      <ScrollView
+        style={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* Leaderboard */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Rankings
+          </Text>
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+                Loading leaderboard...
+              </Text>
+            </View>
+          ) : (
+            leaderboard.map((entry, index) => renderLeaderboardEntry(entry, index))
+          )}
+        </View>
+
+        {/* Trophies */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Your Trophies
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {trophies.map(renderTrophy)}
+          </ScrollView>
+        </View>
+      </ScrollView>
     </View>
   );
 };
@@ -352,148 +362,170 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 20,
-    alignItems: 'center',
+    paddingTop: 60,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
   headerTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    marginBottom: 5,
+    marginBottom: 4,
   },
   headerSubtitle: {
     fontSize: 16,
   },
-  periodTabs: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginBottom: 15,
-    borderRadius: 8,
-    padding: 4,
+  tabContainer: {
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
-  periodTab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 6,
-  },
-  periodTabText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  categoryTabs: {
-    marginBottom: 20,
-  },
-  categoryTabsContent: {
+  tab: {
     paddingHorizontal: 20,
-    gap: 10,
-  },
-  categoryTab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 8,
+    marginHorizontal: 4,
     borderRadius: 20,
-    borderWidth: 1,
-    gap: 8,
   },
-  categoryTabText: {
+  activeTab: {
+    backgroundColor: '#3B82F6',
+  },
+  tabText: {
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  activeTabText: {
+    color: '#FFFFFF',
+  },
+  timeframeContainer: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  timeframeTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    marginHorizontal: 4,
+    borderRadius: 16,
+  },
+  activeTimeframeTab: {
+    backgroundColor: '#10B981',
+  },
+  timeframeText: {
     fontSize: 14,
     fontWeight: '500',
   },
-  statsContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 12,
-    justifyContent: 'space-around',
+  activeTimeframeText: {
+    color: '#FFFFFF',
   },
-  statItem: {
-    alignItems: 'center',
+  content: {
+    flex: 1,
   },
-  statValue: {
+  section: {
+    padding: 16,
+  },
+  sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
+    marginBottom: 16,
   },
   loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+    padding: 40,
     alignItems: 'center',
   },
   loadingText: {
-    marginTop: 15,
     fontSize: 16,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 40,
-  },
-  emptyText: {
-    fontSize: 16,
-    marginTop: 15,
-    textAlign: 'center',
-  },
-  leaderboardList: {
-    flex: 1,
-    paddingHorizontal: 20,
   },
   leaderboardEntry: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 15,
-    marginBottom: 10,
+    padding: 16,
+    marginBottom: 8,
     borderRadius: 12,
     borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  entryLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
+  currentUserEntry: {
+    borderColor: '#3B82F6',
+    borderWidth: 2,
   },
   rankContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 15,
+    marginRight: 16,
   },
   rankText: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginRight: 5,
-  },
-  rankIcon: {
-    marginLeft: 2,
+    marginLeft: 8,
   },
   userInfo: {
     flex: 1,
   },
-  userName: {
+  username: {
     fontSize: 16,
+    fontWeight: '600',
     marginBottom: 2,
   },
-  userValue: {
+  platform: {
     fontSize: 14,
   },
-  entryRight: {
-    alignItems: 'flex-end',
-  },
-  rankChange: {
+  statsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  statItem: {
+    alignItems: 'center',
+    marginLeft: 16,
+  },
+  statValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  statLabel: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  trophyItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginRight: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minWidth: 200,
+  },
+  earnedTrophy: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  trophyIcon: {
+    marginRight: 12,
+  },
+  trophyInfo: {
+    flex: 1,
+  },
+  trophyName: {
+    fontSize: 16,
+    fontWeight: '600',
     marginBottom: 4,
   },
-  rankChangeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginLeft: 2,
+  trophyDescription: {
+    fontSize: 14,
+    marginBottom: 8,
   },
-  entryCount: {
+  trophyMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  trophyRarity: {
     fontSize: 12,
+    fontWeight: 'bold',
+  },
+  trophyPoints: {
+    fontSize: 12,
+  },
+  earnedBadge: {
+    marginLeft: 8,
   },
 });
 

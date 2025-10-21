@@ -42,7 +42,7 @@ interface FeedPost {
   views: number;
   timestamp: Date;
   isLiked: boolean;
-  type: 'text' | 'image' | 'video' | 'live';
+  type: 'text' | 'image' | 'video' | 'live' | 'short';
   tags?: string[];
   isLive?: boolean;
   streamUrl?: string;
@@ -80,10 +80,12 @@ const FeedScreen: React.FC = () => {
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
   const [newPostVideo, setNewPostVideo] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [feedMode, setFeedMode] = useState<'for_you' | 'following' | 'trending'>('for_you');
+  const [feedMode, setFeedMode] = useState<'for_you' | 'following' | 'trending' | 'shorts'>('for_you');
   const [isLiveStreaming, setIsLiveStreaming] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [shortsIndex, setShortsIndex] = useState(0);
+  const [isShortsMode, setIsShortsMode] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
   // Load posts with AI recommendation engine
@@ -488,7 +490,87 @@ const FeedScreen: React.FC = () => {
     return `${diffInDays}d`;
   }, []);
 
-  const renderPost = useCallback(({ item, index }: { item: FeedPost; index: number }) => (
+  const renderShortsPost = useCallback(({ item, index }: { item: FeedPost; index: number }) => (
+    <View style={styles.shortsContainer}>
+      <View style={styles.shortsVideoContainer}>
+        {item.videoUrl && (
+          <TouchableOpacity 
+            style={styles.shortsVideo}
+            onPress={() => {
+              setSelectedPost(item);
+              setShowVideoModal(true);
+              trackEngagement(item.id, 'view');
+            }}
+          >
+            <Image source={{ uri: item.thumbnailUrl || item.videoUrl }} style={styles.shortsVideo} />
+            <View style={styles.shortsPlayButton}>
+              <Ionicons name="play" size={40} color="#FFFFFF" />
+            </View>
+            {item.duration && (
+              <View style={styles.shortsDuration}>
+                <Text style={styles.shortsDurationText}>
+                  {Math.floor(item.duration / 60)}:{(item.duration % 60).toString().padStart(2, '0')}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        )}
+      </View>
+      
+      <View style={styles.shortsSidebar}>
+        <View style={styles.shortsUserInfo}>
+          <View style={styles.shortsAvatar}>
+            <Text style={styles.shortsAvatarText}>
+              {item.username.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        </View>
+        
+        <View style={styles.shortsActions}>
+          <TouchableOpacity 
+            style={styles.shortsActionButton}
+            onPress={() => handleLike(item.id)}
+          >
+            <Ionicons 
+              name={item.isLiked ? "heart" : "heart-outline"} 
+              size={28} 
+              color={item.isLiked ? "#EF4444" : "#FFFFFF"} 
+            />
+            <Text style={styles.shortsActionText}>{item.likes}</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.shortsActionButton}
+            onPress={() => handleComment(item)}
+          >
+            <Ionicons name="chatbubble-outline" size={28} color="#FFFFFF" />
+            <Text style={styles.shortsActionText}>{item.comments}</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.shortsActionButton}
+            onPress={() => handleShare(item)}
+          >
+            <Ionicons name="share-outline" size={28} color="#FFFFFF" />
+            <Text style={styles.shortsActionText}>{item.shares}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      
+      <View style={styles.shortsContent}>
+        <Text style={styles.shortsUsername}>{item.username}</Text>
+        <Text style={styles.shortsDescription}>{item.content}</Text>
+        <Text style={styles.shortsTimestamp}>{formatTimeAgo(item.timestamp)}</Text>
+      </View>
+    </View>
+  ), [handleLike, handleComment, handleShare, formatTimeAgo]);
+
+  const renderPost = useCallback(({ item, index }: { item: FeedPost; index: number }) => {
+    if (feedMode === 'shorts' && item.type === 'short') {
+      return renderShortsPost({ item, index });
+    }
+    
+    return (
     <View style={styles.postContainer}>
       {/* Post Header */}
       <View style={styles.postHeader}>
@@ -600,7 +682,8 @@ const FeedScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
     </View>
-  ), [handleLike, handleComment, handleShare, formatTimeAgo]);
+    );
+  }, [feedMode, renderShortsPost, handleLike, handleComment, handleShare, formatTimeAgo]);
 
   const renderCreateModal = () => (
     <Modal visible={showCreateModal} transparent animationType="slide">
@@ -748,6 +831,17 @@ const FeedScreen: React.FC = () => {
         >
           <Text style={[styles.modeButtonText, feedMode === 'trending' && styles.modeButtonTextActive]}>
             Trending
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.modeButton, feedMode === 'shorts' && styles.modeButtonActive]}
+          onPress={() => {
+            setFeedMode('shorts');
+            setIsShortsMode(true);
+          }}
+        >
+          <Text style={[styles.modeButtonText, feedMode === 'shorts' && styles.modeButtonTextActive]}>
+            Shorts
           </Text>
         </TouchableOpacity>
       </View>

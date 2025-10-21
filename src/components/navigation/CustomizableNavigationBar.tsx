@@ -21,6 +21,7 @@ interface NavigationItem {
   badge?: number;
   isNew?: boolean;
   isMovable?: boolean; // Can be moved (landing page cannot be moved)
+  isDeletable?: boolean; // Can be deleted (set to false for all items)
   order: number;
 }
 
@@ -74,10 +75,19 @@ const CustomizableNavigationBar: React.FC<CustomizableNavigationBarProps> = ({
     if (!item.isMovable) {
       Alert.alert(
         'Cannot Move',
-        'The landing page cannot be moved from its position.',
+        'This item cannot be moved from its position.',
         [{ text: 'OK' }]
       );
       return;
+    }
+
+    // Prevent deletion - only allow drag/drop
+    if (item.isDeletable === false) {
+      Alert.alert(
+        'Drag Only',
+        'Navigation items can only be reordered, not deleted. Drag to reorder.',
+        [{ text: 'OK' }]
+      );
     }
 
     setIsDragMode(true);
@@ -109,6 +119,15 @@ const CustomizableNavigationBar: React.FC<CustomizableNavigationBarProps> = ({
       toValue: 0,
       useNativeDriver: true,
     }).start();
+  };
+
+  // Prevent deletion attempts
+  const preventDeletion = (item: NavigationItem) => {
+    Alert.alert(
+      'Cannot Delete',
+      'Navigation items cannot be deleted. You can only reorder them by dragging.',
+      [{ text: 'OK' }]
+    );
   };
 
   const handleDragMove = (event: any) => {
@@ -302,7 +321,7 @@ const CustomizableNavigationBar: React.FC<CustomizableNavigationBarProps> = ({
       {!isDragMode && (
         <View style={styles.instructions}>
           <Text style={[styles.instructionsText, { color: theme.colors.textSecondary }]}>
-            Hold and drag to reorder • Landing page cannot be moved
+            Hold and drag to reorder • Items cannot be deleted
           </Text>
         </View>
       )}

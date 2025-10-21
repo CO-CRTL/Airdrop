@@ -103,6 +103,13 @@ class StarsTrophyService {
   private trophyTransactions: Map<string, TrophyTransaction[]> = new Map();
   private achievements: Map<string, Achievement> = new Map();
 
+  // XP configuration
+  private static readonly BASE_LEVEL_REQUIREMENT = 100; // Level 1 requirement
+  private static readonly LEVEL_GROWTH_MULTIPLIER = 1.2215; // 22.15% growth per level
+  private static readonly VIEW_SECOND_XP = 1; // 1 XP per second of view time
+  private static readonly STAR_XP = 3; // 3 XP per star
+  private static readonly COMMENT_XP = 10; // 10 XP per comment/interaction
+
   private constructor() {
     this.initializeAchievements();
   }
@@ -221,6 +228,45 @@ class StarsTrophyService {
     achievementConfigs.forEach(config => {
       this.achievements.set(config.id, config as Achievement);
     });
+  }
+
+  /**
+   * Calculate XP gained from engagement signals
+   */
+  public calculateEngagementXp(params: { viewSeconds?: number; stars?: number; comments?: number }): number {
+    const viewXp = (params.viewSeconds || 0) * StarsTrophyService.VIEW_SECOND_XP;
+    const starXp = (params.stars || 0) * StarsTrophyService.STAR_XP;
+    const commentXp = (params.comments || 0) * StarsTrophyService.COMMENT_XP;
+    return Math.max(0, Math.floor(viewXp + starXp + commentXp));
+  }
+
+  /**
+   * Get required XP to advance from a given level to the next
+   * Level 1 requirement is 100 XP, then grows by ~22.15% per level.
+   */
+  public getLevelRequirement(level: number): number {
+    if (level <= 1) return StarsTrophyService.BASE_LEVEL_REQUIREMENT;
+    const req = StarsTrophyService.BASE_LEVEL_REQUIREMENT * Math.pow(StarsTrophyService.LEVEL_GROWTH_MULTIPLIER, level - 1);
+    return Math.max(StarsTrophyService.BASE_LEVEL_REQUIREMENT, Math.floor(req));
+  }
+
+  /**
+   * Calculate trophy-based XP multiplier
+   * 100 trophies = 0.1x boost, max 100% (1000 trophies)
+   * Trophies stack multiplicatively across platforms
+   */
+  public getTrophyXpMultiplier(userId: string): number {
+    const trophies = this.userTrophies.get(userId) || [];
+    const activeTrophies = trophies.filter(t => t.isActive);
+    
+    // Each trophy gives 0.001x boost (100 trophies = 0.1x)
+    const trophyCount = activeTrophies.length;
+    const baseMultiplier = trophyCount * 0.001;
+    
+    // Cap at 100% boost (1000 trophies)
+    const cappedMultiplier = Math.min(baseMultiplier, 1.0);
+    
+    return 1 + cappedMultiplier;
   }
 
   /**
@@ -517,20 +563,20 @@ class StarsTrophyService {
     let newLevel = userStars.level;
     let newPlatformLevel = platformLevel.level;
 
-    // Check user level up
+    // Check user level up using 22.15% curve
     while (userStars.experience >= userStars.nextLevelExp) {
       userLevelUp = true;
       newLevel++;
       userStars.level = newLevel;
-      userStars.nextLevelExp = Math.floor(userStars.nextLevelExp * 1.5);
+      userStars.nextLevelExp = this.getLevelRequirement(newLevel);
     }
 
-    // Check platform level up
+    // Check platform level up using same curve
     while (platformLevel.experience >= platformLevel.nextLevelExp) {
       platformLevelUp = true;
       newPlatformLevel++;
       platformLevel.level = newPlatformLevel;
-      platformLevel.nextLevelExp = Math.floor(platformLevel.nextLevelExp * 1.3);
+      platformLevel.nextLevelExp = this.getLevelRequirement(newPlatformLevel);
     }
 
     return { userLevelUp, platformLevelUp, newLevel, newPlatformLevel };

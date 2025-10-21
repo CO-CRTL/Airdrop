@@ -19,6 +19,10 @@ import DeveloperScreen from '../screens/DeveloperScreen';
 import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import OCommerceScreen from '../screens/OCommerceScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import LeaderboardScreen from '../screens/LeaderboardScreen';
+import DiscordGamingScreen from '../screens/DiscordGamingScreen';
+import TwitchGamingScreen from '../screens/TwitchGamingScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -97,6 +101,14 @@ const MainNavigator = () => {
             iconName = focused ? 'code-slash' : 'code-slash-outline';
           } else if (route.name === 'OCommerce') {
             iconName = focused ? 'storefront' : 'storefront-outline';
+          } else if (route.name === 'Leaderboard') {
+            iconName = focused ? 'trophy' : 'trophy-outline';
+          } else if (route.name === 'Settings') {
+            iconName = focused ? 'settings' : 'settings-outline';
+          } else if (route.name === 'DiscordGaming') {
+            iconName = focused ? 'game-controller' : 'game-controller-outline';
+          } else if (route.name === 'TwitchGaming') {
+            iconName = focused ? 'logo-twitch' : 'logo-twitch';
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -110,12 +122,16 @@ const MainNavigator = () => {
     >
       <Tab.Screen name="Landing" component={HomeScreen} />
       <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+      <Tab.Screen name="DiscordGaming" component={DiscordGamingScreen} options={{ title: 'Discord' }} />
+      <Tab.Screen name="TwitchGaming" component={TwitchGamingScreen} options={{ title: 'Twitch' }} />
       <Tab.Screen name="Feed" component={FeedScreen} />
       <Tab.Screen name="Playrate" component={PlayRateScreen} />
       <Tab.Screen name="Dispenser" component={DispenserScreen} />
       <Tab.Screen name="Wallet" component={ProfileScreen} />
       <Tab.Screen name="OCommerce" component={OCommerceScreen} />
+      <Tab.Screen name="Leaderboard" component={LeaderboardScreen} />
       <Tab.Screen name="Developer" component={DeveloperScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 };

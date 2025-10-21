@@ -46,6 +46,7 @@ import ZapInModal from '../components/wallet/ZapInModal';
 import ZapPositions from '../components/wallet/ZapPositions';
 import EnhancedDriveModal from '../components/EnhancedDriveModal';
 import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
+import GuildLevelsGrid from '../components/wallet/GuildLevelsGrid';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
 import OAuthService from '../services/OAuthService';
 
@@ -511,6 +512,11 @@ const WalletScreen: React.FC = () => {
           onPress: () => setShowOAuthConnectionsModal(true)
         }}
       />
+
+      <GuildLevelsGrid userId={currentUserId || ''} onSelectPlatform={(pid) => {
+        // Optional: navigate to platform detail if exists
+        console.log('Selected platform', pid);
+      }} />
 
       <View style={{ height: 12 }} />
 

@@ -113,6 +113,8 @@ const ChatBubble = ({
       }).start();
     }
   }, [isPressed]);
+
+  // User level display handled by parent where available
   
   const formatTime = (date: Date) => {
     const now = new Date();

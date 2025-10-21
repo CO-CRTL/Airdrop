@@ -1,15 +1,16 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   ActivityIndicator,
-  Animated,
 } from 'react-native';
+// @ts-ignore
+import { Animated, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Message, User } from '../../types/chat';
 import ChatBubble from '../ChatBubble';
+import StarsTrophyService from '../../services/StarsTrophyService';
 
 interface MessageListProps {
   messages: Message[];
@@ -40,7 +41,8 @@ const MessageList: React.FC<MessageListProps> = ({
   onEndReached,
   onEndReachedThreshold = 0.1,
 }) => {
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<any>(null);
+  const [levelsByUserId, setLevelsByUserId] = useState<{ [userId: string]: number }>({});
   
   // Animation values for typing indicator
   const typingDot1Opacity = useRef(new Animated.Value(0.4)).current;
@@ -121,6 +123,34 @@ const MessageList: React.FC<MessageListProps> = ({
     }
   }, [typingUsers]);
 
+  // Load levels for senders in current message batch
+  useEffect(() => {
+    let isMounted = true;
+    const loadLevels = async () => {
+      try {
+        const service = StarsTrophyService.getInstance();
+        const uniqueSenderIds: string[] = Array.from(new Set<string>(messages.map(m => m.sender.id)));
+        const missing = uniqueSenderIds.filter(id => levelsByUserId[id] === undefined);
+        if (missing.length === 0) return;
+        const entries: Array<[string, number]> = [];
+        for (const id of missing) {
+          try {
+            const stars = await service.getUserStars(id);
+            entries.push([id, stars.level]);
+          } catch {}
+        }
+        if (!isMounted || entries.length === 0) return;
+        setLevelsByUserId(prev => {
+          const next = { ...prev };
+          for (const [id, lvl] of entries) next[id] = lvl;
+          return next;
+        });
+      } catch {}
+    };
+    loadLevels();
+    return () => { isMounted = false; };
+  }, [messages]);
+
   const scrollToBottom = () => {
     if (flatListRef.current && messages.length > 0) {
       flatListRef.current.scrollToEnd({ animated: true });
@@ -132,7 +162,11 @@ const MessageList: React.FC<MessageListProps> = ({
       message={item.text}
       timestamp={item.timestamp}
       isCurrentUser={item.sender.id === currentUser.id}
-      username={item.sender.username}
+      username={
+        levelsByUserId[item.sender.id] != null
+          ? `${item.sender.username} (Lv. ${levelsByUserId[item.sender.id]})`
+          : item.sender.username
+      }
       avatar={item.sender.avatar}
       reactions={item.reactions}
       isDelivered={item.isDelivered}

@@ -3,6 +3,7 @@ import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import Cardano from './CardanoBlockchainService';
 import SNEKPaymentService from './SNEKPaymentService';
+import EnhancedAirdropService from './EnhancedAirdropService';
 
 const client = generateClient<Schema>();
 
@@ -121,6 +122,95 @@ export default class AirdropService {
     const optional = allAssets.filter(a => a.valueAda < 1);
 
     return { settledWindowIds, preselected, optional };
+  }
+
+  /**
+   * NEW: Claim airdrop using 24-hour stacking system
+   * Each user has their own 24-hour clock from last claim
+   * Airdrops stack up and can be claimed together
+   */
+  async claimStackedAirdrop(
+    userId: string,
+    userAddress: string,
+    platform: 'connect' | 'active',
+    signsCompleted: number,
+    timeSpent: number
+  ): Promise<AirdropClaim | null> {
+    try {
+      const enhancedService = EnhancedAirdropService.getInstance();
+      return await enhancedService.claimAirdrop(
+        userId,
+        userAddress,
+        platform,
+        signsCompleted,
+        timeSpent
+      );
+    } catch (error) {
+      console.error('Error claiming stacked airdrop:', error);
+      return null;
+    }
+  }
+
+  /**
+   * NEW: Get user's airdrop stack (all claimable amounts)
+   */
+  async getUserAirdropStack(
+    userId: string,
+    platform: 'connect' | 'active'
+  ): Promise<{
+    totalClaimable: number;
+    canClaim: boolean;
+    nextClaimTime?: Date;
+    reason?: string;
+  }> {
+    try {
+      const enhancedService = EnhancedAirdropService.getInstance();
+      const stack = await enhancedService.getUserAirdropStack(userId, platform);
+      const canClaim = await enhancedService.canClaimAirdrop(userId, platform);
+      
+      return {
+        totalClaimable: stack.totalClaimable,
+        canClaim: canClaim.canClaim,
+        nextClaimTime: canClaim.nextClaimTime,
+        reason: canClaim.reason,
+      };
+    } catch (error) {
+      console.error('Error getting user airdrop stack:', error);
+      return {
+        totalClaimable: 0,
+        canClaim: false,
+        reason: 'Error loading airdrop data',
+      };
+    }
+  }
+
+  /**
+   * NEW: Create airdrop window for donators
+   * Rate must be >= $0.01/sign
+   */
+  async createAirdropWindow(
+    donatorId: string,
+    donatorAddress: string,
+    ratePerWindow: number,
+    platform: 'connect' | 'active',
+    maxWindows: number = 100,
+    totalBudget: number
+  ): Promise<boolean> {
+    try {
+      const enhancedService = EnhancedAirdropService.getInstance();
+      const window = await enhancedService.createAirdropWindow(
+        donatorId,
+        donatorAddress,
+        ratePerWindow,
+        platform,
+        maxWindows,
+        totalBudget
+      );
+      return window !== null;
+    } catch (error) {
+      console.error('Error creating airdrop window:', error);
+      return false;
+    }
   }
 
   /**

@@ -888,3 +888,4 @@ class JobMarketService {
 }
 
 export default JobMarketService;
+

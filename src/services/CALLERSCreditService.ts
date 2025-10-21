@@ -55,9 +55,18 @@ export interface FreeTierLimits {
 
 export interface CreditPricing {
   baseCost: number; // $0.0001
-  markupMultiplier: number; // 10x (1000%)
-  userPrice: number; // $0.001
-  creditsPerDollar: number; // 1000
+  markupMultiplier: number; // 3x (300%)
+  userPrice: number; // $0.0003
+  creditsPerDollar: number; // 3333.33
+}
+
+export interface PaymentOption {
+  method: 'stripe' | 'paypal' | 'btc' | 'ada' | 'snek' | 'py';
+  name: string;
+  icon: string;
+  minimumAmount?: number; // $1 for cards, no minimum for crypto
+  burnAddress?: string;
+  burnPercentage?: number;
 }
 
 class CALLERSCreditService {
@@ -69,9 +78,9 @@ class CALLERSCreditService {
   // Pricing configuration
   private readonly PRICING: CreditPricing = {
     baseCost: 0.0001, // $0.0001 base cost
-    markupMultiplier: 10, // 10x markup (1000%)
-    userPrice: 0.001, // $0.001 per credit
-    creditsPerDollar: 1000 // $1 = 1000 CALLERS
+    markupMultiplier: 3, // 3x markup (300%)
+    userPrice: 0.0003, // $0.0003 per credit
+    creditsPerDollar: 3333.33 // $1 = 3333.33 CALLERS
   };
   
   // Free tier limits
@@ -80,6 +89,57 @@ class CALLERSCreditService {
     api: { limit: 10, window: 1000 },
     claude: { limit: 2, window: 24 * 60 * 60 * 1000 },
     bots: { limit: 10, window: 24 * 60 * 60 * 1000 }
+  };
+
+  // Payment options
+  private readonly PAYMENT_OPTIONS: PaymentOption[] = [
+    {
+      method: 'stripe',
+      name: 'Credit/Debit Card',
+      icon: '💳',
+      minimumAmount: 1.00 // $1 minimum
+    },
+    {
+      method: 'paypal',
+      name: 'PayPal',
+      icon: '🅿️',
+      minimumAmount: 1.00 // $1 minimum
+    },
+    {
+      method: 'btc',
+      name: 'Bitcoin',
+      icon: '₿',
+      burnAddress: '$cnftharvey',
+      burnPercentage: 100
+    },
+    {
+      method: 'ada',
+      name: 'Cardano',
+      icon: '₳',
+      burnAddress: '$cnftharvey',
+      burnPercentage: 100
+    },
+    {
+      method: 'snek',
+      name: 'SNEK',
+      icon: '🐍',
+      burnAddress: '$BURNSNEK',
+      burnPercentage: 93 // 93% to $BURNSNEK, 7% to $SNEKPIT
+    },
+    {
+      method: 'py',
+      name: 'PY Token',
+      icon: '⚡',
+      burnAddress: '$BURNSNEK',
+      burnPercentage: 93 // 93% to $BURNSNEK, 7% to $SNEKPIT
+    }
+  ];
+
+  // Burn addresses
+  private readonly BURN_ADDRESSES = {
+    BURNSNEK: '$BURNSNEK',
+    SNEKPIT: '$SNEKPIT',
+    CNFTHARVEY: '$cnftharvey'
   };
 
   private constructor() {
@@ -502,6 +562,215 @@ class CALLERSCreditService {
    */
   public getPricingInfo(): CreditPricing {
     return { ...this.PRICING };
+  }
+
+  /**
+   * Get available payment options
+   */
+  public getPaymentOptions(): PaymentOption[] {
+    return [...this.PAYMENT_OPTIONS];
+  }
+
+  /**
+   * Calculate credit purchase with payment method validation
+   */
+  public calculateCreditPurchase(
+    creditAmount: number,
+    paymentMethod: 'stripe' | 'paypal' | 'btc' | 'ada' | 'snek' | 'py'
+  ): {
+    credits: number;
+    price: number;
+    pricePerCredit: number;
+    paymentMethod: string;
+    minimumAmount?: number;
+    burnAddress?: string;
+    burnDistribution?: {
+      primary: { address: string; percentage: number; amount: number };
+      secondary?: { address: string; percentage: number; amount: number };
+    };
+    valid: boolean;
+    error?: string;
+  } {
+    const paymentOption = this.PAYMENT_OPTIONS.find(opt => opt.method === paymentMethod);
+    
+    if (!paymentOption) {
+      return {
+        credits: 0,
+        price: 0,
+        pricePerCredit: 0,
+        paymentMethod,
+        valid: false,
+        error: 'Invalid payment method'
+      };
+    }
+
+    const price = creditAmount * this.PRICING.userPrice;
+    const pricePerCredit = this.PRICING.userPrice;
+
+    // Check minimum amount for cards
+    if (paymentOption.minimumAmount && price < paymentOption.minimumAmount) {
+      return {
+        credits: creditAmount,
+        price,
+        pricePerCredit,
+        paymentMethod: paymentOption.name,
+        minimumAmount: paymentOption.minimumAmount,
+        valid: false,
+        error: `Minimum amount is $${paymentOption.minimumAmount}`
+      };
+    }
+
+    // Calculate burn distribution
+    let burnDistribution;
+    if (paymentOption.burnAddress) {
+      const burnAmount = price * (paymentOption.burnPercentage! / 100);
+      
+      if (paymentMethod === 'snek' || paymentMethod === 'py') {
+        // SNEK and PY: 93% to $BURNSNEK, 7% to $SNEKPIT
+        burnDistribution = {
+          primary: {
+            address: this.BURN_ADDRESSES.BURNSNEK,
+            percentage: 93,
+            amount: price * 0.93
+          },
+          secondary: {
+            address: this.BURN_ADDRESSES.SNEKPIT,
+            percentage: 7,
+            amount: price * 0.07
+          }
+        };
+      } else {
+        // BTC and ADA: 100% to $cnftharvey
+        burnDistribution = {
+          primary: {
+            address: this.BURN_ADDRESSES.CNFTHARVEY,
+            percentage: 100,
+            amount: price
+          }
+        };
+      }
+    }
+
+    return {
+      credits: creditAmount,
+      price,
+      pricePerCredit,
+      paymentMethod: paymentOption.name,
+      minimumAmount: paymentOption.minimumAmount,
+      burnAddress: paymentOption.burnAddress,
+      burnDistribution,
+      valid: true
+    };
+  }
+
+  /**
+   * Process credit purchase with new payment structure
+   */
+  public async purchaseCreditsWithPayment(
+    userId: string,
+    creditAmount: number,
+    paymentMethod: 'stripe' | 'paypal' | 'btc' | 'ada' | 'snek' | 'py',
+    paymentData: any
+  ): Promise<{
+    success: boolean;
+    transactionId?: string;
+    newBalance?: number;
+    burnTransaction?: {
+      primary: { address: string; amount: number };
+      secondary?: { address: string; amount: number };
+    };
+    error?: string;
+  }> {
+    try {
+      // Validate purchase
+      const calculation = this.calculateCreditPurchase(creditAmount, paymentMethod);
+      
+      if (!calculation.valid) {
+        return { success: false, error: calculation.error };
+      }
+
+      // Process payment based on method
+      const paymentResult = await this.processPaymentWithMethod(
+        userId,
+        calculation.price,
+        paymentMethod,
+        paymentData
+      );
+
+      if (!paymentResult.success) {
+        return { success: false, error: paymentResult.error };
+      }
+
+      // Add credits to user account
+      const credits = await this.getUserCredits(userId);
+      const newTotal = credits.totalCredits + creditAmount;
+      const newAvailable = credits.availableCredits + creditAmount;
+      
+      // Update credits
+      credits.totalCredits = newTotal;
+      credits.availableCredits = newAvailable;
+      credits.lastTopUp = new Date();
+      credits.updatedAt = new Date();
+      
+      // Add transaction to history
+      const transaction: CreditTransaction = {
+        id: `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        userId,
+        type: 'purchase',
+        amount: creditAmount,
+        service: 'general',
+        description: `Purchased ${creditAmount} CALLERS credits via ${paymentMethod}`,
+        timestamp: new Date(),
+        remainingCredits: newAvailable
+      };
+      
+      credits.creditHistory.push(transaction);
+      this.userCredits.set(userId, credits);
+      
+      return {
+        success: true,
+        transactionId: transaction.id,
+        newBalance: newAvailable,
+        burnTransaction: calculation.burnDistribution ? {
+          primary: {
+            address: calculation.burnDistribution.primary.address,
+            amount: calculation.burnDistribution.primary.amount
+          },
+          secondary: calculation.burnDistribution.secondary ? {
+            address: calculation.burnDistribution.secondary.address,
+            amount: calculation.burnDistribution.secondary.amount
+          } : undefined
+        } : undefined
+      };
+      
+    } catch (error) {
+      console.error('Error purchasing credits:', error);
+      return { success: false, error: 'Failed to purchase credits' };
+    }
+  }
+
+  /**
+   * Process payment with specific method
+   */
+  private async processPaymentWithMethod(
+    userId: string,
+    amount: number,
+    method: 'stripe' | 'paypal' | 'btc' | 'ada' | 'snek' | 'py',
+    paymentData: any
+  ): Promise<{ success: boolean; error?: string }> {
+    // Mock implementation - replace with actual payment processing
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        // Simulate payment processing
+        if (method === 'stripe' || method === 'paypal') {
+          // Card/PayPal processing
+          resolve({ success: true });
+        } else {
+          // Crypto processing
+          resolve({ success: true });
+        }
+      }, 1000);
+    });
   }
 }
 

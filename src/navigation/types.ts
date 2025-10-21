@@ -24,12 +24,16 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
+  DiscordGaming: undefined;
+  TwitchGaming: undefined;
   Feed: undefined;
   Playrate: undefined;
   Dispenser: undefined;
   Wallet: undefined;
   OCommerce: undefined;
   Developer: undefined;
+  Leaderboard: undefined;
+  Settings: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

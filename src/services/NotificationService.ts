@@ -155,15 +155,14 @@ class NotificationService {
    */
   public async sendQuestCompletionNotification(
     userId: string,
-    questTitle: string,
-    pyReward: number
+    questTitle: string
   ): Promise<void> {
     await this.sendNotification(
       userId,
       'quest_completion',
       'Quest Completed!',
-      `You completed "${questTitle}" and earned ${pyReward} Py tokens!`,
-      { questTitle, pyReward }
+      `You completed "${questTitle}"!`,
+      { questTitle }
     );
   }
 
@@ -173,15 +172,14 @@ class NotificationService {
   public async sendAchievementUnlockNotification(
     userId: string,
     achievementTitle: string,
-    rarity: string,
-    pyReward: number
+    rarity: string
   ): Promise<void> {
     await this.sendNotification(
       userId,
       'achievement_unlock',
       'Achievement Unlocked!',
-      `You unlocked "${achievementTitle}" (${rarity}) and earned ${pyReward} Py tokens!`,
-      { achievementTitle, rarity, pyReward }
+      `You unlocked "${achievementTitle}" (${rarity})!`,
+      { achievementTitle, rarity }
     );
   }
 

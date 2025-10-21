@@ -426,6 +426,62 @@ const schema = a.schema({
       index('month'),
     ])
     .authorization((allow) => [allow.owner()]),
+
+  // Trophies system - minimal models to support TrophyService
+  UserTrophy: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      trophyId: a.string().required(),
+      earnedAt: a.datetime().required(),
+      points: a.integer().default(0),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('trophyId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  PyTransaction: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      type: a.enum(['earned', 'spent']).required(),
+      amount: a.float().required(),
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('type'),
+      index('createdAt'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  ActivityLog: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      activity: a.string(),
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('createdAt'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  OAuthConnection: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      provider: a.string().required(),
+      connectedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('provider'),
+    ])
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

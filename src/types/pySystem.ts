@@ -3,7 +3,7 @@ export interface PyToken {
   userId: string;
   amount: number;
   claimedAt?: Date;
-  source: 'quest' | 'achievement' | 'staking' | 'education' | 'daily_bonus';
+  source: 'staking' | 'education' | 'daily_bonus';
   sourceId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -93,7 +93,7 @@ export interface Quest {
   description: string;
   difficulty: QuestDifficulty['id'];
   category: string;
-  reward: number; // Py reward
+  // Quest rewards removed - PY is earned on-chain only
   requirements: {
     type: string;
     value: number;
@@ -110,7 +110,6 @@ export interface AchievementRarity {
   id: 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
   name: string;
   color: string;
-  pyReward: number;
   multiplier: number;
 }
 
@@ -121,7 +120,6 @@ export interface Achievement {
   icon: string;
   category: string;
   rarity: AchievementRarity['id'];
-  pyReward: number;
   requirements: {
     type: string;
     value: number;

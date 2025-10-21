@@ -16,7 +16,7 @@ import { Achievement } from '../types/pySystem';
 
 interface AchievementDisplayProps {
   showHidden?: boolean;
-  onAchievementUnlock?: (achievement: Achievement, reward: number) => void;
+  onAchievementUnlock?: (achievement: Achievement) => void;
 }
 
 const AchievementDisplay: React.FC<AchievementDisplayProps> = ({
@@ -365,7 +365,6 @@ const AchievementDisplay: React.FC<AchievementDisplayProps> = ({
             >
               <View style={styles.achievementHeader}>
                 <Text style={styles.achievementTitle}>{achievement.title}</Text>
-                <Text style={styles.achievementReward}>{achievement.pyReward} Py</Text>
               </View>
 
               <Text style={styles.achievementDescription}>{achievement.description}</Text>

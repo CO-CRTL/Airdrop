@@ -104,7 +104,7 @@ class DiscordAnalyticsService {
   }
 
   /**
-   * Get cost breakdown for user - COMPLETELY FREE
+   * Get cost breakdown for user - DISCORD BOTS COMPLETELY FREE
    */
   getCostBreakdown(userId: string, timeframe: '1d' | '7d' | '1m' | 'all'): CostBreakdown {
     const analytics = this.getAnalyticsData(timeframe);
@@ -112,31 +112,31 @@ class DiscordAnalyticsService {
       return this.getEmptyCostBreakdown();
     }
 
-    // ALL COSTS ARE ZERO - COMPLETELY FREE
+    // DISCORD BOTS ARE COMPLETELY FREE - NO VERIFICATION REQUIRED
     return {
       totalCost: 0,
       apiCalls: [
         {
           endpoint: '/api/analytics/players',
           calls: Math.floor(analytics.apiCalls * 0.4),
-          cost: 0, // FREE
+          cost: 0, // COMPLETELY FREE
           rate: 0
         },
         {
           endpoint: '/api/analytics/activity',
           calls: Math.floor(analytics.apiCalls * 0.3),
-          cost: 0, // FREE
+          cost: 0, // COMPLETELY FREE
           rate: 0
         },
         {
           endpoint: '/api/analytics/widgets',
           calls: Math.floor(analytics.apiCalls * 0.3),
-          cost: 0, // FREE
+          cost: 0, // COMPLETELY FREE
           rate: 0
         }
       ],
-      dataStorage: 0, // FREE
-      realTimeUpdates: 0, // FREE
+      dataStorage: 0, // COMPLETELY FREE
+      realTimeUpdates: 0, // COMPLETELY FREE
       breakdown: {
         apiCalls: 0,
         storage: 0,
