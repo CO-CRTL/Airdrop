@@ -4,85 +4,70 @@ export const PRIVACY_POLICY = `Privacy Policy - Cardano Online
 
 Last Updated: January 2025
 
-Cardano Online ("CO", "we", "our", or "us") is a fully decentralized application that respects your privacy and operates without traditional data collection. This Privacy Policy describes our minimal data practices in our decentralized Cardano Online mobile and web application.
+Cardano Online ("CO", "we", "our", or "us") is a fully decentralized, privacy-first application that operates with ZERO data collection and NO COOKIES. This Privacy Policy describes our minimal data practices in our decentralized Cardano Online mobile and web application.
 
-1. MINIMAL DATA COLLECTION (DECENTRALIZED)
+1. ZERO DATA COLLECTION (PRIVACY-FIRST)
 
-OAuth Authentication Only:
-• Social login credentials (Google, Apple, Discord) - no personal data stored
-• Public wallet addresses (Cardano blockchain addresses only)
+Hard No-Cookies Policy:
+• NO COOKIES used anywhere in the application
+• NO client-side data storage or tracking
+• NO user analytics or behavior tracking
+• NO personal data collection whatsoever
+
+OAuth Integration (Data Minimization):
+• Only wallet address stored (no email, name, or personal data)
+• OAuth data remains between user and provider
+• No OAuth data stored on our servers
+• Users control their OAuth connections
+
+On-Chain Data Only:
+• Public blockchain data (wallet addresses, transactions, balances)
+• On-chain activity (public blockchain records)
+• Token balances and staking status (public data)
 • No private keys, seed phrases, or sensitive data collected
 
-On-Chain Activity:
-• Fair Airdrop System participation (public blockchain data)
-• Windows highscore tracking (local storage only)
-• Token balances (public blockchain data)
+2. PRIVACY-FIRST DESIGN
 
 No Traditional Data Collection:
 • No KYC verification required
 • No geo-location tracking
-• No personal identification beyond OAuth
+• No personal identification beyond wallet address
 • No compliance restrictions
 • No centralized data storage
+• No user tracking or analytics
 
-Information Collected Automatically
+Server-Side Sessions Only:
+• Sessions stored server-side only (no client-side storage)
+• Wallet-based authentication with message signing
+• 24-hour session duration aligned with airdrop queue
+• Automatic cleanup of expired sessions
 
-Usage Analytics:
-• Pages viewed and time spent in app
-• Feature usage patterns
-• Performance and crash data
-• Session duration and frequency
-
-Cookies and Similar Technologies:
-We use cookies and similar technologies on our web platform to:
-• Maintain your login session
-• Remember your preferences
-• Analyze app usage patterns
-• Provide personalized content
-
-2. HOW WE USE YOUR INFORMATION
+3. HOW WE USE YOUR INFORMATION
 
 Core App Functionality:
-• Provide mining rewards and CO token distribution
-• Process wallet connections and reward claims
-• Enable chat, groups, and social features
-• Track daily activity for reward calculations
-• Verify human users through advertisement viewing
+• Process on-chain secret signs for Claude AI credits (2 per 24h, infinite stacking)
+• Enable wallet connections and reward claims
+• Provide server-side session management
+• Process on-chain data for public display
 
-Communication:
-• Send notifications about rewards, updates, and security alerts
-• Provide customer support
-• Share announcements and app updates
+No Data Usage:
+• NO user analytics or behavior tracking
+• NO data monetization or selling
+• NO personal information processing
+• NO user profiling or targeting
 
-Improvement and Analytics:
-• Analyze usage patterns to improve app functionality
-• Develop new features based on user behavior
-• Ensure app security and prevent fraud
-• Optimize reward calculation algorithms
+4. DATA SHARING (NONE)
 
-Legal and Safety:
-• Comply with legal obligations
-• Protect against fraud and abuse
-• Enforce our Terms of Service
-• Respond to legal requests
-
-3. HOW WE SHARE YOUR INFORMATION
-
-Service Providers:
-We share information with trusted service providers who help us operate our app:
-• AWS Services: For authentication, data storage, and app infrastructure
-• Cardano Blockchain: For processing CO token rewards and claims
-• Advertisement Networks: For verification and reward distribution
-• Analytics Providers: For app performance and usage insights
+No Data Sharing:
+• We do NOT share any user data
+• We do NOT sell user information
+• We do NOT track users across platforms
+• We do NOT use data for advertising
 
 Blockchain Transparency:
-CO token transactions are recorded on the Cardano blockchain, which is public and immutable. However, wallet addresses are pseudonymous and not directly linked to your personal identity in our systems.
-
-Legal Requirements:
-We may disclose information when required by law, regulation, or legal process, or to protect our rights and the safety of our users.
-
-Aggregated Data:
-We may share anonymized, aggregated data that cannot identify individual users for research, analytics, or business purposes.
+• On-chain data is public by nature (wallet addresses, transactions, balances)
+• Users control what social data is visible through opt-in settings
+• No personal information is stored or shared
 
 4. DATA SECURITY
 

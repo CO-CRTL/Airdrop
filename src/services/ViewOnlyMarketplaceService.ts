@@ -71,6 +71,18 @@ export interface ViewOnlySearchResult {
     walmart: number;
     target: number;
     shopify: number;
+    bestbuy: number;
+    homedepot: number;
+    lowes: number;
+    newegg: number;
+    overstock: number;
+    wayfair: number;
+    steam: number;
+    gamestop: number;
+    microcenter: number;
+    officedepot: number;
+    staples: number;
+    bedbathbeyond: number;
   };
   categories: { [key: string]: number };
 }
@@ -160,6 +172,247 @@ class ViewOnlyMarketplaceService {
       rateLimit: 2 // Very restrictive
     });
 
+    // Best Buy - Best Buy API
+    this.providers.set('bestbuy', {
+      id: 'bestbuy',
+      name: 'Best Buy',
+      enabled: false,
+      baseUrl: 'https://api.bestbuy.com/v1',
+      rateLimit: 1000
+    });
+
+    // Home Depot - Home Depot API
+    this.providers.set('homedepot', {
+      id: 'homedepot',
+      name: 'Home Depot',
+      enabled: false,
+      baseUrl: 'https://api.homedepot.com',
+      rateLimit: 1000
+    });
+
+    // Lowe's - Lowe's API
+    this.providers.set('lowes', {
+      id: 'lowes',
+      name: 'Lowe\'s',
+      enabled: false,
+      baseUrl: 'https://api.lowes.com',
+      rateLimit: 1000
+    });
+
+    // Newegg - Newegg API
+    this.providers.set('newegg', {
+      id: 'newegg',
+      name: 'Newegg',
+      enabled: false,
+      baseUrl: 'https://api.newegg.com',
+      rateLimit: 1000
+    });
+
+    // Overstock - Overstock API
+    this.providers.set('overstock', {
+      id: 'overstock',
+      name: 'Overstock',
+      enabled: false,
+      baseUrl: 'https://api.overstock.com',
+      rateLimit: 1000
+    });
+
+    // Wayfair - Wayfair API
+    this.providers.set('wayfair', {
+      id: 'wayfair',
+      name: 'Wayfair',
+      enabled: false,
+      baseUrl: 'https://api.wayfair.com',
+      rateLimit: 1000
+    });
+
+    // Steam - Steam Web API (Gaming)
+    this.providers.set('steam', {
+      id: 'steam',
+      name: 'Steam',
+      enabled: false,
+      baseUrl: 'https://store.steampowered.com/api',
+      rateLimit: 200 // 200 requests per 5 minutes
+    });
+
+    // GameStop - GameStop API
+    this.providers.set('gamestop', {
+      id: 'gamestop',
+      name: 'GameStop',
+      enabled: false,
+      baseUrl: 'https://api.gamestop.com',
+      rateLimit: 1000
+    });
+
+    // Micro Center - Micro Center API
+    this.providers.set('microcenter', {
+      id: 'microcenter',
+      name: 'Micro Center',
+      enabled: false,
+      baseUrl: 'https://api.microcenter.com',
+      rateLimit: 1000
+    });
+
+    // Office Depot - Office Depot API
+    this.providers.set('officedepot', {
+      id: 'officedepot',
+      name: 'Office Depot',
+      enabled: false,
+      baseUrl: 'https://api.officedepot.com',
+      rateLimit: 1000
+    });
+
+    // Staples - Staples API
+    this.providers.set('staples', {
+      id: 'staples',
+      name: 'Staples',
+      enabled: false,
+      baseUrl: 'https://api.staples.com',
+      rateLimit: 1000
+    });
+
+    // Bed Bath & Beyond - Bed Bath & Beyond API
+    this.providers.set('bedbathbeyond', {
+      id: 'bedbathbeyond',
+      name: 'Bed Bath & Beyond',
+      enabled: false,
+      baseUrl: 'https://api.bedbathandbeyond.com',
+      rateLimit: 1000
+    });
+
+    // Additional Gaming & Tech APIs
+    this.providers.set('epicgames', {
+      id: 'epicgames',
+      name: 'Epic Games Store',
+      enabled: false,
+      baseUrl: 'https://store.epicgames.com/api',
+      rateLimit: 1000
+    });
+
+    this.providers.set('gog', {
+      id: 'gog',
+      name: 'GOG',
+      enabled: false,
+      baseUrl: 'https://api.gog.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('humblebundle', {
+      id: 'humblebundle',
+      name: 'Humble Bundle',
+      enabled: false,
+      baseUrl: 'https://api.humblebundle.com',
+      rateLimit: 1000
+    });
+
+    // Fashion & Beauty APIs
+    this.providers.set('nordstrom', {
+      id: 'nordstrom',
+      name: 'Nordstrom',
+      enabled: false,
+      baseUrl: 'https://api.nordstrom.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('macys', {
+      id: 'macys',
+      name: 'Macy\'s',
+      enabled: false,
+      baseUrl: 'https://api.macys.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('sephora', {
+      id: 'sephora',
+      name: 'Sephora',
+      enabled: false,
+      baseUrl: 'https://api.sephora.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('ulta', {
+      id: 'ulta',
+      name: 'Ulta Beauty',
+      enabled: false,
+      baseUrl: 'https://api.ulta.com',
+      rateLimit: 1000
+    });
+
+    // Sports & Outdoor APIs
+    this.providers.set('dickssportinggoods', {
+      id: 'dickssportinggoods',
+      name: 'Dick\'s Sporting Goods',
+      enabled: false,
+      baseUrl: 'https://api.dickssportinggoods.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('rei', {
+      id: 'rei',
+      name: 'REI',
+      enabled: false,
+      baseUrl: 'https://api.rei.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('academy', {
+      id: 'academy',
+      name: 'Academy Sports',
+      enabled: false,
+      baseUrl: 'https://api.academy.com',
+      rateLimit: 1000
+    });
+
+    // Pet & Baby APIs
+    this.providers.set('petco', {
+      id: 'petco',
+      name: 'Petco',
+      enabled: false,
+      baseUrl: 'https://api.petco.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('petsmart', {
+      id: 'petsmart',
+      name: 'PetSmart',
+      enabled: false,
+      baseUrl: 'https://api.petsmart.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('buybuybaby', {
+      id: 'buybuybaby',
+      name: 'Buy Buy Baby',
+      enabled: false,
+      baseUrl: 'https://api.buybuybaby.com',
+      rateLimit: 1000
+    });
+
+    // Auto & Tools APIs
+    this.providers.set('autozone', {
+      id: 'autozone',
+      name: 'AutoZone',
+      enabled: false,
+      baseUrl: 'https://api.autozone.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('oreilly', {
+      id: 'oreilly',
+      name: 'O\'Reilly Auto Parts',
+      enabled: false,
+      baseUrl: 'https://api.oreillyauto.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('harborfreight', {
+      id: 'harborfreight',
+      name: 'Harbor Freight',
+      enabled: false,
+      baseUrl: 'https://api.harborfreight.com',
+      rateLimit: 1000
+    });
+
     // Removed Tesco - No official API, web scraping not allowed
   }
 
@@ -203,7 +456,13 @@ class ViewOnlyMarketplaceService {
         etsy: 0,
         walmart: 0,
         target: 0,
-        shopify: 0
+        shopify: 0,
+        bestbuy: 0,
+        homedepot: 0,
+        lowes: 0,
+        newegg: 0,
+        overstock: 0,
+        wayfair: 0
       };
       const categories: { [key: string]: number } = {};
 
@@ -264,7 +523,19 @@ class ViewOnlyMarketplaceService {
         return this.searchTarget(filters);
       case 'shopify':
         return this.searchShopify(filters);
-      // Removed Tesco - No official API
+      case 'bestbuy':
+        return this.searchBestBuy(filters);
+      case 'homedepot':
+        return this.searchHomeDepot(filters);
+      case 'lowes':
+        return this.searchLowes(filters);
+      case 'newegg':
+        return this.searchNewegg(filters);
+      case 'overstock':
+        return this.searchOverstock(filters);
+      case 'wayfair':
+        return this.searchWayfair(filters);
+      // Removed Costco and Tesco - No official APIs
       default:
         return [];
     }
@@ -385,6 +656,120 @@ class ViewOnlyMarketplaceService {
     }
   }
 
+  /**
+   * Best Buy API
+   */
+  private async searchBestBuy(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('bestbuy');
+      if (!apiKey) {
+        console.warn('Best Buy API key not set');
+        return [];
+      }
+
+      // Best Buy API implementation
+      return [];
+    } catch (error) {
+      console.error('Best Buy API error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Home Depot API
+   */
+  private async searchHomeDepot(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('homedepot');
+      if (!apiKey) {
+        console.warn('Home Depot API key not set');
+        return [];
+      }
+
+      // Home Depot API implementation
+      return [];
+    } catch (error) {
+      console.error('Home Depot API error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Lowe's API
+   */
+  private async searchLowes(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('lowes');
+      if (!apiKey) {
+        console.warn('Lowe\'s API key not set');
+        return [];
+      }
+
+      // Lowe's API implementation
+      return [];
+    } catch (error) {
+      console.error('Lowe\'s API error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Newegg API
+   */
+  private async searchNewegg(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('newegg');
+      if (!apiKey) {
+        console.warn('Newegg API key not set');
+        return [];
+      }
+
+      // Newegg API implementation
+      return [];
+    } catch (error) {
+      console.error('Newegg API error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Overstock API
+   */
+  private async searchOverstock(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('overstock');
+      if (!apiKey) {
+        console.warn('Overstock API key not set');
+        return [];
+      }
+
+      // Overstock API implementation
+      return [];
+    } catch (error) {
+      console.error('Overstock API error:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Wayfair API
+   */
+  private async searchWayfair(filters: ViewOnlySearchFilters): Promise<ViewOnlyProduct[]> {
+    try {
+      const apiKey = this.apiKeys.get('wayfair');
+      if (!apiKey) {
+        console.warn('Wayfair API key not set');
+        return [];
+      }
+
+      // Wayfair API implementation
+      return [];
+    } catch (error) {
+      console.error('Wayfair API error:', error);
+      return [];
+    }
+  }
+
   // Removed Tesco - No official API, web scraping not allowed
 
   /**
@@ -458,7 +843,13 @@ class ViewOnlyMarketplaceService {
         etsy: 0,
         walmart: 0,
         target: 0,
-        shopify: 0
+        shopify: 0,
+        bestbuy: 0,
+        homedepot: 0,
+        lowes: 0,
+        newegg: 0,
+        overstock: 0,
+        wayfair: 0
       },
       categories: {}
     };

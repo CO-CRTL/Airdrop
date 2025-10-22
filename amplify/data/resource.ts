@@ -145,6 +145,79 @@ const schema = a.schema({
     ])
     .authorization((allow) => [allow.owner()]),
 
+  // On-chain Claude AI credits system
+  OnChainClaudeCredits: a
+    .model({
+      walletAddress: a.string().required(),
+      totalCredits: a.integer().required(),
+      creditsEarned: a.integer().required(),
+      lastEarnedAt: a.datetime().required(),
+      onChainProof: a.string().required(),
+      stackingDays: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('walletAddress'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Claude credit transactions
+  ClaudeCreditTransaction: a
+    .model({
+      id: a.string().required(),
+      walletAddress: a.string().required(),
+      type: a.enum(['earned', 'used']).required(),
+      amount: a.integer().required(),
+      description: a.string().required(),
+      onChainProof: a.string().required(),
+      timestamp: a.datetime().required(),
+      remainingCredits: a.integer().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('walletAddress'),
+      index('timestamp'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Privacy-first session management
+  PrivacySession: a
+    .model({
+      sessionId: a.string().required(),
+      walletAddress: a.string().required(),
+      signature: a.string().required(),
+      onChainProof: a.string().required(),
+      expiresAt: a.datetime().required(),
+      createdAt: a.datetime().required(),
+      lastActivity: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('sessionId'),
+      index('walletAddress'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  // Stat display settings (opt-in only)
+  StatDisplaySettings: a
+    .model({
+      walletAddress: a.string().required(),
+      showStats: a.boolean().default(false),
+      showFriends: a.boolean().default(false),
+      showQuests: a.boolean().default(false),
+      showGamingStats: a.boolean().default(false),
+      showSocialActivity: a.boolean().default(false),
+      showProfileViews: a.boolean().default(false),
+      showTimeOnline: a.boolean().default(false),
+      showOAuthConnections: a.boolean().default(false),
+      lastSignedAt: a.datetime().required(),
+      signature: a.string().required(),
+      onChainProof: a.string().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('walletAddress'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
   // Mining System Components
   CircleOfTrustMember: a
     .model({

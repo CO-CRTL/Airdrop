@@ -7,12 +7,12 @@ import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  name: string;
   provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
   magicWalletCredentials?: MagicWalletCredentials;
+  // No personal data stored - OAuth data remains between user and provider
 }
 
 export interface OAuthResult {
@@ -127,8 +127,7 @@ export default class OAuthService {
 
         const oauthUser: OAuthUser = {
           id: userInfo.id,
-          // email removed from OAuthUser interface
-          name: userInfo.name,
+          // No personal data stored - OAuth data remains between user and provider
           provider: 'google',
           walletAddress: walletResult.credentials.address,
           walletManaged: true,
@@ -220,7 +219,7 @@ export default class OAuthService {
 
         const oauthUser: OAuthUser = {
           id: userInfo.data.user.id,
-          name: userInfo.data.user.name || userInfo.data.user.givenName,
+          // No personal data stored - OAuth data remains between user and provider
           provider: 'google',
           walletAddress: walletResult.credentials.address,
           walletManaged: true,
@@ -376,7 +375,7 @@ export default class OAuthService {
           
           return {
             id: userInfo.user.id,
-            name: userInfo.user.name || userInfo.user.email,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'google',
             walletAddress: walletCredentials?.credentials?.address || '',
             walletManaged: true,
@@ -577,7 +576,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.id,
-            name: userInfo.name || userInfo.login,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'github',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -723,7 +722,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.id,
-            name: `${userInfo.firstName?.localized?.en_US || ''} ${userInfo.lastName?.localized?.en_US || ''}`.trim(),
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'linkedin',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -871,7 +870,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.id,
-            name: userInfo.name,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'github',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1017,7 +1016,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.data[0].id,
-            name: userInfo.data[0].display_name,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'twitch',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1169,7 +1168,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.id,
-            name: userInfo.business_profile?.name || userInfo.email || 'Stripe User',
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'stripe',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1315,7 +1314,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.user_id,
-            name: userInfo.name || userInfo.email || 'PayPal User',
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'stripe',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1459,7 +1458,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.shop.id.toString(),
-            name: userInfo.shop.name,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'shopify',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1623,7 +1622,7 @@ export default class OAuthService {
           success: true,
           user: {
             id: userInfo.user.id,
-            name: userInfo.user.real_name || userInfo.user.name,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'slack',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
@@ -1781,7 +1780,7 @@ export default class OAuthService {
           user: {
             id: userInfo.id,
             // email removed from OAuthUser interface
-            name: userInfo.username || userInfo.global_name,
+            // No personal data stored - OAuth data remains between user and provider
             provider: 'discord',
             walletAddress: walletResult.credentials.address,
             walletManaged: true,

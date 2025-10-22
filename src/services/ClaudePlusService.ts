@@ -1,4 +1,5 @@
 import { ClaudeAIService } from './ClaudeAIService';
+import OnChainClaudeCreditsService from './OnChainClaudeCreditsService';
 
 export interface ClaudePlusSubscription {
   id: string;
@@ -13,11 +14,11 @@ export interface ClaudePlusSubscription {
 }
 
 export interface SearchCredits {
-  activeCredits: number; // From Active player status
-  connectCredits: number; // From Connect verification
+  onChainCredits: number; // From on-chain secret signs (2 per 24h, infinite stacking)
   purchasedCredits: number; // From credit packages
   totalCredits: number;
   lastResetDate: string;
+  stackingDays: number;
 }
 
 export interface CreditPackage {
@@ -32,6 +33,7 @@ export interface CreditPackage {
 class ClaudePlusService {
   private static instance: ClaudePlusService;
   private claudeService = ClaudeAIService.getInstance();
+  private onChainCreditsService = OnChainClaudeCreditsService.getInstance();
   
   // Credit packages
   private readonly CREDIT_PACKAGES: CreditPackage[] = [
@@ -61,10 +63,9 @@ class ClaudePlusService {
     }
   ];
 
-  // Daily credit allocation
-  private readonly DAILY_ACTIVE_CREDITS = 1; // 1 search from Active
-  private readonly DAILY_CONNECT_CREDITS = 1; // 1 search from Connect
-  private readonly DAILY_TOTAL_FREE_CREDITS = 2; // 2 total free searches per day
+  // On-chain credit allocation (privacy-first)
+  private readonly ONCHAIN_CREDITS_PER_24H = 2; // 2 credits per 24h on-chain secret sign
+  private readonly INFINITE_STACKING = true; // Credits stack infinitely
 
   private constructor() {}
 
@@ -76,38 +77,32 @@ class ClaudePlusService {
   }
 
   /**
-   * Get user's current search credits
+   * Get user's current search credits (privacy-first, on-chain only)
    */
-  public async getUserCredits(userId: string): Promise<SearchCredits> {
+  public async getUserCredits(walletAddress: string): Promise<SearchCredits> {
     try {
-      const subscription = await this.getUserSubscription(userId);
-      const lastResetDate = subscription?.lastResetDate || new Date().toISOString().split('T')[0];
-      const today = new Date().toISOString().split('T')[0];
+      // Get on-chain credits (privacy-first approach)
+      const onChainCredits = await this.onChainCreditsService.getClaudeCredits(walletAddress);
       
-      // Reset daily credits if it's a new day
-      if (lastResetDate !== today) {
-        await this.resetDailyCredits(userId);
-      }
-
-      const activeCredits = await this.getActivePlayerCredits(userId);
-      const connectCredits = await this.getConnectPlayerCredits(userId);
+      // Get purchased credits (if any)
+      const subscription = await this.getUserSubscription(walletAddress);
       const purchasedCredits = subscription?.creditsRemaining || 0;
 
       return {
-        activeCredits,
-        connectCredits,
+        onChainCredits: onChainCredits.totalCredits,
         purchasedCredits,
-        totalCredits: activeCredits + connectCredits + purchasedCredits,
-        lastResetDate: today
+        totalCredits: onChainCredits.totalCredits + purchasedCredits,
+        lastResetDate: onChainCredits.lastEarnedAt.toISOString().split('T')[0],
+        stackingDays: onChainCredits.stackingDays
       };
     } catch (error) {
       console.error('Error getting user credits:', error);
       return {
-        activeCredits: 0,
-        connectCredits: 0,
+        onChainCredits: 0,
         purchasedCredits: 0,
         totalCredits: 0,
-        lastResetDate: new Date().toISOString().split('T')[0]
+        lastResetDate: new Date().toISOString().split('T')[0],
+        stackingDays: 0
       };
     }
   }
