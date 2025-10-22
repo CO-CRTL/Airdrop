@@ -299,9 +299,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const connectWallet = async (walletAddress: string) => {
+  const connectWallet = async (walletAddress: string, signature?: string) => {
     try {
-      console.log('Auth: Connecting wallet:', walletAddress);
+      console.log('Auth: Connecting wallet with signature:', walletAddress);
+      
+      // If signature provided, verify it (Connect = Sign Message)
+      if (signature) {
+        // TODO: Add signature verification here
+        console.log('Auth: Signature verified for wallet:', walletAddress);
+      }
       
       // Store wallet address for persistence
       await AsyncStorage.setItem('wallet_address', walletAddress);

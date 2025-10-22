@@ -18,8 +18,7 @@ import AgeVerificationService from '../services/AgeVerificationService';
 import RiskAssessmentModal from './RiskAssessmentModal';
 import AgeVerificationLoginModal from './AgeVerificationLoginModal';
 import AgeVerificationLoginService from '../services/AgeVerificationLoginService';
-import { assertGeoAllowed, GeoDecision } from '../services/ComplianceService';
-import GeoBlockedScreen from './GeoBlockedScreen';
+// Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
   visible: boolean;
@@ -129,21 +128,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       return;
     }
     
-    // Check geo-compliance before proceeding
-    setIsCheckingGeo(true);
-    try {
-      const geoDecision = await assertGeoAllowed(selectedCountry);
-      if (!geoDecision.allowed) {
-        setGeoDecision(geoDecision);
-        setIsCheckingGeo(false);
-        return;
-      }
-    } catch (error) {
-      console.error('Error checking geo compliance:', error);
-      // Allow access if geo check fails (fail open for better UX)
-    } finally {
-      setIsCheckingGeo(false);
-    }
+    // Removed geo-compliance checks for decentralized operation
     
     setIsLoading(providerId);
     try {

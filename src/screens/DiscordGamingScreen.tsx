@@ -123,37 +123,40 @@ const DiscordGamingScreen: React.FC = () => {
           </View>
 
           <View style={[styles.platformsCard, { backgroundColor: theme.colors.surface }]}>
-            <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Connected Platforms</Text>
+            <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Discord Features</Text>
             <View style={styles.platformsList}>
-              {['xbox', 'playstation', 'steam', 'epic'].map(platform => (
+              {[
+                { id: 'voice', name: 'Voice Chat', icon: 'mic' },
+                { id: 'messages', name: 'Messages', icon: 'chatbubbles' },
+                { id: 'servers', name: 'Servers', icon: 'people' },
+                { id: 'files', name: 'File Sharing', icon: 'document' }
+              ].map(platform => (
                 <TouchableOpacity
-                  key={platform}
+                  key={platform.id}
                   style={[
                     styles.platformItem,
                     { 
-                      backgroundColor: gamingProfile.connectedPlatforms.includes(platform) 
+                      backgroundColor: gamingProfile.connectedPlatforms.includes(platform.id) 
                         ? theme.colors.primary 
                         : theme.colors.background 
                     }
                   ]}
-                  onPress={() => connectPlatform(platform as any)}
+                  onPress={() => connectPlatform(platform.id as any)}
                 >
                   <Ionicons
-                    name={platform === 'xbox' ? 'logo-xbox' : 
-                          platform === 'playstation' ? 'game-controller' :
-                          platform === 'steam' ? 'logo-steam' : 'logo-game-controller'}
+                    name={platform.icon as any}
                     size={24}
-                    color={gamingProfile.connectedPlatforms.includes(platform) ? '#fff' : theme.colors.text}
+                    color={gamingProfile.connectedPlatforms.includes(platform.id) ? '#fff' : theme.colors.text}
                   />
                   <Text style={[
                     styles.platformText,
                     { 
-                      color: gamingProfile.connectedPlatforms.includes(platform) 
+                      color: gamingProfile.connectedPlatforms.includes(platform.id) 
                         ? '#fff' 
                         : theme.colors.text 
                     }
                   ]}>
-                    {platform.toUpperCase()}
+                    {platform.name}
                   </Text>
                 </TouchableOpacity>
               ))}

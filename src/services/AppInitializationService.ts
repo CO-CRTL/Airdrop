@@ -1,5 +1,4 @@
 import CronService from './CronService';
-import DailyEarningsService from './DailyEarningsService';
 
 class AppInitializationService {
   private static instance: AppInitializationService;
@@ -26,9 +25,6 @@ class AppInitializationService {
 
       // Start the cron service for daily settlement
       CronService.start();
-
-      // Show daily earnings notification if user is logged in
-      await DailyEarningsService.showDailyEarningsNotification();
 
       // Initialize other services as needed
       await this.initializeOtherServices();

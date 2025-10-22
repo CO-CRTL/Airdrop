@@ -13,8 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import OAuthLoginModal from '../components/OAuthLoginModal';
 import CurrencyCyclingService from '../services/CurrencyCyclingService';
-import { assertGeoAllowed, GeoDecision } from '../services/ComplianceService';
-import GeoBlockedScreen from '../components/GeoBlockedScreen';
+// Removed compliance and geo-blocking for decentralized operation
 
 const { width, height } = Dimensions.get('window');
 
@@ -110,23 +109,11 @@ const LandingScreen: React.FC = () => {
   // Currency cycling integration
   const [currencyCyclingService] = useState(() => CurrencyCyclingService.getInstance());
 
-  // Check geo-compliance on component mount
+  // Removed geo-compliance checks for decentralized operation
   useEffect(() => {
-    const checkGeoCompliance = async () => {
-      try {
-        setIsCheckingGeo(true);
-        const decision = await assertGeoAllowed();
-        setGeoDecision(decision);
-      } catch (error) {
-        console.error('Error checking geo compliance:', error);
-        // Allow access if geo check fails (fail open for better UX)
-        setGeoDecision({ allowed: true });
-      } finally {
-        setIsCheckingGeo(false);
-      }
-    };
-
-    checkGeoCompliance();
+    // Always allow access in decentralized mode
+    setGeoDecision({ allowed: true });
+    setIsCheckingGeo(false);
   }, []);
 
   useEffect(() => {
@@ -223,37 +210,7 @@ const LandingScreen: React.FC = () => {
 
   const currentLanguage = LANGUAGES[currentLanguageIndex];
 
-  // Show geo-blocked screen if access is not allowed
-  if (geoDecision && !geoDecision.allowed) {
-    return (
-      <GeoBlockedScreen
-        reason={geoDecision.reason}
-        country={geoDecision.country}
-        onRetry={() => {
-          setGeoDecision(null);
-          setIsCheckingGeo(true);
-          // Re-check geo compliance
-          assertGeoAllowed().then(setGeoDecision).finally(() => setIsCheckingGeo(false));
-        }}
-        onContactSupport={() => {
-          // Open support contact
-          console.log('Contact support');
-        }}
-      />
-    );
-  }
-
-  // Show loading screen while checking geo compliance
-  if (isCheckingGeo) {
-    return (
-      <View style={[styles.container, { backgroundColor: theme.colors.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
-        <Text style={[styles.loadingText, { color: theme.colors.text }]}>
-          Checking access...
-        </Text>
-      </View>
-    );
-  }
+  // Removed geo-blocking and compliance checks for decentralized operation
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>

@@ -14,8 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
-import DiscordGamingService from '../services/DiscordGamingService';
-import TwitchGamingService from '../services/TwitchGamingService';
+import UnifiedGamingService from '../services/UnifiedGamingService';
 
 interface PlatformConfig {
   id: string;
@@ -31,12 +30,12 @@ const UnifiedGamingScreen: React.FC = () => {
   const { user } = useAuth();
   const [platforms, setPlatforms] = useState<PlatformConfig[]>([
     {
-      id: 'discord',
-      name: 'Discord',
-      icon: 'logo-discord',
-      color: '#5865F2',
+      id: 'unified',
+      name: 'Unified Gaming',
+      icon: 'game-controller',
+      color: '#00D4AA',
       enabled: true,
-      service: DiscordGamingService.getInstance(),
+      service: UnifiedGamingService.getInstance(),
     },
     {
       id: 'twitch',
@@ -44,10 +43,18 @@ const UnifiedGamingScreen: React.FC = () => {
       icon: 'logo-twitch',
       color: '#9146FF',
       enabled: true,
-      service: TwitchGamingService.getInstance(),
+      service: UnifiedGamingService.getInstance(),
+    },
+    {
+      id: 'discord',
+      name: 'Discord',
+      icon: 'logo-discord',
+      color: '#5865F2',
+      enabled: true,
+      service: UnifiedGamingService.getInstance(),
     },
   ]);
-  const [activePlatform, setActivePlatform] = useState('discord');
+  const [activePlatform, setActivePlatform] = useState('unified');
   const [showPlatformSelector, setShowPlatformSelector] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

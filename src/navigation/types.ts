@@ -6,7 +6,6 @@ export type RootStackParamList = {
     screen?: keyof MainTabParamList;
     params?: any;
   } | undefined;
-  Playrate: undefined;
   Wallet: {
     userId?: string;
   } | undefined;
@@ -24,15 +23,13 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
+  GamingTab: undefined;
   DiscordGaming: undefined;
   TwitchGaming: undefined;
   Feed: undefined;
-  Playrate: undefined;
-  Dispenser: undefined;
   Wallet: undefined;
   OCommerce: undefined;
   Developer: undefined;
-  Leaderboard: undefined;
   Settings: undefined;
 };
 

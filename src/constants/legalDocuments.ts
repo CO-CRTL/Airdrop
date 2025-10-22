@@ -4,36 +4,26 @@ export const PRIVACY_POLICY = `Privacy Policy - Cardano Online
 
 Last Updated: January 2025
 
-Cardano Online ("CO", "we", "our", or "us") respects the privacy of your personal information and is committed to protecting it. This Privacy Policy describes how we collect, use, and protect your information when you use our Cardano Online mobile and web application, including when you connect or create a Cardano wallet.
+Cardano Online ("CO", "we", "our", or "us") is a fully decentralized application that respects your privacy and operates without traditional data collection. This Privacy Policy describes our minimal data practices in our decentralized Cardano Online mobile and web application.
 
-1. INFORMATION WE COLLECT
+1. MINIMAL DATA COLLECTION (DECENTRALIZED)
 
-Information You Provide to Us
+OAuth Authentication Only:
+• Social login credentials (Google, Apple, Discord) - no personal data stored
+• Public wallet addresses (Cardano blockchain addresses only)
+• No private keys, seed phrases, or sensitive data collected
 
-Account and Profile Data:
-• Username and email address
-• Profile information and preferences
-• Social media account links (Twitter, Telegram, Discord) - optional
-• Authentication credentials (managed through AWS Cognito)
+On-Chain Activity:
+• Fair Airdrop System participation (public blockchain data)
+• Windows highscore tracking (local storage only)
+• Token balances (public blockchain data)
 
-Wallet and Transaction Information:
-• Cardano wallet addresses (public addresses only - we NEVER collect private keys or seed phrases)
-• Transaction history for CO token rewards and claims
-• Wallet connection preferences
-• Mining and reward activity records
-
-Activity and Usage Data:
-• Daily mining activity (clicking, walking data from mobile devices only)
-• Advertisement viewing verification
-• App interaction data and click tracking
-• Chat messages and group participation
-• Circle of Trust network connections
-
-Device and Technical Data:
-• Device type, operating system, and version
-• IP address and general location (city/region)
-• App version and platform (iOS, Android, Web)
-• Motion and activity data (for step counting on mobile devices only)
+No Traditional Data Collection:
+• No KYC verification required
+• No geo-location tracking
+• No personal identification beyond OAuth
+• No compliance restrictions
+• No centralized data storage
 
 Information Collected Automatically
 

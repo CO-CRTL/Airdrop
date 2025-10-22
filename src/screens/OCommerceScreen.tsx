@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../components/AppHeader';
 import TicketList from '../components/market/TicketList';
 import OCommerceService, { type OCommerceProduct } from '../services/OCommerceService';
-import ComprehensiveMarketplaceService, { type MarketplaceProduct, type MarketplaceSearchFilters } from '../services/ComprehensiveMarketplaceService';
+import ViewOnlyMarketplaceService, { type ViewOnlyProduct, type ViewOnlySearchFilters } from '../services/ViewOnlyMarketplaceService';
+import ExternalRedirectService from '../services/ExternalRedirectService';
 import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
 
 type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys';
 
 const OCommerceScreen: React.FC = () => {
   const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
-  const [products, setProducts] = useState<MarketplaceProduct[]>([]);
+  const [products, setProducts] = useState<ViewOnlyProduct[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<ProductTab>('all');
   const [loading, setLoading] = useState(false);
@@ -20,6 +21,10 @@ const OCommerceScreen: React.FC = () => {
   const [sortBy, setSortBy] = useState<'price' | 'date' | 'popularity' | 'rating'>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // View-only marketplace services
+  const viewOnlyService = ViewOnlyMarketplaceService.getInstance();
+  const redirectService = ExternalRedirectService.getInstance();
 
   const ITEMS_PER_PAGE = 20;
 
@@ -91,9 +96,8 @@ const OCommerceScreen: React.FC = () => {
   const loadProducts = async () => {
     try {
       setLoading(true);
-      const marketplaceService = ComprehensiveMarketplaceService.getInstance();
       
-      const filters: MarketplaceSearchFilters = {
+      const filters: ViewOnlySearchFilters = {
         query: searchQuery || undefined,
         category: activeTab !== 'all' ? activeTab : undefined,
         sortBy: sortBy === 'date' ? 'newest' : sortBy,
@@ -102,7 +106,7 @@ const OCommerceScreen: React.FC = () => {
         offset: (currentPage - 1) * ITEMS_PER_PAGE
       };
 
-      const result = await marketplaceService.searchProducts(filters);
+      const result = await viewOnlyService.searchProducts(filters);
       setProducts(result.products);
     } catch (error) {
       console.error('Error loading products:', error);
@@ -117,9 +121,38 @@ const OCommerceScreen: React.FC = () => {
     console.log('Pressed ticket:', ticket);
   };
 
-  const handlePressProduct = (product: MarketplaceProduct) => {
-    // Navigate to product details or purchase flow
-    console.log('Pressed product:', product);
+  const handlePressProduct = async (product: ViewOnlyProduct) => {
+    try {
+      // Show external redirect confirmation
+      Alert.alert(
+        'External Store',
+        `This will open ${product.provider.toUpperCase()} in your browser. Continue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Open Store', 
+            onPress: async () => {
+              const result = await redirectService.handleProductClick({
+                productId: product.id,
+                provider: product.provider,
+                externalUrl: product.externalUrl,
+                checkoutUrl: product.checkoutUrl,
+                productTitle: product.title,
+                price: product.price,
+                currency: product.currency
+              });
+              
+              if (!result.success) {
+                Alert.alert('Error', result.error || 'Failed to open external store');
+              }
+            }
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Error handling product press:', error);
+      Alert.alert('Error', 'Failed to open external store');
+    }
   };
 
   const handleToggleFavorite = (itemId: string) => {
@@ -143,7 +176,7 @@ const OCommerceScreen: React.FC = () => {
     />
   );
 
-  const renderProduct = ({ item }: { item: MarketplaceProduct }) => (
+  const renderProduct = ({ item }: { item: ViewOnlyProduct }) => (
     <UnifiedMarketplaceCard
       item={item}
       onPress={handlePressProduct}

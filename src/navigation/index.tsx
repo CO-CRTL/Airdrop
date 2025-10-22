@@ -11,8 +11,6 @@ import type { RootStackParamList, MainTabParamList } from './types';
 import HomeScreen from '../screens/HomeScreen';
 import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import PlayRateScreen from '../screens/MiningRateScreen';
-import DispenserScreen from '../screens/DispenserScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
 import ServersScreen from '../screens/ServersScreen';
 import DeveloperScreen from '../screens/DeveloperScreen';
@@ -20,9 +18,9 @@ import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import OCommerceScreen from '../screens/OCommerceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
-import LeaderboardScreen from '../screens/LeaderboardScreen';
 import DiscordGamingScreen from '../screens/DiscordGamingScreen';
 import TwitchGamingScreen from '../screens/TwitchGamingScreen';
+import GamingTabScreen from '../screens/GamingTabScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -91,10 +89,6 @@ const MainNavigator = () => {
             iconName = focused ? 'server' : 'server-outline';
           } else if (route.name === 'Feed') {
             iconName = focused ? 'grid' : 'grid-outline';
-          } else if (route.name === 'Playrate') {
-            iconName = focused ? 'flash' : 'flash-outline';
-          } else if (route.name === 'Dispenser') {
-            iconName = focused ? 'gift' : 'gift-outline';
           } else if (route.name === 'Wallet') {
             iconName = focused ? 'wallet' : 'wallet-outline';
           } else if (route.name === 'Developer') {
@@ -109,6 +103,8 @@ const MainNavigator = () => {
             iconName = focused ? 'game-controller' : 'game-controller-outline';
           } else if (route.name === 'TwitchGaming') {
             iconName = focused ? 'logo-twitch' : 'logo-twitch';
+          } else if (route.name === 'GamingTab') {
+            iconName = focused ? 'game-controller' : 'game-controller-outline';
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -122,14 +118,12 @@ const MainNavigator = () => {
     >
       <Tab.Screen name="Landing" component={HomeScreen} />
       <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+      <Tab.Screen name="GamingTab" component={GamingTabScreen} options={{ title: 'Gaming' }} />
       <Tab.Screen name="DiscordGaming" component={DiscordGamingScreen} options={{ title: 'Discord' }} />
       <Tab.Screen name="TwitchGaming" component={TwitchGamingScreen} options={{ title: 'Twitch' }} />
       <Tab.Screen name="Feed" component={FeedScreen} />
-      <Tab.Screen name="Playrate" component={PlayRateScreen} />
-      <Tab.Screen name="Dispenser" component={DispenserScreen} />
       <Tab.Screen name="Wallet" component={ProfileScreen} />
       <Tab.Screen name="OCommerce" component={OCommerceScreen} />
-      <Tab.Screen name="Leaderboard" component={LeaderboardScreen} />
       <Tab.Screen name="Developer" component={DeveloperScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>

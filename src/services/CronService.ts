@@ -1,6 +1,4 @@
-import SettlementService from './SettlementService';
 import EpochCacheService from './EpochCacheService';
-import StakingVerificationService from './StakingVerificationService';
 import { client } from '../aws-config';
 
 class CronService {

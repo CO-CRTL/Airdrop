@@ -1,6 +1,4 @@
 import TapToolsService from './TapToolsService';
-import AirdropService from './AirdropService';
-import DailyEarningsService from './DailyEarningsService';
 import DispenserTokensService from './DispenserTokensService';
 
 export type Timeframe = '1D' | '7D' | '1M' | 'ALL';

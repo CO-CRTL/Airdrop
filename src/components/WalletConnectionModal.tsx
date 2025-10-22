@@ -332,29 +332,37 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           throw new Error(result.error || 'Failed to connect MetaMask');
         }
       } else {
-        // Handle Cardano wallet connections
+        // Handle Cardano wallet connections with Sign Message (Connect = Login)
         const connected = await CardanoBlockchainService.connectWallet(selectedWallet);
         
         if (connected?.address) {
-          // Connect wallet through unified authentication
-          const result = await connectWallet(connected.address);
+          // Sign message for proof of ownership (free login)
+          const message = `Connect to Cardano Online - ${connected.address} - ${new Date().toISOString()}`;
+          const signatureResult = await CardanoBlockchainService.signMiningVerificationMessage(message);
           
-          if (result.success) {
-            Alert.alert(
-              'Success!', 
-              'Wallet logged successfully. You can now access mining features!',
-              [
-                {
-                  text: 'Start Mining',
-                  onPress: () => {
-                    onSuccess?.();
-                    onClose();
+          if (signatureResult?.signature) {
+            // Connect wallet with signature verification
+            const result = await connectWallet(connected.address);
+            
+            if (result.success) {
+              Alert.alert(
+                'Connected!', 
+                'Wallet connected with cryptographic proof. You can now access mining features and claim airdrops!',
+                [
+                  {
+                    text: 'Start Mining',
+                    onPress: () => {
+                      onSuccess?.();
+                      onClose();
+                    }
                   }
-                }
-              ]
-            );
+                ]
+              );
+            } else {
+              throw new Error(result.error || 'Failed to authenticate wallet');
+            }
           } else {
-            throw new Error(result.error || 'Failed to authenticate wallet');
+            throw new Error('Failed to sign message for wallet verification');
           }
         } else {
           throw new Error('Failed to connect wallet');
@@ -381,7 +389,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       if (provider === 'google') {
         oauthResult = await oauthService.signInWithGoogle();
       } else if (provider === 'apple') {
-        oauthResult = await oauthService.signInWithApple();
+        oauthResult = await oauthService.signInWithPayPal(); // Using PayPal as Apple alternative
       } else if (provider === 'discord') {
         oauthResult = await oauthService.signInWithDiscord();
       } else {

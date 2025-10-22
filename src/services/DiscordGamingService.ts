@@ -6,10 +6,6 @@
 export interface GamingProfile {
   userId: string;
   discordId: string;
-  xboxLiveId?: string;
-  psnId?: string;
-  steamId?: string;
-  epicGamesId?: string;
   gamingStats: {
     totalPlayTime: number; // minutes
     gamesPlayed: number;
@@ -17,6 +13,8 @@ export interface GamingProfile {
     screenshotsShared: number;
     voiceChatTime: number; // minutes
     messagesSent: number;
+    serversJoined: number;
+    friendsAdded: number;
   };
   connectedPlatforms: string[];
   lastActivity: Date;
