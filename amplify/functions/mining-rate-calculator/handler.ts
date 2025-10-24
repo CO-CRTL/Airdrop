@@ -73,61 +73,57 @@ export const handler: Handler = async (event) => {
       walletConnected
     } = request;
 
-    // Calculate base according to new specification (removed steps/click tracking)
-    const walkingTotal = 0; // No longer tracking steps
-    const clickingTotal = 0; // No longer tracking clicks
+    // NO CO REWARDS - Only PY tokens are distributed on-chain
+    // CO tokens are only minted through airdrops with 2k ADA value requirement
     
     const base = {
-      online: 10, // Fixed rate at 10 CO for being online and verified
+      online: 0, // No CO rewards
       walking: {
-        stepsRequired: 0, // No longer tracking steps
-        ratePerStep: 0.1,
-        total: walkingTotal // 0 CO (tracking removed)
+        stepsRequired: 0,
+        ratePerStep: 0,
+        total: 0
       },
       clicking: {
-        ratePerClick: 0.1,
-        clicks: 0, // No longer tracking clicks
-        total: clickingTotal, // 0 CO (tracking removed)
+        ratePerClick: 0,
+        clicks: 0,
+        total: 0,
         clicksRequired: 0
       }
     };
 
-    // Calculate boosters according to new specification
     const boosters = {
-      online: 1, // 100% base
+      online: 0,
       circleOfTrust: {
         members: circleOfTrustMembers,
-        ratePerMember: circleOfTrustMembers === 7 ? 1.0 : 0, // 1x if exactly 7 members
-        total: circleOfTrustMembers === 7 ? 1.0 : 0
+        ratePerMember: 0,
+        total: 0
       },
       connect: {
         connected: walletConnected,
-        ratePerConnection: 1.0, // 1x booster for wallet connection
-        total: walletConnected ? 1.0 : 0
+        ratePerConnection: 0,
+        total: 0
       }
     };
 
-    // Calculate bonuses according to new specification
     const bonuses = {
-      online: 1, // 100% base
+      online: 0,
       bonds: {
         count: bondsCount,
-        ratePerBond: 0.01, // 1% per bond online
-        total: Math.min(bondsCount * 0.01, 1.0) // Cap at 100% for 100 bonds
+        ratePerBond: 0,
+        total: 0
       },
       streak: {
         days: streakDays,
-        ratePerDay: 0.01, // 1% per day streak
-        total: Math.min(streakDays * 0.01, 1.0), // Cap at 100% for 100 days
-        maxBonus: 1.0
+        ratePerDay: 0,
+        total: 0,
+        maxBonus: 0
       }
     };
 
-    // Calculate total mining rate: Base × Boosters × Bonuses
-    const baseTotal = base.online + base.walking.total + base.clicking.total;
-    const boosterMultiplier = boosters.online + boosters.circleOfTrust.total + boosters.connect.total;
-    const bonusMultiplier = bonuses.online + bonuses.bonds.total + bonuses.streak.total;
-    const totalRate = baseTotal * boosterMultiplier * bonusMultiplier;
+    const baseTotal = 0;
+    const boosterMultiplier = 0;
+    const bonusMultiplier = 0;
+    const totalRate = 0; // No CO rewards
 
     const calculation: MiningRateCalculationResponse = {
       base,
@@ -161,9 +157,9 @@ export const handler: Handler = async (event) => {
       calculatedAt: new Date().toISOString()
     });
 
-    // Only log in development or when there's significant activity
-    if (process.env.NODE_ENV !== 'production' || totalRate > 0) {
-      console.log(`Mining rate calculated for user ${userId}: ${totalRate} CO/w`);
+    // Only log in development
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`No CO rewards for user ${userId} - only PY tokens distributed on-chain`);
     }
 
     return {
@@ -177,7 +173,7 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({
         success: true,
         calculation,
-        message: 'Mining rate calculated successfully'
+        message: 'No CO rewards - only PY tokens distributed on-chain'
       })
     };
 

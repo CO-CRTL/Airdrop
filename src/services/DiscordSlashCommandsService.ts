@@ -1018,21 +1018,13 @@ class DiscordSlashCommandsService {
   }
 
   /**
-   * Award CO tokens to a user (Discord-specific rewards)
+   * CO tokens are no longer awarded through regular activities
+   * CO tokens are only minted through airdrops with 2k ADA value requirement
    */
   private async awardCOTokens(userId: string, amount: number, reason: string): Promise<void> {
-    try {
-      // Award CO tokens for Discord verification completion
-      console.log(`Awarding ${amount} CO tokens to user ${userId} for: ${reason}`);
-      
-      // TODO: Integrate with your actual CO token system
-      // await COTokenService.awardTokens(userId, amount, reason);
-      
-      // Store Discord-specific reward tracking
-      await this.recordDiscordReward(userId, amount, reason);
-    } catch (error) {
-      console.error('Error awarding CO tokens:', error);
-    }
+    // CO tokens are no longer awarded through Discord activities
+    // They are only minted through airdrops with 2k ADA value requirement
+    console.log(`CO tokens no longer awarded through Discord activities. User ${userId} attempted: ${reason}`);
   }
 
   /**

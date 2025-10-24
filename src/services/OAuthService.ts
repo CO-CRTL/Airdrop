@@ -2,16 +2,16 @@ import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 // Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
 import Constants from 'expo-constants';
-import MagicWalletService, { MagicWalletCredentials } from './MagicWalletService';
+import OnboarderService, { OnboarderCredentials } from './OnboarderService';
 import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
-  magicWalletCredentials?: MagicWalletCredentials;
+  onboarderCredentials?: OnboarderCredentials;
   // No personal data stored - OAuth data remains between user and provider
 }
 
@@ -23,12 +23,12 @@ export interface OAuthResult {
 
 export default class OAuthService {
   private static instance: OAuthService;
-  private magicWalletService: MagicWalletService;
+  private onboarderService: OnboarderService;
   private pinService: typeof PinService;
 
   private constructor() {
     this.initializeGoogleSignin();
-    this.magicWalletService = MagicWalletService.getInstance();
+    this.onboarderService = OnboarderService.getInstance();
     this.pinService = PinService;
   }
 
@@ -115,8 +115,8 @@ export default class OAuthService {
       const userInfo = await this.exchangeCodeForUserInfo(authCode as string);
 
       if (userInfo) {
-        // Generate or retrieve Magic Wallet
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('google', userInfo.id, '0000');
+        // Generate or retrieve Onboarder Wallet
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -132,7 +132,7 @@ export default class OAuthService {
           walletAddress: walletResult.credentials.address,
           walletManaged: true,
             requiresPin: true,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
         };
 
         return {
@@ -207,8 +207,8 @@ export default class OAuthService {
       const userInfo = await GoogleSignin.signIn();
       
       if (userInfo.data?.user) {
-        // Generate or retrieve Magic Wallet
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('google', userInfo.data.user.id, '0000');
+        // Generate or retrieve Onboarder Wallet
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.data.user.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -224,7 +224,7 @@ export default class OAuthService {
           walletAddress: walletResult.credentials.address,
           walletManaged: true,
           requiresPin: true,
-          magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
         };
 
         return {
@@ -311,12 +311,111 @@ export default class OAuthService {
    */
   private async signInWithMicrosoftWeb(): Promise<OAuthResult> {
     try {
-      // For web, we'll use AWS Amplify's built-in Microsoft OAuth
-      // This would typically be handled by the auth context
+      // Use Microsoft Graph API for web authentication
+      const clientId = Constants.expoConfig?.extra?.microsoftClientId;
+      if (!clientId) {
       return {
         success: false,
-        error: 'Microsoft web sign-in not yet implemented'
-      };
+          error: 'Microsoft client ID not configured'
+        };
+      }
+
+      // Microsoft OAuth 2.0 flow for web
+      const redirectUri = window.location.origin + '/auth/microsoft/callback';
+      const scope = 'openid profile email User.Read Mail.Read Mail.Send Files.ReadWrite';
+      const authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `response_mode=query&` +
+        `state=${Date.now()}`;
+
+      // Open Microsoft OAuth popup
+      const popup = window.open(authUrl, 'microsoft-auth', 'width=500,height=600');
+      
+      return new Promise((resolve) => {
+        const checkClosed = setInterval(() => {
+          if (popup?.closed) {
+            clearInterval(checkClosed);
+            resolve({
+              success: false,
+              error: 'Microsoft authentication was cancelled'
+            });
+          }
+        }, 1000);
+
+        // Listen for auth completion
+        window.addEventListener('message', async (event) => {
+          if (event.origin !== window.location.origin) return;
+          
+          if (event.data.type === 'MICROSOFT_AUTH_SUCCESS') {
+            clearInterval(checkClosed);
+            popup?.close();
+            
+            try {
+              // Exchange code for tokens
+              const tokenResponse = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                  client_id: clientId,
+                  client_secret: Constants.expoConfig?.extra?.microsoftClientSecret || '',
+                  code: event.data.code,
+                  grant_type: 'authorization_code',
+                  redirect_uri: redirectUri
+                })
+              });
+
+              const tokens = await tokenResponse.json();
+              if (tokens.error) {
+                resolve({
+                  success: false,
+                  error: tokens.error_description || 'Token exchange failed'
+                });
+                return;
+              }
+
+              // Get user info from Microsoft Graph
+              const userResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
+                headers: { 'Authorization': `Bearer ${tokens.access_token}` }
+              });
+
+              const userInfo = await userResponse.json();
+              
+              // Generate or retrieve Onboarder Wallet
+              const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('microsoft', userInfo.id, '0000');
+              
+              if (!walletResult.success || !walletResult.credentials) {
+                resolve({
+                  success: false,
+                  error: walletResult.error || 'Failed to create wallet'
+                });
+                return;
+              }
+
+              const oauthUser: OAuthUser = {
+                id: userInfo.id,
+                provider: 'microsoft',
+                walletAddress: walletResult.credentials.address,
+                walletManaged: true,
+                requiresPin: true,
+                onboarderCredentials: walletResult.credentials
+              };
+
+              resolve({
+                success: true,
+                user: oauthUser
+              });
+            } catch (error: any) {
+              resolve({
+                success: false,
+                error: error.message || 'Microsoft authentication failed'
+              });
+            }
+          }
+        });
+      });
     } catch (error: any) {
       console.error('Microsoft Web Signin error:', error);
       return {
@@ -331,12 +430,105 @@ export default class OAuthService {
    */
   private async signInWithMicrosoftMobile(): Promise<OAuthResult> {
     try {
-      // For mobile, we would use Microsoft Authentication Library (MSAL)
-      // This is a placeholder implementation
-      return {
-        success: false,
-        error: 'Microsoft mobile sign-in not yet implemented'
-      };
+      // For mobile, we'll use Microsoft Graph API with deep linking
+      const clientId = Constants.expoConfig?.extra?.microsoftClientId;
+      if (!clientId) {
+        return {
+          success: false,
+          error: 'Microsoft client ID not configured'
+        };
+      }
+
+      // Microsoft OAuth 2.0 flow for mobile
+      const redirectUri = 'co.mining.app://auth/microsoft/callback';
+      const scope = 'openid profile email User.Read Mail.Read Mail.Send Files.ReadWrite';
+      const authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `response_mode=query&` +
+        `state=${Date.now()}`;
+
+      // Open Microsoft OAuth in browser
+      const WebBrowser = await import('expo-web-browser');
+      const result = await WebBrowser.default.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (!code) {
+          return {
+            success: false,
+            error: 'No authorization code received'
+          };
+        }
+
+        try {
+          // Exchange code for tokens
+          const tokenResponse = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: clientId,
+              client_secret: Constants.expoConfig?.extra?.microsoftClientSecret || '',
+              code: code,
+              grant_type: 'authorization_code',
+              redirect_uri: redirectUri
+            })
+          });
+
+          const tokens = await tokenResponse.json();
+          if (tokens.error) {
+            return {
+              success: false,
+              error: tokens.error_description || 'Token exchange failed'
+            };
+          }
+
+          // Get user info from Microsoft Graph
+          const userResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
+            headers: { 'Authorization': `Bearer ${tokens.access_token}` }
+          });
+
+          const userInfo = await userResponse.json();
+          
+          // Generate or retrieve Onboarder Wallet
+          const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('microsoft', userInfo.id, '0000');
+          
+          if (!walletResult.success || !walletResult.credentials) {
+            return {
+              success: false,
+              error: walletResult.error || 'Failed to create wallet'
+            };
+          }
+
+          const oauthUser: OAuthUser = {
+            id: userInfo.id,
+            provider: 'microsoft',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: true,
+                onboarderCredentials: walletResult.credentials
+          };
+
+          return {
+            success: true,
+            user: oauthUser
+          };
+        } catch (error: any) {
+          return {
+            success: false,
+            error: error.message || 'Microsoft authentication failed'
+          };
+        }
+      } else {
+        return {
+          success: false,
+          error: 'Microsoft authentication was cancelled'
+        };
+      }
     } catch (error: any) {
       console.error('Microsoft Mobile Signin error:', error);
       return {
@@ -371,7 +563,7 @@ export default class OAuthService {
         const userInfo = await GoogleSignin.getCurrentUser();
         if (userInfo?.user) {
           // Get existing Magic Wallet credentials
-          const walletCredentials = await this.magicWalletService.getOrCreateMagicWallet('google', userInfo.user.id, '0000');
+          const walletCredentials = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.user.id, '0000');
           
           return {
             id: userInfo.user.id,
@@ -380,7 +572,7 @@ export default class OAuthService {
             walletAddress: walletCredentials?.credentials?.address || '',
             walletManaged: true,
             requiresPin: true,
-            magicWalletCredentials: walletCredentials?.credentials || undefined
+            onboarderCredentials: walletCredentials?.credentials || undefined
           };
         }
       } catch (error) {
@@ -398,15 +590,15 @@ export default class OAuthService {
   }
 
   /**
-   * Export Magic Wallet seed phrase
+   * Export Onboarder Wallet seed phrase
    */
-  async exportMagicWalletSeedPhrase(
+  async exportOnboarderWalletSeedPhrase(
     provider: 'google' | 'discord' | 'unity',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; mnemonic?: string; error?: string }> {
     try {
-      return await this.magicWalletService.exportSeedPhrase(provider, providerId, pin);
+      return await this.onboarderService.exportOnboarderWalletSeedPhrase(provider, providerId, pin);
     } catch (error) {
       console.error('Error exporting seed phrase:', error);
       return {
@@ -477,36 +669,36 @@ export default class OAuthService {
   }
 
   /**
-   * Get or create Magic Wallet for OAuth user
+   * Get or create Onboarder Wallet for OAuth user
    */
-  async getOrCreateMagicWallet(
-    provider: 'google' | 'discord' | 'unity',
+  async getOrCreateOnboarderWallet(
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io',
     providerId: string,
     pin: string
-  ): Promise<{ success: boolean; credentials?: MagicWalletCredentials; error?: string }> {
+  ): Promise<{ success: boolean; credentials?: OnboarderCredentials; error?: string }> {
     try {
-      return await this.magicWalletService.getOrCreateMagicWallet(provider, providerId, pin);
+      return await this.onboarderService.getOrCreateOnboarderWallet(provider, providerId, pin);
     } catch (error) {
-      console.error('Error getting/creating Magic Wallet:', error);
+      console.error('Error getting/creating Onboarder Wallet:', error);
       return {
         success: false,
-        error: 'Failed to access Magic Wallet'
+        error: 'Failed to access Onboarder Wallet'
       };
     }
   }
 
 
   /**
-   * Delete Magic Wallet
+   * Delete Onboarder Wallet
    */
-  async deleteMagicWallet(
+  async deleteOnboarderWallet(
     provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {
-      return await this.magicWalletService.deleteMagicWallet(provider, providerId);
+      return await this.onboarderService.deleteWallet(provider, providerId);
     } catch (error) {
-      console.error('Error deleting Magic Wallet:', error);
+      console.error('Error deleting Onboarder Wallet:', error);
       return false;
     }
   }
@@ -563,7 +755,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeGitHubCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('github', userInfo.id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('github', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -581,7 +773,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -709,7 +901,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeLinkedInCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('linkedin', userInfo.id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('linkedin', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -727,7 +919,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -857,7 +1049,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeRedditCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('github', userInfo.id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('github', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -875,7 +1067,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1003,7 +1195,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeTwitchCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('twitch', userInfo.data[0].id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('twitch', userInfo.data[0].id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1021,7 +1213,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1155,7 +1347,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeStripeCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('stripe', userInfo.id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('stripe', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1173,7 +1365,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1301,7 +1493,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangePayPalCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('stripe', userInfo.user_id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('stripe', userInfo.user_id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1319,7 +1511,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1445,7 +1637,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeShopifyCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('shopify', userInfo.shop.id.toString(), '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('shopify', userInfo.shop.id.toString(), '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1463,7 +1655,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1609,7 +1801,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeSlackCodeForUserInfo(authCode);
       if (userInfo) {
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('slack', userInfo.user.id, '0000');
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('slack', userInfo.user.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1627,7 +1819,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1717,9 +1909,6 @@ export default class OAuthService {
     }
   }
 
-  async signInWithZoom(): Promise<OAuthResult> {
-    return { success: false, error: 'Zoom integration coming soon' };
-  }
 
   /**
    * Sign in with Discord on Web platform
@@ -1765,8 +1954,8 @@ export default class OAuthService {
       const userInfo = await this.exchangeDiscordCodeForUserInfo(authCode);
 
       if (userInfo) {
-        // Generate or retrieve Magic Wallet
-        const walletResult = await this.magicWalletService.getOrCreateMagicWallet('discord', userInfo.id, '0000');
+        // Generate or retrieve Onboarder Wallet
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('discord', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -1785,7 +1974,7 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: false,
-            magicWalletCredentials: walletResult.credentials
+                onboarderCredentials: walletResult.credentials
           }
         };
       } else {
@@ -1994,6 +2183,453 @@ export default class OAuthService {
     } catch (error) {
       console.error('Error getting current user:', error);
       return null;
+    }
+  }
+
+  /**
+   * CEX OAuth Methods - Exchange Account Verification
+   */
+
+  // CEX OAuth methods removed - CEXs don't support OAuth for user login
+  // They only provide API keys for trading, not OAuth for authentication
+
+  // ========================================
+  // CALENDAR INTEGRATION PROVIDERS
+  // ========================================
+
+  /**
+   * Sign in with Zoom
+   */
+  async signInWithZoom(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithZoomWeb();
+      } else {
+        return await this.signInWithZoomMobile();
+      }
+    } catch (error: any) {
+      console.error('Zoom Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Zoom sign in failed'
+      };
+    }
+  }
+
+  private async signInWithZoomWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ZOOM_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Zoom Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/zoom/callback`;
+      const scope = 'user:read,meeting:read,meeting:write,recording:read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://zoom.us/oauth/authorize?` +
+        `response_type=code&` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'zoom-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Zoom authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'zoom-auth');
+      if (!authCode) {
+        throw new Error('Zoom authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeZoomCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'zoom',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Zoom'
+        };
+      }
+    } catch (error: any) {
+      console.error('Zoom Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Zoom sign in failed'
+      };
+    }
+  }
+
+  private async signInWithZoomMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Zoom mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Zoom Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Zoom mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeZoomCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ZOOM_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.ZOOM_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Zoom credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://zoom.us/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/zoom/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Zoom authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.zoom.us/v2/users/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Zoom user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Zoom code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Notion
+   */
+  async signInWithNotion(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithNotionWeb();
+      } else {
+        return await this.signInWithNotionMobile();
+      }
+    } catch (error: any) {
+      console.error('Notion Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Notion sign in failed'
+      };
+    }
+  }
+
+  private async signInWithNotionWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.NOTION_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Notion Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/notion/callback`;
+      const scope = 'read,write';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://api.notion.com/v1/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'notion-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Notion authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'notion-auth');
+      if (!authCode) {
+        throw new Error('Notion authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeNotionCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'notion',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Notion'
+        };
+      }
+    } catch (error: any) {
+      console.error('Notion Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Notion sign in failed'
+      };
+    }
+  }
+
+  private async signInWithNotionMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Notion mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Notion Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Notion mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeNotionCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.NOTION_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.NOTION_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Notion credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://api.notion.com/v1/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/notion/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Notion authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.notion.com/v1/users/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Notion-Version': '2022-06-28'
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Notion user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Notion code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Airtable
+   */
+  async signInWithAirtable(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAirtableWeb();
+      } else {
+        return await this.signInWithAirtableMobile();
+      }
+    } catch (error: any) {
+      console.error('Airtable Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Airtable sign in failed'
+      };
+    }
+  }
+
+  private async signInWithAirtableWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.AIRTABLE_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Airtable Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/airtable/callback`;
+      const scope = 'data.records:read,data.records:write,schema.bases:read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://airtable.com/oauth2/v1/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'airtable-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Airtable authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'airtable-auth');
+      if (!authCode) {
+        throw new Error('Airtable authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeAirtableCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'airtable',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Airtable'
+        };
+      }
+    } catch (error: any) {
+      console.error('Airtable Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Airtable sign in failed'
+      };
+    }
+  }
+
+  private async signInWithAirtableMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Airtable mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Airtable Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Airtable mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeAirtableCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.AIRTABLE_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.AIRTABLE_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Airtable credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://airtable.com/oauth2/v1/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/airtable/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Airtable authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.airtable.com/v0/meta/whoami', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Airtable user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Airtable code:', error);
+      throw error;
     }
   }
 }

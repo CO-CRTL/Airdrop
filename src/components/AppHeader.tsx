@@ -6,6 +6,8 @@ import navigationDefault from '@react-navigation/native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import PhishingCodeRefreshButton from './PhishingCodeRefreshButton';
+import PhishingProtectionService from '../services/PhishingProtectionService';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import WalletConnectionModal from './WalletConnectionModal';
@@ -48,7 +50,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   showFriendsChip = false,
 }) => {
   const navigation = (navigationDefault as any).useNavigation?.() ?? { navigate: () => {}, goBack: () => {} };
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
@@ -72,6 +74,19 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
+
+  // Handle spending password change and reset phishing code
+  const handleSpendingPasswordChange = async () => {
+    if (user?.userId) {
+      try {
+        const phishingService = PhishingProtectionService.getInstance();
+        await phishingService.resetPhishingCodeOnPasswordChange(user.userId);
+        console.log('Phishing code reset due to spending password change');
+      } catch (error) {
+        console.error('Error resetting phishing code on password change:', error);
+      }
+    }
+  };
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
   
@@ -916,32 +931,18 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                 </View>
               </View>
 
-              {/* Subscription Section */}
+              {/* Security Section */}
               <View style={styles.settingsSection}>
-                <Text style={styles.settingsLabel}>Subscription</Text>
+                <Text style={styles.settingsLabel}>Security</Text>
                 <View style={styles.settingsOptions}>
-                  <TouchableOpacity 
-                    style={[styles.settingOption, skipAdsEnabled && styles.settingOptionActive]}
-                    onPress={() => setSkipAdsEnabled(!skipAdsEnabled)}
-                  >
-                    <Ionicons 
-                      name={skipAdsEnabled ? "close-circle" : "close-circle-outline"} 
-                      size={24} 
-                      color={skipAdsEnabled ? "#3154A5" : "#6B7280"} 
-                    />
-                    <Text style={[
-                      styles.settingOptionText, 
-                      !skipAdsEnabled && styles.settingOptionTextInactive
-                    ]}>
-                      Skip Ads
-                    </Text>
-                    {skipAdsEnabled && (
-                      <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                    )}
-                  </TouchableOpacity>
+                  <PhishingCodeRefreshButton
+                    onCodeRefreshed={(newCode) => {
+                      console.log('Phishing code refreshed:', newCode);
+                    }}
+                  />
                 </View>
                 <Text style={styles.settingHint}>
-                  Enable ad-free experience with a subscription
+                  Press and hold to refresh your phishing protection code (24h cooldown)
                 </Text>
               </View>
 
@@ -1124,8 +1125,18 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                             'Spending Password',
                             `Current type: ${type?.toUpperCase()}\n\nWhat would you like to do?`,
                             [
-                              { text: 'Change Password', onPress: () => console.log('Change password') },
-                              { text: 'Remove Password', onPress: () => console.log('Remove password') },
+                              { text: 'Change Password', onPress: () => {
+                                // This would trigger the password change flow
+                                // and automatically reset phishing code
+                                handleSpendingPasswordChange();
+                                console.log('Change password');
+                              }},
+                              { text: 'Remove Password', onPress: () => {
+                                // This would trigger the password removal flow
+                                // and automatically reset phishing code
+                                handleSpendingPasswordChange();
+                                console.log('Remove password');
+                              }},
                               { text: 'Cancel', style: 'cancel' }
                             ]
                           );

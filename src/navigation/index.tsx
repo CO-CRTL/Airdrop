@@ -13,7 +13,7 @@ import WalletScreen from '../screens/WalletScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import CoinDetailScreen from '../screens/CoinDetailScreen';
 import ServersScreen from '../screens/ServersScreen';
-import DeveloperScreen from '../screens/DeveloperScreen';
+// import DeveloperScreen from '../screens/DeveloperScreen';
 import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import OCommerceScreen from '../screens/OCommerceScreen';
@@ -21,6 +21,13 @@ import SettingsScreen from '../screens/SettingsScreen';
 import DiscordGamingScreen from '../screens/DiscordGamingScreen';
 import TwitchGamingScreen from '../screens/TwitchGamingScreen';
 import GamingTabScreen from '../screens/GamingTabScreen';
+import SwapScreen from '../screens/SwapScreen';
+import StocksScreen from '../screens/StocksScreen';
+import EnhancedMessageScreen from '../screens/EnhancedMessageScreen';
+import CalendarScreen from '../screens/CalendarScreen';
+import GamingOAuthScreen from '../screens/GamingOAuthScreen';
+import CatalystScreen from '../screens/CatalystScreen';
+import WebScreen from '../screens/WebScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -91,12 +98,12 @@ const MainNavigator = () => {
             iconName = focused ? 'grid' : 'grid-outline';
           } else if (route.name === 'Wallet') {
             iconName = focused ? 'wallet' : 'wallet-outline';
+          } else if (route.name === 'Swap') {
+            iconName = focused ? 'swap-horizontal' : 'swap-horizontal-outline';
           } else if (route.name === 'Developer') {
             iconName = focused ? 'code-slash' : 'code-slash-outline';
           } else if (route.name === 'OCommerce') {
             iconName = focused ? 'storefront' : 'storefront-outline';
-          } else if (route.name === 'Leaderboard') {
-            iconName = focused ? 'trophy' : 'trophy-outline';
           } else if (route.name === 'Settings') {
             iconName = focused ? 'settings' : 'settings-outline';
           } else if (route.name === 'DiscordGaming') {
@@ -105,6 +112,14 @@ const MainNavigator = () => {
             iconName = focused ? 'logo-twitch' : 'logo-twitch';
           } else if (route.name === 'GamingTab') {
             iconName = focused ? 'game-controller' : 'game-controller-outline';
+          } else if (route.name === 'Calendar') {
+            iconName = focused ? 'calendar' : 'calendar-outline';
+          } else if (route.name === 'GamingOAuth') {
+            iconName = focused ? 'logo-game-controller' : 'logo-game-controller-outline';
+          } else if (route.name === 'Catalyst') {
+            iconName = focused ? 'flame' : 'flame-outline';
+          } else if (route.name === 'Web') {
+            iconName = focused ? 'globe' : 'globe-outline';
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -117,14 +132,19 @@ const MainNavigator = () => {
       })}
     >
       <Tab.Screen name="Landing" component={HomeScreen} />
-      <Tab.Screen name="Message" component={ServersScreen} options={{ title: 'Servers' }} />
+      <Tab.Screen name="Message" component={EnhancedMessageScreen} options={{ title: 'Messages' }} />
+      <Tab.Screen name="Calendar" component={CalendarScreen} options={{ title: 'Calendar' }} />
       <Tab.Screen name="GamingTab" component={GamingTabScreen} options={{ title: 'Gaming' }} />
+      <Tab.Screen name="GamingOAuth" component={GamingOAuthScreen} options={{ title: 'Gaming OAuth' }} />
       <Tab.Screen name="DiscordGaming" component={DiscordGamingScreen} options={{ title: 'Discord' }} />
       <Tab.Screen name="TwitchGaming" component={TwitchGamingScreen} options={{ title: 'Twitch' }} />
       <Tab.Screen name="Feed" component={FeedScreen} />
       <Tab.Screen name="Wallet" component={ProfileScreen} />
+      <Tab.Screen name="Swap" component={SwapScreen} />
       <Tab.Screen name="OCommerce" component={OCommerceScreen} />
-      <Tab.Screen name="Developer" component={DeveloperScreen} />
+      <Tab.Screen name="Catalyst" component={CatalystScreen} />
+      <Tab.Screen name="Web" component={WebScreen} />
+      {/* <Tab.Screen name="Developer" component={DeveloperScreen} /> */}
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
@@ -144,9 +164,25 @@ const AppNavigator = () => {
         <Stack.Screen name="Main" component={MainNavigator} />
         
         {/* Coin Detail Screen - accessible to all */}
-        <Stack.Screen 
-          name="CoinDetail" 
+        <Stack.Screen
+          name="CoinDetail"
           component={CoinDetailScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="Swap"
+          component={SwapScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="Stocks"
+          component={StocksScreen}
           options={{
             presentation: 'card',
           }}
@@ -155,9 +191,7 @@ const AppNavigator = () => {
         {/* Additional screens for authenticated users */}
         {isAuthenticated && (
           <>
-            <Stack.Screen name="Playrate" component={PlayRateScreen} />
             <Stack.Screen name="Wallet" component={WalletScreen} />
-            <Stack.Screen name="Developer" component={DeveloperScreen} />
             <Stack.Screen name="Extension" component={ExtensionScreen} />
           </>
         )}

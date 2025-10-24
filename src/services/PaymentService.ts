@@ -109,6 +109,17 @@ class PaymentService {
       localPrice: 0.01 // $0.01 per PY
     },
     {
+      id: 'co',
+      name: 'CO Token',
+      type: 'crypto',
+      symbol: 'CO',
+      icon: '🪙',
+      color: '#FF6B35',
+      enabled: true,
+      localCurrency: 'USD',
+      localPrice: 1000 // $1000 per CO (1 CO = 2000 ADA)
+    },
+    {
       id: 'paypal',
       name: 'PayPal',
       type: 'card',

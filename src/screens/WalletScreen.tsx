@@ -540,6 +540,10 @@ const WalletScreen: React.FC = () => {
             const navigation = require('@react-navigation/native').useNavigation();
             // @ts-ignore
             navigation.navigate('CoinDetail', { coinId: t.id, coinData: { name: t.symbol }, sourceTab: 'cnas', unit: t.id });
+          },
+          onSwapComplete: (provider: string, transaction: any) => {
+            console.log(`Swap completed via ${provider}:`, transaction);
+            // TODO: Handle swap completion
           }
         })}
       </Card>

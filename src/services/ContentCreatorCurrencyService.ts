@@ -141,6 +141,14 @@ class ContentCreatorCurrencyService {
         burnAddress: this.CNFTHARVEY_WALLET
       },
       {
+        currency: 'CO',
+        symbol: '🪙',
+        name: 'CO Token',
+        isDefault: true,
+        isCustom: false,
+        burnAddress: this.CNFTHARVEY_WALLET
+      },
+      {
         currency: 'USDC',
         symbol: '$',
         name: 'USD Coin',

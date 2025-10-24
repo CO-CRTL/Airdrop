@@ -223,11 +223,11 @@ class UniversalFileStorageService {
         icon: '☁️',
         color: '#0078D4',
         enabled: true,
-        rank: 'platinum',
-        trustScore: 90,
-        storageQuota: 10000000000, // 10GB
-        storageUsed: 3000000000, // 3GB
-        features: ['Office Integration', 'Version History', 'Sharing', 'Sync'],
+        rank: 'diamond',
+        trustScore: 95,
+        storageQuota: 15000000000, // 15GB
+        storageUsed: 5000000000, // 5GB
+        features: ['Office Integration', 'Version History', 'Advanced Sharing', 'Real-time Collaboration', 'Advanced Search', 'OCR', 'API Access', 'Mobile Sync'],
         supportedFileTypes: ['all'],
         maxFileSize: 100000000000, // 100GB
         apiEndpoint: 'https://graph.microsoft.com/v1.0'

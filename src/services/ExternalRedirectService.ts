@@ -2,6 +2,7 @@
  * ExternalRedirectService - Handle external store redirects
  * No cookies policy, premium data approach
  * Tracks clicks for analytics only (no personal data)
+ * Includes phishing protection and link validation
  */
 
 import { Linking } from 'react-native';
@@ -14,6 +15,10 @@ export interface ExternalRedirectOptions {
   productTitle: string;
   price: number;
   currency: string;
+}
+
+export interface LinkValidationCallback {
+  onValidate: (url: string, domain: string, isSecure: boolean) => Promise<boolean>;
 }
 
 export interface RedirectAnalytics {
@@ -29,6 +34,7 @@ export interface RedirectAnalytics {
 class ExternalRedirectService {
   private static instance: ExternalRedirectService;
   private analytics: RedirectAnalytics[] = [];
+  private validationCallback?: LinkValidationCallback;
   
   // No cookies policy - premium data approach
   private readonly NO_COOKIES_POLICY = true;
@@ -44,7 +50,14 @@ class ExternalRedirectService {
   }
 
   /**
-   * Handle product click - redirect to external store
+   * Set validation callback for external links
+   */
+  public setValidationCallback(callback: LinkValidationCallback): void {
+    this.validationCallback = callback;
+  }
+
+  /**
+   * Handle product click - redirect to external store with validation
    * No cookies, no personal data collection
    */
   public async handleProductClick(options: ExternalRedirectOptions): Promise<{
@@ -52,6 +65,31 @@ class ExternalRedirectService {
     error?: string;
   }> {
     try {
+      // Validate URL first
+      const validation = this.validateExternalUrl(options.externalUrl);
+      if (!validation.isValid) {
+        return {
+          success: false,
+          error: 'Invalid URL format'
+        };
+      }
+
+      // Check if validation callback is set and call it
+      if (this.validationCallback) {
+        const userApproved = await this.validationCallback.onValidate(
+          options.externalUrl,
+          validation.domain,
+          validation.isSecure
+        );
+        
+        if (!userApproved) {
+          return {
+            success: false,
+            error: 'User cancelled external link'
+          };
+        }
+      }
+
       // Record analytics (no personal data)
       this.recordClickAnalytics(options);
 

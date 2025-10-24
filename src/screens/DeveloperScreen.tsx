@@ -6,6 +6,9 @@ import AppHeader from '../components/AppHeader';
 import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
 import DevelopmentPlatformService, { type UnifiedService, type ServiceSearchFilters } from '../services/DevelopmentPlatformService';
 import JobMarketService, { type JobListing, type JobSearchFilters } from '../services/JobMarketService';
+import UnifiedCloudService from '../services/UnifiedCloudService';
+import AzureCloudService from '../services/AzureCloudService';
+import SupabaseService from '../services/SupabaseService';
 import type { MarketplaceItem } from '../services/UnifiedMarketplaceService';
 
 const DeveloperScreen: React.FC = () => {
@@ -15,9 +18,12 @@ const DeveloperScreen: React.FC = () => {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [activePlatform, setActivePlatform] = useState<string>('all');
-  const [activeTab, setActiveTab] = useState<'services' | 'jobs'>('services');
+  const [activeTab, setActiveTab] = useState<'services' | 'jobs' | 'cloud'>('services');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'popularity' | 'recent' | 'rating' | 'price'>('popularity');
+  const [cloudServices, setCloudServices] = useState<any[]>([]);
+  const [cloudProviders, setCloudProviders] = useState<any[]>([]);
+  const [supabaseProjects, setSupabaseProjects] = useState<any[]>([]);
 
   const serviceCategories = [
     { id: 'all', name: 'All', icon: 'grid-outline' },
@@ -59,8 +65,10 @@ const DeveloperScreen: React.FC = () => {
   useEffect(() => {
     if (activeTab === 'services') {
       loadServices();
-    } else {
+    } else if (activeTab === 'jobs') {
       loadJobs();
+    } else if (activeTab === 'cloud') {
+      loadCloudServices();
     }
   }, [activeTab, activeCategory, activePlatform, searchQuery, sortBy]);
 
@@ -106,6 +114,82 @@ const DeveloperScreen: React.FC = () => {
     } catch (error) {
       console.error('Error loading jobs:', error);
       setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadCloudServices = async () => {
+    try {
+      setLoading(true);
+      
+      // Load unified cloud services
+      const unifiedCloudService = UnifiedCloudService.getInstance();
+      const cloudServicesData = unifiedCloudService.getServices();
+      setCloudServices(cloudServicesData);
+      
+      // Load cloud providers
+      const cloudProvidersData = unifiedCloudService.getProviders();
+      setCloudProviders(cloudProvidersData);
+      
+      // Load Supabase projects (integrated with cloud services)
+      const supabaseService = SupabaseService.getInstance();
+      const supabaseProjectsData = supabaseService.getProjects();
+      setSupabaseProjects(supabaseProjectsData);
+      
+      // Add Supabase as a cloud provider
+      const supabaseProvider = {
+        id: 'supabase',
+        name: 'Supabase',
+        provider: 'supabase' as const,
+        category: 'database' as const,
+        description: 'Open source Firebase alternative with PostgreSQL',
+        icon: '🟢',
+        color: '#3ECF8E',
+        enabled: true,
+        apiEndpoint: 'https://api.supabase.com',
+        documentation: 'https://docs.supabase.com/',
+        features: ['PostgreSQL', 'Real-time', 'Auth', 'Storage', 'Edge Functions'],
+        supportedRegions: ['Global'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free tier available',
+          features: ['500MB database', '2GB bandwidth', '50MB file storage']
+        }
+      };
+      
+      // Add Supabase to cloud services
+      setCloudServices(prev => [...prev, supabaseProvider]);
+      
+      // Add Itch.io as a developer platform
+      const itchProvider = {
+        id: 'itch',
+        name: 'Itch.io',
+        provider: 'itch' as const,
+        category: 'marketplace' as const,
+        description: 'Indie game marketplace and development platform',
+        icon: '🎮',
+        color: '#FA5C5C',
+        enabled: true,
+        apiEndpoint: 'https://itch.io/api/1',
+        documentation: 'https://itch.io/docs/api',
+        features: ['Game Publishing', 'Revenue Sharing', 'Game Jams', 'Community', 'Analytics'],
+        supportedRegions: ['Global'],
+        pricing: {
+          tier: 'revenue-share',
+          cost: '10% revenue share',
+          features: ['Unlimited uploads', 'Custom pages', 'Analytics', 'Community features']
+        }
+      };
+      
+      // Add Itch.io to cloud services
+      setCloudServices(prev => [...prev, itchProvider]);
+      
+    } catch (error) {
+      console.error('Error loading cloud services:', error);
+      setCloudServices([]);
+      setCloudProviders([]);
+      setSupabaseProjects([]);
     } finally {
       setLoading(false);
     }
@@ -194,6 +278,63 @@ const DeveloperScreen: React.FC = () => {
             <Text style={styles.applyButtonText}>Apply</Text>
           </TouchableOpacity>
         </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderCloudService = ({ item }: { item: any }) => (
+    <TouchableOpacity
+      style={styles.cloudServiceCard}
+      onPress={() => console.log('Pressed cloud service:', item)}
+    >
+      <View style={styles.cloudServiceHeader}>
+        <View style={[styles.cloudServiceIcon, { backgroundColor: item.color }]}>
+          <Ionicons name={item.icon as any} size={24} color="#FFFFFF" />
+        </View>
+        <View style={styles.cloudServiceInfo}>
+          <Text style={styles.cloudServiceName}>{item.name}</Text>
+          <Text style={styles.cloudServiceDescription}>{item.description}</Text>
+        </View>
+        <View style={styles.cloudServiceProvider}>
+          <Text style={styles.cloudServiceProviderText}>{item.provider.toUpperCase()}</Text>
+        </View>
+      </View>
+      
+      <View style={styles.cloudServiceDetails}>
+        <View style={styles.cloudServiceDetailRow}>
+          <Text style={styles.cloudServiceDetailLabel}>Category:</Text>
+          <Text style={styles.cloudServiceDetailValue}>{item.category}</Text>
+        </View>
+        <View style={styles.cloudServiceDetailRow}>
+          <Text style={styles.cloudServiceDetailLabel}>Pricing:</Text>
+          <Text style={styles.cloudServiceDetailValue}>{item.pricing.cost}</Text>
+        </View>
+        <View style={styles.cloudServiceDetailRow}>
+          <Text style={styles.cloudServiceDetailLabel}>Regions:</Text>
+          <Text style={styles.cloudServiceDetailValue}>{item.supportedRegions.length} regions</Text>
+        </View>
+      </View>
+      
+      <View style={styles.cloudServiceFeatures}>
+        {item.features.slice(0, 3).map((feature: string, index: number) => (
+          <View key={index} style={styles.cloudServiceFeatureTag}>
+            <Text style={styles.cloudServiceFeatureText}>{feature}</Text>
+          </View>
+        ))}
+        {item.features.length > 3 && (
+          <View style={styles.cloudServiceFeatureTag}>
+            <Text style={styles.cloudServiceFeatureText}>+{item.features.length - 3} more</Text>
+          </View>
+        )}
+      </View>
+      
+      <View style={styles.cloudServiceActions}>
+        <TouchableOpacity style={styles.cloudServiceButton}>
+          <Text style={styles.cloudServiceButtonText}>Deploy</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.cloudServiceButtonSecondary}>
+          <Text style={styles.cloudServiceButtonTextSecondary}>Learn More</Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -333,6 +474,22 @@ const DeveloperScreen: React.FC = () => {
             Jobs
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tabButton, activeTab === 'cloud' && styles.tabButtonActive]}
+          onPress={() => setActiveTab('cloud')}
+        >
+          <Ionicons 
+            name={activeTab === 'cloud' ? 'cloud' : 'cloud-outline'} 
+            size={20} 
+            color={activeTab === 'cloud' ? '#FFFFFF' : '#6B7280'} 
+          />
+          <Text style={[
+            styles.tabButtonText,
+            activeTab === 'cloud' && styles.tabButtonTextActive
+          ]}>
+            Cloud
+          </Text>
+        </TouchableOpacity>
       </View>
       
       {/* Search Bar */}
@@ -359,40 +516,40 @@ const DeveloperScreen: React.FC = () => {
       {/* Sort Options */}
       {renderSortOptions()}
 
-      {/* Services/Jobs List */}
+      {/* Services/Jobs/Cloud List */}
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3154A5" />
           <Text style={styles.loadingText}>
-            Loading {activeTab === 'services' ? 'developer tools' : 'jobs'}...
+            Loading {activeTab === 'services' ? 'developer tools' : activeTab === 'jobs' ? 'jobs' : 'cloud services'}...
           </Text>
         </View>
-      ) : (activeTab === 'services' ? services : jobs).length > 0 ? (
+      ) : (activeTab === 'services' ? services : activeTab === 'jobs' ? jobs : cloudServices).length > 0 ? (
         <FlatList
-          data={activeTab === 'services' ? services : jobs}
-          renderItem={activeTab === 'services' ? renderService : renderJob}
+          data={activeTab === 'services' ? services : activeTab === 'jobs' ? jobs : cloudServices}
+          renderItem={activeTab === 'services' ? renderService : activeTab === 'jobs' ? renderJob : renderCloudService}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContainer}
           refreshing={loading}
-          onRefresh={activeTab === 'services' ? loadServices : loadJobs}
+          onRefresh={activeTab === 'services' ? loadServices : activeTab === 'jobs' ? loadJobs : loadCloudServices}
         />
       ) : (
         <View style={styles.emptyContainer}>
           <Ionicons 
-            name={activeTab === 'services' ? 'code-slash' : 'briefcase'} 
+            name={activeTab === 'services' ? 'code-slash' : activeTab === 'jobs' ? 'briefcase' : 'cloud'} 
             size={64} 
             color="#D1D5DB" 
           />
           <Text style={styles.emptyTitle}>
-            No {activeTab === 'services' ? 'developer tools' : 'jobs'} found
+            No {activeTab === 'services' ? 'developer tools' : activeTab === 'jobs' ? 'jobs' : 'cloud services'} found
           </Text>
           <Text style={styles.emptySubtitle}>
             Try adjusting your filters or search terms
           </Text>
           <TouchableOpacity 
             style={styles.retryButton} 
-            onPress={activeTab === 'services' ? loadServices : loadJobs}
+            onPress={activeTab === 'services' ? loadServices : activeTab === 'jobs' ? loadJobs : loadCloudServices}
           >
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
@@ -682,6 +839,124 @@ const styles = StyleSheet.create({
   retryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  // Cloud Service Styles
+  cloudServiceCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cloudServiceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cloudServiceIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  cloudServiceInfo: {
+    flex: 1,
+  },
+  cloudServiceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  cloudServiceDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+  },
+  cloudServiceProvider: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  cloudServiceProviderText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  cloudServiceDetails: {
+    marginBottom: 12,
+  },
+  cloudServiceDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  cloudServiceDetailLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  cloudServiceDetailValue: {
+    fontSize: 14,
+    color: '#1F2937',
+    fontWeight: '500',
+  },
+  cloudServiceFeatures: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 12,
+    gap: 6,
+  },
+  cloudServiceFeatureTag: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  cloudServiceFeatureText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#3154A5',
+  },
+  cloudServiceActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cloudServiceButton: {
+    flex: 1,
+    backgroundColor: '#3154A5',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cloudServiceButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cloudServiceButtonSecondary: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#3154A5',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cloudServiceButtonTextSecondary: {
+    color: '#3154A5',
+    fontSize: 14,
     fontWeight: '600',
   },
 });

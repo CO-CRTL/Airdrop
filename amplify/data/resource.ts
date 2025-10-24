@@ -72,16 +72,6 @@ const schema = a.schema({
     ])
     .authorization((allow) => [allow.owner()]),
 
-  ReferralReward: a
-    .model({
-      owner: a.string(),
-      referrerId: a.string().required(),
-      referredId: a.string().required(),
-      rewardAmount: a.float().required(),
-      status: a.enum(['pending', 'completed', 'failed']),
-      createdAt: a.datetime().required(),
-    })
-    .authorization((allow) => [allow.owner()]),
 
 
   MiningVerification: a

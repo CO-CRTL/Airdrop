@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import TickerService from '../../services/TickerService';
 import MiningSystemService from '../../services/MiningSystemService';
+import SwapButton from '../SwapButton';
 
 interface CoinCardProps {
   asset: any;
@@ -316,6 +317,19 @@ const CoinCard: React.FC<CoinCardProps> = ({
         <Text style={styles.marketCapText}>{formatVolume(asset.marketCap || 0)}</Text>
       </View>
 
+      {/* Swap Button */}
+      <View style={styles.swapSection}>
+        <SwapButton
+          tokenSymbol={asset.symbol}
+          tokenName={asset.name}
+          variant="small"
+          onSwapComplete={(provider: string, transaction: any) => {
+            console.log(`Swap completed via ${provider}:`, transaction);
+            // TODO: Handle swap completion
+          }}
+        />
+      </View>
+
       {/* CO Stats Row (if applicable) */}
       {showCOStats && (
         <View style={styles.coStatsContainer}>
@@ -515,6 +529,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#111827',
+  },
+  swapSection: {
+    flex: 0.8,
+    alignItems: 'center',
+    minWidth: 80,
   },
   coStatsContainer: {
     position: 'absolute',

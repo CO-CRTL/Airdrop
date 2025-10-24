@@ -132,6 +132,13 @@ class CALLERSCreditService {
       icon: '⚡',
       burnAddress: '$BURNSNEK',
       burnPercentage: 93 // 93% to $BURNSNEK, 7% to $SNEKPIT
+    },
+    {
+      method: 'co',
+      name: 'CO Token',
+      icon: '🪙',
+      burnAddress: '$BURNSNEK',
+      burnPercentage: 93 // 93% to $BURNSNEK, 7% to $SNEKPIT
     }
   ];
 

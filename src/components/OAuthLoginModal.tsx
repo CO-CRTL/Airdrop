@@ -100,21 +100,23 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
   const [isCheckingGeo, setIsCheckingGeo] = useState(false);
 
-  // Group providers by rows as specified
-  const providerRows = [
-    // Row 1: GOOGLE - DISCORD - UNITY - TWITCH
-    ['google', 'discord', 'unity', 'twitch'],
-    // Row 2: VESPR - ETERNL - TOKEO - META MASK - BEGIN
-    ['vespr', 'eternl', 'tokeo', 'metamask', 'begin'],
-    // Row 3: FACEBOOK - CLAUDE - OUTLOOK - GITHUB
-    ['facebook', 'claude', 'microsoft', 'github'],
-    // Row 4: STRIPE - LinkedIn - Zoom - Reddit - Paypal
-    ['stripe', 'linkedin', 'zoom', 'reddit', 'paypal'],
-    // Row 5: Shopify - Square - Amazon - Spotify - Soundcloud
-    ['shopify', 'square', 'amazon', 'spotify', 'soundcloud'],
-    // Row 6: SLACK - eBay - Youtube - TikTok - Pinterest
-    ['slack', 'ebay', 'youtube', 'tiktok', 'pinterest'],
+  // OAuth providers that actually support OAuth login
+  const oauthProviders = [
+    // Primary OAuth Providers (Most Popular)
+    ['google', 'discord', 'unity', 'microsoft'],
+    // Secondary OAuth Providers  
+    ['twitch', 'github', 'facebook', 'claude'],
+    // Additional OAuth Providers
+    ['shopify', 'slack', 'reddit', 'stripe'],
   ];
+
+  // Additional options (bottom section)
+  const additionalOptions = [
+    'number', 'email', 'recovery_phrase', 'create_wallet'
+  ];
+
+  // Stripe OAuth (corner placement)
+  const stripeProviders = ['stripe'];
 
   const handleOAuthSignIn = async (providerId: string) => {
     if (isLoading) return;
@@ -268,6 +270,21 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     </View>
   );
 
+  const renderAdditionalOptions = () => (
+    <View style={styles.additionalOptionsContainer}>
+      <Text style={styles.additionalOptionsTitle}>Additional Options</Text>
+      <View style={styles.additionalOptionsRow}>
+        {additionalOptions.map(renderProviderButton)}
+      </View>
+    </View>
+  );
+
+  const renderStripeCorner = () => (
+    <View style={styles.stripeCorner}>
+      {stripeProviders.map(renderProviderButton)}
+    </View>
+  );
+
   const handleAgeVerificationSuccess = (verificationData: any) => {
     setShowAgeVerification(false);
     if (pendingUser) {
@@ -372,10 +389,23 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
               </View>
             )}
 
-            {/* OAuth Providers Grid */}
+            {/* OAuth Providers Grid - Real OAuth Providers Only */}
             <View style={styles.providersContainer}>
-              {providerRows.map(renderProviderRow)}
+              {oauthProviders.map(renderProviderRow)}
             </View>
+
+            {/* Additional Options */}
+            {renderAdditionalOptions()}
+
+            {/* Everyone can be added message */}
+            <View style={styles.everyoneMessageContainer}>
+              <Text style={[styles.everyoneMessage, { color: theme.colors.textSecondary }]}>
+                Everyone can be added! Have fun on the platform and reach out.
+              </Text>
+            </View>
+
+            {/* Stripe OAuth Corner */}
+            {renderStripeCorner()}
 
             {/* Alternative Login Options */}
             <View style={styles.alternativeContainer}>
@@ -886,6 +916,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
     flex: 1,
   },
+  // New styles for additional options and Stripe corner
+  additionalOptionsContainer: {
+    marginTop: 20,
+    marginBottom: 20,
+  },
+  additionalOptionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  additionalOptionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    flexWrap: 'wrap',
+  },
+  everyoneMessageContainer: {
+    marginTop: 20,
+    marginBottom: 20,
+    paddingHorizontal: 20,
+  },
+  everyoneMessage: {
+    fontSize: 14,
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+  stripeCorner: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    flexDirection: 'row',
+  },
 });
 
   return (
@@ -949,10 +1011,23 @@ const styles = StyleSheet.create({
                 </View>
               )}
 
-              {/* OAuth Providers Grid */}
+              {/* OAuth Providers Grid - Real OAuth Providers Only */}
               <View style={styles.providersContainer}>
-                {providerRows.map(renderProviderRow)}
+                {oauthProviders.map(renderProviderRow)}
               </View>
+
+              {/* Additional Options */}
+              {renderAdditionalOptions()}
+
+              {/* Everyone can be added message */}
+              <View style={styles.everyoneMessageContainer}>
+                <Text style={[styles.everyoneMessage, { color: theme.colors.textSecondary }]}>
+                  Everyone can be added! Have fun on the platform and reach out.
+                </Text>
+              </View>
+
+              {/* Stripe OAuth Corner */}
+              {renderStripeCorner()}
 
               {/* Alternative Login Options */}
               <View style={styles.alternativeContainer}>

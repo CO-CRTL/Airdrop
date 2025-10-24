@@ -1,15 +1,15 @@
 /**
  * Party System Service
- * Handles party events when $1+ is given away by a single coin
+ * Handles party events when 7+ CO tokens are minted in an hour
  * Provides content boosting algorithm for Circle of Trust members
  */
 
 export interface PartyEvent {
   id: string;
-  triggerAmount: number; // $1+ threshold
-  triggerType: 'single_coin_donation' | 'bulk_donation' | 'airdrop';
+  coMinted: number; // CO tokens minted in the hour
+  triggerType: 'co_minting';
   triggerUserId: string;
-  participants: string[]; // user IDs
+  participants: string[]; // user IDs receiving airdrops
   circleOfTrustMembers: string[]; // Circle of Trust members get boosted
   totalValue: number;
   startedAt: Date;
@@ -59,7 +59,7 @@ class PartySystemService {
   private circleOfTrustMembers: Map<string, string[]> = new Map(); // userId -> memberIds[]
 
   // Party system constants
-  private readonly MIN_PARTY_TRIGGER = 1.0; // $1 minimum
+  private readonly MIN_CO_TRIGGER = 7; // 7+ CO minted in an hour
   private readonly PARTY_DURATION_MINUTES = 60; // 1 hour party duration
   private readonly BASE_PARTY_MULTIPLIER = 1.5; // 1.5x base multiplier
   private readonly MAX_PARTY_MULTIPLIER = 3.0; // 3x maximum multiplier
@@ -77,49 +77,52 @@ class PartySystemService {
   }
 
   /**
-   * Trigger party event when $1+ is donated
+   * Trigger party event when 7+ CO tokens are minted in an hour
    */
   public async triggerPartyEvent(
     triggerUserId: string,
-    amount: number,
-    triggerType: 'single_coin_donation' | 'bulk_donation' | 'airdrop' = 'single_coin_donation'
+    coMinted: number,
+    airdropRecipients: string[] = []
   ): Promise<{ success: boolean; partyId?: string; error?: string }> {
     try {
-      if (amount < this.MIN_PARTY_TRIGGER) {
-        return { success: false, error: 'Amount below party trigger threshold' };
+      if (coMinted < this.MIN_CO_TRIGGER) {
+        return { success: false, error: 'CO minted below party trigger threshold' };
       }
 
       const partyId = `party_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
-      // Calculate party multiplier based on amount
+      // Calculate party multiplier based on CO minted
       const partyMultiplier = Math.min(
         this.MAX_PARTY_MULTIPLIER,
-        this.BASE_PARTY_MULTIPLIER + (amount / 10) // +0.1x per $1 donated
+        this.BASE_PARTY_MULTIPLIER + (coMinted / 10) // +0.1x per CO minted
       );
 
       // Get Circle of Trust members for the trigger user
       const circleMembers = this.circleOfTrustMembers.get(triggerUserId) || [];
       
       // Calculate content boost
-      const algorithmBoost = this.ALGORITHM_BOOST_BASE + (amount / 100); // +1% per $1
+      const algorithmBoost = this.ALGORITHM_BOOST_BASE + (coMinted / 100); // +1% per CO minted
       const circleMemberBoost = circleMembers.length > 0 ? this.CIRCLE_ALGORITHM_BOOST : 0;
       const totalBoost = algorithmBoost + circleMemberBoost;
 
+      // Get airdrop recipients (people at the back of the queue)
+      const participants = airdropRecipients.length > 0 ? airdropRecipients : [triggerUserId];
+
       const partyEvent: PartyEvent = {
         id: partyId,
-        triggerAmount: amount,
-        triggerType,
+        coMinted,
+        triggerType: 'co_minting',
         triggerUserId,
-        participants: [triggerUserId, ...circleMembers],
+        participants,
         circleOfTrustMembers: circleMembers,
-        totalValue: amount,
+        totalValue: coMinted * 2000, // CO value in ADA (1 CO = 2000 ADA)
         startedAt: new Date(),
         duration: this.PARTY_DURATION_MINUTES,
         rewards: {
-          baseReward: amount,
+          baseReward: coMinted,
           partyMultiplier,
           circleBoost: circleMembers.length > 0 ? this.CIRCLE_BOOST_MULTIPLIER : 1.0,
-          totalReward: amount * partyMultiplier * (circleMembers.length > 0 ? this.CIRCLE_BOOST_MULTIPLIER : 1.0)
+          totalReward: coMinted * partyMultiplier * (circleMembers.length > 0 ? this.CIRCLE_BOOST_MULTIPLIER : 1.0)
         },
         status: 'active',
         contentBoost: {
@@ -142,7 +145,7 @@ class PartySystemService {
         this.expirePartyEvent(partyId);
       }, this.PARTY_DURATION_MINUTES * 60 * 1000);
 
-      console.log(`🎉 PARTY EVENT TRIGGERED! User ${triggerUserId} donated $${amount}, triggering party with ${partyMultiplier}x multiplier and ${(totalBoost * 100).toFixed(1)}% content boost!`);
+      console.log(`🎉 PARTY EVENT TRIGGERED! ${coMinted} CO tokens minted, triggering party with ${partyMultiplier}x multiplier and ${(totalBoost * 100).toFixed(1)}% content boost!`);
 
       return { success: true, partyId };
     } catch (error) {

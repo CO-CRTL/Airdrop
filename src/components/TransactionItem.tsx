@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface Transaction {
   id: string;
-  type: 'mining' | 'referral' | 'gift' | 'purchase';
+  type: 'mining' | 'gift' | 'purchase';
   amount: number;
   date: Date;
   description: string;
@@ -27,8 +27,6 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction }) => {
     switch (transaction.type) {
       case 'mining':
         return <Ionicons name="hammer" size={24} color="#3154A5" />;
-      case 'referral':
-        return <Ionicons name="people" size={24} color="#3154A5" />;
       case 'gift':
         return <Ionicons name="gift" size={24} color="#3154A5" />;
       case 'purchase':
@@ -42,8 +40,6 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction }) => {
     switch (transaction.type) {
       case 'mining':
         return 'Mining Reward';
-      case 'referral':
-        return 'Referral Bonus';
       case 'gift':
         return 'Gift Received';
       case 'purchase':

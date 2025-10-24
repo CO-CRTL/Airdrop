@@ -423,15 +423,15 @@ class OCommerceService {
   private async getSellerWatchlist(sellerId: string): Promise<string[]> {
     try {
       // This would query user's watchlist from their profile
-      // Default watchlist: ADA, BTC, SNEK, PY, USDC, USDT, USDM
-      const defaultWatchlist = ['ADA', 'BTC', 'SNEK', 'PY', 'USDC', 'USDT', 'USDM'];
+      // Default watchlist: ADA, BTC, SNEK, PY, CO, USDC, USDT, USDM
+      const defaultWatchlist = ['ADA', 'BTC', 'SNEK', 'PY', 'CO', 'USDC', 'USDT', 'USDM'];
       
       // For now, return default watchlist
       // In production, this would query the user's actual watchlist
       return defaultWatchlist;
     } catch (error) {
       console.error('Error getting seller watchlist:', error);
-      return ['ADA', 'BTC', 'SNEK', 'PY', 'USDC', 'USDT', 'USDM']; // Fallback to default
+      return ['ADA', 'BTC', 'SNEK', 'PY', 'CO', 'USDC', 'USDT', 'USDM']; // Fallback to default
     }
   }
 

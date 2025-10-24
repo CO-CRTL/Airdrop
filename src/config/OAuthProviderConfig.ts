@@ -40,7 +40,7 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     tier: 'safe',
     icon: 'logo-microsoft',
     color: '#0078D4',
-    description: 'OneDrive integration and Xbox Live connectivity',
+    description: 'Outlook email, OneDrive, Azure cloud services, and Xbox Live connectivity',
     recommended: true,
   },
   {

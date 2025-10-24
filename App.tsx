@@ -17,6 +17,7 @@ import './src/aws-config';
 import { AuthProvider } from './src/context/UnifiedAuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { EpochProvider } from './src/context/EpochContext';
+import { PhishingProtectionProvider } from './src/components/PhishingProtectionProvider';
 import Button from './src/components/Button';
 
 // No cookies - privacy-first approach
@@ -214,10 +215,12 @@ export default function App() {
           <ThemeProvider>
             <EpochProvider>
               <AuthProvider>
-                <NavigationContainer>
-                  <StatusBar style="auto" />
-                    <AppNavigator />
-                </NavigationContainer>
+                <PhishingProtectionProvider>
+                  <NavigationContainer>
+                    <StatusBar style="auto" />
+                      <AppNavigator />
+                  </NavigationContainer>
+                </PhishingProtectionProvider>
               </AuthProvider>
             </EpochProvider>
           </ThemeProvider>

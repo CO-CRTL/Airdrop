@@ -413,7 +413,181 @@ class ViewOnlyMarketplaceService {
       rateLimit: 1000
     });
 
-    // Removed Tesco - No official API, web scraping not allowed
+    // Additional Fashion & Beauty APIs
+    this.providers.set('zara', {
+      id: 'zara',
+      name: 'Zara',
+      enabled: false,
+      baseUrl: 'https://api.zara.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('uniqlo', {
+      id: 'uniqlo',
+      name: 'Uniqlo',
+      enabled: false,
+      baseUrl: 'https://api.uniqlo.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('hollister', {
+      id: 'hollister',
+      name: 'Hollister',
+      enabled: false,
+      baseUrl: 'https://api.hollister.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('abercrombie', {
+      id: 'abercrombie',
+      name: 'Abercrombie & Fitch',
+      enabled: false,
+      baseUrl: 'https://api.abercrombie.com',
+      rateLimit: 1000
+    });
+
+    // Additional Electronics & Tech APIs
+    this.providers.set('bose', {
+      id: 'bose',
+      name: 'Bose',
+      enabled: false,
+      baseUrl: 'https://api.bose.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('sony', {
+      id: 'sony',
+      name: 'Sony',
+      enabled: false,
+      baseUrl: 'https://api.sony.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('samsung', {
+      id: 'samsung',
+      name: 'Samsung',
+      enabled: false,
+      baseUrl: 'https://api.samsung.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('apple', {
+      id: 'apple',
+      name: 'Apple Store',
+      enabled: false,
+      baseUrl: 'https://api.apple.com',
+      rateLimit: 1000
+    });
+
+    // Additional Home & Garden APIs
+    this.providers.set('ikea', {
+      id: 'ikea',
+      name: 'IKEA',
+      enabled: false,
+      baseUrl: 'https://api.ikea.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('crateandbarrel', {
+      id: 'crateandbarrel',
+      name: 'Crate & Barrel',
+      enabled: false,
+      baseUrl: 'https://api.crateandbarrel.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('westelm', {
+      id: 'westelm',
+      name: 'West Elm',
+      enabled: false,
+      baseUrl: 'https://api.westelm.com',
+      rateLimit: 1000
+    });
+
+    // Additional Sports & Outdoor APIs
+    this.providers.set('nike', {
+      id: 'nike',
+      name: 'Nike',
+      enabled: false,
+      baseUrl: 'https://api.nike.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('adidas', {
+      id: 'adidas',
+      name: 'Adidas',
+      enabled: false,
+      baseUrl: 'https://api.adidas.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('underarmour', {
+      id: 'underarmour',
+      name: 'Under Armour',
+      enabled: false,
+      baseUrl: 'https://api.underarmour.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('patagonia', {
+      id: 'patagonia',
+      name: 'Patagonia',
+      enabled: false,
+      baseUrl: 'https://api.patagonia.com',
+      rateLimit: 1000
+    });
+
+    // Additional Gaming & Entertainment APIs
+    this.providers.set('xbox', {
+      id: 'xbox',
+      name: 'Xbox Store',
+      enabled: false,
+      baseUrl: 'https://api.xbox.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('playstation', {
+      id: 'playstation',
+      name: 'PlayStation Store',
+      enabled: false,
+      baseUrl: 'https://api.playstation.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('nintendo', {
+      id: 'nintendo',
+      name: 'Nintendo Store',
+      enabled: false,
+      baseUrl: 'https://api.nintendo.com',
+      rateLimit: 1000
+    });
+
+    // Additional Food & Grocery APIs
+    this.providers.set('wholefoods', {
+      id: 'wholefoods',
+      name: 'Whole Foods',
+      enabled: false,
+      baseUrl: 'https://api.wholefoods.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('traderjoes', {
+      id: 'traderjoes',
+      name: 'Trader Joe\'s',
+      enabled: false,
+      baseUrl: 'https://api.traderjoes.com',
+      rateLimit: 1000
+    });
+
+    this.providers.set('sprouts', {
+      id: 'sprouts',
+      name: 'Sprouts',
+      enabled: false,
+      baseUrl: 'https://api.sprouts.com',
+      rateLimit: 1000
+    });
+
+    // Removed Tesco, Temu, Shein, Primark, H&M - No official APIs, web scraping not allowed
   }
 
   /**

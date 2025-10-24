@@ -14,6 +14,8 @@ export type RootStackParamList = {
     coinId: string;
     coinData?: any;
   };
+  Swap: undefined;
+  Stocks: undefined;
   Developer: undefined;
   Extension: undefined;
 };
@@ -23,12 +25,17 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
+  Calendar: undefined;
   GamingTab: undefined;
+  GamingOAuth: undefined;
   DiscordGaming: undefined;
   TwitchGaming: undefined;
   Feed: undefined;
   Wallet: undefined;
+  Swap: undefined;
   OCommerce: undefined;
+  Catalyst: undefined;
+  Web: undefined;
   Developer: undefined;
   Settings: undefined;
 };
