@@ -159,9 +159,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'itch':
           result = await oauthService.signInWithItch();
           break;
-        case 'linkedin':
-          result = await oauthService.signInWithLinkedIn();
-          break;
         case 'reddit':
           result = await oauthService.signInWithReddit();
           break;
@@ -177,18 +174,59 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'square':
           result = await oauthService.signInWithSquare();
           break;
+        // 🎵 MUSIC STREAMING PLATFORMS
         case 'spotify':
           result = await oauthService.signInWithSpotify();
+          break;
+        case 'amazon-music':
+          result = await oauthService.signInWithAmazonMusic();
+          break;
+        case 'pandora':
+          result = await oauthService.signInWithPandora();
+          break;
+        case 'tidal':
+          result = await oauthService.signInWithTidal();
+          break;
+        case 'deezer':
+          result = await oauthService.signInWithDeezer();
+          break;
+        
+        // 🎤 MUSIC CREATION & SHARING PLATFORMS
+        case 'bandcamp':
+          result = await oauthService.signInWithBandcamp();
           break;
         case 'soundcloud':
           result = await oauthService.signInWithSoundCloud();
           break;
+        case 'mixcloud':
+          result = await oauthService.signInWithMixcloud();
+          break;
+        
+        // 🎙️ PODCAST & AUDIO CONTENT PLATFORMS
+        case 'anchor':
+          result = await oauthService.signInWithAnchor();
+          break;
+        case 'podbean':
+          result = await oauthService.signInWithPodbean();
+          break;
+        case 'buzzsprout':
+          result = await oauthService.signInWithBuzzsprout();
+          break;
+        
+        // 🔍 MUSIC DISCOVERY & SOCIAL PLATFORMS
+        case 'lastfm':
+          result = await oauthService.signInWithLastfm();
+          break;
+        
+        // 📹 VIDEO PLATFORMS WITH MUSIC CONTENT
         case 'vimeo':
           result = await oauthService.signInWithVimeo();
           break;
         case 'youtube':
           result = await oauthService.signInWithYouTube();
           break;
+        
+        // 🎮 GAMING & OTHER PLATFORMS
         case 'slack':
           result = await oauthService.signInWithSlack();
           break;

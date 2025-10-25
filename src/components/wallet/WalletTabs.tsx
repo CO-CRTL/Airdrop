@@ -4,8 +4,10 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MobileRedirectService from '../../services/MobileRedirectService';
 
 type TabType = 'portfolio' | 'daily' | 'onchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits';
 
@@ -79,32 +81,57 @@ const WalletTabs: React.FC<WalletTabsProps> = ({
 
   const tabs = baseTabs;
 
+  const isWebOnlyTab = (tabId: TabType): boolean => {
+    return ['zap', 'dispense'].includes(tabId);
+  };
+
   return (
     <View style={styles.tabContainer}>
-      {tabs.map((tab) => (
-        <TouchableOpacity
-          key={tab.id}
-          style={[
-            styles.tab,
-            activeTab === tab.id && styles.activeTab,
-          ]}
-          onPress={() => onTabChange(tab.id)}
-        >
-          <Ionicons
-            name={tab.icon as any}
-            size={20}
-            color={activeTab === tab.id ? '#3154A5' : '#6B7280'}
-          />
-          <Text
+      {tabs.map((tab) => {
+        const isWebOnly = isWebOnlyTab(tab.id);
+        const isDisabled = isWebOnly && Platform.OS !== 'web';
+        
+        return (
+          <TouchableOpacity
+            key={tab.id}
             style={[
-              styles.tabLabel,
-              activeTab === tab.id && styles.activeTabLabel,
+              styles.tab,
+              activeTab === tab.id && styles.activeTab,
+              isDisabled && styles.disabledTab,
             ]}
+            onPress={async () => {
+              if (isDisabled) {
+                await MobileRedirectService.handleWalletTabRedirect(tab.id);
+              } else {
+                onTabChange(tab.id);
+              }
+            }}
+            disabled={isDisabled}
           >
-            {tab.label}
-          </Text>
-        </TouchableOpacity>
-      ))}
+            <Ionicons
+              name={tab.icon as any}
+              size={20}
+              color={
+                isDisabled 
+                  ? '#9CA3AF' 
+                  : activeTab === tab.id 
+                    ? '#3154A5' 
+                    : '#6B7280'
+              }
+            />
+            <Text
+              style={[
+                styles.tabLabel,
+                activeTab === tab.id && styles.activeTabLabel,
+                isDisabled && styles.disabledTabLabel,
+              ]}
+            >
+              {tab.label}
+              {isWebOnly && Platform.OS !== 'web' && ' 🌐'}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 };
@@ -142,6 +169,12 @@ const styles = StyleSheet.create({
   },
   activeTabLabel: {
     color: '#3154A5',
+  },
+  disabledTab: {
+    opacity: 0.5,
+  },
+  disabledTabLabel: {
+    color: '#9CA3AF',
   },
 });
 

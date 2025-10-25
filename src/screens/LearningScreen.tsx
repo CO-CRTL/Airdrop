@@ -17,14 +17,13 @@ import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 import OAuthCourseService, { OAuthCourse, OAuthCourseProgress } from '../services/OAuthCourseService';
 import NotionMessagingService from '../services/NotionMessagingService';
-import AirtableMessagingService from '../services/AirtableMessagingService';
-import ZoomCalendarService from '../services/ZoomCalendarService';
-import YahooEmailService from '../services/YahooEmailService';
-import SkypeMessagingService from '../services/SkypeMessagingService';
+import EducationalMissionService from '../services/EducationalMissionService';
+import EducationalAchievementService from '../services/EducationalAchievementService';
+import { EducationalPlatform } from '../types/educationSystem';
 
 interface LearningScreenProps {}
 
-type LearningTab = 'all' | 'notion' | 'airtable' | 'zoom' | 'yahoo' | 'skype' | 'my-courses' | 'progress';
+type LearningTab = 'all' | 'notion' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'my-courses' | 'progress' | 'missions' | 'achievements';
 
 const LearningScreen: React.FC<LearningScreenProps> = () => {
   const { theme } = useTheme();
@@ -32,6 +31,8 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
   const [activeTab, setActiveTab] = useState<LearningTab>('all');
   const [courses, setCourses] = useState<OAuthCourse[]>([]);
   const [progress, setProgress] = useState<OAuthCourseProgress[]>([]);
+  const [missions, setMissions] = useState<any[]>([]);
+  const [achievements, setAchievements] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,10 +43,8 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
   // OAuth Service instances
   const courseService = OAuthCourseService.getInstance();
   const notionService = NotionMessagingService.getInstance();
-  const airtableService = AirtableMessagingService.getInstance();
-  const zoomService = ZoomCalendarService.getInstance();
-  const yahooService = YahooEmailService.getInstance();
-  const skypeService = SkypeMessagingService.getInstance();
+  const missionService = EducationalMissionService.getInstance();
+  const achievementService = EducationalAchievementService.getInstance();
 
   useEffect(() => {
     loadData();
@@ -60,12 +59,16 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
         await loadMyCourses();
       } else if (activeTab === 'progress') {
         await loadProgress();
+      } else if (activeTab === 'missions') {
+        await loadMissions();
+      } else if (activeTab === 'achievements') {
+        await loadAchievements();
       } else {
-        await loadPlatformCourses(activeTab as 'notion' | 'airtable' | 'zoom' | 'yahoo' | 'skype');
+        await loadPlatformCourses(activeTab as EducationalPlatform);
       }
     } catch (error) {
       console.error('Error loading learning data:', error);
-      Alert.alert('Error', 'Failed to load courses');
+      Alert.alert('Error', 'Failed to load data');
     } finally {
       setIsLoading(false);
     }
@@ -105,12 +108,38 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
     }
   };
 
-  const loadPlatformCourses = async (platform: 'notion' | 'airtable' | 'zoom' | 'yahoo' | 'skype') => {
+  const loadPlatformCourses = async (platform: EducationalPlatform) => {
     try {
       const platformCourses = await courseService.getCourses(platform);
       setCourses(platformCourses);
     } catch (error) {
       console.error(`Error loading ${platform} courses:`, error);
+    }
+  };
+
+  const loadMissions = async () => {
+    try {
+      if (!user?.id) return;
+      
+      // Get connected platforms (this would be from your OAuth service)
+      const connectedPlatforms: EducationalPlatform[] = ['udemy', 'coursera', 'khan']; // Example
+      
+      // Generate daily missions
+      const dailyMissions = await missionService.generateDailyMissions(user.id, connectedPlatforms);
+      setMissions(dailyMissions);
+    } catch (error) {
+      console.error('Error loading missions:', error);
+    }
+  };
+
+  const loadAchievements = async () => {
+    try {
+      if (!user?.id) return;
+      
+      const userAchievements = await achievementService.getAchievements(user.id);
+      setAchievements(userAchievements);
+    } catch (error) {
+      console.error('Error loading achievements:', error);
     }
   };
 
@@ -229,6 +258,28 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
       </Text>
     </TouchableOpacity>
   );
+
+  // Helper functions for colors
+  const getDifficultyColor = (difficulty: string): string => {
+    switch (difficulty) {
+      case 'Easy': return '#4CAF50';
+      case 'Medium': return '#FF9800';
+      case 'Hard': return '#F44336';
+      case 'Hero': return '#0000FF';
+      default: return '#757575';
+    }
+  };
+
+  const getRarityColor = (rarity: string): string => {
+    switch (rarity) {
+      case 'Common': return '#757575';
+      case 'Rare': return '#2196F3';
+      case 'Epic': return '#9C27B0';
+      case 'Legendary': return '#FF9800';
+      case 'Mythical': return '#FF00FF'; // Magenta
+      default: return '#757575';
+    }
+  };
 
   const renderCourseCard = (course: OAuthCourse) => (
     <TouchableOpacity
@@ -355,12 +406,39 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
       <View style={[styles.tabContainer, { backgroundColor: theme.colors.surface }]}>
         {renderTabButton('all', 'All', 'library')}
         {renderTabButton('notion', 'Notion', 'document-text')}
-        {renderTabButton('airtable', 'Airtable', 'grid')}
-        {renderTabButton('zoom', 'Zoom', 'videocam')}
-        {renderTabButton('yahoo', 'Yahoo', 'logo-yahoo')}
-        {renderTabButton('skype', 'Skype', 'logo-skype')}
+        {renderTabButton('udemy', 'Udemy', 'school')}
+        {renderTabButton('coursera', 'Coursera', 'library')}
+        {renderTabButton('khan', 'Khan', 'calculator')}
+        {renderTabButton('edx', 'edX', 'book')}
+        {renderTabButton('skillshare', 'Skillshare', 'brush')}
+        {renderTabButton('masterclass', 'MasterClass', 'star')}
+        {renderTabButton('codecademy', 'Codecademy', 'terminal')}
+        {renderTabButton('pluralsight', 'Pluralsight', 'code-slash')}
+        {renderTabButton('duolingo', 'Duolingo', 'language')}
+        {renderTabButton('mit-ocw', 'MIT OCW', 'school')}
+        {renderTabButton('stanford-online', 'Stanford', 'university')}
+        {renderTabButton('harvard-online', 'Harvard', 'library')}
+        {renderTabButton('spotify', 'Spotify', 'musical-notes')}
+        {renderTabButton('amazon-music', 'Amazon Music', 'musical-notes')}
+        {renderTabButton('pandora', 'Pandora', 'musical-notes')}
+        {renderTabButton('tidal', 'Tidal', 'musical-notes')}
+        {renderTabButton('deezer', 'Deezer', 'musical-notes')}
+        {renderTabButton('bandcamp', 'Bandcamp', 'musical-notes')}
+        {renderTabButton('soundcloud', 'SoundCloud', 'musical-notes')}
+        {renderTabButton('mixcloud', 'Mixcloud', 'musical-notes')}
+        {renderTabButton('audiomack', 'Audiomack', 'musical-notes')}
+        {renderTabButton('reverbnation', 'ReverbNation', 'musical-notes')}
+        {renderTabButton('vimeo', 'Vimeo', 'play-circle')}
+        {renderTabButton('anchor', 'Anchor', 'mic')}
+        {renderTabButton('podbean', 'Podbean', 'mic')}
+        {renderTabButton('buzzsprout', 'Buzzsprout', 'mic')}
+        {renderTabButton('lastfm', 'Last.fm', 'musical-notes')}
+        {renderTabButton('discogs', 'Discogs', 'musical-notes')}
+        {renderTabButton('rateyourmusic', 'RateYourMusic', 'musical-notes')}
         {renderTabButton('my-courses', 'My Courses', 'person')}
         {renderTabButton('progress', 'Progress', 'trending-up')}
+        {renderTabButton('missions', 'Missions', 'flag')}
+        {renderTabButton('achievements', 'Achievements', 'trophy')}
       </View>
 
       {/* Content */}
@@ -372,6 +450,75 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
         ) : activeTab === 'progress' ? (
           <View style={styles.progressContainer}>
             {progress.map(renderProgressCard)}
+          </View>
+        ) : activeTab === 'missions' ? (
+          <View style={styles.missionsContainer}>
+            {missions.map((mission) => (
+              <View key={mission.id} style={[styles.missionCard, { backgroundColor: theme.colors.surface }]}>
+                <View style={styles.missionHeader}>
+                  <Text style={[styles.missionTitle, { color: theme.colors.text }]}>
+                    {mission.title}
+                  </Text>
+                  <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(mission.difficulty) }]}>
+                    <Text style={styles.difficultyText}>{mission.difficulty}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.missionDescription, { color: theme.colors.textSecondary }]}>
+                  {mission.description}
+                </Text>
+                <View style={styles.progressContainer}>
+                  <View style={[styles.progressBar, { backgroundColor: theme.colors.border }]}>
+                    <View style={[styles.progressFill, { 
+                      width: `${mission.progress}%`, 
+                      backgroundColor: theme.colors.primary 
+                    }]} />
+                  </View>
+                  <Text style={[styles.progressText, { color: theme.colors.textSecondary }]}>
+                    {mission.progress}%
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : activeTab === 'achievements' ? (
+          <View style={styles.achievementsContainer}>
+            {achievements.map((achievement) => (
+              <View key={achievement.id} style={[
+                styles.achievementCard, 
+                { 
+                  backgroundColor: theme.colors.surface,
+                  opacity: achievement.isUnlocked ? 1 : 0.5
+                }
+              ]}>
+                <View style={styles.achievementHeader}>
+                  <Text style={styles.achievementIcon}>{achievement.icon}</Text>
+                  <View style={styles.achievementInfo}>
+                    <Text style={[styles.achievementTitle, { color: theme.colors.text }]}>
+                      {achievement.title}
+                    </Text>
+                    <View style={[styles.rarityBadge, { backgroundColor: getRarityColor(achievement.rarity) }]}>
+                      <Text style={styles.rarityText}>{achievement.rarity}</Text>
+                    </View>
+                  </View>
+                </View>
+                <Text style={[styles.achievementDescription, { color: theme.colors.textSecondary }]}>
+                  {achievement.description}
+                </Text>
+                {!achievement.isUnlocked && (
+                  <View style={styles.progressContainer}>
+                    <View style={[styles.progressBar, { backgroundColor: theme.colors.border }]}>
+                      <View style={[styles.progressFill, { 
+                        width: `${achievement.progress}%`, 
+                        backgroundColor: theme.colors.primary 
+                      }]} />
+                    </View>
+                    <Text style={[styles.progressText, { color: theme.colors.textSecondary }]}>
+                      {achievement.progress}%
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ))}
           </View>
         ) : (
           <View style={styles.coursesContainer}>
@@ -652,6 +799,93 @@ const styles = StyleSheet.create({
   },
   progressContainer: {
     gap: 16,
+  },
+  missionsContainer: {
+    gap: 16,
+  },
+  missionCard: {
+    padding: 16,
+    borderRadius: 12,
+    gap: 12,
+  },
+  missionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  missionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    flex: 1,
+  },
+  difficultyBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  difficultyText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  missionDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  progressBar: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  progressText: {
+    fontSize: 12,
+    fontWeight: '600',
+    minWidth: 40,
+    textAlign: 'right',
+  },
+  achievementsContainer: {
+    gap: 16,
+  },
+  achievementCard: {
+    padding: 16,
+    borderRadius: 12,
+    gap: 12,
+  },
+  achievementHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  achievementIcon: {
+    fontSize: 24,
+  },
+  achievementInfo: {
+    flex: 1,
+  },
+  achievementTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  rarityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  rarityText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  achievementDescription: {
+    fontSize: 14,
+    lineHeight: 20,
   },
   progressCard: {
     padding: 16,

@@ -77,7 +77,7 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       icon: 'logo-facebook',
       color: '#1877F2',
       method: () => oauthService.signInWithFacebook(),
-      isAvailable: false,
+      isAvailable: true,
     },
     {
       id: 'claude',
@@ -86,14 +86,6 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       color: '#FF6B6B',
       method: () => oauthService.signInWithClaude(),
       isAvailable: false,
-    },
-    {
-      id: 'linkedin',
-      name: 'LinkedIn',
-      icon: 'logo-linkedin',
-      color: '#0077B5',
-      method: () => oauthService.signInWithLinkedIn(),
-      isAvailable: true,
     },
     {
       id: 'outlook',

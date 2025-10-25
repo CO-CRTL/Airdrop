@@ -8,11 +8,13 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import AITokenService from '../services/AITokenService';
+import MobileRedirectService from '../services/MobileRedirectService';
 
 interface ZapModalProps {
   visible: boolean;
@@ -75,7 +77,13 @@ const ZapModal: React.FC<ZapModalProps> = ({
     }
   };
 
-  const handleEnchant = () => {
+  const handleEnchant = async () => {
+    // Web-only restriction for ZAP system
+    if (Platform.OS !== 'web') {
+      await MobileRedirectService.handleZapRedirect(selectedToken, zapAmount, 'enchant');
+      return;
+    }
+
     if (!hasPassedInvestorTest) {
       Alert.alert(
         'Investor Test Required',
@@ -326,7 +334,16 @@ const ZapModal: React.FC<ZapModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {!hasPassedInvestorTest && (
+          {Platform.OS !== 'web' && (
+            <View style={[styles.testWarning, { borderLeftColor: '#F59E0B' }]}>
+              <Text style={styles.testWarningText}>
+                🌐 ZAP system is only available on web platform for compliance and security reasons. 
+                Please use the web version to access ZAP features.
+              </Text>
+            </View>
+          )}
+
+          {!hasPassedInvestorTest && Platform.OS === 'web' && (
             <View style={styles.testWarning}>
               <Text style={styles.testWarningText}>
                 ⚠️ You must complete the Investor Test before using Zap features. 
@@ -402,13 +419,18 @@ const ZapModal: React.FC<ZapModalProps> = ({
           <TouchableOpacity
             style={[
               styles.enchantButton,
-              !hasPassedInvestorTest && styles.enchantButtonDisabled,
+              (!hasPassedInvestorTest || Platform.OS !== 'web') && styles.enchantButtonDisabled,
             ]}
             onPress={handleEnchant}
-            disabled={!hasPassedInvestorTest}
+            disabled={!hasPassedInvestorTest || Platform.OS !== 'web'}
           >
             <Text style={styles.enchantButtonText}>
-              {hasPassedInvestorTest ? 'Enchant Liquidity' : 'Complete Investor Test First'}
+              {Platform.OS !== 'web' 
+                ? 'Web Only Feature' 
+                : hasPassedInvestorTest 
+                  ? 'Enchant Liquidity' 
+                  : 'Complete Investor Test First'
+              }
             </Text>
           </TouchableOpacity>
         </View>

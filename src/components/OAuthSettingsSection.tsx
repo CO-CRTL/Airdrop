@@ -79,7 +79,7 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
       icon: 'logo-facebook',
       color: '#1877F2',
       isConnected: connectedProviders.has('facebook'),
-      isAvailable: false,
+      isAvailable: true,
       method: () => oauthService.signInWithFacebook(),
     },
     {
@@ -90,15 +90,6 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
       isConnected: connectedProviders.has('claude'),
       isAvailable: false,
       method: () => oauthService.signInWithClaude(),
-    },
-    {
-      id: 'linkedin',
-      name: 'LinkedIn',
-      icon: 'logo-linkedin',
-      color: '#0077B5',
-      isConnected: connectedProviders.has('linkedin'),
-      isAvailable: true,
-      method: () => oauthService.signInWithLinkedIn(),
     },
     {
       id: 'outlook',

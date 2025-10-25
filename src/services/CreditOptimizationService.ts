@@ -11,6 +11,32 @@ export interface CreditPackage {
   popular?: boolean;
 }
 
+export interface AICreditRate {
+  model: string;
+  inputCostPer1M: number; // Provider cost per 1M input tokens
+  outputCostPer1M: number; // Provider cost per 1M output tokens
+  markup: number; // 50% markup
+  finalInputRate: number; // Final rate after markup
+  finalOutputRate: number; // Final rate after markup
+}
+
+export interface PaymentSplit {
+  token: string;
+  burnPercentage: number; // 93% burn
+  pitPercentage: number; // 7% pit
+  burnAddress: string;
+  pitAddress: string;
+}
+
+export interface CryptoPayment {
+  currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC';
+  amount: number;
+  fiatValue: number;
+  aiCredits: number;
+  burnAmount: number;
+  pitAmount: number;
+}
+
 export interface UserCredits {
   totalCredits: number;
   usedCredits: number;
@@ -38,12 +64,125 @@ class CreditOptimizationService {
   private static instance: CreditOptimizationService;
   private userCredits = new Map<string, UserCredits>();
   private usageHistory = new Map<string, CreditUsage[]>();
+  private aiCreditRates = new Map<string, AICreditRate>();
+  private paymentSplits = new Map<string, PaymentSplit>();
   
   public static getInstance(): CreditOptimizationService {
     if (!CreditOptimizationService.instance) {
       CreditOptimizationService.instance = new CreditOptimizationService();
     }
     return CreditOptimizationService.instance;
+  }
+
+  private constructor() {
+    this.initializeAICreditRates();
+    this.initializePaymentSplits();
+  }
+
+  /**
+   * Initialize AI credit rates with 50% markup
+   */
+  private initializeAICreditRates(): void {
+    const markup = 0.5; // 50% markup
+
+    this.aiCreditRates.set('claude-4.5-haiku', {
+      model: 'claude-4.5-haiku',
+      inputCostPer1M: 0.25, // $0.25 per 1M input tokens (estimated)
+      outputCostPer1M: 1.25, // $1.25 per 1M output tokens (estimated)
+      markup,
+      finalInputRate: 0.25 * (1 + markup), // $0.375 per 1M
+      finalOutputRate: 1.25 * (1 + markup) // $1.875 per 1M
+    });
+
+    this.aiCreditRates.set('claude-4.5-sonnet', {
+      model: 'claude-4.5-sonnet',
+      inputCostPer1M: 3.00, // $3.00 per 1M input tokens (estimated)
+      outputCostPer1M: 15.00, // $15.00 per 1M output tokens (estimated)
+      markup,
+      finalInputRate: 3.00 * (1 + markup), // $4.50 per 1M
+      finalOutputRate: 15.00 * (1 + markup) // $22.50 per 1M
+    });
+
+    this.aiCreditRates.set('gpt-5-mini', {
+      model: 'gpt-5-mini',
+      inputCostPer1M: 0.50, // $0.50 per 1M input tokens
+      outputCostPer1M: 1.50, // $1.50 per 1M output tokens
+      markup,
+      finalInputRate: 0.50 * (1 + markup), // $0.75 per 1M
+      finalOutputRate: 1.50 * (1 + markup) // $2.25 per 1M
+    });
+
+    this.aiCreditRates.set('gpt-5', {
+      model: 'gpt-5',
+      inputCostPer1M: 5.00, // $5.00 per 1M input tokens
+      outputCostPer1M: 15.00, // $15.00 per 1M output tokens
+      markup,
+      finalInputRate: 5.00 * (1 + markup), // $7.50 per 1M
+      finalOutputRate: 15.00 * (1 + markup) // $22.50 per 1M
+    });
+
+    // Add Claude 4.5 Opus for premium features
+    this.aiCreditRates.set('claude-4.5-opus', {
+      model: 'claude-4.5-opus',
+      inputCostPer1M: 15.00, // $15.00 per 1M input tokens (estimated)
+      outputCostPer1M: 75.00, // $75.00 per 1M output tokens (estimated)
+      markup,
+      finalInputRate: 15.00 * (1 + markup), // $22.50 per 1M
+      finalOutputRate: 75.00 * (1 + markup) // $112.50 per 1M
+    });
+  }
+
+  /**
+   * Initialize payment splits for crypto tokens
+   */
+  private initializePaymentSplits(): void {
+    this.paymentSplits.set('SNEK', {
+      token: 'SNEK',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$BURNSNEK',
+      pitAddress: '$SNEKPIT'
+    });
+
+    this.paymentSplits.set('PY', {
+      token: 'PY',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$BURNSNEK',
+      pitAddress: '$SNEKPIT'
+    });
+
+    this.paymentSplits.set('CO', {
+      token: 'CO',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$BURNSNEK',
+      pitAddress: '$SNEKPIT'
+    });
+
+    this.paymentSplits.set('ADA', {
+      token: 'ADA',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$Cnftharvey',
+      pitAddress: '$Cnftharvey'
+    });
+
+    this.paymentSplits.set('USDM', {
+      token: 'USDM',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$Cnftharvey',
+      pitAddress: '$Cnftharvey'
+    });
+
+    this.paymentSplits.set('BTC', {
+      token: 'BTC',
+      burnPercentage: 0.93, // 93% burn
+      pitPercentage: 0.07, // 7% pit
+      burnAddress: '$Cnftharvey',
+      pitAddress: '$Cnftharvey'
+    });
   }
 
   /**
@@ -335,11 +474,121 @@ class CreditOptimizationService {
   }
 
   /**
-   * Calculate credits for custom amount
+   * Calculate AI credits based on token usage with 50% markup
+   */
+  public calculateAICredits(model: string, inputTokens: number, outputTokens: number): number {
+    const rate = this.aiCreditRates.get(model);
+    if (!rate) {
+      throw new Error(`Unknown AI model: ${model}`);
+    }
+
+    const inputCost = (inputTokens / 1000000) * rate.finalInputRate;
+    const outputCost = (outputTokens / 1000000) * rate.finalOutputRate;
+    
+    return Math.ceil(inputCost + outputCost);
+  }
+
+  /**
+   * Calculate credits for custom amount in FIAT
    */
   public calculateCreditsForAmount(amount: number, currency: string): number {
-    // Fair rate: $1 = 1 AI Credit for everyone
-    return Math.floor(amount);
+    // Convert to USD if needed, then 1:1 ratio for AI credits
+    const usdAmount = this.convertToUSD(amount, currency);
+    return Math.floor(usdAmount);
+  }
+
+  /**
+   * Convert crypto amount to USD value
+   */
+  private convertToUSD(amount: number, currency: string): number {
+    // This would integrate with real-time price feeds
+    const exchangeRates: Record<string, number> = {
+      'USD': 1.0,
+      'SNEK': 0.001, // Example rate
+      'PY': 0.002,   // Example rate
+      'CO': 0.005,   // Example rate
+      'ADA': 0.45,   // Example rate
+      'USDM': 1.0,   // USD stablecoin
+      'BTC': 45000,  // Example rate
+      'STRIPE': 1.0, // Credit card
+      'PAYPAL': 1.0  // PayPal
+    };
+
+    const rate = exchangeRates[currency] || 1.0;
+    return amount * rate;
+  }
+
+  /**
+   * Process crypto payment with burn/pit splits
+   */
+  public async processCryptoPayment(
+    currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC',
+    amount: number,
+    userId: string
+  ): Promise<CryptoPayment> {
+    const fiatValue = this.convertToUSD(amount, currency);
+    const aiCredits = this.calculateCreditsForAmount(fiatValue, currency);
+    
+    const split = this.paymentSplits.get(currency);
+    if (!split) {
+      throw new Error(`Unknown currency: ${currency}`);
+    }
+
+    const burnAmount = amount * split.burnPercentage;
+    const pitAmount = amount * split.pitPercentage;
+
+    // Process the payment splits
+    await this.executeBurnAndPit(currency, burnAmount, pitAmount, split);
+
+    // Add AI credits to user account
+    await this.addCreditsToUser(userId, aiCredits);
+
+    return {
+      currency,
+      amount,
+      fiatValue,
+      aiCredits,
+      burnAmount,
+      pitAmount
+    };
+  }
+
+  /**
+   * Execute burn and pit transactions
+   */
+  private async executeBurnAndPit(
+    currency: string,
+    burnAmount: number,
+    pitAmount: number,
+    split: PaymentSplit
+  ): Promise<void> {
+    // This would integrate with actual blockchain transactions
+    console.log(`Burning ${burnAmount} ${currency} to ${split.burnAddress}`);
+    console.log(`Sending ${pitAmount} ${currency} to ${split.pitAddress}`);
+    
+    // In a real implementation, this would:
+    // 1. Send burnAmount to burn address
+    // 2. Send pitAmount to pit address
+    // 3. Wait for transaction confirmation
+    // 4. Update balances
+  }
+
+  /**
+   * Add AI credits to user account
+   */
+  private async addCreditsToUser(userId: string, credits: number): Promise<void> {
+    const userCredits = this.userCredits.get(userId) || {
+      totalCredits: 0,
+      usedCredits: 0,
+      remainingCredits: 0,
+      packages: []
+    };
+
+    userCredits.totalCredits += credits;
+    userCredits.remainingCredits += credits;
+    
+    this.userCredits.set(userId, userCredits);
+    await this.saveUserCredits(userId);
   }
 
   /**
@@ -347,14 +596,29 @@ class CreditOptimizationService {
    */
   public getSupportedPaymentMethods(): string[] {
     return [
-      'ADA',      // Cardano
-      'SNEK',     // Snek token (user's token)
-      'CO',       // CO token (user's token) 
-      'PY',       // PY token (user's token)
-      'USDM',     // USD stablecoin
+      'SNEK',     // Snek token (93% burn, 7% pit)
+      'PY',       // PY token (93% burn, 7% pit)
+      'CO',       // CO token (93% burn, 7% pit)
+      'ADA',      // Cardano (93% burn, 7% pit)
+      'USDM',     // USD stablecoin (93% burn, 7% pit)
+      'BTC',      // Bitcoin (93% burn, 7% pit)
       'STRIPE',   // Credit cards
       'PAYPAL'    // PayPal
     ];
+  }
+
+  /**
+   * Get AI credit rates for all models
+   */
+  public getAICreditRates(): AICreditRate[] {
+    return Array.from(this.aiCreditRates.values());
+  }
+
+  /**
+   * Get payment splits for crypto tokens
+   */
+  public getPaymentSplits(): PaymentSplit[] {
+    return Array.from(this.paymentSplits.values());
   }
 
   /**

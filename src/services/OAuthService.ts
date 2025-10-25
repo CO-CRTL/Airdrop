@@ -8,7 +8,7 @@ import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -853,152 +853,6 @@ export default class OAuthService {
     }
   }
 
-  /**
-   * Sign in with LinkedIn
-   */
-  async signInWithLinkedIn(): Promise<OAuthResult> {
-    try {
-      if (Platform.OS === 'web') {
-        return await this.signInWithLinkedInWeb();
-      } else {
-        return await this.signInWithLinkedInMobile();
-      }
-    } catch (error: any) {
-      console.error('LinkedIn Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'LinkedIn sign in failed'
-      };
-    }
-  }
-
-  private async signInWithLinkedInWeb(): Promise<OAuthResult> {
-    try {
-      const clientId = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_ID;
-      if (!clientId) {
-        throw new Error('LinkedIn Client ID not configured');
-      }
-
-      const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
-      const scope = 'r_liteprofile,r_emailaddress';
-      const state = this.generateRandomState();
-      
-      const authUrl = `https://www.linkedin.com/oauth/v2/authorization?` +
-        `response_type=code&` +
-        `client_id=${clientId}&` +
-        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
-        `state=${state}&` +
-        `scope=${encodeURIComponent(scope)}`;
-
-      const popup = window.open(authUrl, 'linkedin-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
-      if (!popup) {
-        throw new Error('Failed to open LinkedIn authentication window');
-      }
-
-      const authCode = await this.waitForPopupResult(popup, 'linkedin-auth');
-      if (!authCode) {
-        throw new Error('LinkedIn authentication was cancelled');
-      }
-
-      const userInfo = await this.exchangeLinkedInCodeForUserInfo(authCode);
-      if (userInfo) {
-        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('linkedin', userInfo.id, '0000');
-        
-        if (!walletResult.success || !walletResult.credentials) {
-          return {
-            success: false,
-            error: walletResult.error || 'Failed to create wallet'
-          };
-        }
-
-        return {
-          success: true,
-          user: {
-            id: userInfo.id,
-            // No personal data stored - OAuth data remains between user and provider
-            provider: 'linkedin',
-            walletAddress: walletResult.credentials.address,
-            walletManaged: true,
-            requiresPin: false,
-                onboarderCredentials: walletResult.credentials
-          }
-        };
-      } else {
-        return {
-          success: false,
-          error: 'Failed to get user information from LinkedIn'
-        };
-      }
-    } catch (error: any) {
-      console.error('LinkedIn Web Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'LinkedIn sign in failed'
-      };
-    }
-  }
-
-  private async signInWithLinkedInMobile(): Promise<OAuthResult> {
-    try {
-      return {
-        success: false,
-        error: 'LinkedIn mobile sign-in not yet implemented. Please use web version.'
-      };
-    } catch (error: any) {
-      console.error('LinkedIn Mobile Signin error:', error);
-      return {
-        success: false,
-        error: error.message || 'LinkedIn mobile sign in failed'
-      };
-    }
-  }
-
-  private async exchangeLinkedInCodeForUserInfo(authCode: string): Promise<any> {
-    try {
-      const clientId = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_ID;
-      const clientSecret = Constants.expoConfig?.extra?.LINKEDIN_CLIENT_SECRET;
-      
-      if (!clientId || !clientSecret) {
-        throw new Error('LinkedIn credentials not configured');
-      }
-
-      const tokenResponse = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          code: authCode,
-          redirect_uri: `${window.location.origin}/auth/linkedin/callback`,
-          client_id: clientId,
-          client_secret: clientSecret
-        })
-      });
-
-      if (!tokenResponse.ok) {
-        throw new Error('Failed to exchange LinkedIn authorization code');
-      }
-
-      const tokenData = await tokenResponse.json();
-      const accessToken = tokenData.access_token;
-
-      const userResponse = await fetch('https://api.linkedin.com/v2/people/~:(id,firstName,lastName,emailAddress)', {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`
-        }
-      });
-
-      if (!userResponse.ok) {
-        throw new Error('Failed to get LinkedIn user info');
-      }
-
-      return await userResponse.json();
-    } catch (error) {
-      console.error('Error exchanging LinkedIn code:', error);
-      throw error;
-    }
-  }
 
   /**
    * Sign in with Reddit
@@ -1899,17 +1753,306 @@ export default class OAuthService {
     return { success: false, error: 'Square integration coming soon' };
   }
 
+  // 🎵 MUSIC STREAMING PLATFORMS
   async signInWithSpotify(): Promise<OAuthResult> {
-    return { success: false, error: 'Spotify integration coming soon' };
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithSpotifyWeb();
+      } else {
+        return await this.signInWithSpotifyMobile();
+      }
+    } catch (error) {
+      console.error('Spotify sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Spotify sign in failed'
+      };
+    }
+  }
+
+  async signInWithAmazonMusic(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAmazonMusicWeb();
+      } else {
+        return await this.signInWithAmazonMusicMobile();
+      }
+    } catch (error) {
+      console.error('Amazon Music sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Amazon Music sign in failed'
+      };
+    }
+  }
+
+  async signInWithPandora(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithPandoraWeb();
+      } else {
+        return await this.signInWithPandoraMobile();
+      }
+    } catch (error) {
+      console.error('Pandora sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Pandora sign in failed'
+      };
+    }
+  }
+
+  async signInWithTidal(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithTidalWeb();
+      } else {
+        return await this.signInWithTidalMobile();
+      }
+    } catch (error) {
+      console.error('Tidal sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Tidal sign in failed'
+      };
+    }
+  }
+
+  async signInWithDeezer(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithDeezerWeb();
+      } else {
+        return await this.signInWithDeezerMobile();
+      }
+    } catch (error) {
+      console.error('Deezer sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Deezer sign in failed'
+      };
+    }
+  }
+
+  // 🎤 MUSIC CREATION & SHARING PLATFORMS
+  async signInWithBandcamp(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithBandcampWeb();
+      } else {
+        return await this.signInWithBandcampMobile();
+      }
+    } catch (error) {
+      console.error('Bandcamp sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Bandcamp sign in failed'
+      };
+    }
   }
 
   async signInWithSoundCloud(): Promise<OAuthResult> {
-    return { success: false, error: 'SoundCloud integration coming soon' };
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithSoundCloudWeb();
+      } else {
+        return await this.signInWithSoundCloudMobile();
+      }
+    } catch (error) {
+      console.error('SoundCloud sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'SoundCloud sign in failed'
+      };
+    }
   }
+
+  async signInWithMixcloud(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithMixcloudWeb();
+      } else {
+        return await this.signInWithMixcloudMobile();
+      }
+    } catch (error) {
+      console.error('Mixcloud sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Mixcloud sign in failed'
+      };
+    }
+  }
+
+
+  // 🎙️ PODCAST & AUDIO CONTENT PLATFORMS
+  async signInWithAnchor(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAnchorWeb();
+      } else {
+        return await this.signInWithAnchorMobile();
+      }
+    } catch (error) {
+      console.error('Anchor sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Anchor sign in failed'
+      };
+    }
+  }
+
+  async signInWithPodbean(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithPodbeanWeb();
+      } else {
+        return await this.signInWithPodbeanMobile();
+      }
+    } catch (error) {
+      console.error('Podbean sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Podbean sign in failed'
+      };
+    }
+  }
+
+  async signInWithBuzzsprout(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithBuzzsproutWeb();
+      } else {
+        return await this.signInWithBuzzsproutMobile();
+      }
+    } catch (error) {
+      console.error('Buzzsprout sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Buzzsprout sign in failed'
+      };
+    }
+  }
+
+  // 🔍 MUSIC DISCOVERY & SOCIAL PLATFORMS
+  async signInWithLastfm(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithLastfmWeb();
+      } else {
+        return await this.signInWithLastfmMobile();
+      }
+    } catch (error) {
+      console.error('Last.fm sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Last.fm sign in failed'
+      };
+    }
+  }
+
 
   async signInWithYouTube(): Promise<OAuthResult> {
     return { success: false, error: 'YouTube integration coming soon' };
   }
+
+  // 🎵 MUSIC PLATFORM WEB/MOBILE IMPLEMENTATIONS
+  private async signInWithSpotifyWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Spotify web integration coming soon' };
+  }
+
+  private async signInWithSpotifyMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Spotify mobile integration coming soon' };
+  }
+
+  private async signInWithAmazonMusicWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Amazon Music web integration coming soon' };
+  }
+
+  private async signInWithAmazonMusicMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Amazon Music mobile integration coming soon' };
+  }
+
+  private async signInWithPandoraWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Pandora web integration coming soon' };
+  }
+
+  private async signInWithPandoraMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Pandora mobile integration coming soon' };
+  }
+
+  private async signInWithTidalWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Tidal web integration coming soon' };
+  }
+
+  private async signInWithTidalMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Tidal mobile integration coming soon' };
+  }
+
+  private async signInWithDeezerWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Deezer web integration coming soon' };
+  }
+
+  private async signInWithDeezerMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Deezer mobile integration coming soon' };
+  }
+
+  private async signInWithBandcampWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Bandcamp web integration coming soon' };
+  }
+
+  private async signInWithBandcampMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Bandcamp mobile integration coming soon' };
+  }
+
+  private async signInWithSoundCloudWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'SoundCloud web integration coming soon' };
+  }
+
+  private async signInWithSoundCloudMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'SoundCloud mobile integration coming soon' };
+  }
+
+  private async signInWithMixcloudWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Mixcloud web integration coming soon' };
+  }
+
+  private async signInWithMixcloudMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Mixcloud mobile integration coming soon' };
+  }
+
+
+  private async signInWithAnchorWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Anchor web integration coming soon' };
+  }
+
+  private async signInWithAnchorMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Anchor mobile integration coming soon' };
+  }
+
+  private async signInWithPodbeanWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Podbean web integration coming soon' };
+  }
+
+  private async signInWithPodbeanMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Podbean mobile integration coming soon' };
+  }
+
+  private async signInWithBuzzsproutWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Buzzsprout web integration coming soon' };
+  }
+
+  private async signInWithBuzzsproutMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Buzzsprout mobile integration coming soon' };
+  }
+
+  private async signInWithLastfmWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Last.fm web integration coming soon' };
+  }
+
+  private async signInWithLastfmMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Last.fm mobile integration coming soon' };
+  }
+
 
   async signInWithVimeo(): Promise<OAuthResult> {
     try {
@@ -2288,7 +2431,87 @@ export default class OAuthService {
    * Sign in with Facebook
    */
   async signInWithFacebook(): Promise<OAuthResult> {
-    return { success: false, error: 'Facebook integration coming soon' };
+    try {
+      // Facebook OAuth 2.0 implementation
+      const facebookConfig = {
+        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || 'your_facebook_app_id',
+        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        scopes: ['email', 'public_profile', 'pages_manage_posts', 'pages_read_engagement', 'pages_show_list', 'instagram_basic', 'instagram_content_publish']
+      };
+
+      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${facebookConfig.clientId}&` +
+        `redirect_uri=${encodeURIComponent(facebookConfig.redirectUri)}&` +
+        `scope=${facebookConfig.scopes.join(',')}&` +
+        `response_type=code&` +
+        `state=${Date.now()}`;
+
+      // Open Facebook OAuth in browser
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        facebookConfig.redirectUri
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (code) {
+          // Exchange code for access token
+          const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: facebookConfig.clientId,
+              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              redirect_uri: facebookConfig.redirectUri,
+              code: code
+            })
+          });
+
+          const tokenData = await tokenResponse.json();
+          
+          if (tokenData.access_token) {
+            // Get user profile
+            const profileResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email,picture&access_token=${tokenData.access_token}`);
+            const profile = await profileResponse.json();
+
+            // Generate or retrieve Onboarder Wallet
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('facebook', profile.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: profile.id,
+              // No personal data stored - OAuth data remains between user and provider
+              provider: 'facebook',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            return {
+              success: true,
+              user: oauthUser
+            };
+          }
+        }
+      }
+
+      return { success: false, error: 'Facebook authentication failed' };
+    } catch (error) {
+      console.error('Facebook OAuth error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Facebook authentication failed' 
+      };
+    }
   }
 
   /**

@@ -1,9 +1,7 @@
 import Constants from 'expo-constants';
 import NotionMessagingService from './NotionMessagingService';
-import AirtableMessagingService from './AirtableMessagingService';
-import ZoomCalendarService from './ZoomCalendarService';
-import YahooEmailService from './YahooEmailService';
-import SkypeMessagingService from './SkypeMessagingService';
+import TrophyService from './TrophyService';
+import { EducationalPlatform } from '../types/educationSystem';
 
 export interface OAuthCourse {
   id: string;
@@ -23,18 +21,11 @@ export interface OAuthCourse {
   
   // OAuth Platform Integrations
   notionPageId?: string;
-  airtableBaseId?: string;
-  airtableTableId?: string;
-  zoomMeetingId?: string;
-  yahooGroupId?: string;
-  skypeChatId?: string;
+  platform?: EducationalPlatform;
   
   // Platform-specific data
   notionContent?: any;
-  airtableRecords?: any[];
-  zoomMeetings?: any[];
-  yahooEmails?: any[];
-  skypeMessages?: any[];
+  platformData?: any;
 }
 
 export interface OAuthLesson {
@@ -100,17 +91,11 @@ export interface OAuthCourseProgress {
 export default class OAuthCourseService {
   private static instance: OAuthCourseService;
   private notionService: NotionMessagingService;
-  private airtableService: AirtableMessagingService;
-  private zoomService: ZoomCalendarService;
-  private yahooService: YahooEmailService;
-  private skypeService: SkypeMessagingService;
+  private trophyService: TrophyService;
 
   private constructor() {
     this.notionService = NotionMessagingService.getInstance();
-    this.airtableService = AirtableMessagingService.getInstance();
-    this.zoomService = ZoomCalendarService.getInstance();
-    this.yahooService = YahooEmailService.getInstance();
-    this.skypeService = SkypeMessagingService.getInstance();
+    this.trophyService = TrophyService.getInstance();
   }
 
   public static getInstance(): OAuthCourseService {
@@ -358,30 +343,9 @@ export default class OAuthCourseService {
         skypeMessagesSent: []
       };
 
-      // Get progress from each platform
+      // Get progress from Notion if connected
       if (this.notionService.getAccessToken()) {
-        // Get Notion page views/reads
         progress.notionPagesRead = await this.getNotionProgress(courseId, userId);
-      }
-
-      if (this.airtableService.getAccessToken()) {
-        // Get Airtable record updates
-        progress.airtableRecordsUpdated = await this.getAirtableProgress(courseId, userId);
-      }
-
-      if (this.zoomService.getAccessToken()) {
-        // Get Zoom meeting attendance
-        progress.zoomMeetingsAttended = await this.getZoomProgress(courseId, userId);
-      }
-
-      if (this.yahooService.getAccessToken()) {
-        // Get Yahoo email reads
-        progress.yahooEmailsRead = await this.getYahooProgress(courseId, userId);
-      }
-
-      if (this.skypeService.getAccessToken()) {
-        // Get Skype message participation
-        progress.skypeMessagesSent = await this.getSkypeProgress(courseId, userId);
       }
 
       // Calculate overall progress
@@ -395,9 +359,44 @@ export default class OAuthCourseService {
   }
 
   /**
+   * Complete a course and award Trophies
+   */
+  async completeCourse(courseId: string, userId: string, score: number): Promise<{ success: boolean; trophiesAwarded?: number; error?: string }> {
+    try {
+      // Get course details
+      const course = await this.getCourseById(courseId);
+      if (!course) {
+        return { success: false, error: 'Course not found' };
+      }
+
+      // Calculate Trophies based on course tier and score
+      const baseTrophies = course.edPoints; // Using edPoints as base trophy value
+      const scoreMultiplier = score / 100; // Convert percentage to multiplier
+      const trophiesAwarded = Math.floor(baseTrophies * scoreMultiplier);
+
+      // Award Trophies to user
+      await this.trophyService.awardTrophies(userId, trophiesAwarded);
+
+      // Update course progress
+      const progress = await this.getCourseProgress(courseId, userId);
+      progress.completionPercentage = 100;
+      progress.totalScore = score;
+      progress.completedLessons = course.lessons.map(lesson => lesson.id);
+
+      return { 
+        success: true, 
+        trophiesAwarded 
+      };
+    } catch (error) {
+      console.error('Error completing course:', error);
+      return { success: false, error: 'Failed to complete course' };
+    }
+  }
+
+  /**
    * Get courses with OAuth platform data
    */
-  async getCourses(platform?: 'notion' | 'airtable' | 'zoom' | 'yahoo' | 'skype'): Promise<OAuthCourse[]> {
+  async getCourses(platform?: EducationalPlatform): Promise<OAuthCourse[]> {
     try {
       const courses: OAuthCourse[] = [];
 
@@ -407,17 +406,8 @@ export default class OAuthCourseService {
         courses.push(...this.convertNotionPagesToCourses(notionPages));
       }
 
-      if (platform === 'airtable' && this.airtableService.getAccessToken()) {
-        const airtableRecords = await this.airtableService.getRecords('course-base-id', 'courses-table-id');
-        // Convert Airtable records to courses
-        courses.push(...this.convertAirtableRecordsToCourses(airtableRecords));
-      }
-
-      if (platform === 'zoom' && this.zoomService.getAccessToken()) {
-        const zoomMeetings = await this.zoomService.getScheduledMeetings();
-        // Convert Zoom meetings to courses
-        courses.push(...this.convertZoomMeetingsToCourses(zoomMeetings));
-      }
+      // For other educational platforms, you would integrate with their APIs here
+      // This is where you'd add Udemy, Coursera, Khan Academy, etc. integrations
 
       return courses;
     } catch (error) {

@@ -35,6 +35,7 @@ const LivePage: React.FC<LivePageProps> = ({
   const [streamTitle, setStreamTitle] = useState('');
   const [streamDescription, setStreamDescription] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['twitch', 'youtube']);
 
   const crossScreenService = CrossScreenLivestreamService.getInstance();
 
@@ -52,6 +53,14 @@ const LivePage: React.FC<LivePageProps> = ({
     { id: 'feed', name: 'Feed', icon: '📱', description: 'Show in main feed' },
     { id: 'watch', name: 'Watch', icon: '👀', description: 'Video streaming screen' },
     { id: 'listen', name: 'Listen', icon: '🎧', description: 'Audio-focused screen' }
+  ];
+
+  const streamingPlatforms = [
+    { id: 'twitch', name: 'Twitch', icon: '🎮', color: '#9146FF', description: 'Gaming and creative streaming' },
+    { id: 'youtube', name: 'YouTube', icon: '📺', color: '#FF0000', description: 'Video content and live streaming' },
+    { id: 'facebook', name: 'Facebook Live', icon: '👥', color: '#1877F2', description: 'Social streaming and messaging' },
+    { id: 'vimeo', name: 'Vimeo Live', icon: '🎬', color: '#1AB7EA', description: 'Professional video streaming' },
+    { id: 'discord', name: 'Discord', icon: '💬', color: '#5865F2', description: 'Voice and video chat streaming' }
   ];
 
   useEffect(() => {
@@ -86,7 +95,8 @@ const LivePage: React.FC<LivePageProps> = ({
       description: streamDescription,
       category: selectedCategory,
       tags: [], // Could add tag input later
-      screens: selectedScreens
+      screens: selectedScreens,
+      platforms: selectedPlatforms
     };
 
     onStartStream(streamData);
@@ -103,6 +113,16 @@ const LivePage: React.FC<LivePageProps> = ({
         return prev.filter(s => s !== screenId);
       } else {
         return [...prev, screenId];
+      }
+    });
+  };
+
+  const togglePlatform = (platformId: string) => {
+    setSelectedPlatforms(prev => {
+      if (prev.includes(platformId)) {
+        return prev.filter(p => p !== platformId);
+      } else {
+        return [...prev, platformId];
       }
     });
   };
@@ -247,6 +267,38 @@ const LivePage: React.FC<LivePageProps> = ({
                 onValueChange={() => toggleScreen(screen.id as any)}
                 trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                 thumbColor={selectedScreens.includes(screen.id as any) ? theme.colors.background : theme.colors.textSecondary}
+              />
+            </View>
+          ))}
+        </View>
+
+        {/* Streaming Platforms Selection */}
+        <View style={styles.inputGroup}>
+          <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+            Streaming Platforms
+          </Text>
+          <Text style={[styles.inputDescription, { color: theme.colors.textSecondary }]}>
+            Choose which platforms to stream to simultaneously
+          </Text>
+          
+          {streamingPlatforms.map((platform) => (
+            <View key={platform.id} style={styles.screenOption}>
+              <View style={styles.screenInfo}>
+                <Text style={styles.screenIcon}>{platform.icon}</Text>
+                <View>
+                  <Text style={[styles.screenName, { color: theme.colors.text }]}>
+                    {platform.name}
+                  </Text>
+                  <Text style={[styles.screenDescription, { color: theme.colors.textSecondary }]}>
+                    {platform.description}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={selectedPlatforms.includes(platform.id)}
+                onValueChange={() => togglePlatform(platform.id)}
+                trackColor={{ false: theme.colors.border, true: platform.color }}
+                thumbColor={selectedPlatforms.includes(platform.id) ? theme.colors.background : theme.colors.textSecondary}
               />
             </View>
           ))}

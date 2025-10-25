@@ -101,11 +101,12 @@ const DynamicCreditPurchase: React.FC<DynamicCreditPurchaseProps> = ({
     const colors: Record<string, string> = {
       'stripe': '#635BFF',
       'paypal': '#0070BA',
-      'ada': '#0033AD',
       'snek': '#FF6B35',
-      'co': '#3154A5',
       'py': '#FFD700',
-      'usdm': '#00D4AA'
+      'co': '#3154A5',
+      'ada': '#0033AD',
+      'usdm': '#00D4AA',
+      'btc': '#F7931A'
     };
     return colors[method] || '#3154A5';
   };
@@ -114,11 +115,12 @@ const DynamicCreditPurchase: React.FC<DynamicCreditPurchaseProps> = ({
     const names: Record<string, string> = {
       'stripe': 'Credit Card (Stripe)',
       'paypal': 'PayPal',
-      'ada': 'ADA (Cardano)',
       'snek': 'SNEK Token',
-      'co': 'CO Token',
       'py': 'PY Token',
-      'usdm': 'USDM Stablecoin'
+      'co': 'CO Token',
+      'ada': 'ADA (Cardano)',
+      'usdm': 'USDM Stablecoin',
+      'btc': 'Bitcoin'
     };
     return names[method] || method;
   };
@@ -268,11 +270,12 @@ const DynamicCreditPurchase: React.FC<DynamicCreditPurchaseProps> = ({
   const paymentMethods = [
     'stripe',
     'paypal',
-    'ada',
     'snek',
-    'co',
     'py',
-    'usdm'
+    'co',
+    'ada',
+    'usdm',
+    'btc'
   ];
 
   return (

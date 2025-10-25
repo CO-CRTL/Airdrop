@@ -26,6 +26,7 @@ export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
   Calendar: undefined;
+  Maps: undefined;
   GamingTab: undefined;
   GamingOAuth: undefined;
   DiscordGaming: undefined;

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BotPricingService from '../services/BotPricingService';
+import MobileRedirectService from '../services/MobileRedirectService';
 
 interface DonationPopupProps {
   visible: boolean;
@@ -80,6 +81,18 @@ const DonationPopup: React.FC<DonationPopupProps> = ({
   };
 
   const handleDonation = async () => {
+    // Redirect to web version on mobile
+    if (Platform.OS !== 'web') {
+      const finalAmount = customAmount ? parseFloat(customAmount) : donationAmount;
+      await MobileRedirectService.handleDonationRedirect(
+        recipientAddress,
+        recipientName,
+        finalAmount,
+        selectedCurrency
+      );
+      return;
+    }
+
     if (!recipientAddress) {
       Alert.alert('Error', 'Recipient address not specified');
       return;
@@ -301,10 +314,23 @@ const DonationPopup: React.FC<DonationPopupProps> = ({
           <ScrollView style={styles.content}>
             <Text style={styles.description}>{description}</Text>
 
-            {renderCurrencySelector()}
-            {renderSuggestedAmounts()}
-            {renderCustomAmount()}
-            {renderAdvancedOptions()}
+            {Platform.OS !== 'web' && (
+              <View style={styles.webOnlyWarning}>
+                <Ionicons name="globe" size={20} color="#F59E0B" />
+                <Text style={styles.webOnlyText}>
+                  Airdrop/Donation features are only available on web platform for compliance reasons.
+                </Text>
+              </View>
+            )}
+
+            {Platform.OS === 'web' && (
+              <>
+                {renderCurrencySelector()}
+                {renderSuggestedAmounts()}
+                {renderCustomAmount()}
+                {renderAdvancedOptions()}
+              </>
+            )}
 
             <View style={styles.donationSummary}>
               <Text style={styles.donationSummaryTitle}>Donation Summary</Text>
@@ -327,13 +353,21 @@ const DonationPopup: React.FC<DonationPopupProps> = ({
 
           <View style={styles.footer}>
             <TouchableOpacity
-              style={[styles.donateButton, isProcessing && styles.donateButtonDisabled]}
+              style={[
+                styles.donateButton, 
+                (isProcessing || Platform.OS !== 'web') && styles.donateButtonDisabled
+              ]}
               onPress={handleDonation}
-              disabled={isProcessing}
+              disabled={isProcessing || Platform.OS !== 'web'}
             >
               <Ionicons name="heart" size={20} color="#FFFFFF" />
               <Text style={styles.donateButtonText}>
-                {isProcessing ? 'Processing...' : `Donate ${formatAmount(donationAmount)}`}
+                {Platform.OS !== 'web' 
+                  ? 'Web Only Feature' 
+                  : isProcessing 
+                    ? 'Processing...' 
+                    : `Donate ${formatAmount(donationAmount)}`
+                }
               </Text>
             </TouchableOpacity>
           </View>
@@ -615,6 +649,23 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  webOnlyWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#F59E0B',
+  },
+  webOnlyText: {
+    fontSize: 14,
+    color: '#92400E',
+    marginLeft: 8,
+    flex: 1,
+    lineHeight: 20,
   },
 });
 

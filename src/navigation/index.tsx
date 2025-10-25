@@ -1,7 +1,7 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useConnectStatus } from '../hooks/useConnectStatus';
@@ -29,6 +29,10 @@ import GamingOAuthScreen from '../screens/GamingOAuthScreen';
 import CatalystScreen from '../screens/CatalystScreen';
 import EnhancedWebScreen from '../screens/EnhancedWebScreen';
 import APIDocumentationScreen from '../screens/APIDocumentationScreen';
+import WebOnlySwapScreen from '../screens/WebOnlySwapScreen';
+import WebOnlyWebScreen from '../screens/WebOnlyWebScreen';
+import WebOnlyAPIDocsScreen from '../screens/WebOnlyAPIDocsScreen';
+import EnhancedMapsScreen from '../screens/EnhancedMapsScreen';
 import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
 
 // Create navigators
@@ -84,7 +88,50 @@ const MainNavigator = () => {
     );
   }
 
-  // If connected, show all tabs
+  // If connected, show expanded navigation with wallet-dependent features
+  const getAvailableScreens = () => {
+    const baseScreens = [
+      { name: 'Landing', component: HomeScreen },
+      { name: 'Message', component: EnhancedMessageScreen, options: { title: 'Messages' } },
+      { name: 'Calendar', component: CalendarScreen, options: { title: 'Calendar' } },
+      { name: 'Maps', component: EnhancedMapsScreen, options: { title: 'Maps' } },
+      { name: 'Feed', component: FeedScreen },
+      { name: 'Wallet', component: ProfileScreen },
+      { name: 'Settings', component: SettingsScreen },
+    ];
+
+    // Add web-only screens for connected users
+    if (Platform.OS === 'web') {
+      baseScreens.push(
+        { name: 'Swap', component: SwapScreen },
+        { name: 'Web', component: EnhancedWebScreen },
+        { name: 'APIDocs', component: APIDocumentationScreen, options: { title: 'API Docs' } }
+      );
+    } else {
+      // Mobile: Show web-only screens with redirect functionality
+      baseScreens.push(
+        { name: 'Swap', component: WebOnlySwapScreen },
+        { name: 'Web', component: WebOnlyWebScreen },
+        { name: 'APIDocs', component: WebOnlyAPIDocsScreen, options: { title: 'API Docs' } }
+      );
+    }
+
+    // Add gaming screens
+    baseScreens.push(
+      { name: 'GamingTab', component: GamingTabScreen, options: { title: 'Gaming' } },
+      { name: 'GamingOAuth', component: GamingOAuthScreen, options: { title: 'Gaming OAuth' } },
+      { name: 'DiscordGaming', component: DiscordGamingScreen, options: { title: 'Discord' } },
+      { name: 'TwitchGaming', component: TwitchGamingScreen, options: { title: 'Twitch' } },
+      { name: 'OCommerce', component: OCommerceScreen },
+      { name: 'Catalyst', component: CatalystScreen }
+    );
+
+    return baseScreens;
+  };
+
+  // If connected, show expanded navigation with wallet-dependent features
+  const availableScreens = getAvailableScreens();
+
   return (
     <View style={{ flex: 1 }}>
       <GlobalClaudeSearchBar 
@@ -93,71 +140,65 @@ const MainNavigator = () => {
         placeholder="Ask Claude to research anything..."
       />
       <Tab.Navigator
-      screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
-        headerShown: false,
-        tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'home';
+        screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
+          headerShown: false,
+          tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
+            let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
-          if (route.name === 'Landing') {
-            iconName = focused ? 'rocket' : 'rocket-outline';
-          } else if (route.name === 'Message') {
-            iconName = focused ? 'server' : 'server-outline';
-          } else if (route.name === 'Feed') {
-            iconName = focused ? 'grid' : 'grid-outline';
-          } else if (route.name === 'Wallet') {
-            iconName = focused ? 'wallet' : 'wallet-outline';
-          } else if (route.name === 'Swap') {
-            iconName = focused ? 'swap-horizontal' : 'swap-horizontal-outline';
-          } else if (route.name === 'Developer') {
-            iconName = focused ? 'code-slash' : 'code-slash-outline';
-          } else if (route.name === 'OCommerce') {
-            iconName = focused ? 'storefront' : 'storefront-outline';
-          } else if (route.name === 'Settings') {
-            iconName = focused ? 'settings' : 'settings-outline';
-          } else if (route.name === 'DiscordGaming') {
-            iconName = focused ? 'game-controller' : 'game-controller-outline';
-          } else if (route.name === 'TwitchGaming') {
-            iconName = focused ? 'logo-twitch' : 'logo-twitch';
-          } else if (route.name === 'GamingTab') {
-            iconName = focused ? 'game-controller' : 'game-controller-outline';
-          } else if (route.name === 'Calendar') {
-            iconName = focused ? 'calendar' : 'calendar-outline';
-          } else if (route.name === 'GamingOAuth') {
-            iconName = focused ? 'logo-game-controller' : 'logo-game-controller-outline';
-          } else if (route.name === 'Catalyst') {
-            iconName = focused ? 'flame' : 'flame-outline';
-          } else if (route.name === 'Web') {
-            iconName = focused ? 'globe' : 'globe-outline';
-          } else if (route.name === 'APIDocs') {
-            iconName = focused ? 'document-text' : 'document-text-outline';
-          }
+            if (route.name === 'Landing') {
+              iconName = focused ? 'rocket' : 'rocket-outline';
+            } else if (route.name === 'Message') {
+              iconName = focused ? 'server' : 'server-outline';
+            } else if (route.name === 'Feed') {
+              iconName = focused ? 'grid' : 'grid-outline';
+            } else if (route.name === 'Wallet') {
+              iconName = focused ? 'wallet' : 'wallet-outline';
+            } else if (route.name === 'Swap') {
+              iconName = focused ? 'swap-horizontal' : 'swap-horizontal-outline';
+            } else if (route.name === 'Developer') {
+              iconName = focused ? 'code-slash' : 'code-slash-outline';
+            } else if (route.name === 'OCommerce') {
+              iconName = focused ? 'storefront' : 'storefront-outline';
+            } else if (route.name === 'Settings') {
+              iconName = focused ? 'settings' : 'settings-outline';
+            } else if (route.name === 'DiscordGaming') {
+              iconName = focused ? 'game-controller' : 'game-controller-outline';
+            } else if (route.name === 'TwitchGaming') {
+              iconName = focused ? 'logo-twitch' : 'logo-twitch';
+            } else if (route.name === 'GamingTab') {
+              iconName = focused ? 'game-controller' : 'game-controller-outline';
+            } else if (route.name === 'Calendar') {
+              iconName = focused ? 'calendar' : 'calendar-outline';
+            } else if (route.name === 'Maps') {
+              iconName = focused ? 'map' : 'map-outline';
+            } else if (route.name === 'GamingOAuth') {
+              iconName = focused ? 'logo-game-controller' : 'logo-game-controller-outline';
+            } else if (route.name === 'Catalyst') {
+              iconName = focused ? 'flame' : 'flame-outline';
+            } else if (route.name === 'Web') {
+              iconName = focused ? 'globe' : 'globe-outline';
+            } else if (route.name === 'APIDocs') {
+              iconName = focused ? 'document-text' : 'document-text-outline';
+            }
 
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: '#3154A5',
-        tabBarInactiveTintColor: '#6B7280',
-        tabBarLabelStyle: {
-          fontSize: 12,
-        },
-      })}
-    >
-      <Tab.Screen name="Landing" component={HomeScreen} />
-      <Tab.Screen name="Message" component={EnhancedMessageScreen} options={{ title: 'Messages' }} />
-      <Tab.Screen name="Calendar" component={CalendarScreen} options={{ title: 'Calendar' }} />
-      <Tab.Screen name="GamingTab" component={GamingTabScreen} options={{ title: 'Gaming' }} />
-      <Tab.Screen name="GamingOAuth" component={GamingOAuthScreen} options={{ title: 'Gaming OAuth' }} />
-      <Tab.Screen name="DiscordGaming" component={DiscordGamingScreen} options={{ title: 'Discord' }} />
-      <Tab.Screen name="TwitchGaming" component={TwitchGamingScreen} options={{ title: 'Twitch' }} />
-      <Tab.Screen name="Feed" component={FeedScreen} />
-      <Tab.Screen name="Wallet" component={ProfileScreen} />
-      <Tab.Screen name="Swap" component={SwapScreen} />
-      <Tab.Screen name="OCommerce" component={OCommerceScreen} />
-      <Tab.Screen name="Catalyst" component={CatalystScreen} />
-      <Tab.Screen name="Web" component={EnhancedWebScreen} />
-      <Tab.Screen name="APIDocs" component={APIDocumentationScreen} options={{ title: 'API Docs' }} />
-      {/* <Tab.Screen name="Developer" component={DeveloperScreen} /> */}
-      <Tab.Screen name="Settings" component={SettingsScreen} />
-    </Tab.Navigator>
+            return <Ionicons name={iconName} size={size} color={color} />;
+          },
+          tabBarActiveTintColor: '#3154A5',
+          tabBarInactiveTintColor: '#6B7280',
+          tabBarLabelStyle: {
+            fontSize: 12,
+          },
+        })}
+      >
+        {availableScreens.map((screen) => (
+          <Tab.Screen 
+            key={screen.name}
+            name={screen.name as keyof MainTabParamList} 
+            component={screen.component} 
+            options={screen.options}
+          />
+        ))}
+      </Tab.Navigator>
     </View>
   );
 };

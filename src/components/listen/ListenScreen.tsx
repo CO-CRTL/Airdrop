@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import CrossScreenLivestreamService, { LiveStream, RadioChannel } from '../../services/CrossScreenLivestreamService';
+import MusicStreamingService, { MusicPlatformConnection } from '../../services/MusicStreamingService';
+import MusicMissionsService, { MusicMissionProgress, MusicAchievementProgress } from '../../services/MusicMissionsService';
+import { getProviderConfig } from '../../config/OAuthProviderConfig';
 
 interface ListenScreenProps {
   userId: string;
@@ -28,11 +31,20 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
   const [phoneClosedMinutes, setPhoneClosedMinutes] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // Music platform states
+  const [musicConnections, setMusicConnections] = useState<MusicPlatformConnection[]>([]);
+  const [musicMissions, setMusicMissions] = useState<MusicMissionProgress[]>([]);
+  const [musicAchievements, setMusicAchievements] = useState<MusicAchievementProgress[]>([]);
+  const [showMusicSection, setShowMusicSection] = useState(false);
 
   const crossScreenService = CrossScreenLivestreamService.getInstance();
+  const musicService = MusicStreamingService.getInstance();
+  const musicMissionsService = MusicMissionsService.getInstance();
 
   useEffect(() => {
     loadListenFeed();
+    loadMusicData();
     startPhoneClosedTracking();
   }, [userId]);
 
@@ -51,6 +63,29 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
       console.error('Error loading listen feed:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadMusicData = async () => {
+    try {
+      // Load music platform connections
+      const connections = await musicService.getMusicConnections(userId);
+      setMusicConnections(connections);
+      
+      // Initialize and load missions
+      await musicMissionsService.initializeUserMissions(userId);
+      await musicMissionsService.initializeUserAchievements(userId);
+      
+      const missions = await musicMissionsService.getUserMissions(userId);
+      const achievements = await musicMissionsService.getUserAchievements(userId);
+      
+      setMusicMissions(missions);
+      setMusicAchievements(achievements);
+      
+      // Show music section if user has connections
+      setShowMusicSection(connections.length > 0);
+    } catch (error) {
+      console.error('Error loading music data:', error);
     }
   };
 
@@ -240,6 +275,145 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
         ))}
       </View>
 
+      {/* Music Platform Connections */}
+      {showMusicSection && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            🎵 Connected Music Platforms
+          </Text>
+          <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+            Your music streaming and creation platforms
+          </Text>
+          
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {musicConnections.map((connection) => {
+              const providerConfig = getProviderConfig(connection.platform);
+              return (
+                <TouchableOpacity
+                  key={connection.platform}
+                  style={[styles.musicConnectionCard, { backgroundColor: theme.colors.surface }]}
+                >
+                  <View style={styles.musicConnectionHeader}>
+                    <Text style={styles.musicConnectionIcon}>
+                      {providerConfig?.icon === 'musical-notes' ? '🎵' : '🎤'}
+                    </Text>
+                    <Text style={[styles.musicConnectionName, { color: theme.colors.text }]}>
+                      {connection.displayName}
+                    </Text>
+                  </View>
+                  
+                  <Text style={[styles.musicConnectionPlatform, { color: theme.colors.textSecondary }]}>
+                    {providerConfig?.displayName || connection.platform}
+                  </Text>
+                  
+                  <View style={styles.musicConnectionStats}>
+                    <Text style={[styles.musicConnectionStat, { color: theme.colors.primary }]}>
+                      {connection.stats.tracksPlayed || 0} tracks
+                    </Text>
+                    <Text style={[styles.musicConnectionStat, { color: theme.colors.textSecondary }]}>
+                      {connection.stats.playlistsCreated || 0} playlists
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Music Missions */}
+      {showMusicSection && musicMissions.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            🎯 Music Missions
+          </Text>
+          <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+            Complete missions to earn rewards
+          </Text>
+          
+          {musicMissions.slice(0, 3).map((mission) => (
+            <TouchableOpacity
+              key={mission.missionId}
+              style={[styles.missionCard, { backgroundColor: theme.colors.surface }]}
+            >
+              <View style={styles.missionHeader}>
+                <Text style={[styles.missionTitle, { color: theme.colors.text }]}>
+                  {mission.missionId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                </Text>
+                <Text style={[styles.missionPlatform, { color: theme.colors.textSecondary }]}>
+                  {mission.platform}
+                </Text>
+              </View>
+              
+              <View style={styles.missionProgress}>
+                <View style={[styles.missionProgressBar, { backgroundColor: theme.colors.background }]}>
+                  <View 
+                    style={[
+                      styles.missionProgressFill, 
+                      { 
+                        backgroundColor: theme.colors.primary,
+                        width: `${(mission.currentValue / mission.targetValue) * 100}%`
+                      }
+                    ]} 
+                  />
+                </View>
+                <Text style={[styles.missionProgressText, { color: theme.colors.textSecondary }]}>
+                  {mission.currentValue}/{mission.targetValue}
+                </Text>
+              </View>
+              
+              {mission.isCompleted && (
+                <Text style={[styles.missionCompleted, { color: theme.colors.primary }]}>
+                  ✅ Completed!
+                </Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {/* Music Achievements */}
+      {showMusicSection && musicAchievements.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            🏆 Music Achievements
+          </Text>
+          <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+            Unlock achievements for your music activity
+          </Text>
+          
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {musicAchievements.slice(0, 5).map((achievement) => (
+              <TouchableOpacity
+                key={achievement.achievementId}
+                style={[
+                  styles.achievementCard, 
+                  { 
+                    backgroundColor: theme.colors.surface,
+                    opacity: achievement.isEarned ? 1 : 0.6
+                  }
+                ]}
+              >
+                <Text style={styles.achievementIcon}>
+                  {achievement.isEarned ? '🏆' : '🔒'}
+                </Text>
+                <Text style={[styles.achievementName, { color: theme.colors.text }]}>
+                  {achievement.achievementId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                </Text>
+                <Text style={[styles.achievementPlatform, { color: theme.colors.textSecondary }]}>
+                  {achievement.platform}
+                </Text>
+                {achievement.isEarned && (
+                  <Text style={[styles.achievementEarned, { color: theme.colors.primary }]}>
+                    Earned!
+                  </Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       {/* Phone Closed Info */}
       <View style={[styles.phoneInfo, { backgroundColor: theme.colors.surface }]}>
         <Text style={[styles.phoneInfoTitle, { color: theme.colors.text }]}>
@@ -422,6 +596,119 @@ const styles = StyleSheet.create({
   phoneInfoDescription: {
     fontSize: 12,
     textAlign: 'center',
+  },
+  
+  // Music Platform Connection Styles
+  musicConnectionCard: {
+    width: 160,
+    padding: 16,
+    borderRadius: 12,
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+  },
+  musicConnectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  musicConnectionIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  musicConnectionName: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    flex: 1,
+  },
+  musicConnectionPlatform: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  musicConnectionStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  musicConnectionStat: {
+    fontSize: 11,
+  },
+  
+  // Mission Styles
+  missionCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+  },
+  missionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  missionTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    flex: 1,
+  },
+  missionPlatform: {
+    fontSize: 12,
+    textTransform: 'capitalize',
+  },
+  missionProgress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  missionProgressBar: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 8,
+  },
+  missionProgressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  missionProgressText: {
+    fontSize: 12,
+    minWidth: 40,
+    textAlign: 'right',
+  },
+  missionCompleted: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  
+  // Achievement Styles
+  achievementCard: {
+    width: 120,
+    padding: 12,
+    borderRadius: 12,
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    alignItems: 'center',
+  },
+  achievementIcon: {
+    fontSize: 24,
+    marginBottom: 8,
+  },
+  achievementName: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  achievementPlatform: {
+    fontSize: 10,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  achievementEarned: {
+    fontSize: 10,
+    fontWeight: 'bold',
   },
 });
 
