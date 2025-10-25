@@ -27,7 +27,9 @@ import EnhancedMessageScreen from '../screens/EnhancedMessageScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import GamingOAuthScreen from '../screens/GamingOAuthScreen';
 import CatalystScreen from '../screens/CatalystScreen';
-import WebScreen from '../screens/WebScreen';
+import EnhancedWebScreen from '../screens/EnhancedWebScreen';
+import APIDocumentationScreen from '../screens/APIDocumentationScreen';
+import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -84,7 +86,13 @@ const MainNavigator = () => {
 
   // If connected, show all tabs
   return (
-    <Tab.Navigator
+    <View style={{ flex: 1 }}>
+      <GlobalClaudeSearchBar 
+        screenName="Main"
+        tabName="Navigation"
+        placeholder="Ask Claude to research anything..."
+      />
+      <Tab.Navigator
       screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
         headerShown: false,
         tabBarIcon: ({ focused, color, size }: { focused: boolean; color: string; size: number }) => {
@@ -120,6 +128,8 @@ const MainNavigator = () => {
             iconName = focused ? 'flame' : 'flame-outline';
           } else if (route.name === 'Web') {
             iconName = focused ? 'globe' : 'globe-outline';
+          } else if (route.name === 'APIDocs') {
+            iconName = focused ? 'document-text' : 'document-text-outline';
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -143,10 +153,12 @@ const MainNavigator = () => {
       <Tab.Screen name="Swap" component={SwapScreen} />
       <Tab.Screen name="OCommerce" component={OCommerceScreen} />
       <Tab.Screen name="Catalyst" component={CatalystScreen} />
-      <Tab.Screen name="Web" component={WebScreen} />
+      <Tab.Screen name="Web" component={EnhancedWebScreen} />
+      <Tab.Screen name="APIDocs" component={APIDocumentationScreen} options={{ title: 'API Docs' }} />
       {/* <Tab.Screen name="Developer" component={DeveloperScreen} /> */}
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
+    </View>
   );
 };
 

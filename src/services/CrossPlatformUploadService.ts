@@ -342,80 +342,6 @@ class CrossPlatformUploadService {
           liveStreaming: true
         }
       },
-      {
-        platform: 'tiktok',
-        enabled: true,
-        autoUpload: false,
-        settings: {
-          quality: 'high',
-          format: 'compressed',
-          privacy: 'public',
-          category: 'Entertainment',
-          tags: ['universal-platform'],
-          description: 'Uploaded via Universal Platform',
-          customSettings: {
-            allowDuet: true,
-            allowStitch: true,
-            allowComments: true
-          }
-        },
-        credentials: {
-          apiKey: 'tiktok_api_key',
-          accessToken: 'tiktok_access_token'
-        },
-        limits: {
-          maxFileSize: 500000000, // 500MB
-          maxDuration: 180, // 3 minutes
-          allowedFormats: ['mp4', 'mov', 'avi'],
-          dailyUploadLimit: 20,
-          monthlyUploadLimit: 500
-        },
-        features: {
-          autoOptimization: true,
-          thumbnailGeneration: true,
-          metadataExtraction: true,
-          watermarking: false,
-          transcoding: true,
-          liveStreaming: false
-        }
-      },
-      {
-        platform: 'instagram',
-        enabled: true,
-        autoUpload: false,
-        settings: {
-          quality: 'high',
-          format: 'compressed',
-          privacy: 'public',
-          category: 'Entertainment',
-          tags: ['universal-platform'],
-          description: 'Uploaded via Universal Platform',
-          customSettings: {
-            allowComments: true,
-            allowLikes: true,
-            allowSharing: true
-          }
-        },
-        credentials: {
-          apiKey: 'instagram_api_key',
-          accessToken: 'instagram_access_token'
-        },
-        limits: {
-          maxFileSize: 100000000, // 100MB
-          maxDuration: 60, // 1 minute
-          allowedFormats: ['mp4', 'mov', 'avi'],
-          dailyUploadLimit: 25,
-          monthlyUploadLimit: 750
-        },
-        features: {
-          autoOptimization: true,
-          thumbnailGeneration: true,
-          metadataExtraction: true,
-          watermarking: false,
-          transcoding: true,
-          liveStreaming: false
-        }
-      }
     ];
 
     platformConfigs.forEach(config => {
@@ -432,7 +358,7 @@ class CrossPlatformUploadService {
         id: 'template_all_platforms',
         name: 'All Platforms',
         description: 'Upload to all connected platforms',
-        platforms: ['youtube', 'rumble', 'vimeo', 'twitch', 'tiktok', 'instagram'],
+        platforms: ['youtube', 'rumble', 'vimeo', 'twitch'],
         settings: {
           quality: 'high',
           format: 'optimized',
@@ -470,7 +396,7 @@ class CrossPlatformUploadService {
         id: 'template_social_platforms',
         name: 'Social Platforms',
         description: 'Upload to social media platforms',
-        platforms: ['tiktok', 'instagram'],
+        platforms: [],
         settings: {
           quality: 'high',
           format: 'compressed',

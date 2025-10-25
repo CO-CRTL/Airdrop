@@ -38,6 +38,15 @@ export interface CloudService {
     cost: string;
     features: string[];
   };
+  startupProgram?: {
+    hasStartupProgram: boolean;
+    programName?: string;
+    creditsAmount?: string;
+    benefits: string[];
+    eligibility: string[];
+    applicationUrl?: string;
+    freeTierInfo?: string;
+  };
 }
 
 export interface CloudResource {
@@ -161,6 +170,26 @@ class UnifiedCloudService {
           tier: 'basic',
           cost: '$0.0058/hour',
           features: ['t2.micro free tier', 'Reserved instances', 'Spot instances']
+        },
+        startupProgram: {
+          hasStartupProgram: true,
+          programName: 'AWS Activate',
+          creditsAmount: '$1,000 - $100,000',
+          benefits: [
+            'AWS Credits for 12 months',
+            'Free tier access (t2.micro)',
+            'Technical support',
+            'Business mentorship',
+            'Co-marketing opportunities'
+          ],
+          eligibility: [
+            'Early-stage startups (pre-seed to Series A)',
+            'Valid business plan',
+            'Startup verification required',
+            'Technology focus preferred'
+          ],
+          applicationUrl: 'https://aws.amazon.com/activate/',
+          freeTierInfo: '12 months free tier with t2.micro instances'
         }
       },
       {
@@ -220,6 +249,27 @@ class UnifiedCloudService {
           tier: 'basic',
           cost: '$0.004/hour',
           features: ['f1-micro free tier', 'Sustained use discounts', 'Preemptible instances']
+        },
+        startupProgram: {
+          hasStartupProgram: true,
+          programName: 'Google for Startups',
+          creditsAmount: '$100,000',
+          benefits: [
+            'Google Cloud Credits',
+            'Free tier access (12 months)',
+            'Technical training and support',
+            'Business mentorship',
+            'Access to Google\'s network',
+            'Co-marketing opportunities'
+          ],
+          eligibility: [
+            'Early-stage startups globally',
+            'Technology focus preferred',
+            'Growth potential demonstrated',
+            'Startup verification required'
+          ],
+          applicationUrl: 'https://startup.google.com/',
+          freeTierInfo: '12 months free tier with f1-micro instances'
         }
       },
       {
@@ -279,6 +329,27 @@ class UnifiedCloudService {
           tier: 'basic',
           cost: '$0.004/hour',
           features: ['B1s Linux VM', '1 vCPU', '1 GB RAM']
+        },
+        startupProgram: {
+          hasStartupProgram: true,
+          programName: 'Microsoft for Startups',
+          creditsAmount: '$120,000',
+          benefits: [
+            'Azure Credits for 12 months',
+            'Free tier access',
+            'Technical training and support',
+            'Business mentorship',
+            'Access to Microsoft\'s network',
+            'Co-marketing opportunities'
+          ],
+          eligibility: [
+            'Early-stage startups (pre-seed to Series A)',
+            'Technology focus preferred',
+            'Growth potential demonstrated',
+            'Startup verification required'
+          ],
+          applicationUrl: 'https://startups.microsoft.com/',
+          freeTierInfo: '12 months free tier with B1s Linux VM'
         }
       },
       {

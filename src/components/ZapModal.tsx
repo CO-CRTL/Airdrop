@@ -38,7 +38,6 @@ const ZapModal: React.FC<ZapModalProps> = ({
 
   const supportedTokens = [
     { id: 'ADA', name: 'ADA', symbol: 'ADA', icon: '🟣' },
-    { id: 'BTC', name: 'Bitcoin', symbol: 'BTC+', icon: '🟠' },
     { id: 'USDC', name: 'USD Coin', symbol: 'USDC+', icon: '🔵' },
     { id: 'USDT', name: 'Tether', symbol: 'USDT+', icon: '🟢' },
     { id: 'NEAR', name: 'NEAR Protocol', symbol: 'NEAR+', icon: '🟡' },

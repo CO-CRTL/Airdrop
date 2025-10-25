@@ -2,7 +2,7 @@
  * ExternalRedirectService - Handle external store redirects
  * No cookies policy, premium data approach
  * Tracks clicks for analytics only (no personal data)
- * Includes phishing protection and link validation
+ * Includes link validation and security checks
  */
 
 import { Linking } from 'react-native';

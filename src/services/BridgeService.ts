@@ -64,17 +64,6 @@ class BridgeService {
       
       // Major cryptocurrencies
       {
-        id: 'btc',
-        symbol: 'BTC+',
-        name: 'Bitcoin',
-        chain: 'bitcoin',
-        decimals: 8,
-        icon: '₿',
-        isStable: false,
-        isGold: false,
-        isRealWorldAsset: false,
-      },
-      {
         id: 'eth',
         symbol: 'ETH+',
         name: 'Ethereum',

@@ -199,6 +199,34 @@ const CatalystScreen: React.FC<CatalystScreenProps> = () => {
           <Text style={styles.metaText}>{fund.period}</Text>
         </View>
       </View>
+      
+      {/* Fee Contributions Section */}
+      <View style={styles.feeContributionsSection}>
+        <Text style={styles.feeContributionsTitle}>Fee Contributions</Text>
+        <Text style={styles.totalFeesText}>
+          Total: {fund.totalFeesContributed} ADA
+        </Text>
+        
+        <View style={styles.feeBreakdown}>
+          {fund.feeContributionByRound.map((round, index) => (
+            <View key={index} style={styles.feeRoundItem}>
+              <View style={styles.feeRoundHeader}>
+                <Text style={styles.feeRoundName}>{round.round}</Text>
+                <Text style={styles.feeRoundAmount}>{round.fees} ADA</Text>
+              </View>
+              <View style={styles.feeProgressBar}>
+                <View 
+                  style={[
+                    styles.feeProgressFill, 
+                    { width: `${round.percentage}%` }
+                  ]} 
+                />
+              </View>
+              <Text style={styles.feePercentage}>{round.percentage}%</Text>
+            </View>
+          ))}
+        </View>
+      </View>
     </View>
   );
 
@@ -578,6 +606,65 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  feeContributionsSection: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  feeContributionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  totalFeesText: {
+    fontSize: 14,
+    color: '#059669',
+    fontWeight: '500',
+    marginBottom: 12,
+  },
+  feeBreakdown: {
+    gap: 12,
+  },
+  feeRoundItem: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 12,
+  },
+  feeRoundHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  feeRoundName: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1F2937',
+  },
+  feeRoundAmount: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  feeProgressBar: {
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    marginBottom: 4,
+    overflow: 'hidden',
+  },
+  feeProgressFill: {
+    height: '100%',
+    backgroundColor: '#059669',
+    borderRadius: 3,
+  },
+  feePercentage: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'right',
   },
 });
 

@@ -32,10 +32,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
   const [step, setStep] = useState<'method' | 'input' | 'verification' | 'password' | 'complete'>('method');
   
   // Form states
-  const [email, setEmail] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
   const [seedPhrase, setSeedPhrase] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
   const [spendingPassword, setSpendingPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordType, setPasswordType] = useState<'pin' | 'password'>('pin');
@@ -59,22 +56,6 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
       category: 'OAuth',
     },
     {
-      id: 'email' as RecoveryMethod,
-      title: 'Email',
-      subtitle: '6-digit code → seed phrase',
-      icon: 'mail',
-      color: '#10B981',
-      category: 'Traditional',
-    },
-    {
-      id: 'number' as RecoveryMethod,
-      title: 'Number',
-      subtitle: '6-digit code + password/pin',
-      icon: 'call',
-      color: '#F59E0B',
-      category: 'Traditional',
-    },
-    {
       id: 'seed' as RecoveryMethod,
       title: 'Seed Phrase',
       subtitle: 'Import existing Cardano wallet',
@@ -95,10 +76,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
   const resetForm = () => {
     setSelectedMethod(null);
     setStep('method');
-    setEmail('');
-    setPhoneNumber('');
     setSeedPhrase('');
-    setVerificationCode('');
     setSpendingPassword('');
     setConfirmPassword('');
     setPasswordType('pin');

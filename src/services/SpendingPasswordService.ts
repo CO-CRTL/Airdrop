@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
-import PhishingProtectionService from './PhishingProtectionService';
 
 export type PasswordType = 'pin' | 'password';
 
@@ -235,16 +234,6 @@ class SpendingPasswordService {
       this.config.type = newType;
       this.config.isSet = true;
       await this.saveConfig();
-
-      // Reset phishing code when spending password changes
-      try {
-        const phishingService = PhishingProtectionService.getInstance();
-        // Note: We need the userId, but this service doesn't have access to it
-        // This would need to be called from the component that has user context
-        console.log('Spending password changed - phishing code should be reset');
-      } catch (error) {
-        console.error('Error resetting phishing code on password change:', error);
-      }
 
       console.log(`Spending password changed successfully (${newType})`);
       return { isValid: true, errors: [] };

@@ -63,19 +63,6 @@ class PaymentService {
       localPrice: 0.001 // $0.001 per SNEK
     },
     {
-      id: 'btc',
-      name: 'Bitcoin',
-      type: 'crypto',
-      symbol: 'BTC+',
-      icon: '₿',
-      color: '#F7931A',
-      enabled: true,
-      requiresBridge: true,
-      bridgeProvider: 'WANCHAIN',
-      localCurrency: 'USD',
-      localPrice: 50000 // $50,000 per BTC
-    },
-    {
       id: 'ada',
       name: 'Cardano',
       type: 'crypto',

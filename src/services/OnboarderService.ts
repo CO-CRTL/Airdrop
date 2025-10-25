@@ -9,7 +9,7 @@ export interface OnboarderCredentials {
   privateKey: string; // Encrypted private key
   publicKey: string;
   address: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft';
   providerId: string;
   createdAt: string;
   lastAccessed: string;
@@ -21,6 +21,8 @@ export interface OnboarderResult {
   credentials?: OnboarderCredentials;
   error?: string;
   requiresPin?: boolean;
+  walletAddress?: string;
+  hasPin?: boolean;
 }
 
 export default class OnboarderService {
@@ -41,7 +43,7 @@ export default class OnboarderService {
    * Create or retrieve Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo',
     providerId: string,
     pin: string
   ): Promise<OnboarderResult> {

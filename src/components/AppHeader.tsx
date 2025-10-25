@@ -6,8 +6,6 @@ import navigationDefault from '@react-navigation/native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
-import PhishingCodeRefreshButton from './PhishingCodeRefreshButton';
-import PhishingProtectionService from '../services/PhishingProtectionService';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import WalletConnectionModal from './WalletConnectionModal';
@@ -15,11 +13,9 @@ import CoinGeckoService from '../services/CoinGeckoService';
 import CoinbasePriceService from '../services/CoinbasePriceService';
 import FriendsService from '../services/FriendsService';
 import SocialLinksService from '../services/SocialLinksService';
-import MagicWalletService from '../services/MagicWalletService';
 import SpendingPasswordService from '../services/SpendingPasswordService';
 import SeedPhraseExportService from '../services/SeedPhraseExportService';
 import OAuthConnectionsPage from './OAuthConnectionsPage';
-import CommunityScreen from '../screens/CommunityScreen';
 import OAuthService from '../services/OAuthService';
 import RecoveryModal from './RecoveryModal';
 import ClaudeHelpChatModal from './ClaudeHelpChatModal';
@@ -31,6 +27,15 @@ import ParentalGuidanceModal from './ParentalGuidanceModal';
 import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
+
+interface Bond {
+  id: string;
+  name: string;
+  avatar?: string;
+  isOnline?: boolean;
+  isActive?: boolean;
+  bondStrength?: number;
+}
 
 interface AppHeaderProps {
   userPYBalance?: number;
@@ -58,9 +63,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAddBondModal, setShowAddBondModal] = useState(false);
-  const [showRewardsHistoryModal, setShowRewardsHistoryModal] = useState(false);
   const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
-  const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showRecoverModal, setShowRecoverModal] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
@@ -75,17 +78,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
 
-  // Handle spending password change and reset phishing code
+  // Handle spending password change
   const handleSpendingPasswordChange = async () => {
-    if (user?.userId) {
-      try {
-        const phishingService = PhishingProtectionService.getInstance();
-        await phishingService.resetPhishingCodeOnPasswordChange(user.userId);
-        console.log('Phishing code reset due to spending password change');
-      } catch (error) {
-        console.error('Error resetting phishing code on password change:', error);
-      }
-    }
+    // Password change functionality (phishing protection removed)
+    console.log('Spending password change requested');
   };
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
@@ -283,9 +279,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     if (!isAuthenticated) return;
     setBondsLoading(true);
     try {
-      const miningService = MiningComponentsService;
-      const userBonds = await miningService.getBonds();
-      setBonds(userBonds);
+      // TODO: Implement bonds loading when MiningComponentsService is available
+      setBonds([]);
     } catch (error) {
       console.error('Error loading bonds:', error);
     } finally {
@@ -297,8 +292,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     if (!newBondUsername.trim()) return;
     
     try {
-      const miningService = MiningComponentsService;
-      await miningService.addBond(newBondUsername.toLowerCase(), newBondUsername);
+      // TODO: Implement bond adding when MiningComponentsService is available
       setNewBondUsername('');
       setShowAddBondModal(false);
       await loadBonds();
@@ -309,8 +303,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
   const handleRemoveBond = async (bondId: string) => {
     try {
-      const miningService = MiningComponentsService;
-      await miningService.removeBond(bondId);
+      // TODO: Implement bond removal when MiningComponentsService is available
       await loadBonds();
     } catch (error) {
       console.error('Error removing bond:', error);
@@ -934,31 +927,15 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               {/* Security Section */}
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Security</Text>
-                <View style={styles.settingsOptions}>
-                  <PhishingCodeRefreshButton
-                    onCodeRefreshed={(newCode) => {
-                      console.log('Phishing code refreshed:', newCode);
-                    }}
-                  />
-                </View>
                 <Text style={styles.settingHint}>
-                  Press and hold to refresh your phishing protection code (24h cooldown)
+                  Security features available in wallet settings
                 </Text>
               </View>
 
-              {/* Community Section */}
+              {/* Content Preferences Section */}
               <View style={styles.settingsSection}>
-                <Text style={styles.settingsLabel}>Community</Text>
+                <Text style={styles.settingsLabel}>Content</Text>
                 <View style={styles.settingsOptions}>
-                  <TouchableOpacity 
-                    style={styles.settingOption}
-                    onPress={() => setShowCommunityModal(true)}
-                  >
-                    <Ionicons name="people" size={24} color="#8B5CF6" />
-                    <Text style={styles.settingOptionText}>Explore Ecosystem</Text>
-                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                  </TouchableOpacity>
-                  
                   <TouchableOpacity 
                     style={styles.settingOption}
                     onPress={() => setShowContentPreferencesModal(true)}
@@ -1127,13 +1104,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                             [
                               { text: 'Change Password', onPress: () => {
                                 // This would trigger the password change flow
-                                // and automatically reset phishing code
                                 handleSpendingPasswordChange();
                                 console.log('Change password');
                               }},
                               { text: 'Remove Password', onPress: () => {
                                 // This would trigger the password removal flow
-                                // and automatically reset phishing code
                                 handleSpendingPasswordChange();
                                 console.log('Remove password');
                               }},
@@ -1263,12 +1238,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         onSuccess={handleWalletConnectionSuccess}
       />
 
-      {/* Rewards History Modal */}
-      <RewardsHistoryModal
-        isVisible={showRewardsHistoryModal}
-        onClose={() => setShowRewardsHistoryModal(false)}
-        userId={''}
-      />
 
       {/* OAuth Connections Modal */}
       <OAuthConnectionsPage
@@ -1276,20 +1245,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         onClose={() => setShowOAuthConnectionsModal(false)}
       />
 
-      {/* Community Modal */}
-      <Modal visible={showCommunityModal} transparent animationType="fade" onRequestClose={() => setShowCommunityModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Community</Text>
-              <TouchableOpacity onPress={() => setShowCommunityModal(false)} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-            <CommunityScreen navigation={{ goBack: () => setShowCommunityModal(false) }} />
-          </View>
-        </View>
-      </Modal>
 
       {/* Developer Modal removed; navigate to dedicated screen */}
 

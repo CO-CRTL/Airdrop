@@ -105,7 +105,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     // Primary OAuth Providers (Most Popular)
     ['google', 'discord', 'unity', 'microsoft'],
     // Secondary OAuth Providers  
-    ['twitch', 'github', 'facebook', 'claude'],
+    ['twitch', 'github', 'itch', 'facebook'],
     // Additional OAuth Providers
     ['shopify', 'slack', 'reddit', 'stripe'],
   ];
@@ -156,6 +156,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'github':
           result = await oauthService.signInWithGitHub();
           break;
+        case 'itch':
+          result = await oauthService.signInWithItch();
+          break;
         case 'linkedin':
           result = await oauthService.signInWithLinkedIn();
           break;
@@ -179,6 +182,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'soundcloud':
           result = await oauthService.signInWithSoundCloud();
+          break;
+        case 'vimeo':
+          result = await oauthService.signInWithVimeo();
           break;
         case 'youtube':
           result = await oauthService.signInWithYouTube();

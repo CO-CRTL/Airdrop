@@ -355,10 +355,8 @@ export default class OAuthContentPreferencesService {
       'linkedin': 'LinkedIn',
       'twitter': 'Twitter',
       'facebook': 'Facebook',
-      'instagram': 'Instagram',
       'youtube': 'YouTube',
       'twitch': 'Twitch',
-      'tiktok': 'TikTok',
       'spotify': 'Spotify',
       'netflix': 'Netflix',
     };

@@ -36,6 +36,7 @@ export type MainTabParamList = {
   OCommerce: undefined;
   Catalyst: undefined;
   Web: undefined;
+  APIDocs: undefined;
   Developer: undefined;
   Settings: undefined;
 };

@@ -2,12 +2,13 @@ import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 // Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
 import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import OnboarderService, { OnboarderCredentials } from './OnboarderService';
 import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -672,7 +673,7 @@ export default class OAuthService {
    * Get or create Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; credentials?: OnboarderCredentials; error?: string }> {
@@ -692,7 +693,7 @@ export default class OAuthService {
    * Delete Onboarder Wallet
    */
   async deleteOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'tiktok' | 'stripe' | 'number' | 'email' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -1142,6 +1143,161 @@ export default class OAuthService {
       return await userResponse.json();
     } catch (error) {
       console.error('Error exchanging Reddit code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with itch.io
+   */
+  async signInWithItch(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithItchWeb();
+      } else {
+        return await this.signInWithItchMobile();
+      }
+    } catch (error: any) {
+      console.error('itch.io Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'itch.io sign in failed'
+      };
+    }
+  }
+
+  private async signInWithItchWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ITCH_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('itch.io Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/itch/callback`;
+      const scope = 'profile:me';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://itch.io/user/oauth?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'itch-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open itch.io authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'itch-auth');
+      if (!authCode) {
+        throw new Error('itch.io authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeItchCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('itch', userInfo.id.toString(), '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id.toString(),
+            // No personal data stored - OAuth data remains between user and provider
+            provider: 'itch',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from itch.io'
+        };
+      }
+    } catch (error: any) {
+      console.error('itch.io Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'itch.io sign in failed'
+      };
+    }
+  }
+
+  private async signInWithItchMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'itch.io mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('itch.io Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'itch.io mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeItchCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ITCH_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.ITCH_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('itch.io OAuth credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://itch.io/api/1/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/itch/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error(`itch.io token exchange failed: ${tokenResponse.status}`);
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://itch.io/api/1/profile/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error(`itch.io user info fetch failed: ${userResponse.status}`);
+      }
+
+      const userData = await userResponse.json();
+      return {
+        id: userData.user.id,
+        username: userData.user.username,
+        display_name: userData.user.display_name,
+        email: userData.user.email,
+        cover_url: userData.user.cover_url,
+        avatar_url: userData.user.avatar_url
+      };
+    } catch (error) {
+      console.error('Error exchanging itch.io code:', error);
       throw error;
     }
   }
@@ -1755,6 +1911,22 @@ export default class OAuthService {
     return { success: false, error: 'YouTube integration coming soon' };
   }
 
+  async signInWithVimeo(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithVimeoWeb();
+      } else {
+        return await this.signInWithVimeoMobile();
+      }
+    } catch (error) {
+      console.error('Vimeo sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Vimeo sign in failed'
+      };
+    }
+  }
+
   async signInWithSlack(): Promise<OAuthResult> {
     try {
       if (Platform.OS === 'web') {
@@ -2133,26 +2305,9 @@ export default class OAuthService {
     return await this.signInWithMicrosoft();
   }
 
-  /**
-   * Sign in with TikTok
-   */
-  async signInWithTikTok(): Promise<OAuthResult> {
-    return { success: false, error: 'TikTok integration coming soon' };
-  }
 
-  /**
-   * Sign in with Phone Number
-   */
-  async signInWithNumber(): Promise<OAuthResult> {
-    return { success: false, error: 'Phone number integration coming soon' };
-  }
-
-  /**
-   * Sign in with Email
-   */
-  async signInWithEmail(): Promise<OAuthResult> {
-    return { success: false, error: 'Email integration coming soon' };
-  }
+  // Removed phone number and email authentication for security
+  // Only OAuth and wallet-based authentication are supported
 
   /**
    * Sign in with Recovery Phrase
@@ -2629,6 +2784,882 @@ export default class OAuthService {
       return await userResponse.json();
     } catch (error) {
       console.error('Error exchanging Airtable code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Yahoo
+   */
+  async signInWithYahoo(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithYahooWeb();
+      } else {
+        return await this.signInWithYahooMobile();
+      }
+    } catch (error: any) {
+      console.error('Yahoo Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Yahoo sign in failed'
+      };
+    }
+  }
+
+  private async signInWithYahooWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.YAHOO_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Yahoo Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/yahoo/callback`;
+      const scope = 'openid profile email';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://api.login.yahoo.com/oauth2/request_auth?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'yahoo-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Yahoo authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'yahoo-auth');
+      if (!authCode) {
+        throw new Error('Yahoo authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeYahooCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.sub, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.sub,
+            provider: 'yahoo',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Yahoo'
+        };
+      }
+    } catch (error: any) {
+      console.error('Yahoo Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Yahoo sign in failed'
+      };
+    }
+  }
+
+  private async signInWithYahooMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Yahoo mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Yahoo Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Yahoo mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeYahooCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.YAHOO_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.YAHOO_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Yahoo credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://api.login.yahoo.com/oauth2/get_token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/yahoo/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Yahoo authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.login.yahoo.com/openid/v1/userinfo', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Yahoo user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Yahoo code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Skype (via Microsoft Graph)
+   */
+  async signInWithSkype(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithSkypeWeb();
+      } else {
+        return await this.signInWithSkypeMobile();
+      }
+    } catch (error: any) {
+      console.error('Skype Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Skype sign in failed'
+      };
+    }
+  }
+
+  private async signInWithSkypeWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MICROSOFT_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Microsoft Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/skype/callback`;
+      const scope = 'https://graph.microsoft.com/Chat.Read https://graph.microsoft.com/Chat.ReadWrite https://graph.microsoft.com/User.Read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'skype-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Skype authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'skype-auth');
+      if (!authCode) {
+        throw new Error('Skype authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeSkypeCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('microsoft', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'skype',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Skype'
+        };
+      }
+    } catch (error: any) {
+      console.error('Skype Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Skype sign in failed'
+      };
+    }
+  }
+
+  private async signInWithSkypeMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Skype mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Skype Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Skype mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeSkypeCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MICROSOFT_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.MICROSOFT_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Microsoft credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/skype/callback`,
+          grant_type: 'authorization_code',
+          scope: 'https://graph.microsoft.com/Chat.Read https://graph.microsoft.com/Chat.ReadWrite https://graph.microsoft.com/User.Read'
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Skype authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Skype user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Skype code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Apple
+   */
+  public async signInWithApple(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAppleWeb();
+      } else {
+        return await this.signInWithAppleMobile();
+      }
+    } catch (error) {
+      console.error('Apple sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Apple sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Apple on Web
+   */
+  private async signInWithAppleWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.APPLE_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Apple Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/apple/callback`;
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://appleid.apple.com/auth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `response_mode=form_post&` +
+        `scope=name email&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'apple-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Apple authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'apple-auth');
+      if (!authCode) {
+        throw new Error('Apple authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeAppleCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+          userInfo.id,
+          'apple',
+          userInfo.email || userInfo.id
+        );
+
+        if (walletResult.success) {
+          return {
+            success: true,
+            user: {
+              id: userInfo.id,
+              provider: 'apple',
+              walletAddress: walletResult.walletAddress!,
+              walletManaged: true,
+              requiresPin: !walletResult.hasPin
+            }
+          };
+        } else {
+          throw new Error('Failed to create wallet for Apple user');
+        }
+      } else {
+        throw new Error('Failed to get Apple user information');
+      }
+    } catch (error) {
+      console.error('Apple web sign in error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Apple on Mobile
+   */
+  private async signInWithAppleMobile(): Promise<OAuthResult> {
+    try {
+      // This would use expo-apple-authentication
+      // For now, return a placeholder
+      throw new Error('Apple mobile authentication not fully implemented');
+    } catch (error) {
+      console.error('Apple mobile sign in error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with OpenAI
+   */
+  public async signInWithOpenAI(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithOpenAIWeb();
+      } else {
+        throw new Error('OpenAI mobile authentication not implemented');
+      }
+    } catch (error) {
+      console.error('OpenAI sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'OpenAI sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with OpenAI on Web
+   */
+  private async signInWithOpenAIWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.OPENAI_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('OpenAI Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/openai/callback`;
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://auth0.openai.com/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=openid profile email&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'openai-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open OpenAI authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'openai-auth');
+      if (!authCode) {
+        throw new Error('OpenAI authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeOpenAICodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+          userInfo.id,
+          'openai',
+          userInfo.email || userInfo.id
+        );
+
+        if (walletResult.success) {
+          return {
+            success: true,
+            user: {
+              id: userInfo.id,
+              provider: 'openai',
+              walletAddress: walletResult.walletAddress!,
+              walletManaged: true,
+              requiresPin: !walletResult.hasPin
+            }
+          };
+        } else {
+          throw new Error('Failed to create wallet for OpenAI user');
+        }
+      } else {
+        throw new Error('Failed to get OpenAI user information');
+      }
+    } catch (error) {
+      console.error('OpenAI web sign in error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Anthropic
+   */
+  public async signInWithAnthropic(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAnthropicWeb();
+      } else {
+        throw new Error('Anthropic mobile authentication not implemented');
+      }
+    } catch (error) {
+      console.error('Anthropic sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Anthropic sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Anthropic on Web
+   */
+  private async signInWithAnthropicWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ANTHROPIC_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Anthropic Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/anthropic/callback`;
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://auth.anthropic.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=openid profile email&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'anthropic-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Anthropic authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'anthropic-auth');
+      if (!authCode) {
+        throw new Error('Anthropic authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeAnthropicCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+          userInfo.id,
+          'anthropic',
+          userInfo.email || userInfo.id
+        );
+
+        if (walletResult.success) {
+          return {
+            success: true,
+            user: {
+              id: userInfo.id,
+              provider: 'anthropic',
+              walletAddress: walletResult.walletAddress!,
+              walletManaged: true,
+              requiresPin: !walletResult.hasPin
+            }
+          };
+        } else {
+          throw new Error('Failed to create wallet for Anthropic user');
+        }
+      } else {
+        throw new Error('Failed to get Anthropic user information');
+      }
+    } catch (error) {
+      console.error('Anthropic web sign in error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Exchange Apple authorization code for user info
+   */
+  private async exchangeAppleCodeForUserInfo(code: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.APPLE_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.APPLE_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Apple credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://appleid.apple.com/auth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: code,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/apple/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Apple authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      // Apple doesn't provide user info endpoint, so we use the ID token
+      const idToken = tokenData.id_token;
+      if (idToken) {
+        // Decode JWT token (in production, use a proper JWT library)
+        const payload = JSON.parse(atob(idToken.split('.')[1]));
+        return {
+          id: payload.sub,
+          email: payload.email,
+          name: payload.name
+        };
+      }
+
+      return null;
+    } catch (error) {
+      console.error('Error exchanging Apple code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Exchange OpenAI authorization code for user info
+   */
+  private async exchangeOpenAICodeForUserInfo(code: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.OPENAI_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.OPENAI_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('OpenAI credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://auth0.openai.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: code,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/openai/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange OpenAI authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.openai.com/v1/user', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get OpenAI user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging OpenAI code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Exchange Anthropic authorization code for user info
+   */
+  private async exchangeAnthropicCodeForUserInfo(code: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.ANTHROPIC_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.ANTHROPIC_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Anthropic credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://auth.anthropic.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: code,
+          grant_type: 'authorization_code',
+          redirect_uri: `${window.location.origin}/auth/anthropic/callback`
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Anthropic authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.anthropic.com/v1/user', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Anthropic user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Anthropic code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Vimeo (Web)
+   */
+  private async signInWithVimeoWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.VIMEO_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Vimeo Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/vimeo/callback`;
+      const scope = 'public private edit upload delete';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://api.vimeo.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'vimeo-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Vimeo authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'vimeo-auth');
+      if (!authCode) {
+        throw new Error('Vimeo authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeVimeoCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+          'vimeo',
+          userInfo.uri,
+          '1234' // Default PIN
+        );
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.uri,
+            provider: 'vimeo',
+            walletAddress: walletResult.credentials?.address || '',
+            walletManaged: true,
+            requiresPin: false
+          }
+        };
+      } else {
+        throw new Error('Failed to get Vimeo user information');
+      }
+    } catch (error) {
+      console.error('Vimeo web sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Vimeo web sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Vimeo (Mobile)
+   */
+  private async signInWithVimeoMobile(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.VIMEO_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Vimeo Client ID not configured');
+      }
+
+      const redirectUri = 'co.mining.app://redirect';
+      const scope = 'public private edit upload delete';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://api.vimeo.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const returnedState = url.searchParams.get('state');
+
+        if (code && returnedState === state) {
+          const userInfo = await this.exchangeVimeoCodeForUserInfo(code);
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+              'vimeo',
+              userInfo.uri,
+              '1234' // Default PIN
+            );
+
+            return {
+              success: true,
+              user: {
+                id: userInfo.uri,
+                provider: 'vimeo',
+                walletAddress: walletResult.credentials?.address || '',
+                walletManaged: true,
+                requiresPin: false
+              }
+            };
+          } else {
+            throw new Error('Failed to get Vimeo user information');
+          }
+        } else {
+          throw new Error('Invalid Vimeo authentication response');
+        }
+      } else {
+        throw new Error('Vimeo authentication was cancelled');
+      }
+    } catch (error) {
+      console.error('Vimeo mobile sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Vimeo mobile sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Exchange Vimeo authorization code for user info
+   */
+  private async exchangeVimeoCodeForUserInfo(code: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.VIMEO_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.VIMEO_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Vimeo credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://api.vimeo.com/oauth/access_token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: code,
+          redirect_uri: Platform.OS === 'web' 
+            ? `${window.location.origin}/auth/vimeo/callback`
+            : 'co.mining.app://redirect'
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Vimeo authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.vimeo.com/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Vimeo user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Vimeo code:', error);
       throw error;
     }
   }

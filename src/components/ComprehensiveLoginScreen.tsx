@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
 import DiscordVoiceService from '../services/DiscordVoiceService';
+import { useTheme } from '../context/ThemeContext';
 
 interface ComprehensiveLoginScreenProps {
   onSuccess: (user: any) => void;
@@ -32,6 +33,7 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
   onSuccess,
   onSignUp,
 }) => {
+  const { theme } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [showDiscordFeatures, setShowDiscordFeatures] = useState(false);
@@ -61,14 +63,6 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
 
   // Additional OAuth providers (available in settings)
   const additionalOAuthProviders: LoginProvider[] = [
-    {
-      id: 'unity',
-      name: 'Unity',
-      icon: 'game-controller',
-      color: '#000000',
-      method: () => oauthService.signInWithUnity(),
-      isAvailable: false,
-    },
     {
       id: 'twitch',
       name: 'Twitch',
@@ -126,20 +120,20 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
       isAvailable: true,
     },
     {
+      id: 'itch',
+      name: 'itch.io',
+      icon: 'game-controller',
+      color: '#FA5C5C',
+      method: () => oauthService.signInWithItch(),
+      isAvailable: true,
+    },
+    {
       id: 'slack',
       name: 'Slack',
       icon: 'logo-slack',
       color: '#4A154B',
       method: () => oauthService.signInWithSlack(),
       isAvailable: true,
-    },
-    {
-      id: 'tiktok',
-      name: 'TikTok',
-      icon: 'musical-notes',
-      color: '#000000',
-      method: () => oauthService.signInWithTikTok(),
-      isAvailable: false,
     },
     {
       id: 'stripe',
@@ -151,24 +145,8 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
     },
   ];
 
-  // Additional login methods (Bottom row: NUMBER - EMAIL - RECOVERY PHRASE - CREATE WALLET)
+  // Additional login methods (Bottom row: RECOVERY PHRASE - CREATE WALLET)
   const additionalMethods: LoginProvider[] = [
-    {
-      id: 'number',
-      name: 'Phone Number',
-      icon: 'call',
-      color: '#34C759',
-      method: () => oauthService.signInWithNumber(),
-      isAvailable: false,
-    },
-    {
-      id: 'email',
-      name: 'One time code',
-      icon: 'keypad',
-      color: '#007AFF',
-      method: () => oauthService.signInWithEmail(),
-      isAvailable: false,
-    },
     {
       id: 'recovery_phrase',
       name: 'Recovery Phrase',
@@ -474,13 +452,6 @@ const styles = StyleSheet.create({
   },
   additionalMethodsContainer: {
     marginTop: 20,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 15,
   },
   additionalMethodsGrid: {
     flexDirection: 'row',

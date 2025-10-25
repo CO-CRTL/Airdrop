@@ -1,6 +1,6 @@
 /**
  * AI-Powered Content Recommendation Engine
- * TikTok-style algorithm with engagement tracking and personalization
+ * AI-powered algorithm with engagement tracking and personalization
  */
 
 export interface UserEngagement {
@@ -134,7 +134,7 @@ class ContentRecommendationEngine {
   }
 
   /**
-   * TikTok-style "For You" algorithm
+   * AI-powered "For You" algorithm
    */
   private async getForYouFeed(
     userId: string, 
@@ -292,7 +292,6 @@ class ContentRecommendationEngine {
       'youtube_': 'youtube',
       'twitter_': 'twitter',
       'instagram_': 'instagram',
-      'tiktok_': 'tiktok',
       'discord_': 'discord',
     };
     
@@ -319,7 +318,7 @@ class ContentRecommendationEngine {
     const commentRate = comments / totalViews;
     const shareRate = shares / totalViews;
     
-    // TikTok-style engagement scoring
+    // AI-powered engagement scoring
     const engagementScore = (
       likeRate * 0.3 +
       commentRate * 0.4 +

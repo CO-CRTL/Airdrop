@@ -148,8 +148,6 @@ class PlatformRankingService {
       { id: 'rumble', name: 'Rumble', type: 'content', rank: 'gold', trustScore: 80 },
       { id: 'vimeo', name: 'Vimeo', type: 'content', rank: 'silver', trustScore: 70 },
       { id: 'twitch', name: 'Twitch', type: 'content', rank: 'platinum', trustScore: 85 },
-      { id: 'tiktok', name: 'TikTok', type: 'content', rank: 'gold', trustScore: 75 },
-      { id: 'instagram', name: 'Instagram', type: 'content', rank: 'gold', trustScore: 80 },
       
       // Gaming Platforms
       { id: 'xbox', name: 'Xbox', type: 'gaming', rank: 'diamond', trustScore: 95 },

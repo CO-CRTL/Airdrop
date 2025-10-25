@@ -479,7 +479,7 @@ class OCommerceService {
    * Get available crypto types for seller
    */
   public getAvailableCryptoTypes(): string[] {
-    return ['ADA', 'BTC', 'ETH', 'USDC', 'USDC+', 'USDT', 'USDT+', 'DOGE', 'MATIC', 'SOL'];
+    return ['ADA', 'ETH', 'USDC', 'USDC+', 'USDT', 'USDT+', 'DOGE', 'MATIC', 'SOL'];
   }
 
   /**

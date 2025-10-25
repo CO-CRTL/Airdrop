@@ -39,7 +39,6 @@ export interface DiscordBotValue {
   serverName: string;
   totalValueGenerated: number;
   totalValueADA: number;
-  totalValueBTC: number;
   totalInteractions: number;
   totalCommands: number;
   totalUsers: number;
@@ -364,7 +363,6 @@ class DiscordStreamingService {
           serverName,
           totalValueGenerated: 0,
           totalValueADA: 0,
-          totalValueBTC: 0,
           totalInteractions: 0,
           totalCommands: 0,
           totalUsers: 0,
@@ -387,8 +385,6 @@ class DiscordStreamingService {
 
       if (currency === 'ADA') {
         botValue.totalValueADA += valueGenerated;
-      } else {
-        botValue.totalValueBTC += valueGenerated;
       }
 
       // Update command usage

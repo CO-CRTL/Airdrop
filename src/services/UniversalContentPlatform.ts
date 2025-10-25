@@ -4,11 +4,12 @@
  */
 
 import YouTubeService, { YouTubeVideo } from './YouTubeService';
+import VimeoService, { VimeoVideo } from './VimeoService';
 import CALLERSCreditService from './CALLERSCreditService';
 
 export interface UniversalContent {
   id: string;
-  platform: 'youtube' | 'rumble' | 'vimeo' | 'twitch' | 'tiktok' | 'instagram' | 'native';
+  platform: 'youtube' | 'rumble' | 'vimeo' | 'twitch' | 'native';
   type: 'video' | 'audio' | 'image' | 'text' | 'live' | 'course';
   title: string;
   description: string;
@@ -81,6 +82,7 @@ export interface ContentAggregationResult {
 class UniversalContentPlatform {
   private static instance: UniversalContentPlatform;
   private youtubeService: YouTubeService;
+  private vimeoService: VimeoService;
   private creditService: CALLERSCreditService;
   private platformToggles: Map<string, PlatformToggle> = new Map();
   private platformRanks: Map<string, 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond'> = new Map();
@@ -88,6 +90,7 @@ class UniversalContentPlatform {
 
   private constructor() {
     this.youtubeService = YouTubeService.getInstance();
+    this.vimeoService = VimeoService.getInstance();
     this.creditService = CALLERSCreditService.getInstance();
     this.initializePlatforms();
   }
@@ -108,8 +111,6 @@ class UniversalContentPlatform {
       { name: 'rumble', rank: 'gold', trustScore: 80 },
       { name: 'vimeo', rank: 'silver', trustScore: 70 },
       { name: 'twitch', rank: 'platinum', trustScore: 85 },
-      { name: 'tiktok', rank: 'gold', trustScore: 75 },
-      { name: 'instagram', rank: 'gold', trustScore: 80 },
       { name: 'native', rank: 'diamond', trustScore: 100 }
     ];
 
@@ -199,10 +200,6 @@ class UniversalContentPlatform {
         return this.searchVimeoContent(query, filter, maxResults);
       case 'twitch':
         return this.searchTwitchContent(query, filter, maxResults);
-      case 'tiktok':
-        return this.searchTikTokContent(query, filter, maxResults);
-      case 'instagram':
-        return this.searchInstagramContent(query, filter, maxResults);
       case 'native':
         return this.searchNativeContent(query, filter, maxResults);
       default:
@@ -242,15 +239,27 @@ class UniversalContentPlatform {
   }
 
   /**
-   * Search Vimeo content (mock implementation)
+   * Search Vimeo content
    */
   private async searchVimeoContent(
     query: string,
     filter: ContentFilter,
     maxResults: number
   ): Promise<UniversalContent[]> {
-    // Mock Vimeo search - in reality, you'd integrate with Vimeo API
-    return this.generateMockContent('vimeo', query, maxResults);
+    try {
+      if (!this.vimeoService.isAuthenticated()) {
+        console.log('Vimeo not authenticated, using mock content');
+        return this.generateMockContent('vimeo', query, maxResults);
+      }
+
+      const searchResult = await this.vimeoService.searchVideos(query, maxResults);
+      
+      return searchResult.videos.map(video => this.transformVimeoToUniversal(video));
+
+    } catch (error) {
+      console.error('Vimeo search error:', error);
+      return this.generateMockContent('vimeo', query, maxResults);
+    }
   }
 
   /**
@@ -265,29 +274,6 @@ class UniversalContentPlatform {
     return this.generateMockContent('twitch', query, maxResults);
   }
 
-  /**
-   * Search TikTok content (mock implementation)
-   */
-  private async searchTikTokContent(
-    query: string,
-    filter: ContentFilter,
-    maxResults: number
-  ): Promise<UniversalContent[]> {
-    // Mock TikTok search - in reality, you'd integrate with TikTok API
-    return this.generateMockContent('tiktok', query, maxResults);
-  }
-
-  /**
-   * Search Instagram content (mock implementation)
-   */
-  private async searchInstagramContent(
-    query: string,
-    filter: ContentFilter,
-    maxResults: number
-  ): Promise<UniversalContent[]> {
-    // Mock Instagram search - in reality, you'd integrate with Instagram API
-    return this.generateMockContent('instagram', query, maxResults);
-  }
 
   /**
    * Search native content
@@ -322,6 +308,54 @@ class UniversalContentPlatform {
         name: video.channelTitle,
         avatar: '', // Would need separate API call
         platform: 'youtube',
+        verified: false, // Would need separate API call
+        followers: 0 // Would need separate API call
+      },
+      stats: {
+        views: video.viewCount,
+        likes: video.likeCount,
+        comments: video.commentCount,
+        shares: 0
+      },
+      metadata: {
+        tags: video.tags,
+        category: video.categoryId,
+        language: 'en', // Would need to detect
+        hasAds: video.hasAds,
+        adBreaks: video.adBreaks,
+        monetizationStatus: video.monetizationStatus,
+        quality: 'high',
+        size: 0 // Would need to calculate
+      },
+      platformRank: platformToggle?.rank || 'bronze',
+      trustScore: platformToggle?.trustScore || 0,
+      isNative: false,
+      isCrossPlatform: false,
+      crossPlatformUrls: {}
+    };
+  }
+
+  /**
+   * Transform Vimeo video to universal content
+   */
+  private transformVimeoToUniversal(video: VimeoVideo): UniversalContent {
+    const platformToggle = this.platformToggles.get('vimeo');
+    
+    return {
+      id: `vimeo_${video.id}`,
+      platform: 'vimeo',
+      type: 'video',
+      title: video.title,
+      description: video.description,
+      thumbnailUrl: video.thumbnailUrl,
+      contentUrl: video.videoUrl,
+      duration: this.vimeoService.formatDuration(video.duration),
+      publishedAt: video.publishedAt,
+      author: {
+        id: video.channelId,
+        name: video.channelTitle,
+        avatar: '', // Would need separate API call
+        platform: 'vimeo',
         verified: false, // Would need separate API call
         followers: 0 // Would need separate API call
       },
@@ -557,6 +591,18 @@ class UniversalContentPlatform {
       case 'youtube':
         const trendingVideos = await this.youtubeService.getTrendingVideos('US', maxResults);
         return trendingVideos.map(video => this.transformYouTubeToUniversal(video));
+      case 'vimeo':
+        try {
+          if (this.vimeoService.isAuthenticated()) {
+            const trendingVideos = await this.vimeoService.getTrendingVideos('US', maxResults);
+            return trendingVideos.map(video => this.transformVimeoToUniversal(video));
+          } else {
+            return this.generateMockContent(platform, 'trending', maxResults);
+          }
+        } catch (error) {
+          console.error('Vimeo trending error:', error);
+          return this.generateMockContent(platform, 'trending', maxResults);
+        }
       default:
         return this.generateMockContent(platform, 'trending', maxResults);
     }

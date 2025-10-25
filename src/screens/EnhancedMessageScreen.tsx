@@ -18,11 +18,16 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 import OutlookEmailService, { OutlookEmail, OutlookFolder, OutlookContact } from '../services/OutlookEmailService';
+import YahooEmailService, { YahooEmail, YahooFolder, YahooContact } from '../services/YahooEmailService';
+import ZoomMessagingService, { ZoomMessage, ZoomChannel } from '../services/ZoomMessagingService';
+import NotionMessagingService, { NotionMessage, NotionPage, NotionDatabase } from '../services/NotionMessagingService';
+import AirtableMessagingService, { AirtableMessage, AirtableBase, AirtableTable } from '../services/AirtableMessagingService';
+import SkypeMessagingService, { SkypeMessage, SkypeChat } from '../services/SkypeMessagingService';
 import UnifiedMessagingService, { UnifiedMessage } from '../services/UnifiedMessagingService';
 
 interface EnhancedMessageScreenProps {}
 
-type MessageTab = 'all' | 'discord' | 'telegram' | 'email' | 'slack' | 'twitter';
+type MessageTab = 'all' | 'discord' | 'telegram' | 'email' | 'slack' | 'twitter' | 'yahoo' | 'zoom' | 'notion' | 'airtable' | 'skype';
 
 const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
   const { theme } = useTheme();
@@ -32,6 +37,29 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
   const [emails, setEmails] = useState<OutlookEmail[]>([]);
   const [folders, setFolders] = useState<OutlookFolder[]>([]);
   const [contacts, setContacts] = useState<OutlookContact[]>([]);
+  
+  // Yahoo Email state
+  const [yahooEmails, setYahooEmails] = useState<YahooEmail[]>([]);
+  const [yahooFolders, setYahooFolders] = useState<YahooFolder[]>([]);
+  const [yahooContacts, setYahooContacts] = useState<YahooContact[]>([]);
+  
+  // Zoom Messaging state
+  const [zoomMessages, setZoomMessages] = useState<ZoomMessage[]>([]);
+  const [zoomChannels, setZoomChannels] = useState<ZoomChannel[]>([]);
+  
+  // Notion Messaging state
+  const [notionMessages, setNotionMessages] = useState<NotionMessage[]>([]);
+  const [notionPages, setNotionPages] = useState<NotionPage[]>([]);
+  const [notionDatabases, setNotionDatabases] = useState<NotionDatabase[]>([]);
+  
+  // Airtable Messaging state
+  const [airtableMessages, setAirtableMessages] = useState<AirtableMessage[]>([]);
+  const [airtableBases, setAirtableBases] = useState<AirtableBase[]>([]);
+  const [airtableTables, setAirtableTables] = useState<AirtableTable[]>([]);
+  
+  // Skype Messaging state
+  const [skypeMessages, setSkypeMessages] = useState<SkypeMessage[]>([]);
+  const [skypeChats, setSkypeChats] = useState<SkypeChat[]>([]);
   const [selectedFolder, setSelectedFolder] = useState<string>('inbox');
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -47,6 +75,11 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
   });
 
   const outlookService = OutlookEmailService.getInstance();
+  const yahooService = YahooEmailService.getInstance();
+  const zoomService = ZoomMessagingService.getInstance();
+  const notionService = NotionMessagingService.getInstance();
+  const airtableService = AirtableMessagingService.getInstance();
+  const skypeService = SkypeMessagingService.getInstance();
   const messagingService = UnifiedMessagingService.getInstance();
 
   useEffect(() => {
@@ -62,7 +95,27 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
         await loadContacts();
       }
       
-      if (activeTab !== 'email') {
+      if (activeTab === 'yahoo' || activeTab === 'all') {
+        await loadYahooData();
+      }
+      
+      if (activeTab === 'zoom' || activeTab === 'all') {
+        await loadZoomData();
+      }
+      
+      if (activeTab === 'notion' || activeTab === 'all') {
+        await loadNotionData();
+      }
+      
+      if (activeTab === 'airtable' || activeTab === 'all') {
+        await loadAirtableData();
+      }
+      
+      if (activeTab === 'skype' || activeTab === 'all') {
+        await loadSkypeData();
+      }
+      
+      if (activeTab !== 'email' && activeTab !== 'yahoo' && activeTab !== 'zoom' && activeTab !== 'notion' && activeTab !== 'airtable' && activeTab !== 'skype') {
         await loadMessages();
       }
     } catch (error) {
@@ -107,6 +160,92 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
       setMessages(messageData);
     } catch (error) {
       console.error('Error loading messages:', error);
+    }
+  };
+
+  const loadYahooData = async () => {
+    try {
+      const [emailData, folderData, contactData] = await Promise.all([
+        yahooService.getEmails('inbox', 50, 0),
+        yahooService.getFolders(),
+        yahooService.getContacts()
+      ]);
+      setYahooEmails(emailData);
+      setYahooFolders(folderData);
+      setYahooContacts(contactData);
+    } catch (error) {
+      console.error('Error loading Yahoo data:', error);
+    }
+  };
+
+  const loadZoomData = async () => {
+    try {
+      const [messageData, channelData] = await Promise.all([
+        zoomService.getChannelMessages('general', 50),
+        zoomService.getChannels()
+      ]);
+      setZoomMessages(messageData);
+      setZoomChannels(channelData);
+    } catch (error) {
+      console.error('Error loading Zoom data:', error);
+    }
+  };
+
+  const loadNotionData = async () => {
+    try {
+      const [pageData, databaseData] = await Promise.all([
+        notionService.getPages(),
+        notionService.getDatabases()
+      ]);
+      setNotionPages(pageData);
+      setNotionDatabases(databaseData);
+      
+      // Convert pages to messages
+      const messageData = pageData.map(page => ({
+        id: page.id,
+        content: page.title,
+        author: {
+          id: page.created_by.id,
+          name: page.created_by.name,
+          email: 'notion@notion.so'
+        },
+        timestamp: page.created_time,
+        pageId: page.id,
+        pageTitle: page.title,
+        databaseId: page.parent.database_id,
+        databaseTitle: 'Notion Page',
+        blocks: [],
+        comments: []
+      }));
+      setNotionMessages(messageData);
+    } catch (error) {
+      console.error('Error loading Notion data:', error);
+    }
+  };
+
+  const loadAirtableData = async () => {
+    try {
+      const [baseData, activityData] = await Promise.all([
+        airtableService.getBases(),
+        airtableService.getRecentActivity(undefined, 50)
+      ]);
+      setAirtableBases(baseData);
+      setAirtableMessages(activityData);
+    } catch (error) {
+      console.error('Error loading Airtable data:', error);
+    }
+  };
+
+  const loadSkypeData = async () => {
+    try {
+      const [chatData, messageData] = await Promise.all([
+        skypeService.getChats(),
+        skypeService.getChatMessages('general', 50)
+      ]);
+      setSkypeChats(chatData);
+      setSkypeMessages(messageData);
+    } catch (error) {
+      console.error('Error loading Skype data:', error);
     }
   };
 
@@ -528,6 +667,11 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
         {renderTabButton('discord', 'Discord', 'logo-discord')}
         {renderTabButton('telegram', 'Telegram', 'send')}
         {renderTabButton('email', 'Email', 'mail')}
+        {renderTabButton('yahoo', 'Yahoo', 'logo-yahoo')}
+        {renderTabButton('zoom', 'Zoom', 'videocam')}
+        {renderTabButton('notion', 'Notion', 'document-text')}
+        {renderTabButton('airtable', 'Airtable', 'grid')}
+        {renderTabButton('skype', 'Skype', 'logo-skype')}
         {renderTabButton('slack', 'Slack', 'logo-slack')}
         {renderTabButton('twitter', 'Twitter', 'logo-twitter')}
       </View>
