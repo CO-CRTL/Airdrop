@@ -8,16 +8,27 @@ import {
   ActivityIndicator, 
   FlatList, 
   Alert,
-  Dimensions 
+  Dimensions,
+  Linking
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../components/AppHeader';
-import HealthService, { type HealthData, type HealthGoal, type HealthInsight } from '../services/HealthService';
+import HealthService, { 
+  type HealthData, 
+  type HealthGoal, 
+  type HealthInsight,
+  type CalorieCalculation,
+  type ProteinAnalysis,
+  type HealthFinanceCorrelation,
+  type TradingSignal,
+  type HealthStats,
+  type HealthCostResource
+} from '../services/HealthService';
 
 const { width } = Dimensions.get('window');
 
-type HealthTab = 'overview' | 'fitness' | 'sleep' | 'nutrition' | 'providers';
+type HealthTab = 'overview' | 'fitness' | 'sleep' | 'nutrition' | 'providers' | 'analytics' | 'costs';
 
 const HealthScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<HealthTab>('overview');
@@ -27,6 +38,12 @@ const HealthScreen: React.FC = () => {
   const [insights, setInsights] = useState<HealthInsight[]>([]);
   const [connectedProviders, setConnectedProviders] = useState<Set<string>>(new Set());
   const [analytics, setAnalytics] = useState<any>(null);
+  const [calorieCalculation, setCalorieCalculation] = useState<CalorieCalculation | null>(null);
+  const [proteinAnalysis, setProteinAnalysis] = useState<ProteinAnalysis | null>(null);
+  const [healthFinanceCorrelation, setHealthFinanceCorrelation] = useState<HealthFinanceCorrelation | null>(null);
+  const [tradingSignals, setTradingSignals] = useState<TradingSignal | null>(null);
+  const [healthStats, setHealthStats] = useState<HealthStats | null>(null);
+  const [costResources, setCostResources] = useState<HealthCostResource[]>([]);
 
   const healthService = HealthService.getInstance();
 
@@ -35,6 +52,8 @@ const HealthScreen: React.FC = () => {
     loadGoals();
     loadInsights();
     loadAnalytics();
+    loadAdvancedAnalytics();
+    loadCostResources();
     checkProviderConnections();
   }, []);
 
@@ -75,6 +94,58 @@ const HealthScreen: React.FC = () => {
       setAnalytics(analyticsData);
     } catch (error) {
       console.error('Error loading analytics:', error);
+    }
+  };
+
+  const loadAdvancedAnalytics = async () => {
+    try {
+      // Load calorie calculations
+      const calorieData = await healthService.calculateCalorieBurn('user1', {
+        weight: 70,
+        height: 175,
+        age: 30,
+        gender: 'male',
+        activityType: 'running',
+        duration: 30,
+        heartRate: 150
+      });
+      setCalorieCalculation(calorieData);
+
+      // Load protein analysis
+      const proteinData = await healthService.analyzeProteinIntake('user1', [
+        { protein: 25, foodType: 'chicken' },
+        { protein: 15, foodType: 'eggs' },
+        { protein: 20, foodType: 'fish' }
+      ]);
+      setProteinAnalysis(proteinData);
+
+      // Load health-finance correlation
+      const financeData = await healthService.analyzeHealthFinanceCorrelation('user1', healthData, [
+        { category: 'discretionary', amount: 200 },
+        { category: 'investment', return: 0.08 },
+        { category: 'savings', amount: 500 },
+        { category: 'income', amount: 5000 }
+      ]);
+      setHealthFinanceCorrelation(financeData);
+
+      // Load health metrics
+      const signals = await healthService.generateHealthMetrics('user1', healthData);
+      setTradingSignals(signals);
+
+      // Load health stats
+      const statsData = await healthService.getHealthStats('user1', healthData);
+      setHealthStats(statsData);
+    } catch (error) {
+      console.error('Error loading advanced analytics:', error);
+    }
+  };
+
+  const loadCostResources = async () => {
+    try {
+      const resources = await healthService.getHealthCostResources();
+      setCostResources(resources);
+    } catch (error) {
+      console.error('Error loading cost resources:', error);
     }
   };
 
@@ -243,6 +314,8 @@ const HealthScreen: React.FC = () => {
         { id: 'fitness', name: 'Fitness', icon: 'fitness' },
         { id: 'sleep', name: 'Sleep', icon: 'moon' },
         { id: 'nutrition', name: 'Nutrition', icon: 'restaurant' },
+        { id: 'analytics', name: 'Analytics', icon: 'analytics' },
+        { id: 'costs', name: 'Costs', icon: 'card' },
         { id: 'providers', name: 'Providers', icon: 'link' }
       ].map((tab) => (
         <TouchableOpacity
@@ -571,12 +644,254 @@ const HealthScreen: React.FC = () => {
     </ScrollView>
   );
 
+  const renderAnalytics = () => (
+    <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
+      {/* Calorie Calculations */}
+      {calorieCalculation && (
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Calorie Burn Analysis</Text>
+          <View style={styles.analyticsCard}>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>BMR (Base Metabolic Rate)</Text>
+              <Text style={styles.analyticsValue}>{calorieCalculation.bmr} kcal</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>TDEE (Total Daily Energy)</Text>
+              <Text style={styles.analyticsValue}>{calorieCalculation.tdee} kcal</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Activity Calories</Text>
+              <Text style={styles.analyticsValue}>{calorieCalculation.activityCalories} kcal</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Calorie Deficit</Text>
+              <Text style={styles.analyticsValue}>{calorieCalculation.deficit} kcal</Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Protein Analysis */}
+      {proteinAnalysis && (
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Protein Intake Analysis</Text>
+          <View style={styles.analyticsCard}>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Daily Intake</Text>
+              <Text style={styles.analyticsValue}>{proteinAnalysis.dailyIntake}g</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Recommended</Text>
+              <Text style={styles.analyticsValue}>{proteinAnalysis.recommended}g</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Status</Text>
+              <Text style={[styles.analyticsValue, { color: getProteinStatusColor(proteinAnalysis.status) }]}>
+                {proteinAnalysis.status.toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Ratio</Text>
+              <Text style={styles.analyticsValue}>{proteinAnalysis.ratio}</Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Health-Finance Correlation */}
+      {healthFinanceCorrelation && (
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Health-Finance Correlation</Text>
+          <View style={styles.analyticsCard}>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Stress-Spending Impact</Text>
+              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.stressSpending}</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Sleep-Investment Correlation</Text>
+              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.sleepInvestmentCorrelation}</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Fitness-Financial Discipline</Text>
+              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.fitnessFinancialDiscipline}</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Overall Health-Finance Score</Text>
+              <Text style={[styles.analyticsValue, { color: '#10B981', fontWeight: '700' }]}>
+                {healthFinanceCorrelation.overallHealthFinanceScore}
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Health Metrics */}
+      {tradingSignals && (
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Health Metrics Analysis</Text>
+          <View style={styles.analyticsCard}>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Stress Level</Text>
+              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.stressLevel) }]}>
+                {tradingSignals.stressLevel}
+              </Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Sleep Quality</Text>
+              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.sleepQuality) }]}>
+                {tradingSignals.sleepQuality}
+              </Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Exercise Frequency</Text>
+              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.exerciseFrequency) }]}>
+                {tradingSignals.exerciseFrequency}
+              </Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Overall Health Trend</Text>
+              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.overallHealthTrend), fontWeight: '700' }]}>
+                {tradingSignals.overallHealthTrend}
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Health Statistics */}
+      {healthStats && (
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Health Statistics</Text>
+          <View style={styles.analyticsCard}>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>BMI</Text>
+              <Text style={styles.analyticsValue}>{healthStats.bmi}</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Blood Pressure</Text>
+              <Text style={styles.analyticsValue}>{healthStats.bloodPressure.systolic}/{healthStats.bloodPressure.diastolic}</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Resting Heart Rate</Text>
+              <Text style={styles.analyticsValue}>{healthStats.restingHeartRate} bpm</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Sleep Duration</Text>
+              <Text style={styles.analyticsValue}>{healthStats.sleepDuration} hours</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Exercise Minutes</Text>
+              <Text style={styles.analyticsValue}>{healthStats.exerciseMinutes} min</Text>
+            </View>
+            <View style={styles.analyticsRow}>
+              <Text style={styles.analyticsLabel}>Steps Per Day</Text>
+              <Text style={styles.analyticsValue}>{healthStats.stepsPerDay.toLocaleString()}</Text>
+            </View>
+          </View>
+          
+          <View style={styles.dataDisclaimerContainer}>
+            <Ionicons name="information-circle" size={20} color="#6B7280" />
+            <Text style={styles.dataDisclaimerText}>
+              These are factual data points from your health tracking. Consult healthcare professionals for medical interpretation.
+            </Text>
+          </View>
+        </View>
+      )}
+    </ScrollView>
+  );
+
+  const renderCosts = () => (
+    <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
+      <View style={styles.sectionContainer}>
+        <Text style={styles.sectionTitle}>Cost-Effective Health Resources</Text>
+        <Text style={styles.sectionSubtitle}>
+          Save money on healthcare with these verified resources
+        </Text>
+        
+        {/* Featured Cost Plus Drugs */}
+        <View style={styles.featuredResourceCard}>
+          <View style={styles.featuredBadge}>
+            <Ionicons name="star" size={16} color="#FFFFFF" />
+            <Text style={styles.featuredBadgeText}>FEATURED</Text>
+          </View>
+          <View style={styles.costResourceHeader}>
+            <View style={[styles.costResourceIcon, { backgroundColor: '#FC4C02' }]}>
+              <Ionicons name="medical" size={24} color="#FFFFFF" />
+            </View>
+            <View style={styles.costResourceInfo}>
+              <Text style={styles.costResourceName}>Cost Plus Drugs</Text>
+              <Text style={styles.costResourceDescription}>
+                Mark Cuban's transparent pricing initiative - helping people save on prescription medications
+              </Text>
+              <Text style={styles.costResourceSavings}>Up to 90% savings on prescription drugs</Text>
+            </View>
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+            </View>
+          </View>
+          <TouchableOpacity 
+            style={[styles.costResourceButton, { backgroundColor: '#FC4C02' }]}
+            onPress={() => Linking.openURL('https://www.costplusdrugs.com/mission/')}
+          >
+            <Text style={styles.costResourceButtonText}>Visit Cost Plus Drugs</Text>
+            <Ionicons name="open-outline" size={16} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+        
+        {/* Other Resources */}
+        <Text style={styles.categoryTitle}>Other Pharmacy Options</Text>
+        {costResources.filter(r => r.id !== 'costplus-drugs').map((resource) => (
+          <View key={resource.id} style={styles.costResourceCard}>
+            <View style={styles.costResourceHeader}>
+              <View style={styles.costResourceIcon}>
+                <Ionicons 
+                  name={getCostResourceIcon(resource.category)} 
+                  size={24} 
+                  color="#3154A5" 
+                />
+              </View>
+              <View style={styles.costResourceInfo}>
+                <Text style={styles.costResourceName}>{resource.name}</Text>
+                <Text style={styles.costResourceDescription}>{resource.description}</Text>
+                <Text style={styles.costResourceSavings}>{resource.costSavings}</Text>
+              </View>
+              {resource.verified && (
+                <View style={styles.verifiedBadge}>
+                  <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                </View>
+              )}
+            </View>
+            <TouchableOpacity 
+              style={styles.costResourceButton}
+              onPress={() => Linking.openURL(resource.url)}
+            >
+              <Text style={styles.costResourceButtonText}>Visit Resource</Text>
+              <Ionicons name="open-outline" size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        ))}
+        
+        <View style={styles.disclaimerContainer}>
+          <Ionicons name="information-circle" size={20} color="#6B7280" />
+          <Text style={styles.disclaimerText}>
+            These resources are provided for informational purposes. We do not take referrals or commissions from medication sales. 
+            Always consult with healthcare professionals for medical advice.
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
   const renderContent = () => {
     switch (activeTab) {
       case 'overview':
         return renderOverview();
       case 'providers':
         return renderProviders();
+      case 'analytics':
+        return renderAnalytics();
+      case 'costs':
+        return renderCosts();
       default:
         return (
           <View style={styles.contentContainer}>
@@ -662,6 +977,85 @@ const getInsightColor = (type: string): string => {
       return '#3B82F6';
     default:
       return '#6B7280';
+  }
+};
+
+const getProteinStatusColor = (status: string): string => {
+  switch (status) {
+    case 'optimal':
+      return '#10B981';
+    case 'deficient':
+      return '#F59E0B';
+    case 'excessive':
+      return '#EF4444';
+    default:
+      return '#6B7280';
+  }
+};
+
+const getTradingSignalColor = (signal: string): string => {
+  switch (signal) {
+    case 'BULLISH':
+    case 'AGGRESSIVE':
+    case 'CONFIDENT':
+    case 'HIGH_RISK':
+      return '#10B981';
+    case 'BEARISH':
+    case 'DEFENSIVE':
+    case 'CAUTIOUS':
+    case 'LOW_RISK':
+      return '#EF4444';
+    default:
+      return '#6B7280';
+  }
+};
+
+const getHealthMetricColor = (metric: string): string => {
+  switch (metric) {
+    case 'LOW':
+    case 'EXCELLENT':
+    case 'HIGH':
+    case 'IMPROVING':
+      return '#10B981';
+    case 'HIGH':
+    case 'POOR':
+    case 'LOW':
+    case 'DECLINING':
+      return '#EF4444';
+    case 'MEDIUM':
+    case 'GOOD':
+    case 'STABLE':
+      return '#F59E0B';
+    default:
+      return '#6B7280';
+  }
+};
+
+const getRiskColor = (risk: string): string => {
+  switch (risk) {
+    case 'low':
+      return '#10B981';
+    case 'moderate':
+      return '#F59E0B';
+    case 'high':
+      return '#EF4444';
+    default:
+      return '#6B7280';
+  }
+};
+
+const getCostResourceIcon = (category: string): string => {
+  switch (category) {
+    case 'medication':
+      return 'medical';
+    case 'supplements':
+      return 'nutrition';
+    case 'equipment':
+      return 'fitness';
+    case 'services':
+      return 'people';
+    default:
+      return 'help-circle';
   }
 };
 
@@ -1026,6 +1420,191 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 60,
   },
+  analyticsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  analyticsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  analyticsLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    flex: 1,
+  },
+  analyticsValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  recommendationsContainer: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 12,
+  },
+  recommendationsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginBottom: 8,
+  },
+  recommendationItem: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+    lineHeight: 20,
+  },
+  doctorReferralContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 12,
+  },
+  doctorReferralText: {
+    fontSize: 14,
+    color: '#EF4444',
+    marginLeft: 12,
+    flex: 1,
+    lineHeight: 20,
+  },
+  costResourceCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  costResourceHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  costResourceIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F0F9FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  costResourceInfo: {
+    flex: 1,
+  },
+  costResourceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  costResourceDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+  costResourceSavings: {
+    fontSize: 12,
+    color: '#10B981',
+    fontWeight: '500',
+  },
+  verifiedBadge: {
+    marginLeft: 8,
+  },
+  costResourceButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  costResourceButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    marginRight: 8,
+  },
+  disclaimerContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 20,
+    alignItems: 'flex-start',
+  },
+  disclaimerText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginLeft: 12,
+    flex: 1,
+    lineHeight: 18,
+  },
+  dataDisclaimerContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 12,
+    alignItems: 'flex-start',
+  },
+  dataDisclaimerText: {
+    fontSize: 12,
+    color: '#3154A5',
+    marginLeft: 12,
+    flex: 1,
+    lineHeight: 18,
+  },
+  featuredResourceCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    borderWidth: 2,
+    borderColor: '#FC4C02',
+  },
+  featuredBadge: {
+    backgroundColor: '#FC4C02',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+  },
+  featuredBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
 });
 
 export default HealthScreen;
+

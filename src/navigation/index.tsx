@@ -41,6 +41,7 @@ import FundingScreen from '../screens/FundingScreen';
 import NewsScreen from '../screens/NewsScreen';
 import CommunityScreen from '../screens/CommunityScreen';
 import MarketingScreen from '../screens/MarketingScreen';
+import AnalyticsScreen from '../screens/AnalyticsScreen';
 import HealthScreen from '../screens/HealthScreen';
 
 // Create navigators
@@ -114,6 +115,7 @@ const MainNavigator = () => {
       { name: 'Developer', component: DeveloperScreen, options: { title: 'Developer' } },
       { name: 'Community', component: CommunityScreen, options: { title: 'Community' } },
       { name: 'Marketing', component: MarketingScreen, options: { title: 'Marketing' } },
+      { name: 'Analytics', component: AnalyticsScreen, options: { title: 'Analytics' } },
     ];
 
     // Add web-only screens for connected users
@@ -207,6 +209,8 @@ const MainNavigator = () => {
               iconName = focused ? 'people' : 'people-outline';
             } else if (route.name === 'Marketing') {
               iconName = focused ? 'megaphone' : 'megaphone-outline';
+            } else if (route.name === 'Analytics') {
+              iconName = focused ? 'analytics' : 'analytics-outline';
             } else if (route.name === 'Health') {
               iconName = focused ? 'heart' : 'heart-outline';
             }

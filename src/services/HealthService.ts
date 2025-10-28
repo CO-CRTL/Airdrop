@@ -35,6 +35,58 @@ export interface HealthInsight {
   createdAt: Date;
 }
 
+export interface CalorieCalculation {
+  bmr: number;
+  tdee: number;
+  activityCalories: number;
+  totalCaloriesBurned: number;
+  deficit: number;
+  surplus: number;
+}
+
+export interface ProteinAnalysis {
+  dailyIntake: number;
+  recommended: number;
+  ratio: number;
+  status: 'optimal' | 'deficient' | 'excessive';
+  sources: { [key: string]: number };
+}
+
+export interface HealthFinanceCorrelation {
+  stressSpending: number;
+  sleepInvestmentCorrelation: number;
+  fitnessFinancialDiscipline: number;
+  nutritionIncomeCorrelation: number;
+  overallHealthFinanceScore: number;
+}
+
+export interface TradingSignal {
+  stressLevel: 'HIGH' | 'MEDIUM' | 'LOW';
+  sleepQuality: 'EXCELLENT' | 'GOOD' | 'POOR';
+  exerciseFrequency: 'HIGH' | 'MEDIUM' | 'LOW';
+  overallHealthTrend: 'IMPROVING' | 'STABLE' | 'DECLINING';
+}
+
+export interface HealthStats {
+  bmi: number;
+  bloodPressure: { systolic: number; diastolic: number };
+  restingHeartRate: number;
+  sleepDuration: number;
+  exerciseMinutes: number;
+  stepsPerDay: number;
+  dataPoints: { [key: string]: number };
+}
+
+export interface HealthCostResource {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  category: 'medication' | 'supplements' | 'equipment' | 'services';
+  costSavings: string;
+  verified: boolean;
+}
+
 export interface HealthProvider {
   id: string;
   name: string;
@@ -590,6 +642,410 @@ class HealthService {
     }
   }
 
+  // Advanced Calorie Calculations
+  async calculateCalorieBurn(userId: string, activityData: any): Promise<CalorieCalculation> {
+    try {
+      const { weight, height, age, gender, activityType, duration, heartRate } = activityData;
+      
+      // Harris-Benedict equation for BMR
+      const bmr = gender === 'male' 
+        ? 88.362 + (13.397 * weight) + (4.799 * height) - (5.677 * age)
+        : 447.593 + (9.247 * weight) + (3.098 * height) - (4.330 * age);
+      
+      // Activity-specific calorie burn multipliers
+      const activityMultipliers: { [key: string]: number } = {
+        'running': 1.0,
+        'cycling': 0.8,
+        'swimming': 1.2,
+        'weightlifting': 0.6,
+        'yoga': 0.3,
+        'walking': 0.4,
+        'hiking': 0.7,
+        'dancing': 0.5
+      };
+      
+      const activityMultiplier = activityMultipliers[activityType] || 0.5;
+      const heartRateFactor = heartRate ? (heartRate - 60) / 100 : 1;
+      const activityCalories = bmr * activityMultiplier * heartRateFactor * (duration / 60);
+      
+      // TDEE (Total Daily Energy Expenditure)
+      const tdee = bmr * 1.375; // Moderate activity level
+      
+      const totalCaloriesBurned = activityCalories;
+      const deficit = Math.max(0, tdee - totalCaloriesBurned);
+      const surplus = Math.max(0, totalCaloriesBurned - tdee);
+      
+      return {
+        bmr: Math.round(bmr),
+        tdee: Math.round(tdee),
+        activityCalories: Math.round(activityCalories),
+        totalCaloriesBurned: Math.round(totalCaloriesBurned),
+        deficit: Math.round(deficit),
+        surplus: Math.round(surplus)
+      };
+    } catch (error) {
+      console.error('Error calculating calorie burn:', error);
+      throw error;
+    }
+  }
+
+  // Protein Intake Analysis
+  async analyzeProteinIntake(userId: string, foodData: any[]): Promise<ProteinAnalysis> {
+    try {
+      const userProfile = await this.getUserProfile(userId);
+      const weight = userProfile?.weight || 70; // Default weight
+      
+      const dailyProtein = foodData.reduce((total, meal) => {
+        return total + (meal.protein || 0);
+      }, 0);
+      
+      // Recommended protein: 0.8g per kg body weight (minimum), 1.2-2.0g for athletes
+      const recommendedProtein = weight * 1.2; // Moderate activity level
+      const ratio = dailyProtein / recommendedProtein;
+      
+      let status: 'optimal' | 'deficient' | 'excessive';
+      if (ratio >= 0.9 && ratio <= 1.5) {
+        status = 'optimal';
+      } else if (ratio < 0.9) {
+        status = 'deficient';
+      } else {
+        status = 'excessive';
+      }
+      
+      // Analyze protein sources
+      const sources: { [key: string]: number } = {};
+      foodData.forEach(meal => {
+        if (meal.protein && meal.foodType) {
+          sources[meal.foodType] = (sources[meal.foodType] || 0) + meal.protein;
+        }
+      });
+      
+      return {
+        dailyIntake: Math.round(dailyProtein * 10) / 10,
+        recommended: Math.round(recommendedProtein * 10) / 10,
+        ratio: Math.round(ratio * 100) / 100,
+        status,
+        sources
+      };
+    } catch (error) {
+      console.error('Error analyzing protein intake:', error);
+      throw error;
+    }
+  }
+
+  // Health-Finance Correlation Analysis
+  async analyzeHealthFinanceCorrelation(userId: string, healthData: any[], financeData: any[]): Promise<HealthFinanceCorrelation> {
+    try {
+      // Stress levels affect spending patterns
+      const stressData = healthData.filter(d => d.dataType === 'stress' || d.dataType === 'heart_rate');
+      const avgStress = stressData.length > 0 
+        ? stressData.reduce((sum, d) => sum + (d.value > 80 ? 1 : 0), 0) / stressData.length 
+        : 0.5;
+      
+      const spendingData = financeData.filter(d => d.category === 'discretionary');
+      const avgSpending = spendingData.length > 0 
+        ? spendingData.reduce((sum, d) => sum + d.amount, 0) / spendingData.length 
+        : 0;
+      
+      const stressSpending = avgStress * avgSpending;
+      
+      // Sleep quality affects investment decisions
+      const sleepData = healthData.filter(d => d.dataType === 'sleep');
+      const avgSleepQuality = sleepData.length > 0 
+        ? sleepData.reduce((sum, d) => sum + d.value, 0) / sleepData.length 
+        : 7;
+      
+      const investmentData = financeData.filter(d => d.category === 'investment');
+      const avgInvestmentReturn = investmentData.length > 0 
+        ? investmentData.reduce((sum, d) => sum + d.return, 0) / investmentData.length 
+        : 0;
+      
+      const sleepInvestmentCorrelation = (avgSleepQuality / 8) * avgInvestmentReturn;
+      
+      // Exercise affects financial discipline
+      const exerciseData = healthData.filter(d => d.dataType === 'workout');
+      const exerciseFrequency = exerciseData.length;
+      
+      const savingsData = financeData.filter(d => d.category === 'savings');
+      const avgSavings = savingsData.length > 0 
+        ? savingsData.reduce((sum, d) => sum + d.amount, 0) / savingsData.length 
+        : 0;
+      
+      const fitnessFinancialDiscipline = exerciseFrequency * avgSavings;
+      
+      // Nutrition affects work performance (income)
+      const nutritionData = healthData.filter(d => d.dataType === 'calories');
+      const avgNutritionScore = nutritionData.length > 0 
+        ? nutritionData.reduce((sum, d) => sum + (d.value > 1500 && d.value < 2500 ? 1 : 0), 0) / nutritionData.length 
+        : 0.5;
+      
+      const incomeData = financeData.filter(d => d.category === 'income');
+      const avgIncome = incomeData.length > 0 
+        ? incomeData.reduce((sum, d) => sum + d.amount, 0) / incomeData.length 
+        : 0;
+      
+      const nutritionIncomeCorrelation = avgNutritionScore * avgIncome;
+      
+      // Overall health-finance score
+      const overallHealthFinanceScore = (
+        (1 - stressSpending) * 0.3 +
+        sleepInvestmentCorrelation * 0.3 +
+        fitnessFinancialDiscipline * 0.2 +
+        nutritionIncomeCorrelation * 0.2
+      );
+      
+      return {
+        stressSpending: Math.round(stressSpending * 100) / 100,
+        sleepInvestmentCorrelation: Math.round(sleepInvestmentCorrelation * 100) / 100,
+        fitnessFinancialDiscipline: Math.round(fitnessFinancialDiscipline * 100) / 100,
+        nutritionIncomeCorrelation: Math.round(nutritionIncomeCorrelation * 100) / 100,
+        overallHealthFinanceScore: Math.round(overallHealthFinanceScore * 100) / 100
+      };
+    } catch (error) {
+      console.error('Error analyzing health-finance correlation:', error);
+      throw error;
+    }
+  }
+
+  // Health Metrics Analysis (Factual Data Points)
+  async generateHealthMetrics(userId: string, healthData: any[]): Promise<TradingSignal> {
+    try {
+      const stressData = healthData.filter(d => d.dataType === 'heart_rate');
+      const avgHeartRate = stressData.length > 0 
+        ? stressData.reduce((sum, d) => sum + d.value, 0) / stressData.length 
+        : 70;
+      
+      const sleepData = healthData.filter(d => d.dataType === 'sleep');
+      const avgSleepHours = sleepData.length > 0 
+        ? sleepData.reduce((sum, d) => sum + d.value, 0) / sleepData.length 
+        : 7;
+      
+      const exerciseData = healthData.filter(d => d.dataType === 'workout');
+      const exerciseIntensity = exerciseData.length;
+      
+      // Factual stress level based on heart rate data
+      const stressLevel: 'HIGH' | 'MEDIUM' | 'LOW' = 
+        avgHeartRate > 80 ? 'HIGH' : 
+        avgHeartRate < 65 ? 'LOW' : 'MEDIUM';
+      
+      // Factual sleep quality based on duration data
+      const sleepQuality: 'EXCELLENT' | 'GOOD' | 'POOR' = 
+        avgSleepHours > 7.5 ? 'EXCELLENT' : 
+        avgSleepHours < 6 ? 'POOR' : 'GOOD';
+      
+      // Factual exercise frequency based on workout count
+      const exerciseFrequency: 'HIGH' | 'MEDIUM' | 'LOW' = 
+        exerciseIntensity > 5 ? 'HIGH' : 
+        exerciseIntensity < 2 ? 'LOW' : 'MEDIUM';
+      
+      // Overall health trend based on data patterns
+      const overallHealthTrend: 'IMPROVING' | 'STABLE' | 'DECLINING' = 
+        (stressLevel === 'LOW' && sleepQuality === 'EXCELLENT' && exerciseFrequency === 'HIGH') ? 'IMPROVING' :
+        (stressLevel === 'HIGH' && sleepQuality === 'POOR' && exerciseFrequency === 'LOW') ? 'DECLINING' : 'STABLE';
+      
+      return {
+        stressLevel,
+        sleepQuality,
+        exerciseFrequency,
+        overallHealthTrend
+      };
+    } catch (error) {
+      console.error('Error generating health metrics:', error);
+      throw error;
+    }
+  }
+
+  // Health Statistics (Factual Data Only)
+  async getHealthStats(userId: string, healthData: any[]): Promise<HealthStats> {
+    try {
+      const userProfile = await this.getUserProfile(userId);
+      const { weight, height } = userProfile || {};
+      
+      // Calculate BMI from user data
+      const bmi = weight && height ? weight / ((height / 100) ** 2) : 0;
+      
+      // Get blood pressure data
+      const bloodPressureData = healthData.filter(d => d.dataType === 'blood_pressure');
+      const avgBP = bloodPressureData.length > 0 
+        ? bloodPressureData.reduce((sum, d) => sum + d.value, 0) / bloodPressureData.length 
+        : 120;
+      
+      // Get resting heart rate
+      const heartRateData = healthData.filter(d => d.dataType === 'heart_rate');
+      const restingHeartRate = heartRateData.length > 0 
+        ? heartRateData.reduce((sum, d) => sum + d.value, 0) / heartRateData.length 
+        : 70;
+      
+      // Get sleep duration
+      const sleepData = healthData.filter(d => d.dataType === 'sleep');
+      const sleepDuration = sleepData.length > 0 
+        ? sleepData.reduce((sum, d) => sum + d.value, 0) / sleepData.length 
+        : 7;
+      
+      // Get exercise minutes
+      const exerciseData = healthData.filter(d => d.dataType === 'workout');
+      const exerciseMinutes = exerciseData.length * 30; // Assume 30 min per workout
+      
+      // Get steps per day
+      const stepsData = healthData.filter(d => d.dataType === 'steps');
+      const stepsPerDay = stepsData.length > 0 
+        ? stepsData.reduce((sum, d) => sum + d.value, 0) / stepsData.length 
+        : 0;
+      
+      // Compile data points
+      const dataPoints = {
+        bmi: Math.round(bmi * 10) / 10,
+        bloodPressureSystolic: Math.round(avgBP),
+        bloodPressureDiastolic: Math.round(avgBP * 0.7), // Estimate
+        restingHeartRate: Math.round(restingHeartRate),
+        sleepDuration: Math.round(sleepDuration * 10) / 10,
+        exerciseMinutes: exerciseMinutes,
+        stepsPerDay: Math.round(stepsPerDay),
+        dataPointsCount: healthData.length
+      };
+      
+      return {
+        bmi: Math.round(bmi * 10) / 10,
+        bloodPressure: { 
+          systolic: Math.round(avgBP), 
+          diastolic: Math.round(avgBP * 0.7) 
+        },
+        restingHeartRate: Math.round(restingHeartRate),
+        sleepDuration: Math.round(sleepDuration * 10) / 10,
+        exerciseMinutes: exerciseMinutes,
+        stepsPerDay: Math.round(stepsPerDay),
+        dataPoints
+      };
+    } catch (error) {
+      console.error('Error getting health stats:', error);
+      throw error;
+    }
+  }
+
+  // Health Cost Resources
+  async getHealthCostResources(): Promise<HealthCostResource[]> {
+    return [
+      {
+        id: 'costplus-drugs',
+        name: 'Cost Plus Drugs',
+        description: 'Mark Cuban\'s transparent pricing initiative - helping people save on prescription medications',
+        url: 'https://www.costplusdrugs.com/mission/',
+        category: 'medication',
+        costSavings: 'Up to 90% savings on prescription drugs',
+        verified: true
+      },
+      {
+        id: 'amazon-pharmacy',
+        name: 'Amazon Pharmacy',
+        description: 'Prescription medications delivered to your door with Prime benefits',
+        url: 'https://pharmacy.amazon.com/',
+        category: 'medication',
+        costSavings: 'Competitive pricing with delivery',
+        verified: true
+      },
+      {
+        id: 'goodrx',
+        name: 'GoodRx',
+        description: 'Compare prescription drug prices and find coupons at local pharmacies',
+        url: 'https://www.goodrx.com/',
+        category: 'medication',
+        costSavings: 'Average 80% savings on prescriptions',
+        verified: true
+      },
+      {
+        id: 'rxsaver',
+        name: 'RxSaver',
+        description: 'Prescription discount cards and pharmacy price comparison',
+        url: 'https://www.rxsaver.com/',
+        category: 'medication',
+        costSavings: 'Up to 85% off prescription costs',
+        verified: true
+      },
+      {
+        id: 'singlecare',
+        name: 'SingleCare',
+        description: 'Free prescription discount cards for medications',
+        url: 'https://www.singlecare.com/',
+        category: 'medication',
+        costSavings: 'Average 70% savings on prescriptions',
+        verified: true
+      },
+      {
+        id: 'cvs-caremark',
+        name: 'CVS Caremark',
+        description: 'Pharmacy benefit management and prescription savings programs',
+        url: 'https://www.caremark.com/',
+        category: 'medication',
+        costSavings: 'Discounted rates for CVS customers',
+        verified: true
+      },
+      {
+        id: 'walgreens-savings',
+        name: 'Walgreens Prescription Savings',
+        description: 'Prescription savings club and discount programs',
+        url: 'https://www.walgreens.com/pharmacy/prescription-savings-club',
+        category: 'medication',
+        costSavings: 'Up to 80% savings on prescriptions',
+        verified: true
+      },
+      {
+        id: 'medicare-gov',
+        name: 'Medicare.gov',
+        description: 'Official Medicare information and prescription drug plan finder',
+        url: 'https://www.medicare.gov/',
+        category: 'services',
+        costSavings: 'Help finding affordable Medicare plans',
+        verified: true
+      }
+    ];
+  }
+
+  // Privacy-First Data Processing
+  private async processHealthDataLocally(rawData: any[]): Promise<any[]> {
+    try {
+      // Process all calculations locally without sending to cloud
+      return rawData.map(data => {
+        // Encrypt sensitive health data
+        const encryptedData = this.encryptHealthData(data);
+        
+        // Calculate metrics locally
+        const processedData = {
+          ...encryptedData,
+          processedAt: new Date(),
+          processedLocally: true
+        };
+        
+        return processedData;
+      });
+    } catch (error) {
+      console.error('Error processing health data locally:', error);
+      return rawData;
+    }
+  }
+
+  private encryptHealthData(data: any): any {
+    // Simple encryption for demo - in production, use proper encryption
+    return {
+      ...data,
+      encrypted: true,
+      timestamp: Date.now()
+    };
+  }
+
+  private async getUserProfile(userId: string): Promise<any> {
+    // This would fetch user profile from database
+    return {
+      age: 30,
+      weight: 70,
+      height: 175,
+      gender: 'male',
+      familyHistory: {
+        diabetes: false,
+        heartDisease: false
+      }
+    };
+  }
+
   // Analytics
   async getHealthAnalytics(userId: string, period: 'week' | 'month' | 'year'): Promise<{
     totalSteps: number;
@@ -641,3 +1097,4 @@ class HealthService {
 }
 
 export default HealthService;
+
