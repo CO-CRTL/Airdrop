@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, Modal } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import DexHunterSwapModal from './DexHunterSwapModal';
 import CoinbaseSwapModal from './CoinbaseSwapModal';
+import ReferralRedirectModal from '../ReferralRedirectModal';
 import TokenRoutingService from '../../services/TokenRoutingService';
-import CoinbaseIntegrationService from '../../services/CoinbaseIntegrationService';
+import ReferralRedirectService from '../../services/ReferralRedirectService';
 
 interface EnhancedSwapInterfaceProps {
   isVisible: boolean;
@@ -32,6 +33,9 @@ const EnhancedSwapInterface: React.FC<EnhancedSwapInterfaceProps> = ({
   const [selectedOption, setSelectedOption] = useState<SwapOption | null>(null);
   const [showDexHunterModal, setShowDexHunterModal] = useState(false);
   const [showCoinbaseModal, setShowCoinbaseModal] = useState(false);
+  const [showReferralModal, setShowReferralModal] = useState(false);
+
+  const referralService = ReferralRedirectService.getInstance();
 
   const swapOptions: SwapOption[] = [
     {
@@ -77,7 +81,8 @@ const EnhancedSwapInterface: React.FC<EnhancedSwapInterfaceProps> = ({
         setShowDexHunterModal(true);
         break;
       case 'coinbase':
-        setShowCoinbaseModal(true);
+        // Use referral redirect instead of modal
+        setShowReferralModal(true);
         break;
       case 'bridge':
         Alert.alert(
@@ -175,6 +180,13 @@ const EnhancedSwapInterface: React.FC<EnhancedSwapInterfaceProps> = ({
           setShowCoinbaseModal(false);
           onSwapComplete?.(transaction);
         }}
+      />
+
+      {/* Referral Redirect Modal */}
+      <ReferralRedirectModal
+        visible={showReferralModal}
+        onClose={() => setShowReferralModal(false)}
+        categoryId="exchanges"
       />
     </Modal>
   );

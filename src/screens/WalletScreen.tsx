@@ -16,6 +16,8 @@ import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import { useNavigation } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
+import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
+import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -97,16 +99,31 @@ const WalletScreen: React.FC = () => {
   
   const [epochNumber, setEpochNumber] = useState<number>(0);
   
+  // Price states for dollar conversion (live prices)
+  const [adaPrice, setAdaPrice] = useState<number>(0.50);
+  const [ergPrice, setErgPrice] = useState<number>(0.90);
+  const [coAdaPrice, setCoAdaPrice] = useState<number>(0);
+  const [coErgPrice, setCoErgPrice] = useState<number>(0);
+  
   // Py window popup states
   const [showPyWindow, setShowPyWindow] = useState(false);
   const [pyWindowData, setPyWindowData] = useState<{
     totalPy: number;
+    totalCo: number;
     totalAda: number;
+    totalErg: number;
+    totalAdaDollar: number;
+    totalErgDollar: number;
+    totalCoAdaDollar: number;
+    totalCoErgDollar: number;
     rewards: Array<{
       id: string;
       token: string;
       amount: number;
       adaValue: number;
+      ergValue?: number;
+      adaDollar?: number;
+      ergDollar?: number;
       type: 'mining' | 'airdrop' | 'bonus';
       description: string;
     }>;
@@ -326,6 +343,36 @@ const WalletScreen: React.FC = () => {
     checkPyWindow();
   }, [isAuthenticated, currentUserId]);
 
+  // Fetch live prices for ADA, ERG, and CO
+  useEffect(() => {
+    const fetchLivePrices = async () => {
+      try {
+        // Fetch ADA price from CoinGecko
+        const adaResponse = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=cardano&vs_currencies=usd');
+        const adaData = await adaResponse.json();
+        setAdaPrice(adaData.cardano?.usd || 0.50);
+
+        // Fetch ERG price from CoinGecko
+        const ergResponse = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ergo&vs_currencies=usd');
+        const ergData = await ergResponse.json();
+        setErgPrice(ergData.ergo?.usd || 0.90);
+
+        // CO price is tied to ADA value (1 CO = tracking value in airdrops)
+        // For display, we'll use ADA price for CO
+        setCoAdaPrice(adaData.cardano?.usd || 0.50);
+        setCoErgPrice(ergData.ergo?.usd || 0.90);
+      } catch (error) {
+        console.error('Error fetching live prices:', error);
+        // Keep fallback prices
+      }
+    };
+
+    fetchLivePrices();
+    // Refresh prices every 30 seconds
+    const interval = setInterval(fetchLivePrices, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const loadPyWindowData = async () => {
     try {
       if (!currentUserId) return;
@@ -340,23 +387,51 @@ const WalletScreen: React.FC = () => {
       
       const pyRewards = await PyBalanceService.getPyRewards(currentUserId, yesterdayStr, yesterdayStr);
       
-      const rewards = pyRewards.map(reward => ({
-        id: reward.id,
-        token: 'Py',
-        amount: reward.amount,
-        adaValue: reward.adaValue,
-        type: reward.type,
-        description: reward.description,
-      }));
+      // Get CO balance (if available)
+      const totalCo = coBalance || 0;
+      
+      // Calculate ERG equivalent (maintaining value equivalence)
+      const totalErg = pyBalance.totalPy * (ergPrice / adaPrice);
+      const totalAdaDollar = pyBalance.totalPy * adaPrice;
+      const totalErgDollar = totalErg * ergPrice;
+      const totalCoAdaDollar = totalCo * coAdaPrice;
+      const totalCoErgDollar = totalCo * coErgPrice;
+
+      const rewards = pyRewards.map(reward => {
+        const ergValue = reward.adaValue * (ergPrice / adaPrice);
+        const adaDollar = reward.adaValue * adaPrice;
+        const ergDollar = ergValue * ergPrice;
+        
+        return {
+          id: reward.id,
+          token: 'Py',
+          amount: reward.amount,
+          adaValue: reward.adaValue,
+          ergValue,
+          adaDollar,
+          ergDollar,
+          type: reward.type,
+          description: reward.description,
+        };
+      });
       
       setPyWindowData({
         totalPy: pyBalance.totalPy,
+        totalCo,
         totalAda: pyBalance.totalPy, // Py and ADA are 1:1 in our system
+        totalErg,
+        totalAdaDollar,
+        totalErgDollar,
+        totalCoAdaDollar,
+        totalCoErgDollar,
         rewards: rewards.length > 0 ? rewards : [{
           id: 'no_rewards',
           token: 'Py',
           amount: 0,
           adaValue: 0,
+          ergValue: 0,
+          adaDollar: 0,
+          ergDollar: 0,
           type: 'mining',
           description: 'No rewards yesterday',
         }]
@@ -580,6 +655,8 @@ const WalletScreen: React.FC = () => {
       <WindowRewardsPanel 
         userId={currentUserId || ''} 
       />
+      <View style={{ height: 16 }} />
+      <LiveQueueDisplay currentUserId={currentUserId} />
     </View>
   );
 
@@ -642,7 +719,7 @@ const WalletScreen: React.FC = () => {
         <View style={styles.walletConnectionContainer}>
           <Text style={styles.walletConnectionTitle}>Connect Your Wallet</Text>
           <Text style={styles.walletConnectionSubtitle}>
-            Connect your Cardano wallet to access transaction features, claim tokens, and manage your portfolio.
+            Connect your wallet to view your Windows - Each Active Sign (Secret Sign) earns 1 PY on each chain, creating a new Window!
           </Text>
           
           <Button
@@ -652,19 +729,69 @@ const WalletScreen: React.FC = () => {
           />
         </View>
       ) : (
-        <ClaimingProcess
-          claimingMode={claimingMode}
-          claimingStep={claimingStep}
-          selectedClaimTokens={selectedClaimTokens}
-          onTokenToggle={handleTokenToggle}
-          onStepChange={handleStepChange}
-          onClaimingComplete={handleClaimingComplete}
-          userNativeAssets={userNativeAssets}
-          blockfrostLoading={blockfrostLoading}
-          totalAdaRequired={totalAdaRequired}
-          claimingAddress={claimingAddress}
-          claimingLoading={claimingLoading}
-        />
+        <View>
+          <Card title="Your Windows">
+            <Text style={styles.windowsDescription}>
+              Each transaction (Active Sign) on each chain opens a new Window. Track your progress:
+              🔵 Blue = Cardano (ADA) Windows
+              🟠 Orange = ERGO (ERG) Windows
+              {'\n\n'}1 Active Sign = 1 PY = 1 Window on that chain!
+            </Text>
+            
+            <View style={styles.windowsSplit}>
+              <Text style={styles.windowsLabel}>Your Windows (Active Signs):</Text>
+              
+              {/* Cardano Windows */}
+              <View style={[styles.windowsChainItem, { borderLeftColor: '#0047FF' }]}>
+                <View style={[styles.windowsChainIndicator, { backgroundColor: '#0047FF' }]}>
+                  <Text style={styles.windowsChainLabel}>ADA</Text>
+                </View>
+                <Text style={styles.windowsValue}>
+                  Window {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'cardano').length || 0}: {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'cardano').length || 0} PY (ADA)
+                </Text>
+                <Text style={styles.windowsStreak}>
+                  🔥 Chain: {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'cardano').length || 0}
+                </Text>
+              </View>
+              
+              {/* ERGO Windows */}
+              <View style={[styles.windowsChainItem, { borderLeftColor: '#FF6B35' }]}>
+                <View style={[styles.windowsChainIndicator, { backgroundColor: '#FF6B35' }]}>
+                  <Text style={styles.windowsChainLabel}>ERG</Text>
+                </View>
+                <Text style={styles.windowsValue}>
+                  Window {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'ergo').length || 0}: {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'ergo').length || 0} PY (ERG)
+                </Text>
+                <Text style={styles.windowsStreak}>
+                  🔥 Chain: {userNativeAssets?.filter(a => a.asset_name === 'PY' && a.chain === 'ergo').length || 0}
+                </Text>
+              </View>
+            </View>
+            
+            <WindowRewardsPanel />
+          </Card>
+          
+          <View style={{ height: 16 }} />
+          
+          {/* Compact Queue Display */}
+          <CompactQueueDisplay currentUserId={currentUserId} />
+          
+          <View style={{ height: 16 }} />
+          
+          <ClaimingProcess
+            claimingMode={claimingMode}
+            claimingStep={claimingStep}
+            selectedClaimTokens={selectedClaimTokens}
+            onTokenToggle={handleTokenToggle}
+            onStepChange={handleStepChange}
+            onClaimingComplete={handleClaimingComplete}
+            userNativeAssets={userNativeAssets}
+            blockfrostLoading={blockfrostLoading}
+            totalAdaRequired={totalAdaRequired}
+            claimingAddress={claimingAddress}
+            claimingLoading={claimingLoading}
+          />
+        </View>
       )}
     </View>
   );
@@ -1080,10 +1207,28 @@ const WalletScreen: React.FC = () => {
                   <Text style={styles.pyStatLabel}>Total Py</Text>
                 </View>
                 <View style={styles.pyStat}>
+                  <Text style={styles.pyStatValue}>{pyWindowData.totalCo.toFixed(2)}</Text>
+                  <Text style={styles.pyStatLabel}>Total CO</Text>
+                </View>
+                <View style={styles.pyStat}>
                   <Text style={styles.pyStatValue}>{pyWindowData.totalAda.toFixed(2)}</Text>
-                  <Text style={styles.pyStatLabel}>ADA Value</Text>
+                  <Text style={styles.pyStatLabel}>₳ ${pyWindowData.totalAdaDollar.toFixed(2)}</Text>
+                </View>
+                <View style={styles.pyStat}>
+                  <Text style={styles.pyStatValue}>{pyWindowData.totalErg.toFixed(2)}</Text>
+                  <Text style={styles.pyStatLabel}>ERG ${pyWindowData.totalErgDollar.toFixed(2)}</Text>
                 </View>
               </View>
+
+              {/* CO Value Breakdown */}
+              {pyWindowData.totalCo > 0 && (
+                <View style={styles.coValueBreakdown}>
+                  <Text style={styles.coBreakdownLabel}>CO Value:</Text>
+                  <Text style={styles.coBreakdownValue}>
+                    ${pyWindowData.totalCoAdaDollar.toFixed(2)} (ADA) • ${pyWindowData.totalCoErgDollar.toFixed(2)} (ERG)
+                  </Text>
+                </View>
+              )}
 
               <View style={styles.pyRewardsList}>
                 {pyWindowData.rewards.map((reward) => (
@@ -1094,7 +1239,10 @@ const WalletScreen: React.FC = () => {
                     </View>
                     <View style={styles.pyRewardAmounts}>
                       <Text style={styles.pyRewardAmount}>{reward.amount.toFixed(2)} {reward.token}</Text>
-                      <Text style={styles.pyRewardAda}>{reward.adaValue.toFixed(2)} ADA</Text>
+                      <Text style={styles.pyRewardAda}>
+                        {reward.adaValue.toFixed(2)} ADA ${reward.adaDollar?.toFixed(2) || '0.00'}
+                        {reward.ergValue ? ` • ${reward.ergValue.toFixed(2)} ERG $${reward.ergDollar?.toFixed(2) || '0.00'}` : ''}
+                      </Text>
                     </View>
                   </View>
                 ))}
@@ -1384,8 +1532,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     marginBottom: 20,
     paddingVertical: 16,
+    paddingHorizontal: 8,
     backgroundColor: '#F9FAFB',
     borderRadius: 12,
+    gap: 8,
   },
   pyStat: {
     alignItems: 'center',
@@ -1399,6 +1549,25 @@ const styles = StyleSheet.create({
   pyStatLabel: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  coValueBreakdown: {
+    backgroundColor: '#FFF7ED',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#FFEDD5',
+  },
+  coBreakdownLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
+    marginBottom: 4,
+  },
+  coBreakdownValue: {
+    fontSize: 16,
+    color: '#78350F',
+    fontWeight: '600',
   },
   pyRewardsList: {
     marginBottom: 20,
@@ -1691,6 +1860,55 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#6B7280',
     textAlign: 'center',
+  },
+  windowsDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  windowsSplit: {
+    marginTop: 8,
+  },
+  windowsLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  windowsValue: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginLeft: 16,
+    marginBottom: 4,
+  },
+  windowsChainItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginVertical: 6,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderLeftWidth: 4,
+  },
+  windowsChainIndicator: {
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    marginRight: 12,
+  },
+  windowsChainLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  windowsStreak: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#F97316',
+    marginLeft: 'auto',
+    marginTop: 4,
   },
 });
 

@@ -13,6 +13,8 @@ import { useTheme } from '../context/ThemeContext';
 import PySystemService from '../services/PySystemService';
 import { useAuth } from '../context/UnifiedAuthContext';
 
+type ChainFilter = 'ADA' | 'ERG' | 'ALL';
+
 interface PyBalanceDisplayProps {
   showDetails?: boolean;
   onClaimPress?: () => void;
@@ -26,16 +28,43 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
 }) => {
   const { theme } = useTheme();
   const { user } = useAuth();
+  const [chainFilter, setChainFilter] = useState<ChainFilter>('ALL');
   const [balance, setBalance] = useState({
     unclaimedPy: 0,
     claimedPy: 0,
     totalPy: 0,
     stakingRewards: 0,
     totalStaked: 0,
+    // Dual-chain support
+    adaPy: 0,
+    ergPy: 0,
+    adaClaimed: 0,
+    ergClaimed: 0,
+    adaUnclaimed: 0,
+    ergUnclaimed: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [isBalanceHidden, setIsBalanceHidden] = useState(false);
+
+  // Calculate display values based on filter
+  const getPyDisplay = () => {
+    if (chainFilter === 'ADA') return balance.adaPy;
+    if (chainFilter === 'ERG') return balance.ergPy;
+    return balance.adaPy + balance.ergPy;
+  };
+
+  const getClaimedDisplay = () => {
+    if (chainFilter === 'ADA') return balance.adaClaimed;
+    if (chainFilter === 'ERG') return balance.ergClaimed;
+    return balance.adaClaimed + balance.ergClaimed;
+  };
+
+  const getUnclaimedDisplay = () => {
+    if (chainFilter === 'ADA') return balance.adaUnclaimed;
+    if (chainFilter === 'ERG') return balance.ergUnclaimed;
+    return balance.adaUnclaimed + balance.ergUnclaimed;
+  };
 
   useEffect(() => {
     if (user?.userId) {
@@ -234,6 +263,33 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
       color: theme.colors.textSecondary,
       marginTop: 8,
     },
+    chainToggle: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 12,
+    },
+    chainToggleButton: {
+      flex: 1,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 6,
+      backgroundColor: theme.colors.background,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      alignItems: 'center',
+    },
+    chainToggleActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    chainToggleText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    chainToggleTextActive: {
+      color: '#FFFFFF',
+    },
   });
 
   if (isLoading) {
@@ -261,12 +317,35 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
           )}
         </View>
 
+        {/* Chain Filter Toggle */}
+        <View style={styles.chainToggle}>
+          {(['ADA', 'ERG', 'ALL'] as ChainFilter[]).map(chain => (
+            <TouchableOpacity
+              key={chain}
+              style={[
+                styles.chainToggleButton,
+                chainFilter === chain && styles.chainToggleActive
+              ]}
+              onPress={() => setChainFilter(chain)}
+            >
+              <Text style={[
+                styles.chainToggleText,
+                chainFilter === chain && styles.chainToggleTextActive
+              ]}>
+                {chain === 'ADA' ? '🔵 ADA' : chain === 'ERG' ? '🟠 ERG' : '⚡ ALL'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <View style={styles.balanceContainer}>
           <Text style={styles.balanceLabel}>Total Py:</Text>
           <Text style={styles.balanceValue}>
-            {isBalanceHidden ? '****.****' : balance.totalPy.toFixed(2)}
+            {isBalanceHidden ? '****.****' : getPyDisplay().toFixed(2)}
           </Text>
-          <Text style={styles.balanceSubtext}>PY</Text>
+          <Text style={styles.balanceSubtext}>
+            {chainFilter === 'ADA' ? 'PY (ADA)' : chainFilter === 'ERG' ? 'PY (ERG)' : 'PY'}
+          </Text>
           <TouchableOpacity
             onPress={() => setIsBalanceHidden(!isBalanceHidden)}
             style={styles.eyeletButton}
@@ -284,13 +363,13 @@ const PyBalanceDisplay: React.FC<PyBalanceDisplayProps> = ({
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Unclaimed:</Text>
               <Text style={styles.detailValue}>
-                {isBalanceHidden ? '****.****' : balance.unclaimedPy.toFixed(2)} Py
+                {isBalanceHidden ? '****.****' : getUnclaimedDisplay().toFixed(2)} Py
               </Text>
             </View>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Claimed:</Text>
               <Text style={styles.detailValue}>
-                {isBalanceHidden ? '****.****' : balance.claimedPy.toFixed(2)} PY
+                {isBalanceHidden ? '****.****' : getClaimedDisplay().toFixed(2)} PY
               </Text>
             </View>
             <View style={styles.detailRow}>

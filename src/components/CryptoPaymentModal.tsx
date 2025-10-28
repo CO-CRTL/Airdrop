@@ -28,7 +28,7 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const [selectedCurrency, setSelectedCurrency] = useState<'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC'>('SNEK');
+  const [selectedCurrency, setSelectedCurrency] = useState<'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'ERG'>('SNEK');
   const [amount, setAmount] = useState('');
   const [fiatValue, setFiatValue] = useState(0);
   const [aiCredits, setAiCredits] = useState(0);
@@ -59,7 +59,7 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
       'CO': 0.005,
       'ADA': 0.45,
       'USDM': 1.0,
-      'BTC': 45000
+      'ERG': 0.80
     };
     setExchangeRates(rates);
   };

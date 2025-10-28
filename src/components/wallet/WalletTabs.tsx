@@ -44,8 +44,8 @@ const WalletTabs: React.FC<WalletTabsProps> = ({
     },
     {
       id: 'claim' as TabType,
-      label: 'Claim',
-      icon: 'diamond-outline',
+      label: 'Windows',
+      icon: 'copy-outline',
     },
     {
       id: 'stake' as TabType,

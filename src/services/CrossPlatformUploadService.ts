@@ -342,6 +342,79 @@ class CrossPlatformUploadService {
           liveStreaming: true
         }
       },
+      {
+        platform: 'medium',
+        enabled: true,
+        autoUpload: false,
+        settings: {
+          quality: 'high',
+          format: 'optimized',
+          privacy: 'public',
+          category: 'Article',
+          tags: ['universal-platform'],
+          description: 'Published via Universal Platform',
+          customSettings: {
+            allowComments: true,
+            notifyFollowers: true,
+            publication: undefined
+          }
+        },
+        credentials: {
+          apiKey: 'medium_api_key',
+          accessToken: 'medium_access_token'
+        },
+        limits: {
+          maxFileSize: 50000000, // 50MB
+          maxDuration: undefined,
+          allowedFormats: ['html', 'md', 'txt'],
+          dailyUploadLimit: 10,
+          monthlyUploadLimit: 300
+        },
+        features: {
+          autoOptimization: false,
+          thumbnailGeneration: false,
+          metadataExtraction: true,
+          watermarking: false,
+          transcoding: false,
+          liveStreaming: false
+        }
+      },
+      {
+        platform: 'pinterest',
+        enabled: true,
+        autoUpload: false,
+        settings: {
+          quality: 'medium',
+          format: 'optimized',
+          privacy: 'public',
+          category: 'Visual',
+          tags: ['universal-platform'],
+          description: 'Shared via Universal Platform',
+          customSettings: {
+            board: undefined,
+            allowComments: true
+          }
+        },
+        credentials: {
+          apiKey: 'pinterest_api_key',
+          accessToken: 'pinterest_access_token'
+        },
+        limits: {
+          maxFileSize: 20000000, // 20MB
+          maxDuration: undefined,
+          allowedFormats: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+          dailyUploadLimit: 50,
+          monthlyUploadLimit: 1000
+        },
+        features: {
+          autoOptimization: true,
+          thumbnailGeneration: false,
+          metadataExtraction: true,
+          watermarking: true,
+          transcoding: false,
+          liveStreaming: false
+        }
+      },
     ];
 
     platformConfigs.forEach(config => {

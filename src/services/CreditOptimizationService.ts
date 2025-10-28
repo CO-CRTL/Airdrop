@@ -1,17 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export interface CreditPackage {
+export interface TokenPackage {
   id: string;
   name: string;
-  credits: number;
+  tokens: number;
   price: number;
   currency: string;
-  bonusCredits?: number;
+  bonusTokens?: number;
   features: string[];
   popular?: boolean;
 }
 
-export interface AICreditRate {
+export interface AITokenRate {
   model: string;
   inputCostPer1M: number; // Provider cost per 1M input tokens
   outputCostPer1M: number; // Provider cost per 1M output tokens
@@ -29,63 +29,63 @@ export interface PaymentSplit {
 }
 
 export interface CryptoPayment {
-  currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC';
+  currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC' | 'ERG';
   amount: number;
   fiatValue: number;
-  aiCredits: number;
+  aiTokens: number;
   burnAmount: number;
   pitAmount: number;
 }
 
-export interface UserCredits {
-  totalCredits: number;
-  usedCredits: number;
-  remainingCredits: number;
+export interface UserTokens {
+  totalTokens: number;
+  usedTokens: number;
+  remainingTokens: number;
   lastPurchase?: Date;
-  packages: CreditPackage[];
+  packages: TokenPackage[];
 }
 
-export interface CreditUsage {
+export interface TokenUsage {
   action: string;
-  creditsUsed: number;
+  tokensUsed: number;
   timestamp: number;
   success: boolean;
-  efficiency: number; // 0-1, how efficiently credits were used
+  efficiency: number; // 0-1, how efficiently tokens were used
 }
 
 export interface OptimizationRecommendation {
   type: 'free' | 'upgrade' | 'efficient';
   message: string;
   action: string;
-  creditsSaved?: number;
+  tokensSaved?: number;
 }
 
-class CreditOptimizationService {
-  private static instance: CreditOptimizationService;
-  private userCredits = new Map<string, UserCredits>();
-  private usageHistory = new Map<string, CreditUsage[]>();
-  private aiCreditRates = new Map<string, AICreditRate>();
+class TokenOptimizationService {
+  private static instance: TokenOptimizationService;
+  private userTokens = new Map<string, UserTokens>();
+  private usageHistory = new Map<string, TokenUsage[]>();
+  private aiTokenRates = new Map<string, AITokenRate>();
   private paymentSplits = new Map<string, PaymentSplit>();
   
-  public static getInstance(): CreditOptimizationService {
-    if (!CreditOptimizationService.instance) {
-      CreditOptimizationService.instance = new CreditOptimizationService();
+  public static getInstance(): TokenOptimizationService {
+    if (!TokenOptimizationService.instance) {
+      TokenOptimizationService.instance = new TokenOptimizationService();
     }
-    return CreditOptimizationService.instance;
+    return TokenOptimizationService.instance;
   }
 
   private constructor() {
-    this.initializeAICreditRates();
+    this.initializeAITokenRates();
     this.initializePaymentSplits();
   }
 
   /**
-   * Initialize AI credit rates with 50% markup
+   * Initialize AI token rates with 50% markup
    */
-  private initializeAICreditRates(): void {
+  private initializeAITokenRates(): void {
     const markup = 0.5; // 50% markup
 
-    this.aiCreditRates.set('claude-4.5-haiku', {
+    this.aiTokenRates.set('claude-4.5-haiku', {
       model: 'claude-4.5-haiku',
       inputCostPer1M: 0.25, // $0.25 per 1M input tokens (estimated)
       outputCostPer1M: 1.25, // $1.25 per 1M output tokens (estimated)
@@ -94,7 +94,7 @@ class CreditOptimizationService {
       finalOutputRate: 1.25 * (1 + markup) // $1.875 per 1M
     });
 
-    this.aiCreditRates.set('claude-4.5-sonnet', {
+    this.aiTokenRates.set('claude-4.5-sonnet', {
       model: 'claude-4.5-sonnet',
       inputCostPer1M: 3.00, // $3.00 per 1M input tokens (estimated)
       outputCostPer1M: 15.00, // $15.00 per 1M output tokens (estimated)
@@ -103,7 +103,7 @@ class CreditOptimizationService {
       finalOutputRate: 15.00 * (1 + markup) // $22.50 per 1M
     });
 
-    this.aiCreditRates.set('gpt-5-mini', {
+    this.aiTokenRates.set('gpt-5-mini', {
       model: 'gpt-5-mini',
       inputCostPer1M: 0.50, // $0.50 per 1M input tokens
       outputCostPer1M: 1.50, // $1.50 per 1M output tokens
@@ -112,7 +112,7 @@ class CreditOptimizationService {
       finalOutputRate: 1.50 * (1 + markup) // $2.25 per 1M
     });
 
-    this.aiCreditRates.set('gpt-5', {
+    this.aiTokenRates.set('gpt-5', {
       model: 'gpt-5',
       inputCostPer1M: 5.00, // $5.00 per 1M input tokens
       outputCostPer1M: 15.00, // $15.00 per 1M output tokens
@@ -121,8 +121,7 @@ class CreditOptimizationService {
       finalOutputRate: 15.00 * (1 + markup) // $22.50 per 1M
     });
 
-    // Add Claude 4.5 Opus for premium features
-    this.aiCreditRates.set('claude-4.5-opus', {
+    this.aiTokenRates.set('claude-4.5-opus', {
       model: 'claude-4.5-opus',
       inputCostPer1M: 15.00, // $15.00 per 1M input tokens (estimated)
       outputCostPer1M: 75.00, // $75.00 per 1M output tokens (estimated)
@@ -130,141 +129,185 @@ class CreditOptimizationService {
       finalInputRate: 15.00 * (1 + markup), // $22.50 per 1M
       finalOutputRate: 75.00 * (1 + markup) // $112.50 per 1M
     });
+
+    this.aiTokenRates.set('dall-e-3', {
+      model: 'dall-e-3',
+      inputCostPer1M: 0, // Images don't use token pricing
+      outputCostPer1M: 0,
+      markup,
+      finalInputRate: 0, // Not applicable
+      finalOutputRate: 0.04 // $0.04 per image with 50% markup (provider cost is ~$0.027)
+    });
+
+    this.aiTokenRates.set('video-generation', {
+      model: 'video-generation',
+      inputCostPer1M: 0,
+      outputCostPer1M: 0,
+      markup,
+      finalInputRate: 0,
+      finalOutputRate: 0.40 // $0.40 per video (approx $0.27 cost + 50% markup)
+    });
   }
 
   /**
    * Initialize payment splits for crypto tokens
    */
   private initializePaymentSplits(): void {
+    // SNEK tokens: 90% burn, 10% pit
     this.paymentSplits.set('SNEK', {
       token: 'SNEK',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
+      burnPercentage: 0.90, // 90% burn
+      pitPercentage: 0.10, // 10% pit
       burnAddress: '$BURNSNEK',
       pitAddress: '$SNEKPIT'
     });
 
     this.paymentSplits.set('PY', {
       token: 'PY',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
+      burnPercentage: 0.90, // 90% burn
+      pitPercentage: 0.10, // 10% pit
       burnAddress: '$BURNSNEK',
       pitAddress: '$SNEKPIT'
     });
 
     this.paymentSplits.set('CO', {
       token: 'CO',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
+      burnPercentage: 0.90, // 90% burn
+      pitPercentage: 0.10, // 10% pit
       burnAddress: '$BURNSNEK',
       pitAddress: '$SNEKPIT'
     });
 
+    // ADA/ERG/USDM/BTC: Can be used for Babel fees (no burn/pit for payments)
+    // These fund airdrop dispensing costs
     this.paymentSplits.set('ADA', {
       token: 'ADA',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
-      burnAddress: '$Cnftharvey',
-      pitAddress: '$Cnftharvey'
+      burnPercentage: 0, // Not burned - used for airdrop fees
+      pitPercentage: 0, // Not sent to pit
+      burnAddress: 'used_for_airdrop_fees', // Reserved for airdrop transaction fees
+      pitAddress: 'used_for_airdrop_fees'
+    });
+
+    this.paymentSplits.set('ERG', {
+      token: 'ERG',
+      burnPercentage: 0, // Not burned - used for airdrop fees
+      pitPercentage: 0, // Not sent to pit
+      burnAddress: 'used_for_airdrop_fees', // Reserved for airdrop transaction fees
+      pitAddress: 'used_for_airdrop_fees'
     });
 
     this.paymentSplits.set('USDM', {
       token: 'USDM',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
-      burnAddress: '$Cnftharvey',
-      pitAddress: '$Cnftharvey'
+      burnPercentage: 0, // Not burned - used for airdrop fees
+      pitPercentage: 0, // Not sent to pit
+      burnAddress: 'used_for_airdrop_fees', // Reserved for airdrop transaction fees
+      pitAddress: 'used_for_airdrop_fees'
     });
 
     this.paymentSplits.set('BTC', {
       token: 'BTC',
-      burnPercentage: 0.93, // 93% burn
-      pitPercentage: 0.07, // 7% pit
-      burnAddress: '$Cnftharvey',
-      pitAddress: '$Cnftharvey'
+      burnPercentage: 0, // Not burned - used for airdrop fees
+      pitPercentage: 0, // Not sent to pit
+      burnAddress: 'used_for_airdrop_fees', // Reserved for airdrop transaction fees
+      pitAddress: 'used_for_airdrop_fees'
     });
   }
 
   /**
-   * Get user's current credits
+   * Get user's current tokens (login required for paid features)
    */
-  public async getUserCredits(userId: string): Promise<UserCredits> {
+  public async getUserTokens(userId: string): Promise<UserTokens> {
     try {
-      const stored = await AsyncStorage.getItem(`user_credits_${userId}`);
+      const stored = await AsyncStorage.getItem(`user_tokens_${userId}`);
       if (stored) {
-        const credits = JSON.parse(stored);
-        this.userCredits.set(userId, credits);
-        return credits;
+        const tokens = JSON.parse(stored);
+        this.userTokens.set(userId, tokens);
+        return tokens;
       }
       
-      // Default credits for new users
-      const defaultCredits: UserCredits = {
-        totalCredits: 5, // Free credits for new users
-        usedCredits: 0,
-        remainingCredits: 5,
+      // Default tokens for new users - NOW LOGIN REQUIRED
+      const defaultTokens: UserTokens = {
+        totalTokens: 0, // No free tokens - login required
+        usedTokens: 0,
+        remainingTokens: 0,
         packages: this.getAvailablePackages()
       };
       
-      await this.saveUserCredits(userId, defaultCredits);
-      return defaultCredits;
+      await this.saveUserTokens(userId, defaultTokens);
+      return defaultTokens;
     } catch (error) {
-      console.error('Error getting user credits:', error);
+      console.error('Error getting user tokens:', error);
       return {
-        totalCredits: 0,
-        usedCredits: 0,
-        remainingCredits: 0,
+        totalTokens: 0,
+        usedTokens: 0,
+        remainingTokens: 0,
         packages: this.getAvailablePackages()
       };
     }
   }
 
   /**
-   * Use credits for an action
+   * Use tokens for an action (login required for paid features)
    */
-  public async useCredits(
+  public async useTokens(
     userId: string,
     action: string,
-    creditsRequired: number,
+    tokensRequired: number,
     success: boolean = true
   ): Promise<{
     success: boolean;
-    remainingCredits: number;
+    remainingTokens: number;
     efficiency: number;
     recommendation?: OptimizationRecommendation;
   }> {
     try {
-      const userCredits = await this.getUserCredits(userId);
-      
-      if (userCredits.remainingCredits < creditsRequired) {
+      // Check if user is logged in (userId is not 'guest')
+      if (!userId || userId === 'guest' || userId.startsWith('guest_')) {
         return {
           success: false,
-          remainingCredits: userCredits.remainingCredits,
+          remainingTokens: 0,
           efficiency: 0,
           recommendation: {
             type: 'upgrade',
-            message: `You need ${creditsRequired} credits but only have ${userCredits.remainingCredits}`,
-            action: 'Purchase more credits',
-            creditsSaved: 0
+            message: 'Login required for paid features',
+            action: 'Create an account to use AI tokens',
+            tokensSaved: 0
           }
         };
       }
 
-      // Update credits
-      const updatedCredits: UserCredits = {
-        ...userCredits,
-        usedCredits: userCredits.usedCredits + creditsRequired,
-        remainingCredits: userCredits.remainingCredits - creditsRequired
+      const userTokens = await this.getUserTokens(userId);
+      
+      if (userTokens.remainingTokens < tokensRequired) {
+        return {
+          success: false,
+          remainingTokens: userTokens.remainingTokens,
+          efficiency: 0,
+          recommendation: {
+            type: 'upgrade',
+            message: `You need ${tokensRequired} tokens but only have ${userTokens.remainingTokens}`,
+            action: 'Purchase more tokens',
+            tokensSaved: 0
+          }
+        };
+      }
+
+      // Update tokens
+      const updatedTokens: UserTokens = {
+        ...userTokens,
+        usedTokens: userTokens.usedTokens + tokensRequired,
+        remainingTokens: userTokens.remainingTokens - tokensRequired
       };
 
-      await this.saveUserCredits(userId, updatedCredits);
+      await this.saveUserTokens(userId, updatedTokens);
 
       // Record usage
-      const usage: CreditUsage = {
+      const usage: TokenUsage = {
         action,
-        creditsUsed: creditsRequired,
+        tokensUsed: tokensRequired,
         timestamp: Date.now(),
         success,
-        efficiency: this.calculateEfficiency(action, creditsRequired)
+        efficiency: this.calculateEfficiency(action, tokensRequired)
       };
 
       await this.recordUsage(userId, usage);
@@ -273,20 +316,20 @@ class CreditOptimizationService {
       const recommendation = await this.generateOptimizationRecommendation(
         userId,
         action,
-        creditsRequired
+        tokensRequired
       );
 
       return {
         success: true,
-        remainingCredits: updatedCredits.remainingCredits,
+        remainingTokens: updatedTokens.remainingTokens,
         efficiency: usage.efficiency,
         recommendation
       };
     } catch (error) {
-      console.error('Error using credits:', error);
+      console.error('Error using tokens:', error);
       return {
         success: false,
-        remainingCredits: 0,
+        remainingTokens: 0,
         efficiency: 0
       };
     }
@@ -297,31 +340,31 @@ class CreditOptimizationService {
    */
   public async getOptimizationRecommendations(userId: string): Promise<OptimizationRecommendation[]> {
     try {
-      const userCredits = await this.getUserCredits(userId);
+      const userTokens = await this.getUserTokens(userId);
       const usageHistory = await this.getUsageHistory(userId);
       
       const recommendations: OptimizationRecommendation[] = [];
 
-      // Check if user is using credits inefficiently
+      // Check if user is using tokens inefficiently
       const recentUsage = usageHistory.slice(-10);
       const avgEfficiency = recentUsage.reduce((sum, usage) => sum + usage.efficiency, 0) / recentUsage.length;
       
       if (avgEfficiency < 0.7) {
         recommendations.push({
           type: 'efficient',
-          message: 'You can get better results with fewer credits',
-          action: 'Try free cross-reference first',
-          creditsSaved: Math.round(userCredits.usedCredits * 0.3)
+          message: 'You can get better results with fewer tokens',
+          action: 'Try free Gemini Flash for simple queries',
+          tokensSaved: Math.round(userTokens.usedTokens * 0.3)
         });
       }
 
-      // Check if user should upgrade
-      if (userCredits.remainingCredits < 2) {
+      // Check if user should purchase more
+      if (userTokens.remainingTokens < 2) {
         recommendations.push({
           type: 'upgrade',
-          message: 'You\'re running low on credits',
-          action: 'Purchase a credit package',
-          creditsSaved: 0
+          message: 'You\'re running low on tokens',
+          action: 'Purchase more tokens to continue',
+          tokensSaved: 0
         });
       }
 
@@ -331,8 +374,8 @@ class CreditOptimizationService {
         recommendations.push({
           type: 'free',
           message: 'Some actions can be done for free',
-          action: 'Use free cross-reference snippets',
-          creditsSaved: freeActions.length
+          action: 'Use free Gemini Flash responses',
+          tokensSaved: freeActions.length
         });
       }
 
@@ -344,140 +387,90 @@ class CreditOptimizationService {
   }
 
   /**
-   * Purchase credit package
+   * Purchase tokens (any amount, scales up)
    */
-  public async purchaseCredits(
+  public async purchaseTokens(
     userId: string,
-    packageId: string,
-    paymentMethod: 'ada' | 'usd'
+    tokens: number,
+    paymentMethod: 'stripe' | 'paypal' | 'square' | 'ada' | 'erg' | 'snek' | 'py' | 'co' | 'btc'
   ): Promise<{
     success: boolean;
-    newCredits: number;
+    newTokens: number;
     error?: string;
   }> {
     try {
-      const packages = this.getAvailablePackages();
-      const selectedPackage = packages.find(pkg => pkg.id === packageId);
-      
-      if (!selectedPackage) {
+      // Minimum check for card payments
+      if ((paymentMethod === 'stripe' || paymentMethod === 'paypal' || paymentMethod === 'square') && tokens < 1) {
         return {
           success: false,
-          newCredits: 0,
-          error: 'Package not found'
+          newTokens: 0,
+          error: 'Minimum $1 required for card payments'
         };
       }
 
       // Simulate payment processing
-      const paymentSuccess = await this.processPayment(selectedPackage, paymentMethod);
+      const paymentSuccess = await this.processPayment({
+        id: 'custom',
+        name: `$${tokens} Purchase`,
+        tokens,
+        price: tokens,
+        currency: 'USD',
+        features: [`${tokens} AI Tokens`]
+      }, paymentMethod);
       
       if (!paymentSuccess) {
         return {
           success: false,
-          newCredits: 0,
+          newTokens: 0,
           error: 'Payment failed'
         };
       }
 
-      // Add credits to user account
-      const userCredits = await this.getUserCredits(userId);
-      const totalCredits = selectedPackage.credits + (selectedPackage.bonusCredits || 0);
-      
-      const updatedCredits: UserCredits = {
-        ...userCredits,
-        totalCredits: userCredits.totalCredits + totalCredits,
-        remainingCredits: userCredits.remainingCredits + totalCredits,
+      // Add tokens to user account
+      const userTokens = await this.getUserTokens(userId);
+      const updatedTokens: UserTokens = {
+        ...userTokens,
+        totalTokens: userTokens.totalTokens + tokens,
+        remainingTokens: userTokens.remainingTokens + tokens,
         lastPurchase: new Date()
       };
 
-      await this.saveUserCredits(userId, updatedCredits);
+      await this.saveUserTokens(userId, updatedTokens);
 
       return {
         success: true,
-        newCredits: updatedCredits.remainingCredits
+        newTokens: updatedTokens.remainingTokens
       };
     } catch (error) {
-      console.error('Error purchasing credits:', error);
+      console.error('Error purchasing tokens:', error);
       return {
         success: false,
-        newCredits: 0,
+        newTokens: 0,
         error: error instanceof Error ? error.message : 'Purchase failed'
       };
     }
   }
 
   /**
-   * Get available credit packages - Dynamic based on user history
+   * Get available token packages (simple, scales up)
    */
-  public getAvailablePackages(userHistory?: any): CreditPackage[] {
-    const baseRate = 1; // $1 = 1 AI Credit (fair for everyone)
-    
-    // Check if user has spent $51+ to upgrade packages
-    const hasHighSpending = userHistory?.totalSpent >= 51;
-    
-    if (hasHighSpending) {
-      return [
-        {
-          id: 'starter',
-          name: 'Starter Pack',
-          credits: 25,
-          price: 25,
-          currency: 'USD',
-          features: ['Claude+ access', 'File referencing', 'Screen awareness']
-        },
-        {
-          id: 'pro',
-          name: 'Pro Pack',
-          credits: 50,
-          price: 50,
-          currency: 'USD',
-          features: ['Advanced Claude+ access', 'Multi-model cross-reference', 'Productivity tips', 'File editing'],
-          popular: true
-        },
-        {
-          id: 'enterprise',
-          name: 'Enterprise Pack',
-          credits: 100,
-          price: 100,
-          currency: 'USD',
-          features: ['Unlimited Claude+ access', 'All AI models', 'Advanced file management', 'Team collaboration']
-        }
-      ];
-    }
-    
+  public getAvailablePackages(): TokenPackage[] {
     return [
-      {
-        id: 'starter',
-        name: 'Starter Pack',
-        credits: 10,
-        price: 10,
-        currency: 'USD',
-        features: ['Claude+ access', 'File referencing', 'Screen awareness']
-      },
-      {
-        id: 'pro',
-        name: 'Pro Pack',
-        credits: 25,
-        price: 25,
-        currency: 'USD',
-        features: ['Advanced Claude+ access', 'Multi-model cross-reference', 'Productivity tips', 'File editing'],
-        popular: true
-      },
-      {
-        id: 'enterprise',
-        name: 'Enterprise Pack',
-        credits: 50,
-        price: 50,
-        currency: 'USD',
-        features: ['Unlimited Claude+ access', 'All AI models', 'Advanced file management', 'Team collaboration']
-      }
+      { id: '1', name: '$1', tokens: 1, price: 1, currency: 'USD', features: ['1 AI Token'] },
+      { id: '5', name: '$5', tokens: 5, price: 5, currency: 'USD', features: ['5 AI Tokens'] },
+      { id: '10', name: '$10', tokens: 10, price: 10, currency: 'USD', features: ['10 AI Tokens'], popular: true },
+      { id: '25', name: '$25', tokens: 25, price: 25, currency: 'USD', features: ['25 AI Tokens'] },
+      { id: '50', name: '$50', tokens: 50, price: 50, currency: 'USD', features: ['50 AI Tokens'] },
+      { id: '100', name: '$100', tokens: 100, price: 100, currency: 'USD', features: ['100 AI Tokens'] }
     ];
   }
 
   /**
-   * Calculate AI credits based on token usage with 50% markup
+   * Calculate AI tokens based on token usage with 50% markup
+   * Round to 0.001 precision
    */
-  public calculateAICredits(model: string, inputTokens: number, outputTokens: number): number {
-    const rate = this.aiCreditRates.get(model);
+  public calculateAITokens(model: string, inputTokens: number, outputTokens: number): number {
+    const rate = this.aiTokenRates.get(model);
     if (!rate) {
       throw new Error(`Unknown AI model: ${model}`);
     }
@@ -485,23 +478,44 @@ class CreditOptimizationService {
     const inputCost = (inputTokens / 1000000) * rate.finalInputRate;
     const outputCost = (outputTokens / 1000000) * rate.finalOutputRate;
     
-    return Math.ceil(inputCost + outputCost);
+    // Round to 0.001 precision
+    return Math.ceil((inputCost + outputCost) * 1000) / 1000;
   }
 
   /**
-   * Calculate credits for custom amount in FIAT
+   * Calculate tokens for image generation (DALL-E)
+   * Round to 0.001 precision
    */
-  public calculateCreditsForAmount(amount: number, currency: string): number {
-    // Convert to USD if needed, then 1:1 ratio for AI credits
+  public calculateImageGenerationTokens(count: number): number {
+    const rate = this.aiTokenRates.get('dall-e-3');
+    const costPerImage = rate?.finalOutputRate || 0.04;
+    return Math.ceil((costPerImage * count) * 1000) / 1000;
+  }
+
+  /**
+   * Calculate tokens for video generation
+   * Round to 0.001 precision
+   */
+  public calculateVideoGenerationTokens(count: number): number {
+    const rate = this.aiTokenRates.get('video-generation');
+    const costPerVideo = rate?.finalOutputRate || 0.40;
+    return Math.ceil((costPerVideo * count) * 1000) / 1000;
+  }
+
+  /**
+   * Calculate tokens for custom amount in FIAT
+   * $1 = 1 AI Token (1:1 ratio)
+   */
+  public calculateTokensForAmount(amount: number, currency: string): number {
+    // Convert to USD if needed, then 1:1 ratio for AI tokens
     const usdAmount = this.convertToUSD(amount, currency);
-    return Math.floor(usdAmount);
+    return Math.floor(usdAmount * 1000) / 1000; // Round to 0.001
   }
 
   /**
    * Convert crypto amount to USD value
    */
   private convertToUSD(amount: number, currency: string): number {
-    // This would integrate with real-time price feeds
     const exchangeRates: Record<string, number> = {
       'USD': 1.0,
       'SNEK': 0.001, // Example rate
@@ -510,8 +524,10 @@ class CreditOptimizationService {
       'ADA': 0.45,   // Example rate
       'USDM': 1.0,   // USD stablecoin
       'BTC': 45000,  // Example rate
+      'ERG': 1.50,   // Ergo example rate
       'STRIPE': 1.0, // Credit card
-      'PAYPAL': 1.0  // PayPal
+      'PAYPAL': 1.0, // PayPal
+      'SQUARE': 1.0  // Square payment
     };
 
     const rate = exchangeRates[currency] || 1.0;
@@ -522,12 +538,12 @@ class CreditOptimizationService {
    * Process crypto payment with burn/pit splits
    */
   public async processCryptoPayment(
-    currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC',
+    currency: 'SNEK' | 'PY' | 'CO' | 'ADA' | 'USDM' | 'BTC' | 'ERG',
     amount: number,
     userId: string
   ): Promise<CryptoPayment> {
     const fiatValue = this.convertToUSD(amount, currency);
-    const aiCredits = this.calculateCreditsForAmount(fiatValue, currency);
+    const aiTokens = this.calculateTokensForAmount(fiatValue, currency);
     
     const split = this.paymentSplits.get(currency);
     if (!split) {
@@ -540,14 +556,14 @@ class CreditOptimizationService {
     // Process the payment splits
     await this.executeBurnAndPit(currency, burnAmount, pitAmount, split);
 
-    // Add AI credits to user account
-    await this.addCreditsToUser(userId, aiCredits);
+    // Add AI tokens to user account
+    await this.addTokensToUser(userId, aiTokens);
 
     return {
       currency,
       amount,
       fiatValue,
-      aiCredits,
+      aiTokens,
       burnAmount,
       pitAmount
     };
@@ -574,25 +590,27 @@ class CreditOptimizationService {
   }
 
   /**
-   * Add AI credits to user account
+   * Add AI tokens to user account
    */
-  private async addCreditsToUser(userId: string, credits: number): Promise<void> {
-    const userCredits = this.userCredits.get(userId) || {
-      totalCredits: 0,
-      usedCredits: 0,
-      remainingCredits: 0,
+  private async addTokensToUser(userId: string, tokens: number): Promise<void> {
+    const userTokens = this.userTokens.get(userId) || {
+      totalTokens: 0,
+      usedTokens: 0,
+      remainingTokens: 0,
       packages: []
     };
 
-    userCredits.totalCredits += credits;
-    userCredits.remainingCredits += credits;
+    userTokens.totalTokens += tokens;
+    userTokens.remainingTokens += tokens;
     
-    this.userCredits.set(userId, userCredits);
-    await this.saveUserCredits(userId);
+    this.userTokens.set(userId, userTokens);
+    await this.saveUserTokens(userId);
   }
 
   /**
    * Get supported payment methods
+   * Native blockchain support: ADA and ERG only
+   * BTC and other chains must be bridged via external bridges (Rosen Bridge, etc.)
    */
   public getSupportedPaymentMethods(): string[] {
     return [
@@ -601,17 +619,18 @@ class CreditOptimizationService {
       'CO',       // CO token (93% burn, 7% pit)
       'ADA',      // Cardano (93% burn, 7% pit)
       'USDM',     // USD stablecoin (93% burn, 7% pit)
-      'BTC',      // Bitcoin (93% burn, 7% pit)
+      'ERG',      // Ergo (93% burn, 7% pit)
       'STRIPE',   // Credit cards
-      'PAYPAL'    // PayPal
+      'PAYPAL',   // PayPal
+      'SQUARE'    // Square payment
     ];
   }
 
   /**
-   * Get AI credit rates for all models
+   * Get AI token rates for all models
    */
-  public getAICreditRates(): AICreditRate[] {
-    return Array.from(this.aiCreditRates.values());
+  public getAITokenRates(): AITokenRate[] {
+    return Array.from(this.aiTokenRates.values());
   }
 
   /**
@@ -648,21 +667,21 @@ class CreditOptimizationService {
   }
 
   /**
-   * Calculate efficiency of credit usage
+   * Calculate efficiency of token usage
    */
-  private calculateEfficiency(action: string, creditsUsed: number): number {
+  private calculateEfficiency(action: string, tokensUsed: number): number {
     const actionEfficiency = {
-      'detailed_analysis': 0.9,
-      'cross_reference': 0.8,
-      'file_analysis': 0.7,
-      'screen_awareness': 0.6,
-      'productivity_tips': 0.5
+      'ai_search_reference': 0.9,
+      'ai_search_research': 0.8,
+      'ai_search_create': 0.7,
+      'image_generation': 0.8,
+      'video_generation': 0.7
     };
     
     const baseEfficiency = actionEfficiency[action as keyof typeof actionEfficiency] || 0.5;
-    const creditEfficiency = Math.max(0, 1 - (creditsUsed - 1) * 0.1); // Penalty for using more credits
+    const tokenEfficiency = Math.max(0, 1 - (tokensUsed - 0.001) * 0.1);
     
-    return Math.min(baseEfficiency + creditEfficiency, 1.0);
+    return Math.min(baseEfficiency + tokenEfficiency, 1.0);
   }
 
   /**
@@ -671,28 +690,27 @@ class CreditOptimizationService {
   private async generateOptimizationRecommendation(
     userId: string,
     action: string,
-    creditsUsed: number
+    tokensUsed: number
   ): Promise<OptimizationRecommendation | undefined> {
-    const userCredits = await this.getUserCredits(userId);
-    const usageHistory = await this.getUsageHistory(userId);
+    const userTokens = await this.getUserTokens(userId);
     
-    // Check if user is using too many credits
-    if (creditsUsed > 3) {
+    // Check if user is using too many tokens
+    if (tokensUsed > 1) {
       return {
         type: 'efficient',
-        message: 'You used many credits for this action',
-        action: 'Try free alternatives first',
-        creditsSaved: Math.round(creditsUsed * 0.5)
+        message: 'You used many tokens for this action',
+        action: 'Try free Gemini Flash for simple queries',
+        tokensSaved: Math.round(tokensUsed * 0.5)
       };
     }
 
-    // Check if user should upgrade
-    if (userCredits.remainingCredits < 5) {
+    // Check if user should purchase more
+    if (userTokens.remainingTokens < 1) {
       return {
         type: 'upgrade',
-        message: 'You\'re running low on credits',
-        action: 'Consider purchasing a credit package',
-        creditsSaved: 0
+        message: 'You\'re running low on tokens',
+        action: 'Purchase more tokens to continue',
+        tokensSaved: 0
       };
     }
 
@@ -702,7 +720,7 @@ class CreditOptimizationService {
   /**
    * Record usage for analytics
    */
-  private async recordUsage(userId: string, usage: CreditUsage): Promise<void> {
+  private async recordUsage(userId: string, usage: TokenUsage): Promise<void> {
     try {
       const currentHistory = await this.getUsageHistory(userId);
       const updatedHistory = [...currentHistory, usage].slice(-50); // Keep last 50 uses
@@ -721,7 +739,7 @@ class CreditOptimizationService {
   /**
    * Get usage history
    */
-  private async getUsageHistory(userId: string): Promise<CreditUsage[]> {
+  private async getUsageHistory(userId: string): Promise<TokenUsage[]> {
     try {
       const stored = await AsyncStorage.getItem(`usage_history_${userId}`);
       return stored ? JSON.parse(stored) : [];
@@ -732,17 +750,20 @@ class CreditOptimizationService {
   }
 
   /**
-   * Save user credits
+   * Save user tokens
    */
-  private async saveUserCredits(userId: string, credits: UserCredits): Promise<void> {
-    await AsyncStorage.setItem(`user_credits_${userId}`, JSON.stringify(credits));
-    this.userCredits.set(userId, credits);
+  private async saveUserTokens(userId: string, tokens?: UserTokens): Promise<void> {
+    const userTokens = tokens || this.userTokens.get(userId);
+    if (userTokens) {
+      await AsyncStorage.setItem(`user_tokens_${userId}`, JSON.stringify(userTokens));
+      this.userTokens.set(userId, userTokens);
+    }
   }
 
   /**
    * Process payment (simulated)
    */
-  private async processPayment(package_: CreditPackage, paymentMethod: string): Promise<boolean> {
+  private async processPayment(package_: TokenPackage, paymentMethod: string): Promise<boolean> {
     // Simulate payment processing
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -752,4 +773,4 @@ class CreditOptimizationService {
   }
 }
 
-export default CreditOptimizationService;
+export default TokenOptimizationService;

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -14,10 +15,20 @@ interface ProfileTopStatsProps {
     totalAirdrops: number;
     adaValue?: number;
     isStaked?: boolean;
+    // ERGO stats
+    adaPy?: number;
+    ergPy?: number;
+    adaCo?: number;
+    ergCo?: number;
   };
 }
 
+type ChainFilter = 'ADA' | 'ERG' | 'ALL';
+
 const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
+  const [chainFilter, setChainFilter] = useState<ChainFilter>('ALL');
+  const [hoveredStat, setHoveredStat] = useState<string | null>(null);
+
   const formatNumber = (num: number): string => {
     if (num >= 1000000) {
       return (num / 1000000).toFixed(1) + 'M';
@@ -36,23 +47,61 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
     return ada.toFixed(2);
   };
 
+  // Calculate PY and CO balances based on filter
+  const getPyDisplay = () => {
+    if (chainFilter === 'ADA') return stats.adaPy ?? 0;
+    if (chainFilter === 'ERG') return stats.ergPy ?? 0;
+    return (stats.adaPy ?? 0) + (stats.ergPy ?? 0);
+  };
+
+  const getCoDisplay = () => {
+    if (chainFilter === 'ADA') return stats.adaCo ?? 0;
+    if (chainFilter === 'ERG') return stats.ergCo ?? 0;
+    return (stats.adaCo ?? 0) + (stats.ergCo ?? 0);
+  };
+
+  const getChainSplit = () => {
+    const adaPy = stats.adaPy ?? 0;
+    const ergPy = stats.ergPy ?? 0;
+    const adaCo = stats.adaCo ?? 0;
+    const ergCo = stats.ergCo ?? 0;
+    
+    const totalPy = adaPy + ergPy;
+    const totalCo = adaCo + ergCo;
+    
+    return {
+      adaPyPercent: totalPy > 0 ? (adaPy / totalPy) * 100 : 50,
+      ergPyPercent: totalPy > 0 ? (ergPy / totalPy) * 100 : 50,
+      adaCoPercent: totalCo > 0 ? (adaCo / totalCo) * 100 : 50,
+      ergCoPercent: totalCo > 0 ? (ergCo / totalCo) * 100 : 50,
+      adaPy,
+      ergPy,
+      adaCo,
+      ergCo,
+    };
+  };
+
+  const split = getChainSplit();
+
   const topStats = [
     {
       icon: 'wallet-outline',
       label: 'Py',
-      value: stats.totalPy.toFixed(2),
+      value: getPyDisplay().toFixed(2),
       color: '#3154A5',
+      split: chainFilter === 'ALL' ? { ada: split.adaPy, erg: split.ergPy } : undefined,
     },
     {
       icon: 'coin-outline',
       label: 'Coins',
-      value: (stats.totalCoins ?? 0).toString(),
+      value: getCoDisplay().toString(),
       color: '#F59E0B',
+      split: chainFilter === 'ALL' ? { ada: split.adaCo, erg: split.ergCo } : undefined,
     },
     {
       icon: 'people-outline',
       label: 'Friends',
-      value: (stats.friends ?? 0).toString(),
+      value: (stats.totalCoins ?? 0).toString(),
       color: '#8B5CF6',
     },
     {
@@ -71,16 +120,83 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
 
   return (
     <View style={styles.container}>
+      {/* Chain Filter Toggle */}
+      <View style={styles.filterContainer}>
+        <TouchableOpacity
+          style={[styles.filterButton, chainFilter === 'ADA' && styles.filterButtonActive]}
+          onPress={() => setChainFilter('ADA')}
+        >
+          <Ionicons name="cash-outline" size={16} color={chainFilter === 'ADA' ? '#fff' : '#6B7280'} />
+          <Text style={[styles.filterButtonText, chainFilter === 'ADA' && styles.filterButtonTextActive]}>
+            ADA
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.filterButton, chainFilter === 'ERG' && styles.filterButtonActive]}
+          onPress={() => setChainFilter('ERG')}
+        >
+          <Ionicons name="cube-outline" size={16} color={chainFilter === 'ERG' ? '#fff' : '#6B7280'} />
+          <Text style={[styles.filterButtonText, chainFilter === 'ERG' && styles.filterButtonTextActive]}>
+            ERG
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.filterButton, chainFilter === 'ALL' && styles.filterButtonActive]}
+          onPress={() => setChainFilter('ALL')}
+        >
+          <Ionicons name="apps-outline" size={16} color={chainFilter === 'ALL' ? '#fff' : '#6B7280'} />
+          <Text style={[styles.filterButtonText, chainFilter === 'ALL' && styles.filterButtonTextActive]}>
+            ALL
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.statsGrid}>
-        {topStats.map((stat, index) => (
-          <View key={index} style={styles.statItem}>
-            <View style={[styles.statIcon, { backgroundColor: `${stat.color}20` }]}>
-              <Ionicons name={stat.icon as any} size={20} color={stat.color} />
+        {topStats.map((stat, index) => {
+          const showSplit = chainFilter === 'ALL' && stat.split;
+          const adaPercent = stat.split ? (stat.split.ada / (stat.split.ada + stat.split.erg)) * 100 : 50;
+          
+          return (
+            <View
+              key={index}
+              style={styles.statItem}
+              onTouchStart={() => setHoveredStat(stat.label)}
+              onTouchEnd={() => setHoveredStat(null)}
+            >
+              <View style={[styles.statIcon, { backgroundColor: `${stat.color}20` }]}>
+                <Ionicons name={stat.icon as any} size={20} color={stat.color} />
+              </View>
+              
+              {showSplit && (
+                <View style={styles.splitIndicator}>
+                  <View style={[styles.splitBar, { 
+                    backgroundColor: '#0047FF', 
+                    width: `${adaPercent}%` 
+                  }]} />
+                  <View style={[styles.splitBar, { 
+                    backgroundColor: '#FF6B35', 
+                    width: `${100 - adaPercent}%` 
+                  }]} />
+                </View>
+              )}
+              
+              <Text style={styles.statValue}>{stat.value}</Text>
+              <Text style={styles.statLabel}>{stat.label}</Text>
+              
+              {/* Tooltip on hover */}
+              {hoveredStat === stat.label && showSplit && (
+                <View style={styles.tooltip}>
+                  <Text style={styles.tooltipText}>
+                    {stat.split.ada.toFixed(2)} ADA ({adaPercent.toFixed(1)}%)
+                  </Text>
+                  <Text style={styles.tooltipText}>
+                    {stat.split.erg.toFixed(2)} ERG ({(100 - adaPercent).toFixed(1)}%)
+                  </Text>
+                </View>
+              )}
             </View>
-            <Text style={styles.statValue}>{stat.value}</Text>
-            <Text style={styles.statLabel}>{stat.label}</Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </View>
   );
@@ -125,6 +241,60 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     textAlign: 'center',
+  },
+  filterContainer: {
+    flexDirection: 'row',
+    marginBottom: 16,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    padding: 4,
+  },
+  filterButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    gap: 4,
+  },
+  filterButtonActive: {
+    backgroundColor: '#3154A5',
+  },
+  filterButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  splitIndicator: {
+    width: '100%',
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  splitBar: {
+    height: '100%',
+  },
+  tooltip: {
+    position: 'absolute',
+    top: -60,
+    backgroundColor: '#1F2937',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+    minWidth: 120,
+    zIndex: 10,
+  },
+  tooltipText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    marginVertical: 1,
   },
 });
 

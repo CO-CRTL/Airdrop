@@ -8,7 +8,7 @@ import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -673,7 +673,7 @@ export default class OAuthService {
    * Get or create Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'slack',
     providerId: string,
     pin: string
   ): Promise<{ success: boolean; credentials?: OnboarderCredentials; error?: string }> {
@@ -693,7 +693,7 @@ export default class OAuthService {
    * Delete Onboarder Wallet
    */
   async deleteOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'slack',
     providerId: string
   ): Promise<boolean> {
     try {
@@ -2094,7 +2094,7 @@ export default class OAuthService {
       }
 
       const redirectUri = `${window.location.origin}/auth/slack/callback`;
-      const scope = 'channels:read,groups:read,im:read,mpim:read,users:read,chat:write,bot,commands,files:read,files:write,reactions:read,reactions:write,reminders:read,reminders:write,team:read,usergroups:read,usergroups:write';
+      const scope = 'users:read,users.profile:read,users.email:read'; // OAuth-only scopes, no bot permissions
       const state = this.generateRandomState();
       
       const authUrl = `https://slack.com/oauth/v2/authorize?` +
@@ -2116,6 +2116,7 @@ export default class OAuthService {
 
       const userInfo = await this.exchangeSlackCodeForUserInfo(authCode);
       if (userInfo) {
+        // Note: Slack OAuth is now user-only, no bot functionality
         const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('slack', userInfo.user.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
@@ -3883,6 +3884,400 @@ export default class OAuthService {
       return await userResponse.json();
     } catch (error) {
       console.error('Error exchanging Vimeo code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Medium
+   */
+  async signInWithMedium(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithMediumWeb();
+      } else {
+        return await this.signInWithMediumMobile();
+      }
+    } catch (error: any) {
+      console.error('Medium Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Medium sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMediumWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Medium Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/medium/callback`;
+      const scope = 'basicProfile,publishPost';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://medium.com/m/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const returnedState = url.searchParams.get('state');
+
+        if (code && returnedState === state) {
+          const userInfo = await this.exchangeMediumCodeForUserInfo(code);
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+              'medium',
+              userInfo.data.id,
+              '1234'
+            );
+
+            return {
+              success: true,
+              user: {
+                id: userInfo.data.id,
+                provider: 'medium',
+                walletAddress: walletResult.credentials?.address || '',
+                walletManaged: true,
+                requiresPin: false,
+                onboarderCredentials: walletResult.credentials
+              }
+            };
+          } else {
+            throw new Error('Failed to get Medium user information');
+          }
+        } else {
+          throw new Error('Invalid Medium authentication response');
+        }
+      } else {
+        throw new Error('Medium authentication was cancelled');
+      }
+    } catch (error) {
+      console.error('Medium Web sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Medium web sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMediumMobile(): Promise<OAuthResult> {
+    try {
+      // For mobile, use WebBrowser which works for both iOS and Android
+      const redirectUri = 'co.mining.app://redirect';
+      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Medium Client ID not configured');
+      }
+
+      const scope = 'basicProfile,publishPost';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://medium.com/m/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const returnedState = url.searchParams.get('state');
+
+        if (code && returnedState === state) {
+          const userInfo = await this.exchangeMediumCodeForUserInfo(code);
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+              'medium',
+              userInfo.data.id,
+              '1234'
+            );
+
+            return {
+              success: true,
+              user: {
+                id: userInfo.data.id,
+                provider: 'medium',
+                walletAddress: walletResult.credentials?.address || '',
+                walletManaged: true,
+                requiresPin: false,
+                onboarderCredentials: walletResult.credentials
+              }
+            };
+          } else {
+            throw new Error('Failed to get Medium user information');
+          }
+        } else {
+          throw new Error('Invalid Medium authentication response');
+        }
+      } else {
+        throw new Error('Medium authentication was cancelled');
+      }
+    } catch (error) {
+      console.error('Medium mobile sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Medium mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeMediumCodeForUserInfo(code: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MEDIUM_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.MEDIUM_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Medium credentials not configured');
+      }
+
+      const redirectUri = Platform.OS === 'web' 
+        ? `${window.location.origin}/auth/medium/callback`
+        : 'co.mining.app://redirect';
+
+      const tokenResponse = await fetch('https://api.medium.com/v1/tokens', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          code: code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Medium authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.medium.com/v1/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Medium user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Medium code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Pinterest
+   */
+  async signInWithPinterest(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithPinterestWeb();
+      } else {
+        return await this.signInWithPinterestMobile();
+      }
+    } catch (error: any) {
+      console.error('Pinterest Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Pinterest sign in failed'
+      };
+    }
+  }
+
+  private async signInWithPinterestWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.PINTEREST_APP_ID;
+      if (!clientId) {
+        throw new Error('Pinterest App ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/pinterest/callback`;
+      const scope = 'boards:read,pins:read,pins:write';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.pinterest.com/oauth/?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const returnedState = url.searchParams.get('state');
+
+        if (code && returnedState === state) {
+          const userInfo = await this.exchangePinterestCodeForUserInfo(code);
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+              'pinterest',
+              userInfo.id,
+              '1234'
+            );
+
+            return {
+              success: true,
+              user: {
+                id: userInfo.id,
+                provider: 'pinterest',
+                walletAddress: walletResult.credentials?.address || '',
+                walletManaged: true,
+                requiresPin: false,
+                onboarderCredentials: walletResult.credentials
+              }
+            };
+          } else {
+            throw new Error('Failed to get Pinterest user information');
+          }
+        } else {
+          throw new Error('Invalid Pinterest authentication response');
+        }
+      } else {
+        throw new Error('Pinterest authentication was cancelled');
+      }
+    } catch (error) {
+      console.error('Pinterest Web sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Pinterest web sign in failed'
+      };
+    }
+  }
+
+  private async signInWithPinterestMobile(): Promise<OAuthResult> {
+    try {
+      const redirectUri = 'co.mining.app://redirect';
+      const clientId = Constants.expoConfig?.extra?.PINTEREST_APP_ID;
+      if (!clientId) {
+        throw new Error('Pinterest App ID not configured');
+      }
+
+      const scope = 'boards:read,pins:read,pins:write';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://www.pinterest.com/oauth/?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        const returnedState = url.searchParams.get('state');
+
+        if (code && returnedState === state) {
+          const userInfo = await this.exchangePinterestCodeForUserInfo(code);
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+              'pinterest',
+              userInfo.id,
+              '1234'
+            );
+
+            return {
+              success: true,
+              user: {
+                id: userInfo.id,
+                provider: 'pinterest',
+                walletAddress: walletResult.credentials?.address || '',
+                walletManaged: true,
+                requiresPin: false,
+                onboarderCredentials: walletResult.credentials
+              }
+            };
+          } else {
+            throw new Error('Failed to get Pinterest user information');
+          }
+        } else {
+          throw new Error('Invalid Pinterest authentication response');
+        }
+      } else {
+        throw new Error('Pinterest authentication was cancelled');
+      }
+    } catch (error) {
+      console.error('Pinterest mobile sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Pinterest mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangePinterestCodeForUserInfo(code: string): Promise<any> {
+    try {
+      const appId = Constants.expoConfig?.extra?.PINTEREST_APP_ID;
+      const appSecret = Constants.expoConfig?.extra?.PINTEREST_APP_SECRET;
+      
+      if (!appId || !appSecret) {
+        throw new Error('Pinterest credentials not configured');
+      }
+
+      const redirectUri = Platform.OS === 'web' 
+        ? `${window.location.origin}/auth/pinterest/callback`
+        : 'co.mining.app://redirect';
+
+      const tokenResponse = await fetch('https://api.pinterest.com/v5/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          code: code,
+          client_id: appId,
+          client_secret: appSecret,
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Pinterest authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.pinterest.com/v5/user_account', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Pinterest user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging Pinterest code:', error);
       throw error;
     }
   }

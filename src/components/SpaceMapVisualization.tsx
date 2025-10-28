@@ -9,6 +9,63 @@ interface SpaceMapVisualizationProps {
   selectedObject?: SpaceObject | null;
 }
 
+interface Constellation {
+  name: string;
+  stars: { x: number; y: number }[];
+  color: string;
+}
+
+const CONSTELLATIONS: Constellation[] = [
+  {
+    name: 'Ursa Major (Big Dipper)',
+    stars: [
+      { x: 50, y: 30 }, { x: 60, y: 35 }, { x: 70, y: 32 },
+      { x: 75, y: 40 }, { x: 65, y: 50 }, { x: 55, y: 48 }, { x: 52, y: 42 }
+    ],
+    color: '#FFD700'
+  },
+  {
+    name: 'Orion',
+    stars: [
+      { x: 40, y: 60 }, { x: 50, y: 65 }, { x: 45, y: 70 },
+      { x: 55, y: 75 }, { x: 50, y: 80 }
+    ],
+    color: '#FF6347'
+  },
+  {
+    name: 'Cassiopeia',
+    stars: [
+      { x: 20, y: 20 }, { x: 25, y: 25 }, { x: 30, y: 22 },
+      { x: 35, y: 27 }, { x: 40, y: 24 }
+    ],
+    color: '#9370DB'
+  },
+  {
+    name: 'Leo',
+    stars: [
+      { x: 60, y: 70 }, { x: 70, y: 75 }, { x: 80, y: 72 },
+      { x: 75, y: 85 }, { x: 65, y: 82 }
+    ],
+    color: '#FFA500'
+  },
+  {
+    name: 'Scorpius',
+    stars: [
+      { x: 70, y: 50 }, { x: 75, y: 55 }, { x: 80, y: 60 },
+      { x: 85, y: 65 }, { x: 90, y: 70 }, { x: 85, y: 75 }
+    ],
+    color: '#FF0000'
+  },
+  {
+    name: 'Cygnus (Northern Cross)',
+    stars: [
+      { x: 80, y: 30 }, { x: 85, y: 40 }, { x: 90, y: 35 },
+      { x: 85, y: 50 }, { x: 80, y: 45 }
+    ],
+    color: '#00CED1'
+  }
+];
+
 const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
   spaceObjects,
   currentLocation,
@@ -20,7 +77,7 @@ const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
   const [viewMode, setViewMode] = useState<'earth' | 'space' | 'solar'>('earth');
   const [timeSpeed, setTimeSpeed] = useState<number>(1); // 1x, 2x, 5x, 10x
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number | undefined>(undefined);
   const nasaService = NASAAPIService.getInstance();
 
   // Update ISS position every 5 seconds
@@ -72,6 +129,11 @@ const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
 
     // Draw background based on view mode
     drawBackground(ctx, width, height);
+
+    // Draw constellations if in space mode (looking up from earth)
+    if (viewMode === 'earth') {
+      drawConstellations(ctx, width, height);
+    }
 
     // Draw space objects
     spaceObjects.forEach(obj => {
@@ -129,6 +191,54 @@ const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
       ctx.arc(x, y, size, 0, Math.PI * 2);
       ctx.fill();
     }
+  };
+
+  const drawConstellations = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+    CONSTELLATIONS.forEach(constellation => {
+      if (constellation.stars.length < 2) return;
+
+      // Draw constellation lines
+      ctx.strokeStyle = constellation.color + '60';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < constellation.stars.length - 1; i++) {
+        const star1 = constellation.stars[i];
+        const star2 = constellation.stars[i + 1];
+        
+        // Scale star positions to canvas size
+        const x1 = (star1.x / 100) * width;
+        const y1 = (star1.y / 100) * height;
+        const x2 = (star2.x / 100) * width;
+        const y2 = (star2.y / 100) * height;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Draw constellation stars
+      constellation.stars.forEach(star => {
+        const x = (star.x / 100) * width;
+        const y = (star.y / 100) * height;
+        
+        // Draw star
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Add glow
+        const glowGradient = ctx.createRadialGradient(x, y, 0, x, y, 8);
+        glowGradient.addColorStop(0, constellation.color + '80');
+        glowGradient.addColorStop(1, constellation.color + '00');
+        ctx.fillStyle = glowGradient;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
   };
 
   const drawSpaceObject = (ctx: CanvasRenderingContext2D, obj: SpaceObject, width: number, height: number) => {
@@ -345,8 +455,8 @@ const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
 
       {/* Legend */}
       <div className="absolute bottom-4 left-4 z-10">
-        <div className="bg-black bg-opacity-50 rounded-lg p-3 text-white text-xs">
-          <div className="space-y-1">
+        <div className="bg-black bg-opacity-50 rounded-lg p-3 text-white text-xs max-h-96 overflow-y-auto">
+          <div className="space-y-1 mb-2 pb-2 border-b border-gray-600">
             <div className="flex items-center space-x-2">
               <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
               <span>Spacecraft</span>
@@ -364,6 +474,21 @@ const SpaceMapVisualization: React.FC<SpaceMapVisualizationProps> = ({
               <span>Events</span>
             </div>
           </div>
+          
+          {viewMode === 'earth' && (
+            <div className="space-y-1">
+              <div className="text-xs font-semibold mb-1">Constellations:</div>
+              {CONSTELLATIONS.map((constellation, index) => (
+                <div key={index} className="flex items-center space-x-2">
+                  <div 
+                    className="w-3 h-3 rounded-full" 
+                    style={{ backgroundColor: constellation.color }}
+                  ></div>
+                  <span className="text-xs">{constellation.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

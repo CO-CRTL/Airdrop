@@ -1,44 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCurrentUser } from 'aws-amplify/auth';
-
-export interface AIGenerationPlan {
-  id: string;
-  name: string;
-  type: 'active' | 'pay_as_you_go' | 'monthly' | 'yearly_360';
-  priceADA: number;
-  imagePoints: number;
-  videoPoints: number;
-  duration: number; // in days, 0 for pay-as-you-go
-  maxConcurrentGenerations: number;
-  features: string[];
-}
+import OpenAIImageService from './OpenAIImageService';
+import VideoGenerationService from './VideoGenerationService';
+import CreditOptimizationService from './CreditOptimizationService';
 
 export interface UserAIBalance {
   userId: string;
-  imagePoints: number;
-  videoPoints: number;
-  activeCredits: number; // From Active status
-  plans: {
-    active: number;
-    payAsYouGo: number;
-    monthly: number;
-    yearly360: number;
-  };
-  lastActiveCheck: string;
-  totalSpentADA: number;
+  remainingTokens: number; // Now uses unified token system
+  totalSpentUSD: number;
 }
 
 export interface AIGenerationRequest {
-  type: 'image' | 'video' | 'face_swap' | 'upscale' | 'background_remove' | 'voice_clone' | '3d_model';
+  type: 'image' | 'video' | 'audio';
   prompt: string;
-  imagePoints: number;
-  videoPoints: number;
-  concurrentGenerations: number;
-  videoDuration?: number; // in seconds
+  tokenCost: number; // Calculated based on type
   settings?: {
     style?: string;
     quality?: 'standard' | 'high' | 'ultra';
     aspectRatio?: string;
+    duration?: number; // For video/audio
   };
 }
 
@@ -50,12 +30,8 @@ export interface AIGenerationResult {
     imageUrl?: string;
     videoUrl?: string;
     audioUrl?: string;
-    modelUrl?: string;
   };
-  pointsUsed: {
-    imagePoints: number;
-    videoPoints: number;
-  };
+  tokensUsed: number;
   timestamp: string;
   userId: string;
 }
@@ -379,8 +355,69 @@ class AIGenerationService {
    * Call actual AI generation service
    */
   private async callAIGenerationService(request: AIGenerationRequest): Promise<any> {
-    // Placeholder for actual AI service integration
-    // This would call your trained Stable Diffusion model
+    const user = await getCurrentUser();
+    
+    if (request.type === 'image') {
+      // Use OpenAI DALL-E for image generation
+      const openAIService = OpenAIImageService.getInstance();
+      
+      if (!openAIService.isAvailable()) {
+        throw new Error('OpenAI image generation is not available');
+      }
+
+      // Determine size based on aspect ratio
+      let size: '1024x1024' | '1792x1024' | '1024x1792' = '1024x1024';
+      if (request.settings?.aspectRatio === '16:9') {
+        size = '1792x1024';
+      } else if (request.settings?.aspectRatio === '9:16') {
+        size = '1024x1792';
+      }
+
+      const imageRequest = {
+        prompt: request.prompt,
+        count: request.concurrentGenerations,
+        size,
+        quality: request.settings?.quality === 'high' ? 'hd' : 'standard'
+      };
+
+      const result = await openAIService.generateImage(imageRequest);
+      
+      if (!result.success || !result.imageUrls) {
+        throw new Error(result.error || 'Failed to generate image');
+      }
+
+      return {
+        imageUrl: result.imageUrls[0],
+        imageUrls: result.imageUrls
+      };
+    } else if (request.type === 'video') {
+      // Use video generation service
+      const videoService = VideoGenerationService.getInstance();
+      
+      if (!videoService.isAvailable()) {
+        throw new Error('Video generation is not available');
+      }
+
+      const videoRequest = {
+        prompt: request.prompt,
+        duration: request.videoDuration || 5,
+        aspectRatio: request.settings?.aspectRatio as '16:9' | '9:16' | '1:1' || '16:9',
+        fps: 24
+      };
+
+      const result = await videoService.generateVideo(videoRequest);
+      
+      if (!result.success || !result.videoUrl) {
+        throw new Error(result.error || 'Failed to generate video');
+      }
+
+      return {
+        videoUrl: result.videoUrl,
+        provider: result.provider
+      };
+    }
+    
+    // Fallback for other types (face_swap, upscale, etc.)
     return {
       imageUrl: `https://generated-content.example.com/${request.type}_${Date.now()}.jpg`,
       videoUrl: request.type === 'video' ? `https://generated-content.example.com/video_${Date.now()}.mp4` : undefined

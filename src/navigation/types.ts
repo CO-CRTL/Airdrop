@@ -27,6 +27,9 @@ export type MainTabParamList = {
   Message: undefined;
   Calendar: undefined;
   Maps: undefined;
+  Weather: undefined;
+  Work: undefined;
+  Funding: undefined;
   GamingTab: undefined;
   GamingOAuth: undefined;
   DiscordGaming: undefined;
@@ -40,6 +43,7 @@ export type MainTabParamList = {
   APIDocs: undefined;
   Developer: undefined;
   Settings: undefined;
+  News: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

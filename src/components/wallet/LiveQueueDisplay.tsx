@@ -1,0 +1,447 @@
+/**
+ * Live Queue Display Component
+ * Full version for airdrop/dispenser page showing real-time queue with position highlighting
+ */
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../context/ThemeContext';
+import LiveQueueService from '../../services/LiveQueueService';
+import { LiveQueueEntry } from '../../services/LiveQueueService';
+
+interface LiveQueueDisplayProps {
+  currentUserId?: string;
+  onRefresh?: () => void;
+}
+
+interface QueueTooltipState {
+  visible: boolean;
+  position: { x: number; y: number };
+  entry: LiveQueueEntry | null;
+  details: any;
+}
+
+const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRefresh }) => {
+  const { theme } = useTheme();
+  const [queueData, setQueueData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [secretSignVerified, setSecretSignVerified] = useState(false);
+  const [tooltip, setTooltip] = useState<QueueTooltipState>({
+    visible: false,
+    position: { x: 0, y: 0 },
+    entry: null,
+    details: null
+  });
+
+  const liveQueueService = LiveQueueService.getInstance();
+
+  useEffect(() => {
+    checkSecretSignStatus();
+    loadQueueData();
+    
+    // Auto-refresh every 5 seconds
+    const interval = setInterval(() => {
+      if (liveQueueService.needsRefresh()) {
+        loadQueueData();
+      }
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [currentUserId]);
+
+  const checkSecretSignStatus = async () => {
+    if (!currentUserId) return;
+    const verified = await liveQueueService.checkSecretSignVerified(currentUserId);
+    setSecretSignVerified(verified);
+  };
+
+  const loadQueueData = async () => {
+    try {
+      setLoading(true);
+      const data = await liveQueueService.getLiveQueue(currentUserId);
+      setQueueData(data);
+      liveQueueService.markRefreshed();
+    } catch (error) {
+      console.error('Error loading queue data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadQueueData();
+    setRefreshing(false);
+    onRefresh?.();
+  };
+
+  const handleVerifySecretSign = async () => {
+    if (!currentUserId) return;
+
+    const result = await liveQueueService.verifySecretSign(currentUserId);
+    
+    if (result.verified) {
+      setSecretSignVerified(true);
+      Alert.alert('Verified', result.message);
+    } else {
+      Alert.alert('Verification Failed', result.message);
+    }
+  };
+
+  const handleWalletHover = async (entry: LiveQueueEntry, event: any) => {
+    const { pageX, pageY } = event.nativeEvent;
+    const details = await liveQueueService.getWalletDetails(entry.userId);
+
+    setTooltip({
+      visible: true,
+      position: { x: pageX, y: pageY },
+      entry,
+      details
+    });
+
+    // Auto-hide after 5 seconds
+    setTimeout(() => {
+      setTooltip({
+        visible: false,
+        position: { x: 0, y: 0 },
+        entry: null,
+        details: null
+      });
+    }, 5000);
+  };
+
+  const handleWalletHoverOut = () => {
+    setTooltip({
+      visible: false,
+      position: { x: 0, y: 0 },
+      entry: null,
+      details: null
+    });
+  };
+
+  const styles = createStyles(theme);
+
+  if (!secretSignVerified && currentUserId) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.gateContainer}>
+          <Ionicons name="lock-closed" size={48} color={theme.colors.primary} />
+          <Text style={styles.gateTitle}>Secret Sign Required</Text>
+          <Text style={styles.gateDescription}>
+            Sign Active to view the live queue and your position in real-time.
+          </Text>
+          <TouchableOpacity style={styles.verifyButton} onPress={handleVerifySecretSign}>
+            <Ionicons name="finger-print" size={20} color="#FFFFFF" />
+            <Text style={styles.verifyButtonText}>Verify Secret Sign</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  if (loading || !queueData) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={styles.loadingText}>Loading live queue...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Ionicons name="people" size={24} color={theme.colors.primary} />
+          <View>
+            <Text style={styles.headerTitle}>Live Airdrop Queue</Text>
+            <Text style={styles.headerSubtitle}>
+              {queueData.onlinePlayers} online • {queueData.totalPlayers} total
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={handleRefresh} disabled={refreshing} style={styles.refreshButton}>
+          <Ionicons 
+            name="refresh" 
+            size={24} 
+            color={refreshing ? theme.colors.textSecondary : theme.colors.primary} 
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Your Position Highlight */}
+      {queueData.isUserInQueue && queueData.userPosition !== -1 && (
+        <View style={styles.userPositionCard}>
+          <Ionicons name="pulse" size={20} color="#10B981" />
+          <Text style={styles.userPositionText}>
+            Your Position: <Text style={styles.userPositionNumber}>#{queueData.userPosition}</Text>
+          </Text>
+        </View>
+      )}
+
+      {/* Queue List */}
+      <ScrollView style={styles.queueList} showsVerticalScrollIndicator={false}>
+        {queueData.entries.map((entry: LiveQueueEntry) => (
+          <TouchableOpacity
+            key={entry.userId}
+            style={[
+              styles.queueItem,
+              entry.isCurrentUser && styles.queueItemHighlighted
+            ]}
+            onPress={() => handleWalletHover(entry, { nativeEvent: { pageX: 0, pageY: 0 } })}
+            onLongPress={() => handleWalletHoverOut()}
+          >
+            <View style={styles.queueItemLeft}>
+              <View style={[
+                styles.positionBadge,
+                entry.isCurrentUser && styles.positionBadgeYou
+              ]}>
+                <Text style={styles.positionNumber}>#{entry.position}</Text>
+              </View>
+              <View>
+                <Text style={styles.walletAddress}>{entry.walletShort}</Text>
+                <Text style={styles.walletMeta}>
+                  {entry.isCurrentUser ? 'YOU' : `Window ${entry.windowsScore}`}
+                  {entry.isOnline && (
+                    <>
+                      {' • '}
+                      <Text style={styles.onlineIndicator}>🟢 Online</Text>
+                    </>
+                  )}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.queueItemRight}>
+              <Ionicons 
+                name={entry.preferredChain === 'ergo' ? 'flash' : 'logo-bitcoin'} 
+                size={20} 
+                color={entry.preferredChain === 'ergo' ? '#FF6B35' : '#0047FF'} 
+              />
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Tooltip */}
+      {tooltip.visible && tooltip.entry && tooltip.details && (
+        <View style={[styles.tooltip, { left: tooltip.position.x, top: tooltip.position.y }]}>
+          <Text style={styles.tooltipTitle}>Wallet Details</Text>
+          <View style={styles.tooltipSection}>
+            <Text style={styles.tooltipLabel}>Position:</Text>
+            <Text style={styles.tooltipValue}>#{tooltip.details.position}</Text>
+          </View>
+          <View style={styles.tooltipSection}>
+            <Text style={styles.tooltipLabel}>Cardano:</Text>
+            <Text style={styles.tooltipValue} numberOfLines={1}>
+              {tooltip.details.cardano || 'N/A'}
+            </Text>
+          </View>
+          <View style={styles.tooltipSection}>
+            <Text style={styles.tooltipLabel}>ERGO:</Text>
+            <Text style={styles.tooltipValue} numberOfLines={1}>
+              {tooltip.details.ergo || 'N/A'}
+            </Text>
+          </View>
+          <View style={styles.tooltipSection}>
+            <Text style={styles.tooltipLabel}>Joined:</Text>
+            <Text style={styles.tooltipValue}>
+              {new Date(tooltip.details.joinedAt).toLocaleDateString()}
+            </Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    padding: 16
+  },
+  gateContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24
+  },
+  gateTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginTop: 16,
+    marginBottom: 8
+  },
+  gateDescription: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 24
+  },
+  verifyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    gap: 8
+  },
+  verifyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF'
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: theme.colors.textSecondary
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: theme.colors.text
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: 2
+  },
+  refreshButton: {
+    padding: 8
+  },
+  userPositionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10B98120',
+    borderColor: '#10B981',
+    borderWidth: 2,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    gap: 8
+  },
+  userPositionText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#10B981'
+  },
+  userPositionNumber: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#10B981'
+  },
+  queueList: {
+    maxHeight: 400
+  },
+  queueItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.background,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8
+  },
+  queueItemHighlighted: {
+    backgroundColor: '#0047FF20',
+    borderColor: '#0047FF',
+    borderWidth: 2
+  },
+  queueItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1
+  },
+  positionBadge: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minWidth: 40
+  },
+  positionBadgeYou: {
+    backgroundColor: '#10B981'
+  },
+  positionNumber: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textAlign: 'center'
+  },
+  walletAddress: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: theme.colors.text,
+    fontFamily: 'monospace'
+  },
+  walletMeta: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    marginTop: 2
+  },
+  onlineIndicator: {
+    color: '#10B981'
+  },
+  queueItemRight: {
+    marginLeft: 12
+  },
+  tooltip: {
+    position: 'absolute',
+    backgroundColor: theme.colors.surface,
+    borderRadius: 8,
+    padding: 12,
+    minWidth: 250,
+    maxWidth: 300,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    zIndex: 1000
+  },
+  tooltipTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 8
+  },
+  tooltipSection: {
+    marginBottom: 6
+  },
+  tooltipLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    marginBottom: 2
+  },
+  tooltipValue: {
+    fontSize: 12,
+    color: theme.colors.text,
+    fontFamily: 'monospace'
+  }
+});
+
+export default LiveQueueDisplay;

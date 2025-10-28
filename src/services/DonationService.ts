@@ -60,7 +60,7 @@ class DonationService {
     toUserId: string,
     toUserName: string,
     amount: number,
-    currency: 'ADA' | 'BTC' | 'USDC' | 'USDT' | 'PY',
+    currency: 'ADA' | 'BTC' | 'USDC' | 'USDT' | 'PY' | 'CO' | 'ERG',
     message?: string,
     platform: 'onscreen' | 'content_chat' | 'discord' = 'onscreen'
   ): Promise<Donation> {

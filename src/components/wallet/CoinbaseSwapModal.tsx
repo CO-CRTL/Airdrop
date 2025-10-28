@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import CoinbaseIntegrationService from '../../services/CoinbaseIntegrationService';
+import ReferralRedirectService from '../../services/ReferralRedirectService';
 import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface CoinbaseSwapModalProps {
@@ -31,7 +31,7 @@ const CoinbaseSwapModal: React.FC<CoinbaseSwapModalProps> = ({
   const [creatingPayment, setCreatingPayment] = useState(false);
   const [availableTokens, setAvailableTokens] = useState<CoinbaseToken[]>([]);
 
-  const coinbaseService = CoinbaseIntegrationService.getInstance();
+  const referralService = ReferralRedirectService.getInstance();
 
   // Popular tokens for quick selection
   const popularTokens = [
@@ -72,7 +72,7 @@ const CoinbaseSwapModal: React.FC<CoinbaseSwapModalProps> = ({
 
   const handleCreatePayment = async () => {
     if (!user?.userId) {
-      Alert.alert('Error', 'Please log in to create a payment');
+      Alert.alert('Error', 'Please log in to access Coinbase');
       return;
     }
 
@@ -84,38 +84,23 @@ const CoinbaseSwapModal: React.FC<CoinbaseSwapModalProps> = ({
     setCreatingPayment(true);
 
     try {
-      const paymentData = {
-        userId: user.userId,
-        tokenSymbol: toToken,
-        amount: parseFloat(amount),
-        currency: fromToken,
-        description: `Purchase ${amount} ${toToken} via Coinbase`
-      };
-
-      const result = await coinbaseService.createPayment(paymentData);
-
+      // Use referral redirect instead of API integration
+      const result = await referralService.openReferralLink('coinbase');
+      
       if (result.success) {
-        // Open Coinbase payment URL
-        const supported = await Linking.canOpenURL(result.paymentUrl);
-        if (supported) {
-          await Linking.openURL(result.paymentUrl);
-          
-          Alert.alert(
-            'Payment Created',
-            'You will be redirected to Coinbase to complete your purchase. Return to the app after payment.',
-            [
-              { text: 'OK', onPress: onClose }
-            ]
-          );
-        } else {
-          Alert.alert('Error', 'Cannot open Coinbase payment URL');
-        }
+        Alert.alert(
+          'Redirecting to Coinbase',
+          'You will be redirected to Coinbase to complete your purchase. Return to the app after completing your transaction.',
+          [
+            { text: 'OK', onPress: onClose }
+          ]
+        );
       } else {
-        Alert.alert('Error', result.error || 'Failed to create payment');
+        Alert.alert('Error', result.error || 'Failed to open Coinbase');
       }
     } catch (error) {
-      console.error('Error creating Coinbase payment:', error);
-      Alert.alert('Error', 'Failed to create payment. Please try again.');
+      console.error('Error opening Coinbase:', error);
+      Alert.alert('Error', 'Failed to open Coinbase');
     } finally {
       setCreatingPayment(false);
     }

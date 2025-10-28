@@ -192,7 +192,7 @@ class UnifiedMessagingService {
   private initializeService(): void {
     console.log('Unified Messaging Service initialized');
     this.initializePlatformConnections();
-    this.createSampleData();
+    // Sample data removed - services will populate with real data
   }
 
   /**
@@ -206,9 +206,9 @@ class UnifiedMessagingService {
   }
 
   /**
-   * Create sample data for demonstration
+   * Create sample data for demonstration - REMOVED, will be populated by real services
    */
-  private createSampleData(): void {
+  private createSampleData_DEPRECATED(): void {
     // Sample channels
     const sampleChannels = [
       {

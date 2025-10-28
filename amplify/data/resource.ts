@@ -545,6 +545,25 @@ const schema = a.schema({
       index('provider'),
     ])
     .authorization((allow) => [allow.owner()]),
+
+  // Universal Cache for API responses
+  UniversalCache: a
+    .model({
+      cacheKey: a.string().required(), // Primary key: 'blockfrost_getBalance_addr1q9...'
+      service: a.string().required(), // 'blockfrost' | 'taptools' | 'ergo' | 'blockstream'
+      action: a.string().required(), // 'getBalance' | 'getTx' | 'getAssetInfo' etc
+      data: a.json().required(),
+      timestamp: a.integer().required(), // Unix timestamp in ms
+      expiresAt: a.integer().required(), // Unix timestamp when cache expires
+      ttl: a.integer(), // Time to live in ms for debugging
+    })
+    .secondaryIndexes((index) => [
+      index('service'),
+      index('expiresAt'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey() // No auth needed - shared cache for all users!
+    ]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

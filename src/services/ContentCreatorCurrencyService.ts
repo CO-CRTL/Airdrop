@@ -135,7 +135,7 @@ class ContentCreatorCurrencyService {
       {
         currency: 'PY',
         symbol: '⚡',
-        name: 'PY Token',
+        name: 'PY (ADA)',
         isDefault: true,
         isCustom: false,
         burnAddress: this.CNFTHARVEY_WALLET
@@ -143,7 +143,15 @@ class ContentCreatorCurrencyService {
       {
         currency: 'CO',
         symbol: '🪙',
-        name: 'CO Token',
+        name: 'CO (ADA)',
+        isDefault: true,
+        isCustom: false,
+        burnAddress: this.CNFTHARVEY_WALLET
+      },
+      {
+        currency: 'ERG',
+        symbol: '🔷',
+        name: 'ERG',
         isDefault: true,
         isCustom: false,
         burnAddress: this.CNFTHARVEY_WALLET

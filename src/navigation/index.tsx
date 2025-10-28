@@ -18,7 +18,7 @@ import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import OCommerceScreen from '../screens/OCommerceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
-import DiscordGamingScreen from '../screens/DiscordGamingScreen';
+// import DiscordGamingScreen from '../screens/DiscordGamingScreen';
 import TwitchGamingScreen from '../screens/TwitchGamingScreen';
 import GamingTabScreen from '../screens/GamingTabScreen';
 import SwapScreen from '../screens/SwapScreen';
@@ -34,6 +34,10 @@ import WebOnlyWebScreen from '../screens/WebOnlyWebScreen';
 import WebOnlyAPIDocsScreen from '../screens/WebOnlyAPIDocsScreen';
 import EnhancedMapsScreen from '../screens/EnhancedMapsScreen';
 import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
+import WeatherScreen from '../screens/WeatherScreen';
+import WorkScreen from '../screens/WorkScreen';
+import FundingScreen from '../screens/FundingScreen';
+import NewsScreen from '../screens/NewsScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -92,9 +96,13 @@ const MainNavigator = () => {
   const getAvailableScreens = () => {
     const baseScreens = [
       { name: 'Landing', component: HomeScreen },
+      { name: 'Work', component: WorkScreen, options: { title: 'Work' } },
+      { name: 'Funding', component: FundingScreen, options: { title: 'Funding' } },
       { name: 'Message', component: EnhancedMessageScreen, options: { title: 'Messages' } },
       { name: 'Calendar', component: CalendarScreen, options: { title: 'Calendar' } },
       { name: 'Maps', component: EnhancedMapsScreen, options: { title: 'Maps' } },
+      { name: 'Weather', component: WeatherScreen, options: { title: 'Weather' } },
+      { name: 'News', component: NewsScreen, options: { title: 'News' } },
       { name: 'Feed', component: FeedScreen },
       { name: 'Wallet', component: ProfileScreen },
       { name: 'Settings', component: SettingsScreen },
@@ -120,7 +128,7 @@ const MainNavigator = () => {
     baseScreens.push(
       { name: 'GamingTab', component: GamingTabScreen, options: { title: 'Gaming' } },
       { name: 'GamingOAuth', component: GamingOAuthScreen, options: { title: 'Gaming OAuth' } },
-      { name: 'DiscordGaming', component: DiscordGamingScreen, options: { title: 'Discord' } },
+      // { name: 'DiscordGaming', component: DiscordGamingScreen, options: { title: 'Discord' } },
       { name: 'TwitchGaming', component: TwitchGamingScreen, options: { title: 'Twitch' } },
       { name: 'OCommerce', component: OCommerceScreen },
       { name: 'Catalyst', component: CatalystScreen }
@@ -147,6 +155,10 @@ const MainNavigator = () => {
 
             if (route.name === 'Landing') {
               iconName = focused ? 'rocket' : 'rocket-outline';
+            } else             if (route.name === 'Work') {
+              iconName = focused ? 'briefcase' : 'briefcase-outline';
+            } else if (route.name === 'Funding') {
+              iconName = focused ? 'wallet' : 'wallet-outline';
             } else if (route.name === 'Message') {
               iconName = focused ? 'server' : 'server-outline';
             } else if (route.name === 'Feed') {
@@ -161,8 +173,8 @@ const MainNavigator = () => {
               iconName = focused ? 'storefront' : 'storefront-outline';
             } else if (route.name === 'Settings') {
               iconName = focused ? 'settings' : 'settings-outline';
-            } else if (route.name === 'DiscordGaming') {
-              iconName = focused ? 'game-controller' : 'game-controller-outline';
+            // } else if (route.name === 'DiscordGaming') {
+            //   iconName = focused ? 'game-controller' : 'game-controller-outline';
             } else if (route.name === 'TwitchGaming') {
               iconName = focused ? 'logo-twitch' : 'logo-twitch';
             } else if (route.name === 'GamingTab') {
@@ -171,6 +183,10 @@ const MainNavigator = () => {
               iconName = focused ? 'calendar' : 'calendar-outline';
             } else if (route.name === 'Maps') {
               iconName = focused ? 'map' : 'map-outline';
+            } else if (route.name === 'Weather') {
+              iconName = focused ? 'partly-sunny' : 'partly-sunny-outline';
+            } else if (route.name === 'News') {
+              iconName = focused ? 'newspaper' : 'newspaper-outline';
             } else if (route.name === 'GamingOAuth') {
               iconName = focused ? 'logo-game-controller' : 'logo-game-controller-outline';
             } else if (route.name === 'Catalyst') {

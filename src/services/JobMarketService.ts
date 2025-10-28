@@ -89,6 +89,8 @@ class JobMarketService {
   private static instance: JobMarketService;
   private apiKeys: Map<string, string> = new Map();
   private providers: Map<string, { name: string; baseUrl: string; enabled: boolean }> = new Map();
+  private cache: Map<string, { data: JobSearchResult; timestamp: number }> = new Map();
+  private readonly CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 
   private constructor() {
     this.initializeProviders();
@@ -175,9 +177,19 @@ class JobMarketService {
   }
 
   /**
-   * Search jobs across all enabled providers
+   * Search jobs across all enabled providers with caching
    */
   public async searchJobs(filters: JobSearchFilters): Promise<JobSearchResult> {
+    // Generate cache key
+    const cacheKey = this.generateCacheKey(filters);
+    
+    // Check cache first
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {
+      console.log('Cache hit for job search');
+      return cached.data;
+    }
+
     const enabledProviders = Array.from(this.providers.entries())
       .filter(([_, config]) => config.enabled)
       .map(([key, _]) => key);
@@ -230,13 +242,18 @@ class JobMarketService {
       const sortedJobs = this.sortJobs(allJobs, filters.sortBy || 'relevance', filters.sortOrder || 'desc');
       const paginatedJobs = this.paginateJobs(sortedJobs, filters.limit || 20, filters.offset || 0);
 
-      return {
+      const searchResult: JobSearchResult = {
         jobs: paginatedJobs,
         total: allJobs.length,
         page: Math.floor((filters.offset || 0) / (filters.limit || 20)) + 1,
         hasMore: (filters.offset || 0) + (filters.limit || 20) < allJobs.length,
         aggregators
       };
+
+      // Cache the result
+      this.cache.set(cacheKey, { data: searchResult, timestamp: Date.now() });
+
+      return searchResult;
     } catch (error) {
       console.error('Error searching jobs:', error);
       return {
@@ -253,6 +270,36 @@ class JobMarketService {
           careerbuilder: 0
         }
       };
+    }
+  }
+
+  /**
+   * Generate cache key from filters
+   */
+  private generateCacheKey(filters: JobSearchFilters): string {
+    const parts = [
+      filters.query || '',
+      filters.location || '',
+      filters.remote ? 'remote' : '',
+      filters.salaryMin?.toString() || '',
+      filters.salaryMax?.toString() || '',
+      filters.employmentType?.join(',') || '',
+      filters.experienceLevel?.join(',') || '',
+      filters.sortBy || '',
+      filters.sortOrder || ''
+    ];
+    return parts.join('|');
+  }
+
+  /**
+   * Clear expired cache entries
+   */
+  public clearExpiredCache(): void {
+    const now = Date.now();
+    for (const [key, value] of this.cache.entries()) {
+      if (now - value.timestamp > this.CACHE_TTL) {
+        this.cache.delete(key);
+      }
     }
   }
 

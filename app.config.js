@@ -29,6 +29,10 @@ export default {
       DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL,
       BLOCKFROST_PROJECT_ID: process.env.BLOCKFROST_PROJECT_ID,
       
+      // News API Keys
+      GUARDIAN_API_KEY: process.env.GUARDIAN_API_KEY,
+      NEWS_API_KEY: process.env.NEWS_API_KEY,
+      
     },
     developmentClient: {
       silentLaunch: false

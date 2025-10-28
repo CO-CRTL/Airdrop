@@ -226,6 +226,14 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           result = await oauthService.signInWithYouTube();
           break;
         
+        // ✍️ CONTENT PUBLISHING & DISCOVERY PLATFORMS
+        case 'medium':
+          result = await oauthService.signInWithMedium();
+          break;
+        case 'pinterest':
+          result = await oauthService.signInWithPinterest();
+          break;
+        
         // 🎮 GAMING & OTHER PLATFORMS
         case 'slack':
           result = await oauthService.signInWithSlack();

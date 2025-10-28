@@ -82,24 +82,6 @@ const CreditsDemo: React.FC = () => {
     }
   };
 
-  const testBotRequest = async () => {
-    setIsLoading(true);
-    try {
-      const result = await serviceManager.makeBotRequest(
-        'demo-user',
-        'discord',
-        'send_message',
-        { message: 'Hello from the bot!' }
-      );
-      
-      setLastResult(`Bot Request: ${result.success ? 'Success' : 'Failed'} - Credits Used: ${result.creditsUsed}`);
-      await loadCredits();
-    } catch (error) {
-      setLastResult(`Bot Request Error: ${error}`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const addDemoCredits = async () => {
     try {
@@ -171,16 +153,6 @@ const CreditsDemo: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.actionButton, styles.secondaryButton]}
-          onPress={testBotRequest}
-          disabled={isLoading}
-        >
-          <Ionicons name="robot" size={20} color="#3154A5" />
-          <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
-            Test Bot (3 credits)
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {lastResult && (
@@ -204,10 +176,6 @@ const CreditsDemo: React.FC = () => {
           <View style={styles.infoItem}>
             <Text style={styles.infoService}>Claude</Text>
             <Text style={styles.infoLimit}>2/day</Text>
-          </View>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoService}>Bots</Text>
-            <Text style={styles.infoLimit}>10/day</Text>
           </View>
         </View>
       </View>

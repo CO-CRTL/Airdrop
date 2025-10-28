@@ -12,15 +12,19 @@ import TrueCOLogo from '../../../assets/BalanceDashboard/trueCOlogo.png';
 import TrueCOLogoDark from '../../../assets/BalanceDashboard/trueCOlogo-dark.png';
 
 interface WalletBalanceProps {
-  coBalance: number;
-  adaBalance: number;
+  coBalance?: number;
+  ergBalance?: number;
+  adaBalance?: number;
+  ergAdaBalance?: number; // ERG equivalent
   onRefresh: () => void;
   refreshing: boolean;
 }
 
 const WalletBalance: React.FC<WalletBalanceProps> = ({
-  coBalance,
-  adaBalance,
+  coBalance = 0,
+  ergBalance = 0,
+  adaBalance = 0,
+  ergAdaBalance = 0,
   onRefresh,
   refreshing,
 }) => {
@@ -34,6 +38,9 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
     }
     return balance.toFixed(2);
   };
+
+  const adaTotal = coBalance + adaBalance;
+  const ergTotal = ergBalance + ergAdaBalance;
 
   // Theme-aware logo selection
   const getLogoSource = () => {
@@ -49,14 +56,44 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
     <View style={styles.balanceCard}>
       <View style={styles.balanceTextContainer}>
         <Text style={styles.balanceLabel}>Your CO Balance</Text>
-        <View style={styles.balanceAmountContainer}>
-          <Image 
-            source={getLogoSource()}
-            style={styles.balanceIcon}
-            resizeMode="contain"
-          />
-          <Text style={styles.balanceAmount}>{formatBalance(coBalance)}</Text>
+        
+        {/* Split Display */}
+        <View style={styles.dualChainContainer}>
+          {/* ADA CO */}
+          <View style={styles.chainBalance}>
+            <View style={[styles.chainIndicator, { backgroundColor: '#0047FF' }]}>
+              <Text style={styles.chainLabel}>ADA</Text>
+            </View>
+            <View style={styles.balanceAmountContainer}>
+              <Image 
+                source={getLogoSource()}
+                style={styles.balanceIcon}
+                resizeMode="contain"
+              />
+              <Text style={styles.balanceAmount}>{formatBalance(adaTotal)}</Text>
+            </View>
+          </View>
+          
+          {/* ERG CO */}
+          <View style={styles.chainBalance}>
+            <View style={[styles.chainIndicator, { backgroundColor: '#FF6B35' }]}>
+              <Text style={styles.chainLabel}>ERG</Text>
+            </View>
+            <View style={styles.balanceAmountContainer}>
+              <Image 
+                source={getLogoSource()}
+                style={styles.balanceIcon}
+                resizeMode="contain"
+              />
+              <Text style={styles.balanceAmount}>{formatBalance(ergTotal)}</Text>
+            </View>
+          </View>
         </View>
+
+        {/* Total */}
+        <Text style={styles.totalBalance}>
+          Total: {formatBalance(adaTotal + ergTotal)} CO
+        </Text>
       </View>
       
       <View style={styles.balanceActions}>
@@ -78,9 +115,6 @@ const WalletBalance: React.FC<WalletBalanceProps> = ({
 
 const createStyles = (theme: 'bright' | 'dark') => StyleSheet.create({
   balanceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: theme === 'dark' ? '#1F2937' : '#F9FAFB',
     padding: 16,
     borderRadius: 12,
@@ -90,6 +124,34 @@ const createStyles = (theme: 'bright' | 'dark') => StyleSheet.create({
   },
   balanceTextContainer: {
     flex: 1,
+  },
+  dualChainContainer: {
+    flexDirection: 'row',
+    gap: 16,
+    marginVertical: 12,
+  },
+  chainBalance: {
+    flex: 1,
+  },
+  chainIndicator: {
+    width: 40,
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 4,
+    marginBottom: 4,
+    alignItems: 'center',
+  },
+  chainLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  totalBalance: {
+    fontSize: 12,
+    color: theme === 'dark' ? '#9CA3AF' : '#6B7280',
+    marginTop: 8,
+    textAlign: 'center',
+    fontWeight: '600',
   },
   balanceLabel: {
     fontSize: 14,

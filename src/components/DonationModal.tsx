@@ -34,7 +34,7 @@ const DonationModal: React.FC<DonationModalProps> = ({
   const { user } = useAuth();
   const [donationService] = useState(() => DonationService.getInstance());
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<'ADA' | 'BTC' | 'USDC' | 'USDT' | 'PY'>('ADA');
+  const [currency, setCurrency] = useState<'ADA' | 'BTC' | 'USDC' | 'USDT' | 'PY' | 'CO' | 'ERG'>('ADA');
   const [message, setMessage] = useState('');
   const [isDonating, setIsDonating] = useState(false);
   const [quickAmounts] = useState([5, 10, 25, 50, 100]);
@@ -44,7 +44,12 @@ const DonationModal: React.FC<DonationModalProps> = ({
     { symbol: 'BTC', name: 'Bitcoin', icon: 'logo-bitcoin' },
     { symbol: 'USDC', name: 'USD Coin', icon: 'cash' },
     { symbol: 'USDT', name: 'Tether', icon: 'cash' },
-    { symbol: 'PY', name: 'PY Token', icon: 'trending-up' },
+    { symbol: 'PY', name: 'PY (ADA)', icon: 'trending-up', chain: 'cardano' },
+    { symbol: 'CO', name: 'CO (ADA)', icon: 'cash', chain: 'cardano' },
+    // ERGO tokens (NEW)
+    { symbol: 'ERG', name: 'ERG', icon: 'diamond', chain: 'ergo' },
+    { symbol: 'PY', name: 'PY (ERG)', icon: 'trending-up', chain: 'ergo' },
+    { symbol: 'CO', name: 'CO (ERG)', icon: 'cash', chain: 'ergo' },
   ];
 
   const handleDonate = async () => {

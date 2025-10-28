@@ -43,7 +43,8 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ currentScreen, onNaviga
     { id: 'health', name: 'Health', icon: 'heart', color: '#E11D48', isMovable: true, isDeletable: false },
     { id: 'oauth', name: 'OAuth+', icon: 'key', color: '#9333EA', isMovable: true, isDeletable: false },
     { id: 'omail', name: 'O-Mail', icon: 'mail', color: '#0EA5E9', isMovable: true, isDeletable: false },
-    { id: 'weather', name: 'Weather', icon: 'partly-sunny', color: '#F59E0B', isMovable: true, isDeletable: false }
+    { id: 'weather', name: 'Weather', icon: 'partly-sunny', color: '#F59E0B', isMovable: true, isDeletable: false },
+    { id: 'news', name: 'News', icon: 'newspaper', color: '#EF4444', isMovable: true, isDeletable: true }
   ];
 
   const handleClaudeQuery = () => {

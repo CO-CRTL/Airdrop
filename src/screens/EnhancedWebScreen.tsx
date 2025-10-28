@@ -41,11 +41,11 @@ interface DualAIResearchResult {
 }
 
 const EnhancedWebScreen: React.FC = () => {
-  const { theme } = useTheme();
+  const { isDark: isThemeDark } = useTheme();
   const { user } = useAuth();
   const [claudeQuery, setClaudeQuery] = useState('');
   const [browserQuery, setBrowserQuery] = useState('');
-  const [selectedBrowser, setSelectedBrowser] = useState('in-app');
+  const [selectedBrowser, setSelectedBrowser] = useState('firefox');
   const [isClaudeSearching, setIsClaudeSearching] = useState(false);
   const [isBrowserSearching, setIsBrowserSearching] = useState(false);
   const [dualAIResult, setDualAIResult] = useState<DualAIResearchResult | null>(null);
@@ -103,9 +103,11 @@ const EnhancedWebScreen: React.FC = () => {
       name: 'Firefox',
       icon: 'logo-firefox',
       color: '#FF7139',
-      description: 'Privacy-focused browsing',
+      description: 'Privacy-focused browsing (Default)',
       urlScheme: 'firefox://',
       downloadUrl: 'https://www.mozilla.org/firefox/',
+      requiresOAuth: false,
+      aiModels: [],
     },
     {
       id: 'brave',
@@ -296,21 +298,36 @@ const EnhancedWebScreen: React.FC = () => {
   const handleOAuthSignIn = async (browserId: string) => {
     try {
       let provider = '';
+      let result;
       
       switch (browserId) {
         case 'chrome':
           provider = 'google';
+          result = await oauthService.signInWithGoogle();
           break;
         case 'edge':
           provider = 'microsoft';
+          result = await oauthService.signInWithMicrosoft();
           break;
         case 'safari':
           provider = 'apple';
+          // Apple sign-in would be implemented separately
+          result = await oauthService.signInWithGoogle(); // Placeholder
           break;
+        case 'firefox':
+          // Firefox doesn't require OAuth - it's a browser, not an OAuth provider
+          Alert.alert('Info', 'Firefox is a privacy-focused browser that works with all standard OAuth providers. Connect your OAuth providers in Settings to access AI models.');
+          return;
+        case 'brave':
+          // Brave also doesn't require specific OAuth
+          Alert.alert('Info', 'Brave Browser works with all standard OAuth providers. Connect your OAuth providers in Settings.');
+          return;
+        default:
+          Alert.alert('Info', 'This browser doesn\'t require specific OAuth. Connect providers in Settings.');
+          return;
       }
 
-      if (provider) {
-        const result = await oauthService.signInWithGoogle(); // This would be dynamic based on provider
+      if (provider && result) {
         if (result.success) {
           await loadUnlockedAIModels();
           Alert.alert('Success', `OAuth authentication successful! You now have access to ${browserId} AI models.`);
@@ -324,7 +341,7 @@ const EnhancedWebScreen: React.FC = () => {
     }
   };
 
-  const isDark = theme === 'dark';
+  const isDark = isThemeDark;
 
   const styles = StyleSheet.create({
     container: {
@@ -541,6 +558,19 @@ const EnhancedWebScreen: React.FC = () => {
         ))}
       </View>
 
+      {/* OAuth Provider Button - Add OAuth to enable AI models */}
+      {selectedBrowser !== 'firefox' && selectedBrowser !== 'brave' && (
+        <View style={styles.searchContainer}>
+          <TouchableOpacity 
+            style={styles.button} 
+            onPress={() => handleOAuthSignIn(selectedBrowser)}
+          >
+            <Ionicons name="lock-open" size={20} color="#FFFFFF" />
+            <Text style={styles.buttonText}>Connect OAuth Provider</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Dual AI Research Results */}
       {dualAIResult && (
         <View style={styles.dualAIResult}>
@@ -550,7 +580,7 @@ const EnhancedWebScreen: React.FC = () => {
               <Text style={styles.insightText}>{insight}</Text>
             </View>
           ))}
-          <Text style={[styles.insightText, { marginTop: 8, fontWeight: 'bold' ]}>
+          <Text style={[styles.insightText, { marginTop: 8, fontWeight: 'bold' }]}>
             Confidence: {Math.round(dualAIResult.confidence * 100)}%
           </Text>
         </View>

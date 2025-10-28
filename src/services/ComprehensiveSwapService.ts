@@ -127,18 +127,18 @@ class ComprehensiveSwapService {
     this.providers.set('ergo_dex', {
       id: 'ergo_dex',
       name: 'Ergo DEX',
-      description: 'Ergo blockchain DEX with Cardano support',
+      description: 'Native ERGO DEX with full token support and Cardano integration',
       icon: 'cube',
-      type: 'redirect',
-      url: 'https://ergodex.io',
+      type: 'embedded',
+      url: 'https://app.ergodex.io',
       available: true,
       fees: '0.3%',
       defaultToken: 'ERG',
-      rating: 4.3,
-      features: ['Ergo native', 'Cardano support', 'Low fees'],
-      supportedTokens: ['ERG', 'ADA', 'CO', 'PY'],
+      rating: 4.8,
+      features: ['Native ERGO DEX', 'Cardano support', 'Low fees', 'Liquidity pools', 'ERG_PY/ERG_CO trading'],
+      supportedTokens: ['ERG', 'ERG_PY', 'ERG_CO', 'ADA', 'USDT', 'USDC'],
       oauthSupported: false,
-      apiEndpoint: 'https://api.ergodex.io'
+      apiEndpoint: 'https://api.ergoplatform.com/api/v1'
     });
 
     // Cross-Chain DEXs
@@ -465,6 +465,23 @@ class ComprehensiveSwapService {
       supportedTokens: ['COTI', 'ADA'],
       oauthSupported: false,
       apiEndpoint: 'https://api.coti.io/bridge'
+    });
+
+    this.providers.set('rosen_bridge', {
+      id: 'rosen_bridge',
+      name: 'Rosen Bridge',
+      description: 'Decentralized cross-chain bridge for ERGO ↔ Cardano/ETH/BSC',
+      icon: 'git-branch',
+      type: 'redirect',
+      url: 'https://bridge.rosen.tech',
+      available: true,
+      fees: 'Variable',
+      defaultToken: 'ERG',
+      rating: 4.5,
+      features: ['ERGO ↔ Cardano', 'ERGO ↔ Ethereum', 'ERGO ↔ BSC', 'Decentralized', 'Secure'],
+      supportedTokens: ['ERG', 'ERG_PY', 'ERG_CO', 'ADA', 'ETH', 'BNB', 'USDT', 'USDC'],
+      oauthSupported: false,
+      apiEndpoint: 'https://bridge.rosen.tech/api'
     });
 
     this.providers.set('viperswap', {

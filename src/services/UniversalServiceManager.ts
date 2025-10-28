@@ -7,7 +7,7 @@ import CALLERSCreditService from './CALLERSCreditService';
 
 export interface ServiceRequest {
   userId: string;
-  service: 'oauth' | 'api' | 'claude' | 'bots';
+  service: 'oauth' | 'api' | 'claude';
   action: string;
   parameters: any;
   calls?: number;
@@ -148,23 +148,6 @@ class UniversalServiceManager {
     });
   }
 
-  /**
-   * Execute Bot request
-   */
-  public async makeBotRequest(
-    userId: string,
-    botPlatform: string,
-    action: 'send_message' | 'create_post' | 'update_status' | 'get_data',
-    parameters: any = {}
-  ): Promise<ServiceResponse> {
-    return this.makeRequest({
-      userId,
-      service: 'bots',
-      action,
-      parameters: { botPlatform, ...parameters },
-      calls: 1
-    });
-  }
 
   /**
    * Execute the actual service request (mock implementation)
@@ -186,9 +169,6 @@ class UniversalServiceManager {
             break;
           case 'claude':
             resolve(this.handleClaudeRequest(request));
-            break;
-          case 'bots':
-            resolve(this.handleBotRequest(request));
             break;
           default:
             resolve({
@@ -263,22 +243,6 @@ class UniversalServiceManager {
     };
   }
 
-  private handleBotRequest(request: ServiceRequest): { success: boolean; data?: any; error?: string } {
-    const { botPlatform, action, ...params } = request.parameters;
-    
-    return {
-      success: true,
-      data: {
-        platform: botPlatform,
-        action,
-        result: {
-          messageId: `msg_${Date.now()}`,
-          status: 'sent',
-          timestamp: new Date()
-        }
-      }
-    };
-  }
 
   /**
    * Get service usage statistics
@@ -302,7 +266,7 @@ class UniversalServiceManager {
   /**
    * Get free tier limits for a service
    */
-  public getFreeTierLimits(service: 'oauth' | 'api' | 'claude' | 'bots'): {
+  public getFreeTierLimits(service: 'oauth' | 'api' | 'claude'): {
     limit: number;
     window: number;
     description: string;
@@ -310,8 +274,7 @@ class UniversalServiceManager {
     const limits = {
       oauth: { limit: 50, window: 1000, description: '50 requests per second' },
       api: { limit: 10, window: 1000, description: '10 requests per second' },
-      claude: { limit: 2, window: 24 * 60 * 60 * 1000, description: '2 requests per day' },
-      bots: { limit: 10, window: 24 * 60 * 60 * 1000, description: '10 requests per day' }
+      claude: { limit: 2, window: 24 * 60 * 60 * 1000, description: '2 requests per day' }
     };
     
     return limits[service];
@@ -322,7 +285,7 @@ class UniversalServiceManager {
    */
   public async canMakeRequest(
     userId: string,
-    service: 'oauth' | 'api' | 'claude' | 'bots'
+    service: 'oauth' | 'api' | 'claude'
   ): Promise<{
     allowed: boolean;
     reason?: string;

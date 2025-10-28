@@ -121,16 +121,15 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     setOauthUser(null);
   };
 
-  // Wallet Options - Exact layout as specified
+  // Wallet Options - OAuth Only (Custom CIP-30 Implementation)
   const allWallets: Wallet[] = [
-    // Row 1: Google - Discord - Vespr
     { 
       id: 'google', 
       name: 'Google', 
       icon: 'google', 
       isAvailable: true, 
       platform: 'both', 
-      description: 'Sign in with Google (Magic Wallet)',
+      description: 'Sign in with Google (OAuth + Military Grade CIP-30)',
       url: 'https://accounts.google.com',
       isOAuth: true
     },
@@ -140,71 +139,9 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       icon: 'discord', 
       isAvailable: true, 
       platform: 'web', 
-      description: 'Sign in with Discord (Magic Wallet)',
+      description: 'Sign in with Discord (OAuth + Military Grade CIP-30)',
       url: 'https://discord.com',
       isOAuth: true
-    },
-    { 
-      id: 'vespr', 
-      name: 'Vespr', 
-      icon: 'vespr', 
-      isAvailable: true, 
-      platform: 'mobile', 
-      description: 'Mobile-first Cardano wallet',
-      url: 'https://vespr.xyz/',
-      isOAuth: false
-    },
-    
-    // Row 2: MetaMask - Tokeo - Begin - Eternl - Yoroi
-    { 
-      id: 'metamask', 
-      name: 'MetaMask', 
-      icon: 'metamask', 
-      isAvailable: true, 
-      platform: 'both', 
-      description: 'MetaMask with Cardano Wallet Snap',
-      url: 'https://metamask.io',
-      isOAuth: false
-    },
-    { 
-      id: 'tokeo', 
-      name: 'Tokeo', 
-      icon: 'tokeo', 
-      isAvailable: true, 
-      platform: 'both', 
-      description: 'Multi-platform Cardano wallet',
-      url: 'https://tokeo.io/',
-      isOAuth: false
-    },
-    { 
-      id: 'begin', 
-      name: 'Begin', 
-      icon: 'begin', 
-      isAvailable: true, 
-      platform: 'both', 
-      description: 'User-friendly Cardano wallet',
-      url: 'https://begin.is/',
-      isOAuth: false
-    },
-    { 
-      id: 'eternl', 
-      name: 'Eternl', 
-      icon: 'eternl', 
-      isAvailable: true, 
-      platform: 'both', 
-      description: 'Feature-rich Cardano wallet',
-      url: 'https://eternl.io/landing/setup',
-      isOAuth: false
-    },
-    { 
-      id: 'yoroi', 
-      name: 'Yoroi', 
-      icon: 'yoroi', 
-      isAvailable: true, 
-      platform: 'both', 
-      description: 'Original mobile wallet',
-      url: 'https://yoroiwallet.com/',
-      isOAuth: false
     }
   ];
 
@@ -216,21 +153,8 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
   const loadAvailableWallets = async () => {
     try {
-      // Get available Cardano wallets
-      const availableCardanoWallets = await CardanoBlockchainService.getAvailableWallets();
-      
-      const enhancedWallets = allWallets.map(wallet => {
-        if (wallet.isOAuth) {
-          // OAuth options are always available
-          return { ...wallet, isAvailable: true };
-        } else {
-          // Check if Cardano wallet is available
-          const available = availableCardanoWallets.find(aw => aw.id === wallet.id);
-          return { ...wallet, isAvailable: available?.isAvailable || false };
-        }
-      });
-
-      setAvailableWallets(enhancedWallets);
+      // OAuth wallets are always available (no external wallet checks)
+      setAvailableWallets(allWallets);
     } catch (error) {
       console.error('Error loading available wallets:', error);
     }
@@ -524,33 +448,6 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                   ))}
               </View>
               
-              {/* Legal Acceptance */}
-              {selectedWallet && !availableWallets.find(w => w.id === selectedWallet)?.isOAuth && availableWallets.find(w => w.id === selectedWallet)?.isAvailable && (
-                <LegalAcceptanceCheckbox
-                  onAcceptanceChange={setLegalAccepted}
-                  showLicensingAgreement={true}
-                  style={styles.legalSection}
-                />
-              )}
-                
-                {/* Connect Button for Available Cardano Wallets */}
-                {selectedWallet && !availableWallets.find(w => w.id === selectedWallet)?.isOAuth && availableWallets.find(w => w.id === selectedWallet)?.isAvailable && (
-                  <TouchableOpacity
-                    style={[
-                      styles.connectButton,
-                      !legalAccepted && styles.connectButtonDisabled
-                    ]}
-                    onPress={handleConnectWallet}
-                    disabled={!legalAccepted || isConnecting}
-                  >
-                    <Text style={[
-                      styles.connectButtonText,
-                      !legalAccepted && styles.connectButtonTextDisabled
-                    ]}>
-                      {isConnecting ? 'Connecting...' : 'Connect Wallet'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
               </View>
             </View>
           </View>

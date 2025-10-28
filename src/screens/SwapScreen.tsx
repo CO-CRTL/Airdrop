@@ -21,7 +21,7 @@ const SwapScreen: React.FC<SwapScreenProps> = () => {
   );
 
   const bridgeProviders = swapService.getAllProviders().filter(p => 
-    ['wanchain', 'coti', 'viperswap', 'mynt', 'indigo'].includes(p.id)
+    ['rosen_bridge', 'wanchain', 'coti', 'viperswap', 'mynt', 'indigo'].includes(p.id)
   );
 
   const getCurrentProviders = () => {

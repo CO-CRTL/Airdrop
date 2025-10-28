@@ -1,6 +1,6 @@
 import { ClaudeAIService } from './ClaudeAIService';
 
-export type AISpecialization = 'claude' | 'claude_plus' | 'tutor' | 'professor' | 'artist' | 'music';
+export type AISpecialization = 'claude' | 'claude_plus' | 'artist' | 'music';
 
 export interface AISpecializationConfig {
   id: AISpecialization;
@@ -65,26 +65,7 @@ class SpecializedAIService {
       capabilities: ['Advanced reasoning', 'Complex analysis', 'Detailed responses'],
       promptPrefix: 'You are Claude+, a premium AI assistant with advanced capabilities. '
     },
-    {
-      id: 'tutor',
-      name: 'AI Tutor',
-      icon: '🎓',
-      description: 'Specialized for marking, scanning documents, and educational support',
-      maxCredits: 4,
-      baseCredits: 1,
-      capabilities: ['Document scanning', 'Assignment marking', 'Educational guidance', 'Study tips'],
-      promptPrefix: 'You are an AI Tutor specialized in educational support. Focus on marking, scanning documents, and providing clear, helpful guidance. '
-    },
-    {
-      id: 'professor',
-      name: 'AI Professor',
-      icon: '🧙‍♂️',
-      description: 'Deep analysis, homework help, coding, and mathematics expertise',
-      maxCredits: 4,
-      baseCredits: 2,
-      capabilities: ['Deep analysis', 'Homework assistance', 'Coding help', 'Mathematics', 'Research guidance'],
-      promptPrefix: 'You are an AI Professor with deep expertise in academic subjects. Provide thorough analysis, detailed explanations, and comprehensive guidance. '
-    },
+// Removed tutor and professor modes - features now available in UnifiedAISearchBar Research mode
     {
       id: 'artist',
       name: 'AI Artist',

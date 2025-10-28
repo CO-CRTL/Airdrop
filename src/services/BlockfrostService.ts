@@ -1,4 +1,5 @@
 import { getCurrentUser } from 'aws-amplify/auth';
+import SmartCacheService from './SmartCacheService';
 
 export interface CardanoNativeAsset {
   unit: string;
@@ -66,7 +67,11 @@ class BlockfrostService {
   }
 
   async getAddressUtxos(address: string): Promise<any[]> {
-    return this.request<any[]>(`/addresses/${address}/utxos`);
+    return await SmartCacheService.get({
+      service: 'blockfrost',
+      action: 'getAddressUtxos',
+      params: { address }
+    }).then(r => r.data);
   }
 
   async submitTx(cborHex: string): Promise<string> {
@@ -84,7 +89,11 @@ class BlockfrostService {
   }
 
   async getTx(hash: string): Promise<BlockfrostTx> {
-    return this.request<BlockfrostTx>(`/txs/${hash}`);
+    return await SmartCacheService.get({
+      service: 'blockfrost',
+      action: 'getTx',
+      params: { hash }
+    }).then(r => r.data);
   }
 
   async waitForConfirmation(hash: string, { timeoutMs = 120000, intervalMs = 4000 } = {}): Promise<boolean> {
@@ -100,7 +109,11 @@ class BlockfrostService {
   }
 
   async getLatestEpoch(): Promise<any> {
-    return this.request<any>('/epochs/latest');
+    return await SmartCacheService.get({
+      service: 'blockfrost',
+      action: 'getLatestEpoch',
+      params: {}
+    }).then(r => r.data);
   }
 
   async getStakeDelegation(address: string): Promise<{ isDelegated: boolean; poolId?: string; epoch?: number }> {
@@ -118,7 +131,11 @@ class BlockfrostService {
   }
 
   async getAssetInfo(asset: string): Promise<any> {
-    return this.request<any>(`/assets/${asset}`);
+    return await SmartCacheService.get({
+      service: 'blockfrost',
+      action: 'getAssetInfo',
+      params: { asset }
+    }).then(r => r.data);
   }
 
   async getEpochInfo(epochNumber?: number): Promise<{ epoch: number; startTime: number; endTime: number; progress: number }> {

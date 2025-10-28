@@ -9,8 +9,8 @@ import CALLERSCreditService from './CALLERSCreditService';
 
 export interface UniversalContent {
   id: string;
-  platform: 'youtube' | 'rumble' | 'vimeo' | 'twitch' | 'native';
-  type: 'video' | 'audio' | 'image' | 'text' | 'live' | 'course';
+  platform: 'youtube' | 'rumble' | 'vimeo' | 'twitch' | 'native' | 'medium' | 'pinterest';
+  type: 'video' | 'audio' | 'image' | 'text' | 'live' | 'course' | 'article' | 'pin';
   title: string;
   description: string;
   thumbnailUrl: string;
@@ -111,7 +111,9 @@ class UniversalContentPlatform {
       { name: 'rumble', rank: 'gold', trustScore: 80 },
       { name: 'vimeo', rank: 'silver', trustScore: 70 },
       { name: 'twitch', rank: 'platinum', trustScore: 85 },
-      { name: 'native', rank: 'diamond', trustScore: 100 }
+      { name: 'native', rank: 'diamond', trustScore: 100 },
+      { name: 'medium', rank: 'gold', trustScore: 85 },
+      { name: 'pinterest', rank: 'silver', trustScore: 75 }
     ];
 
     platforms.forEach(platform => {
@@ -202,6 +204,10 @@ class UniversalContentPlatform {
         return this.searchTwitchContent(query, filter, maxResults);
       case 'native':
         return this.searchNativeContent(query, filter, maxResults);
+      case 'medium':
+        return this.searchMediumContent(query, filter, maxResults);
+      case 'pinterest':
+        return this.searchPinterestContent(query, filter, maxResults);
       default:
         return [];
     }
@@ -285,6 +291,30 @@ class UniversalContentPlatform {
   ): Promise<UniversalContent[]> {
     // This would search your native content database
     return this.generateMockContent('native', query, maxResults);
+  }
+
+  /**
+   * Search Medium content
+   */
+  private async searchMediumContent(
+    query: string,
+    filter: ContentFilter,
+    maxResults: number
+  ): Promise<UniversalContent[]> {
+    // Mock Medium search - in reality, you'd integrate with Medium API
+    return this.generateMockMediumContent(query, maxResults);
+  }
+
+  /**
+   * Search Pinterest content
+   */
+  private async searchPinterestContent(
+    query: string,
+    filter: ContentFilter,
+    maxResults: number
+  ): Promise<UniversalContent[]> {
+    // Mock Pinterest search - in reality, you'd integrate with Pinterest API
+    return this.generateMockPinterestContent(query, maxResults);
   }
 
   /**
@@ -473,6 +503,108 @@ class UniversalContentPlatform {
   }
 
   /**
+   * Generate mock Medium content
+   */
+  private generateMockMediumContent(query: string, maxResults: number): UniversalContent[] {
+    const platformToggle = this.platformToggles.get('medium');
+    const content: UniversalContent[] = [];
+
+    for (let i = 0; i < Math.min(maxResults, 5); i++) {
+      content.push({
+        id: `medium_${Date.now()}_${i}`,
+        platform: 'medium',
+        type: 'article',
+        title: `${query} - Medium Article ${i + 1}`,
+        description: `A thoughtful article about ${query} published on Medium`,
+        thumbnailUrl: `https://via.placeholder.com/320x180?text=Medium+${i + 1}`,
+        contentUrl: `https://medium.com/@author/article_${i}`,
+        duration: `${Math.floor(Math.random() * 5) + 3} min read`,
+        publishedAt: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
+        author: {
+          id: `medium_author_${i}`,
+          name: `Medium Writer ${i + 1}`,
+          avatar: `https://via.placeholder.com/40x40?text=M`,
+          platform: 'medium',
+          verified: Math.random() > 0.3,
+          followers: Math.floor(Math.random() * 50000)
+        },
+        stats: {
+          views: Math.floor(Math.random() * 100000),
+          likes: Math.floor(Math.random() * 5000),
+          comments: Math.floor(Math.random() * 500),
+          shares: Math.floor(Math.random() * 1000)
+        },
+        metadata: {
+          tags: [query, 'article', 'medium', 'writing'],
+          category: 'articles',
+          language: 'en',
+          hasAds: false,
+          monetizationStatus: 'monetized',
+          quality: 'high'
+        },
+        platformRank: platformToggle?.rank || 'bronze',
+        trustScore: platformToggle?.trustScore || 0,
+        isNative: false,
+        isCrossPlatform: false,
+        crossPlatformUrls: {}
+      });
+    }
+
+    return content;
+  }
+
+  /**
+   * Generate mock Pinterest content
+   */
+  private generateMockPinterestContent(query: string, maxResults: number): UniversalContent[] {
+    const platformToggle = this.platformToggles.get('pinterest');
+    const content: UniversalContent[] = [];
+
+    for (let i = 0; i < Math.min(maxResults, 5); i++) {
+      content.push({
+        id: `pinterest_${Date.now()}_${i}`,
+        platform: 'pinterest',
+        type: 'pin',
+        title: `${query} - Pinterest Pin ${i + 1}`,
+        description: `Inspiration and ideas for ${query}`,
+        thumbnailUrl: `https://via.placeholder.com/236x354?text=Pinterest+${i + 1}`,
+        contentUrl: `https://www.pinterest.com/pin/${i}/`,
+        duration: undefined,
+        publishedAt: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
+        author: {
+          id: `pinterest_user_${i}`,
+          name: `Pinterest User ${i + 1}`,
+          avatar: `https://via.placeholder.com/40x40?text=P`,
+          platform: 'pinterest',
+          verified: Math.random() > 0.5,
+          followers: Math.floor(Math.random() * 10000)
+        },
+        stats: {
+          views: Math.floor(Math.random() * 50000),
+          likes: Math.floor(Math.random() * 5000),
+          comments: Math.floor(Math.random() * 100),
+          shares: Math.floor(Math.random() * 500)
+        },
+        metadata: {
+          tags: [query, 'inspiration', 'ideas', 'pinterest'],
+          category: 'visual',
+          language: 'en',
+          hasAds: false,
+          monetizationStatus: 'unknown',
+          quality: 'medium'
+        },
+        platformRank: platformToggle?.rank || 'bronze',
+        trustScore: platformToggle?.trustScore || 0,
+        isNative: false,
+        isCrossPlatform: false,
+        crossPlatformUrls: {}
+      });
+    }
+
+    return content;
+  }
+
+  /**
    * Calculate trust score distribution
    */
   private calculateTrustScoreDistribution(content: UniversalContent[]): { [rank: string]: number } {
@@ -603,6 +735,10 @@ class UniversalContentPlatform {
           console.error('Vimeo trending error:', error);
           return this.generateMockContent(platform, 'trending', maxResults);
         }
+      case 'medium':
+        return this.generateMockMediumContent('trending', maxResults);
+      case 'pinterest':
+        return this.generateMockPinterestContent('trending', maxResults);
       default:
         return this.generateMockContent(platform, 'trending', maxResults);
     }

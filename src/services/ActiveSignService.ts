@@ -11,42 +11,74 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import MultiChainWalletService from './MultiChainWalletService';
 import FairAirdropQueueService from './FairAirdropQueueService';
+import PlutsTxBuilder from './PlutsTxBuilder';
 import WindowsHighscoreService from './WindowsHighscoreService';
 
 export interface ActiveSignSession {
   userId: string;
-  walletAddress: string;
+  cardanoAddress: string;
+  ergoAddress: string;
+  btcAddress: string;
   isConnected: boolean;
   isActive: boolean;
+  secretPhrase: string;
   pyEarned: number;
+  ergEarned: number; // ERGO rewards
   queuePosition: number;
   windowsScore: number;
   lastActiveAt: Date;
   sessionExpiresAt: Date;
   currentWindowStart?: Date; // When current 24-hour window started
   currentWindowEarnings: number; // PY earned in current window
+  preferredChain: 'cardano' | 'ergo' | 'both';
 }
 
 export interface PyDistribution {
   distributionId: string;
   userId: string;
-  walletAddress: string;
+  cardanoAddress: string;
+  ergoAddress: string;
   pyAmount: number;
-  transactionHash: string;
+  ergAmount: number; // ERGO rewards
+  cardanoTxHash: string;
+  ergoTxHash: string;
   distributedAt: Date;
   queuePosition: number;
   windowsScore: number;
 }
 
+export interface MultiChainDistribution {
+  distributionId: string;
+  userId: string;
+  cardanoAddress: string;
+  ergoAddress: string;
+  pyAmount: number;
+  ergAmount: number;
+  cardanoTxHash?: string;
+  ergoTxHash?: string;
+  distributedAt: Date;
+  queuePosition: number;
+  windowsScore: number;
+  preferredChain: 'cardano' | 'ergo' | 'both';
+}
+
 export interface ActiveSignStats {
   totalPyDistributed: number;
+  totalErgDistributed: number; // ERGO rewards
   totalActiveSigns: number;
   currentQueuePosition: number;
   isOnline: boolean;
   windowsScore: number;
   lastActiveAt: Date;
   sessionExpiresAt: Date;
+  preferredChain: 'cardano' | 'ergo' | 'both';
+  multiChainAddresses: {
+    cardano: string;
+    ergo: string;
+    btc: string;
+  };
 }
 
 class ActiveSignService {
@@ -57,9 +89,13 @@ class ActiveSignService {
   
   // Economic constants
   private readonly PY_PER_ACTIVE_SIGN = 1; // 1 PY per Active sign
+  private readonly ERG_PER_ACTIVE_SIGN = 0.001; // 0.001 ERG per Active sign (800x cheaper!)
   private readonly SESSION_TIMEOUT_HOURS = 1; // 1 hour session timeout
   private readonly ACTIVE_SIGN_FEE = 0.17; // ADA fee for Active sign
   private readonly MIN_WINDOWS_SCORE = 0; // Minimum score to participate
+  
+  // Multi-chain support
+  private readonly SUPPORTED_CHAINS = ['cardano', 'ergo', 'btc'];
 
   private constructor() {}
 
@@ -71,12 +107,15 @@ class ActiveSignService {
   }
 
   /**
-   * Start Active sign session
+   * Start Active sign session with multi-chain support
    */
   public async startActiveSession(
     userId: string,
-    walletAddress: string,
-    windowsScore: number = 0
+    cardanoAddress: string,
+    ergoAddress: string,
+    btcAddress: string,
+    windowsScore: number = 0,
+    preferredChain: 'cardano' | 'ergo' | 'both' = 'both'
   ): Promise<{ success: boolean; session?: ActiveSignSession; error?: string }> {
     try {
       // Check if user meets minimum requirements
@@ -87,19 +126,27 @@ class ActiveSignService {
         };
       }
 
-      // Create new session
+      // Generate secret phrase for Active sign
+      const secretPhrase = this.generateSecretPhrase(userId, cardanoAddress);
+
+      // Create new session with multi-chain support
       const session: ActiveSignSession = {
         userId,
-        walletAddress,
-        isConnected: false,
+        cardanoAddress,
+        ergoAddress,
+        btcAddress,
+        isConnected: true,
         isActive: false,
+        secretPhrase,
         pyEarned: 0,
+        ergEarned: 0,
         queuePosition: -1,
         windowsScore,
         lastActiveAt: new Date(),
         sessionExpiresAt: new Date(Date.now() + this.SESSION_TIMEOUT_HOURS * 60 * 60 * 1000),
         currentWindowStart: undefined,
-        currentWindowEarnings: 0
+        currentWindowEarnings: 0,
+        preferredChain
       };
 
       // Save session
@@ -198,25 +245,36 @@ class ActiveSignService {
         await windowsService.startNewWindow(userId, now);
       }
 
-      // Distribute PY instantly to Cardano wallet
-      const pyDistribution = await this.distributePy(
+      // Distribute rewards on both chains simultaneously
+      const multiChainDistribution = await this.distributeMultiChainRewards(
         userId,
-        session.walletAddress,
-        this.PY_PER_ACTIVE_SIGN,
-        session.windowsScore
+        session.cardanoAddress,
+        session.ergoAddress,
+        session.windowsScore,
+        tokensRequested
       );
 
-      if (!pyDistribution.success) {
-        return { success: false, pyEarned: 0, queuePosition: -1, message: pyDistribution.error || 'Failed to distribute PY' };
+      if (!multiChainDistribution.success) {
+        return { 
+          success: false, 
+          pyEarned: 0, 
+          ergEarned: 0,
+          queuePosition: -1, 
+          message: multiChainDistribution.error || 'Failed to distribute rewards',
+          transactionHashes: {}
+        };
       }
 
-      // Add to airdrop queue (starts at FRONT)
+      // Add to airdrop queue (starts at FRONT) with multi-chain addresses
       const queueService = FairAirdropQueueService.getInstance();
       const queueResult = await queueService.addToQueue(
         userId,
-        session.walletAddress,
+        session.cardanoAddress,
+        session.ergoAddress,
+        session.btcAddress,
         tokensRequested,
-        session.windowsScore
+        session.windowsScore,
+        session.preferredChain
       );
 
       if (!queueResult.success) {
@@ -225,8 +283,9 @@ class ActiveSignService {
 
       // Update session
       session.isActive = true;
-      session.pyEarned += this.PY_PER_ACTIVE_SIGN;
-      session.currentWindowEarnings += this.PY_PER_ACTIVE_SIGN;
+      session.pyEarned += multiChainDistribution.pyAmount;
+      session.ergEarned += multiChainDistribution.ergAmount;
+      session.currentWindowEarnings += multiChainDistribution.pyAmount + multiChainDistribution.ergAmount;
       session.queuePosition = queueResult.queuePosition;
       session.lastActiveAt = now;
       await this.saveSession(session);
@@ -238,7 +297,7 @@ class ActiveSignService {
         await windowsService.updateWindowEarnings(
           userId,
           currentWindow.windowId,
-          this.PY_PER_ACTIVE_SIGN,
+          multiChainDistribution.pyAmount + multiChainDistribution.ergAmount,
           0 // No airdrops received yet
         );
       }
@@ -248,9 +307,14 @@ class ActiveSignService {
 
       return {
         success: true,
-        pyEarned: this.PY_PER_ACTIVE_SIGN,
+        pyEarned: multiChainDistribution.pyAmount,
+        ergEarned: multiChainDistribution.ergAmount,
         queuePosition: queueResult.queuePosition,
-        message: `Active signed! Earned ${this.PY_PER_ACTIVE_SIGN} PY (sent to ${session.walletAddress}) and added to airdrop queue at position ${queueResult.queuePosition}.`
+        message: `Active signed! Earned ${multiChainDistribution.pyAmount} PY (Cardano) + ${multiChainDistribution.ergAmount} ERG (ERGO) and added to airdrop queue at position ${queueResult.queuePosition}.`,
+        transactionHashes: {
+          cardano: multiChainDistribution.cardanoTxHash,
+          ergo: multiChainDistribution.ergoTxHash
+        }
       };
     } catch (error) {
       console.error('Error signing Active:', error);
@@ -259,49 +323,78 @@ class ActiveSignService {
   }
 
   /**
-   * Distribute PY to Cardano wallet
+   * Distribute rewards on both Cardano and ERGO chains
    */
-  private async distributePy(
+  private async distributeMultiChainRewards(
     userId: string,
-    walletAddress: string,
-    pyAmount: number,
-    windowsScore: number
-  ): Promise<{ success: boolean; transactionHash?: string; error?: string }> {
+    cardanoAddress: string,
+    ergoAddress: string,
+    windowsScore: number,
+    tokensRequested: string[]
+  ): Promise<{
+    success: boolean;
+    pyAmount: number;
+    ergAmount: number;
+    cardanoTxHash?: string;
+    ergoTxHash?: string;
+    error?: string;
+  }> {
     try {
-      // Create PY distribution record
-      const distribution: PyDistribution = {
-        distributionId: `py_dist_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        userId,
-        walletAddress,
-        pyAmount,
-        transactionHash: '', // Will be filled after Cardano transaction
-        distributedAt: new Date(),
-        queuePosition: -1, // Will be updated
-        windowsScore
-      };
+      const pyAmount = tokensRequested.includes('PY') ? this.PY_PER_ACTIVE_SIGN : 0;
+      const ergAmount = tokensRequested.includes('ERG') ? this.ERG_PER_ACTIVE_SIGN : 0;
 
-      // Submit to Cardano (mock for now)
-      const transactionHash = await this.submitPyToCardano(walletAddress, pyAmount);
+      // Use Plu-ts transaction builder for multi-chain distribution
+      const txBuilder = PlutsTxBuilder.getInstance();
       
-      if (transactionHash) {
-        distribution.transactionHash = transactionHash;
-        await this.saveDistribution(distribution);
-        
+      const recipients = [{
+        cardanoAddress,
+        ergoAddress,
+        amount: pyAmount + ergAmount // Total amount
+      }];
+
+      const result = await txBuilder.executeMultiChainAirdrop(recipients);
+
+      if (result.success) {
+        // Create multi-chain distribution record
+        const distribution: MultiChainDistribution = {
+          distributionId: `multi_dist_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          userId,
+          cardanoAddress,
+          ergoAddress,
+          pyAmount,
+          ergAmount,
+          cardanoTxHash: result.cardanoTxHash,
+          ergoTxHash: result.ergoTxHash,
+          distributedAt: new Date(),
+          queuePosition: -1, // Will be updated
+          windowsScore,
+          preferredChain: 'both'
+        };
+
+        await this.saveMultiChainDistribution(distribution);
+
         return {
           success: true,
-          transactionHash
+          pyAmount,
+          ergAmount,
+          cardanoTxHash: result.cardanoTxHash,
+          ergoTxHash: result.ergoTxHash
         };
       } else {
         return {
           success: false,
-          error: 'Failed to submit PY to Cardano'
+          pyAmount: 0,
+          ergAmount: 0,
+          error: result.error || 'Failed to distribute multi-chain rewards'
         };
       }
     } catch (error) {
-      console.error('Error distributing PY:', error);
+      console.error('Error distributing multi-chain rewards:', error);
       return {
         success: false,
-        error: 'Failed to distribute PY'
+        pyAmount: 0,
+        ergAmount: 0,
+        error: 'Failed to distribute multi-chain rewards'
       };
     }
   }
@@ -468,6 +561,17 @@ class ActiveSignService {
     }
   }
 
+  private async saveMultiChainDistribution(distribution: MultiChainDistribution): Promise<void> {
+    try {
+      const distributions = await this.getMultiChainDistributions();
+      distributions.push(distribution);
+      await AsyncStorage.setItem('multi_chain_distributions', JSON.stringify(distributions));
+    } catch (error) {
+      console.error('Error saving multi-chain distribution:', error);
+      throw error;
+    }
+  }
+
   private async saveDistribution(distribution: PyDistribution): Promise<void> {
     try {
       const distributions = await this.getDistributions();
@@ -476,6 +580,22 @@ class ActiveSignService {
     } catch (error) {
       console.error('Error saving distribution:', error);
       throw error;
+    }
+  }
+
+  private async getMultiChainDistributions(): Promise<MultiChainDistribution[]> {
+    try {
+      const stored = await AsyncStorage.getItem('multi_chain_distributions');
+      if (!stored) return [];
+
+      const distributions = JSON.parse(stored);
+      return distributions.map((dist: any) => ({
+        ...dist,
+        distributedAt: new Date(dist.distributedAt)
+      }));
+    } catch (error) {
+      console.error('Error getting multi-chain distributions:', error);
+      return [];
     }
   }
 

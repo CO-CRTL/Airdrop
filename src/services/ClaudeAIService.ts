@@ -249,8 +249,6 @@ Respond naturally to user queries while staying within your capabilities.`;
     switch (platform) {
       case 'discord':
         return [...baseCommands, '/slash', '/embed', '/reaction'];
-      case 'slack':
-        return [...baseCommands, '/workflow', '/channel'];
       case 'whatsapp':
         return [...baseCommands, '/media', '/location'];
       default:
