@@ -33,6 +33,12 @@ export default {
       GUARDIAN_API_KEY: process.env.GUARDIAN_API_KEY,
       NEWS_API_KEY: process.env.NEWS_API_KEY,
       
+      // Library API Keys
+      GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
+      SPRINGER_API_KEY: process.env.SPRINGER_API_KEY,
+      IEEE_API_KEY: process.env.IEEE_API_KEY,
+      ACM_API_KEY: process.env.ACM_API_KEY,
+      
     },
     developmentClient: {
       silentLaunch: false

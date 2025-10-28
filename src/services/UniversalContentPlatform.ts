@@ -301,8 +301,36 @@ class UniversalContentPlatform {
     filter: ContentFilter,
     maxResults: number
   ): Promise<UniversalContent[]> {
-    // Mock Medium search - in reality, you'd integrate with Medium API
-    return this.generateMockMediumContent(query, maxResults);
+    try {
+      const { default: MediumService } = await import('./MediumService');
+      const medium = MediumService.getInstance();
+      if (!medium.isAuthenticated()) return [];
+      const posts = await medium.getPosts(maxResults);
+      const list = query
+        ? posts.filter(p => `${p.title} ${p.content}`.toLowerCase().includes(query.toLowerCase()))
+        : posts;
+      return list.slice(0, maxResults).map(p => ({
+        id: `medium_${p.id}`,
+        platform: 'medium',
+        type: 'article',
+        title: p.title,
+        description: '',
+        thumbnailUrl: '',
+        contentUrl: p.url || '',
+        publishedAt: p.publishedAt || new Date().toISOString(),
+        author: { id: '', name: 'Me', avatar: '', platform: 'medium', verified: false },
+        stats: { views: 0, likes: 0, comments: 0, shares: 0 },
+        metadata: { tags: p.tags, category: 'articles', language: 'en', hasAds: false, monetizationStatus: 'unknown', quality: 'high' },
+        platformRank: 'gold',
+        trustScore: 85,
+        isNative: false,
+        isCrossPlatform: false,
+        crossPlatformUrls: {}
+      }));
+    } catch (e) {
+      console.error('Medium search error:', e);
+      return [];
+    }
   }
 
   /**
@@ -313,8 +341,33 @@ class UniversalContentPlatform {
     filter: ContentFilter,
     maxResults: number
   ): Promise<UniversalContent[]> {
-    // Mock Pinterest search - in reality, you'd integrate with Pinterest API
-    return this.generateMockPinterestContent(query, maxResults);
+    try {
+      const { default: PinterestService } = await import('./PinterestService');
+      const pinterest = PinterestService.getInstance();
+      if (!pinterest.isAuthenticated() || !query) return [];
+      const pins = await pinterest.searchPins(query, maxResults);
+      return pins.map(pin => ({
+        id: `pinterest_${pin.id}`,
+        platform: 'pinterest',
+        type: 'pin',
+        title: pin.title || query,
+        description: pin.description || '',
+        thumbnailUrl: pin.media?.images?.originals?.url || '',
+        contentUrl: pin.link || '',
+        publishedAt: new Date().toISOString(),
+        author: { id: pin.createdBy?.username || '', name: pin.createdBy?.username || 'Unknown', avatar: '', platform: 'pinterest', verified: false },
+        stats: { views: pin.stats?.saves || 0, likes: pin.stats?.done || 0, comments: pin.stats?.comments || 0, shares: 0 },
+        metadata: { tags: [query], category: 'visual', language: 'en', hasAds: false, monetizationStatus: 'unknown', quality: 'high' },
+        platformRank: 'silver',
+        trustScore: 75,
+        isNative: false,
+        isCrossPlatform: false,
+        crossPlatformUrls: {}
+      }));
+    } catch (e) {
+      console.error('Pinterest search error:', e);
+      return [];
+    }
   }
 
   /**
@@ -736,9 +789,9 @@ class UniversalContentPlatform {
           return this.generateMockContent(platform, 'trending', maxResults);
         }
       case 'medium':
-        return this.generateMockMediumContent('trending', maxResults);
+        return this.searchMediumContent('', {}, maxResults);
       case 'pinterest':
-        return this.generateMockPinterestContent('trending', maxResults);
+        return this.searchPinterestContent('trending', {}, maxResults);
       default:
         return this.generateMockContent(platform, 'trending', maxResults);
     }

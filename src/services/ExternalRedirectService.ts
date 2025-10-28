@@ -265,6 +265,10 @@ class ExternalRedirectService {
     checkoutUrl?: string;
   } {
     switch (provider) {
+      case 'bookio':
+        return {
+          productUrl: `https://book.io/`,
+        };
       case 'amazon':
         return {
           productUrl: `https://amazon.com/dp/${productId}`,
@@ -342,7 +346,8 @@ class ExternalRedirectService {
       'walmart',
       'target',
       'shopify',
-      'tesco'
+      'tesco',
+      'bookio'
     ];
   }
 }

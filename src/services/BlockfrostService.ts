@@ -160,6 +160,20 @@ class BlockfrostService {
       throw error;
     }
   }
+
+  /**
+   * Get latest Cardano block (for EUTXO stream visualization)
+   */
+  async getLatestBlock(): Promise<{ hash: string; height: number; time: number; size?: number; tx_count?: number }> {
+    const data = await this.request<any>('/blocks/latest');
+    return {
+      hash: data.hash,
+      height: data.height,
+      time: data.time,
+      size: data.size,
+      tx_count: data.tx_count
+    };
+  }
 }
 
 export default BlockfrostService.getInstance();

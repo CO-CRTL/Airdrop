@@ -114,7 +114,21 @@ class MediumService {
       }
 
       const result = await response.json();
-      
+
+      // Update counters and trophies/quests
+      try {
+        const words = content.replace(/<[^>]*>/g, ' ').trim().split(/\s+/).length;
+        const { generateClient } = await import('aws-amplify/data');
+        const client = generateClient<any>();
+        const userId = this.user.id;
+        await client.models.UserCounter.upsert({ key: 'medium_posts_published', userId, value: { incrementBy: 1 } } as any);
+        await client.models.UserCounter.upsert({ key: 'medium_words_written', userId, value: { incrementBy: words } } as any);
+        const TrophyService = (await import('./TrophyService')).default;
+        const QuestSystemService = (await import('./QuestSystemService')).default;
+        await TrophyService.getInstance().checkAndAwardTrophies(userId);
+        await QuestSystemService.getInstance().generateDailyQuests(userId); // ensure quests exist
+      } catch {}
+
       return {
         success: true,
         post: {

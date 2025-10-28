@@ -18,6 +18,7 @@ import FeedScreen from '../screens/FeedScreen';
 import ExtensionScreen from '../screens/ExtensionScreen';
 import OCommerceScreen from '../screens/OCommerceScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import DeveloperScreen from '../screens/DeveloperScreen';
 // import DiscordGamingScreen from '../screens/DiscordGamingScreen';
 import TwitchGamingScreen from '../screens/TwitchGamingScreen';
 import GamingTabScreen from '../screens/GamingTabScreen';
@@ -38,6 +39,9 @@ import WeatherScreen from '../screens/WeatherScreen';
 import WorkScreen from '../screens/WorkScreen';
 import FundingScreen from '../screens/FundingScreen';
 import NewsScreen from '../screens/NewsScreen';
+import CommunityScreen from '../screens/CommunityScreen';
+import MarketingScreen from '../screens/MarketingScreen';
+import HealthScreen from '../screens/HealthScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -103,9 +107,13 @@ const MainNavigator = () => {
       { name: 'Maps', component: EnhancedMapsScreen, options: { title: 'Maps' } },
       { name: 'Weather', component: WeatherScreen, options: { title: 'Weather' } },
       { name: 'News', component: NewsScreen, options: { title: 'News' } },
+      { name: 'Health', component: HealthScreen, options: { title: 'Health' } },
       { name: 'Feed', component: FeedScreen },
       { name: 'Wallet', component: ProfileScreen },
       { name: 'Settings', component: SettingsScreen },
+      { name: 'Developer', component: DeveloperScreen, options: { title: 'Developer' } },
+      { name: 'Community', component: CommunityScreen, options: { title: 'Community' } },
+      { name: 'Marketing', component: MarketingScreen, options: { title: 'Marketing' } },
     ];
 
     // Add web-only screens for connected users
@@ -195,6 +203,12 @@ const MainNavigator = () => {
               iconName = focused ? 'globe' : 'globe-outline';
             } else if (route.name === 'APIDocs') {
               iconName = focused ? 'document-text' : 'document-text-outline';
+            } else if (route.name === 'Community') {
+              iconName = focused ? 'people' : 'people-outline';
+            } else if (route.name === 'Marketing') {
+              iconName = focused ? 'megaphone' : 'megaphone-outline';
+            } else if (route.name === 'Health') {
+              iconName = focused ? 'heart' : 'heart-outline';
             }
 
             return <Ionicons name={iconName} size={size} color={color} />;

@@ -142,7 +142,19 @@ class PinterestService {
       }
 
       const result = await response.json();
-      
+
+      // Update counters and trophies/quests
+      try {
+        const { generateClient } = await import('aws-amplify/data');
+        const client = generateClient<any>();
+        const userId = this.user.id;
+        await client.models.UserCounter.upsert({ key: 'pinterest_pins_created', userId, value: { incrementBy: 1 } } as any);
+        const TrophyService = (await import('./TrophyService')).default;
+        const QuestSystemService = (await import('./QuestSystemService')).default;
+        await TrophyService.getInstance().checkAndAwardTrophies(userId);
+        await QuestSystemService.getInstance().generateDailyQuests(userId);
+      } catch {}
+
       return {
         success: true,
         pin: {
@@ -253,6 +265,18 @@ class PinterestService {
 
       // Cache board
       this.boards.set(board.id, board);
+
+      // Update counters and trophies/quests
+      try {
+        const { generateClient } = await import('aws-amplify/data');
+        const client = generateClient<any>();
+        const userId = this.user!.id;
+        await client.models.UserCounter.upsert({ key: 'pinterest_boards_created', userId, value: { incrementBy: 1 } } as any);
+        const TrophyService = (await import('./TrophyService')).default;
+        const QuestSystemService = (await import('./QuestSystemService')).default;
+        await TrophyService.getInstance().checkAndAwardTrophies(userId);
+        await QuestSystemService.getInstance().generateDailyQuests(userId);
+      } catch {}
 
       return { success: true, board };
     } catch (error) {

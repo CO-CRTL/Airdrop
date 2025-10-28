@@ -308,6 +308,27 @@ class ErgoBlockchainService {
   }
 
   /**
+   * Get latest ERGO block (for EUTXO stream visualization)
+   */
+  async getLatestBlock(): Promise<{ id: string; height: number; timestamp: number; size?: number; txsCount?: number }> {
+    try {
+      const res = await fetch(`${this.API_ENDPOINTS[0]}/blocks?limit=1`);
+      const data = await res.json();
+      const b = (Array.isArray(data.items) ? data.items[0] : data[0]) || data;
+      return {
+        id: b.id || b.blockId || '',
+        height: b.height || b.header?.height || 0,
+        timestamp: (b.timestamp || b.header?.timestamp || 0) / 1000,
+        size: b.size || b.blockSize,
+        txsCount: b.txsCount || b.transactionsCount
+      };
+    } catch (error) {
+      console.error('Error fetching ERGO latest block:', error);
+      return { id: '', height: 0, timestamp: 0 };
+    }
+  }
+
+  /**
    * Calculate estimated fee for batch size
    */
   calculateEstimatedFee(recipientCount: number): number {

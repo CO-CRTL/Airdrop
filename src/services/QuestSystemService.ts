@@ -491,6 +491,52 @@ class QuestSystemService {
         baseReward: 5,
         requirements: [{ type: 'unity_community_posts', value: 10 }],
       },
+      
+      // MEDIUM QUESTS
+      {
+        title: 'First Medium Post',
+        description: 'Publish your first Medium article',
+        category: 'medium',
+        baseReward: 2,
+        requirements: [{ type: 'medium_posts_published', value: 1 }],
+      },
+      {
+        title: 'Medium Author',
+        description: 'Publish 5 Medium articles',
+        category: 'medium',
+        baseReward: 5,
+        requirements: [{ type: 'medium_posts_published', value: 5 }],
+      },
+      {
+        title: 'Deep Writer',
+        description: 'Write 5,000 words on Medium',
+        category: 'medium',
+        baseReward: 5,
+        requirements: [{ type: 'medium_words_written', value: 5000 }],
+      },
+
+      // PINTEREST QUESTS
+      {
+        title: 'First Pin',
+        description: 'Create your first Pinterest pin',
+        category: 'pinterest',
+        baseReward: 2,
+        requirements: [{ type: 'pinterest_pins_created', value: 1 }],
+      },
+      {
+        title: 'Pin Crafter',
+        description: 'Create 25 Pinterest pins',
+        category: 'pinterest',
+        baseReward: 5,
+        requirements: [{ type: 'pinterest_pins_created', value: 25 }],
+      },
+      {
+        title: 'Board Builder',
+        description: 'Create 3 Pinterest boards',
+        category: 'pinterest',
+        baseReward: 3,
+        requirements: [{ type: 'pinterest_boards_created', value: 3 }],
+      },
       {
         title: 'Asset Publisher',
         description: 'Publish your first Unity asset',

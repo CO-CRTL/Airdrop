@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList, Alert } from 'react-native';
+import { Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../components/AppHeader';
@@ -266,6 +267,95 @@ const OCommerceScreen: React.FC = () => {
     </View>
   );
 
+  const renderBookIoPromo = () => (
+    <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+        <Ionicons name="book" size={18} color="#3154A5" />
+        <Text style={{ marginLeft: 8, fontSize: 16, fontWeight: '700', color: '#3154A5' }}>Book.io (Cardano eBooks & Audiobooks)</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TouchableOpacity style={[styles.vpnButton, { backgroundColor: '#111827' }]} onPress={() => openExternal('https://book.io/')}>
+          <Ionicons name="link" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>Visit Book.io</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.vpnButton, { backgroundColor: '#3154A5' }]} onPress={() => openExternal('https://book.io/collections')}>
+          <Ionicons name="albums" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>Collections</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.vpnButton, { backgroundColor: '#4B5563' }]} onPress={() => openExternal('https://book.io/marketplace')}>
+          <Ionicons name="cart" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>Marketplace</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const openExternal = async (url: string) => {
+    try {
+      const can = await Linking.canOpenURL(url);
+      if (!can) {
+        Alert.alert('Unavailable', 'Cannot open this link on your device.');
+        return;
+      }
+      await Linking.openURL(url);
+    } catch (e) {
+      Alert.alert('Error', 'Failed to open link.');
+    }
+  };
+
+  const renderVPNSection = () => (
+    <View style={styles.vpnContainer}>
+      <View style={styles.vpnHeader}>
+        <Ionicons name="shield-checkmark" size={18} color="#3154A5" />
+        <Text style={styles.vpnTitle}>Remove Your Data Online</Text>
+      </View>
+      <Text style={styles.vpnSubtitle}>Protect your privacy & remove personal data from the internet</Text>
+      
+      {/* Featured VPNs with data removal */}
+      <View style={styles.featuredVpnContainer}>
+        <TouchableOpacity style={[styles.featuredVpnButton, { backgroundColor: '#4680FF' }]} onPress={() => openExternal('https://nordvpn.com/')}>
+          <View style={styles.vpnButtonContent}>
+            <Ionicons name="shield-half" size={20} color="#fff" />
+            <View style={styles.vpnButtonTextContainer}>
+              <Text style={styles.featuredVpnTitle}>NordVPN</Text>
+              <Text style={styles.featuredVpnSubtitle}>Data removal service + VPN</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+        
+        <TouchableOpacity style={[styles.featuredVpnButton, { backgroundColor: '#00D4AA' }]} onPress={() => openExternal('https://surfshark.com/')}>
+          <View style={styles.vpnButtonContent}>
+            <Ionicons name="water" size={20} color="#fff" />
+            <View style={styles.vpnButtonTextContainer}>
+              <Text style={styles.featuredVpnTitle}>Surfshark</Text>
+              <Text style={styles.featuredVpnSubtitle}>Incogni data removal + VPN</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </View>
+      
+      {/* Other privacy tools */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vpnButtons}>
+        <TouchableOpacity style={styles.vpnButton} onPress={() => openExternal('https://mullvad.net/')}>
+          <Ionicons name="lock-closed" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>Mullvad</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.vpnButton} onPress={() => openExternal('https://protonvpn.com/')}>
+          <Ionicons name="key" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>Proton VPN</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.vpnButton} onPress={() => openExternal('https://www.ivpn.net/')}>
+          <Ionicons name="shield" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>IVPN</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.vpnButton} onPress={() => openExternal('https://1.1.1.1/')}>
+          <Ionicons name="cloud" size={16} color="#fff" />
+          <Text style={styles.vpnButtonText}>WARP</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  );
+
   const getFilteredTickets = () => {
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const endIndex = startIndex + ITEMS_PER_PAGE;
@@ -296,11 +386,17 @@ const OCommerceScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
+      {/* VPN Promo */}
+      {renderVPNSection()}
+
       {/* Tab Filter */}
       {renderTabFilter()}
 
       {/* Sort Options */}
       {renderSortOptions()}
+
+      {/* Book.io Promo when on Books tab */}
+      {activeTab === 'books' && renderBookIoPromo()}
 
       {/* Stats */}
       <View style={styles.statsContainer}>
@@ -606,6 +702,79 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     marginHorizontal: 16,
+  },
+  vpnContainer: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  vpnHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  vpnTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#3154A5',
+    marginLeft: 6,
+  },
+  vpnSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  vpnButtons: {
+    gap: 8,
+    paddingBottom: 8,
+  },
+  vpnButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginRight: 8,
+  },
+  vpnButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  featuredVpnContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  featuredVpnButton: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  vpnButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  vpnButtonTextContainer: {
+    flex: 1,
+  },
+  featuredVpnTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  featuredVpnSubtitle: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    opacity: 0.9,
   },
 });
 

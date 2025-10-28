@@ -20,41 +20,125 @@ import AppHeader from '../components/AppHeader';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import NewsAggregationService, { NewsArticle } from '../services/NewsAggregationService';
+import LibraryService, { BookItem, AcademicPaper } from '../services/LibraryService';
+import LettersService, { Newsletter, LetterItem } from '../services/LettersService';
+import PapersService from '../services/PapersService';
+import LicensesService, { OssLicense } from '../services/LicensesService';
 import ExternalRedirectService from '../services/ExternalRedirectService';
 
 const { width } = Dimensions.get('window');
 
 type NewsCategory = 'all' | 'crypto' | 'traditional';
+type ContentType = 'all' | 'articles' | 'letters' | 'library' | 'papers';
+type TimeFilter = '1h' | '12h' | '24h' | 'all';
 
 const NewsScreen: React.FC = () => {
   const { theme, isDark } = useTheme();
   const { isAuthenticated } = useAuth();
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [books, setBooks] = useState<BookItem[]>([]);
+  const [papers, setPapers] = useState<AcademicPaper[]>([]);
+  const [licenses, setLicenses] = useState<OssLicense[]>([]);
+  const [newsletters, setNewsletters] = useState<Newsletter[]>([]);
+  const [letterItems, setLetterItems] = useState<LetterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<NewsCategory>('all');
+  const [activeContentType, setActiveContentType] = useState<ContentType>('all');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
   
   const newsService = NewsAggregationService.getInstance();
+  const libraryService = LibraryService.getInstance();
+  const lettersService = LettersService.getInstance();
+  const papersService = PapersService.getInstance();
+  const licensesService = LicensesService.getInstance();
   const redirectService = ExternalRedirectService.getInstance();
 
   useEffect(() => {
-    loadArticles();
-  }, [activeCategory]);
+    loadContent();
+  }, [activeCategory, activeContentType, timeFilter, selectedSources, selectedLocations]);
 
-  const loadArticles = async () => {
+  const loadContent = async () => {
     setLoading(true);
     try {
-      const result = await newsService.searchNews(
-        searchQuery || undefined,
-        activeCategory,
-        20
-      );
-      setArticles(result.articles);
-    } catch (error) {
-      console.error('Error loading articles:', error);
-      Alert.alert('Error', 'Failed to load news articles');
+      // Clear previous content
       setArticles([]);
+      setBooks([]);
+      setPapers([]);
+      setNewsletters([]);
+      setLetterItems([]);
+
+      // Load content based on active content type
+      switch (activeContentType) {
+        case 'articles':
+          const articlesResult = await newsService.searchNews(
+            searchQuery || undefined,
+            activeCategory,
+            20
+          );
+          setArticles(articlesResult.articles);
+          break;
+
+        case 'letters':
+          const lettersResult = await lettersService.searchLetters(
+            searchQuery || undefined,
+            activeCategory === 'crypto' ? 'crypto' : activeCategory === 'traditional' ? 'tech' : undefined,
+            20
+          );
+          setNewsletters(lettersResult.newsletters);
+          setLetterItems(lettersResult.items);
+          break;
+
+        case 'library':
+          const libraryResult = await libraryService.searchLibrary(
+            searchQuery || undefined,
+            'books',
+            undefined,
+            undefined,
+            20
+          );
+          setBooks(libraryResult.books);
+          break;
+
+        case 'papers':
+          const [papersResultOnly, licensesResultOnly] = await Promise.all([
+            papersService.searchPapers(
+            searchQuery || undefined,
+            undefined,
+            undefined,
+            20
+            ),
+            licensesService.getLicenses(20)
+          ]);
+          setPapers(papersResultOnly.papers);
+          setLicenses(licensesResultOnly);
+          break;
+
+        default:
+          // Load all content types
+          const [articlesResult, lettersResult, libraryResult, papersResult, licensesResult] = await Promise.all([
+            newsService.searchNews(searchQuery || undefined, activeCategory, 10),
+            lettersService.searchLetters(searchQuery || undefined, undefined, 10),
+            libraryService.searchLibrary(searchQuery || undefined, 'books', undefined, undefined, 10),
+            papersService.searchPapers(searchQuery || undefined, undefined, undefined, 10),
+            licensesService.getLicenses(10)
+          ]);
+          
+          setArticles(articlesResult.articles);
+          setNewsletters(lettersResult.newsletters);
+          setLetterItems(lettersResult.items);
+          setBooks(libraryResult.books);
+          setPapers(papersResult.papers);
+          setLicenses(licensesResult);
+          break;
+      }
+    } catch (error) {
+      console.error('Error loading content:', error);
+      Alert.alert('Error', 'Failed to load content');
     } finally {
       setLoading(false);
     }
@@ -62,12 +146,261 @@ const NewsScreen: React.FC = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadArticles();
+    await loadContent();
     setRefreshing(false);
   };
 
   const handleSearch = () => {
-    loadArticles();
+    loadContent();
+  };
+
+  /**
+   * Get all content based on active content type
+   */
+  const getAllContent = () => {
+    switch (activeContentType) {
+      case 'articles':
+        return articles;
+      case 'letters':
+        return [...newsletters, ...letterItems];
+      case 'library':
+        return books;
+      case 'papers':
+        return [...papers, ...licenses];
+      default:
+        return [...articles, ...letterItems, ...books, ...papers, ...licenses];
+    }
+  };
+
+  /**
+   * Render content card based on type
+   */
+  const renderContentCard = (item: any) => {
+    if ('isCrypto' in item) {
+      // News article or letter item
+      return renderArticleCard(item);
+    } else if ('spdx_id' in item && 'key' in item) {
+      // OSS License
+      return renderLicenseCard(item);
+    } else if ('authors' in item && 'source' in item && item.source.includes('arxiv')) {
+      // Academic paper
+      return renderPaperCard(item);
+    } else if ('authors' in item && 'source' in item && !item.source.includes('arxiv')) {
+      // Book
+      return renderBookCard(item);
+    } else if ('category' in item && 'subscribeUrl' in item) {
+      // Newsletter
+      return renderNewsletterCard(item);
+    }
+    return null;
+  };
+
+  /**
+   * Render newsletter card
+   */
+  const renderNewsletterCard = (newsletter: Newsletter) => (
+    <TouchableOpacity
+      key={newsletter.id}
+      style={[styles.articleCard, { backgroundColor: theme.colors.surface }]}
+      onPress={() => handleNewsletterPress(newsletter)}
+      activeOpacity={0.7}
+    >
+      <View style={styles.articleContent}>
+        <View style={styles.articleHeader}>
+          <Text style={[styles.articleSource, { color: theme.colors.primary }]}>
+            {newsletter.publisher}
+          </Text>
+          <View style={styles.newsletterBadge}>
+            <Ionicons name="mail" size={12} color="#3B82F6" />
+            <Text style={styles.newsletterBadgeText}>Newsletter</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.articleTitle, { color: theme.colors.text }]} numberOfLines={2}>
+          {newsletter.name}
+        </Text>
+        
+        <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+          {newsletter.description}
+        </Text>
+        
+        <View style={styles.articleMeta}>
+          <Text style={[styles.articleMetaText, { color: theme.colors.textSecondary }]}>
+            {newsletter.frequency} • {newsletter.category}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  /**
+   * Render book card
+   */
+  const renderBookCard = (book: BookItem) => (
+    <TouchableOpacity
+      key={book.id}
+      style={[styles.articleCard, { backgroundColor: theme.colors.surface }]}
+      onPress={() => handleBookPress(book)}
+      activeOpacity={0.7}
+    >
+      {book.thumbnailUrl && (
+        <Image source={{ uri: book.thumbnailUrl }} style={styles.bookImage} />
+      )}
+      
+      <View style={styles.articleContent}>
+        <View style={styles.articleHeader}>
+          <Text style={[styles.articleSource, { color: theme.colors.primary }]}>
+            {book.source.replace('_', ' ').toUpperCase()}
+          </Text>
+          {book.isOpenAccess && (
+            <View style={styles.openAccessBadge}>
+              <Ionicons name="unlock" size={12} color="#10B981" />
+              <Text style={styles.openAccessBadgeText}>Free</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={[styles.articleTitle, { color: theme.colors.text }]} numberOfLines={3}>
+          {book.title}
+        </Text>
+        
+        {book.authors && book.authors.length > 0 && (
+          <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            by {book.authors.join(', ')}
+          </Text>
+        )}
+        
+        <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+          {book.description}
+        </Text>
+        
+        <View style={styles.articleMeta}>
+          <Text style={[styles.articleMetaText, { color: theme.colors.textSecondary }]}>
+            {book.category} • {book.publishedAt}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  /**
+   * Render academic paper card
+   */
+  const renderPaperCard = (paper: AcademicPaper) => (
+    <TouchableOpacity
+      key={paper.id}
+      style={[styles.articleCard, { backgroundColor: theme.colors.surface }]}
+      onPress={() => handlePaperPress(paper)}
+      activeOpacity={0.7}
+    >
+      <View style={styles.articleContent}>
+        <View style={styles.articleHeader}>
+          <Text style={[styles.articleSource, { color: theme.colors.primary }]}>
+            {paper.source.toUpperCase()}
+          </Text>
+          {paper.isOpenAccess && (
+            <View style={styles.openAccessBadge}>
+              <Ionicons name="unlock" size={12} color="#10B981" />
+              <Text style={styles.openAccessBadgeText}>Open Access</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={[styles.articleTitle, { color: theme.colors.text }]} numberOfLines={3}>
+          {paper.title}
+        </Text>
+        
+        {paper.authors && paper.authors.length > 0 && (
+          <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            {paper.authors.join(', ')}
+          </Text>
+        )}
+        
+        <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+          {paper.abstract}
+        </Text>
+        
+        <View style={styles.articleMeta}>
+          <Text style={[styles.articleMetaText, { color: theme.colors.textSecondary }]}>
+            {paper.category} • {paper.publishedAt}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  /**
+   * Render OSS License card
+   */
+  const renderLicenseCard = (license: OssLicense) => (
+    <TouchableOpacity
+      key={license.key}
+      style={[styles.articleCard, { backgroundColor: theme.colors.surface }]}
+      onPress={() => handleLicensePress(license)}
+      activeOpacity={0.7}
+    >
+      <View style={styles.articleContent}>
+        <View style={styles.articleHeader}>
+          <Text style={[styles.articleSource, { color: theme.colors.primary }]}>Open Source License</Text>
+          <View style={styles.openAccessBadge}>
+            <Ionicons name="code-slash" size={12} color="#3154A5" />
+            <Text style={styles.openAccessBadgeText}>{license.spdx_id}</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.articleTitle, { color: theme.colors.text }]} numberOfLines={2}>
+          {license.name}
+        </Text>
+        
+        {license.description && (
+          <Text style={[styles.articleDescription, { color: theme.colors.textSecondary }]} numberOfLines={3}>
+            {license.description}
+          </Text>
+        )}
+
+        <View style={styles.articleMeta}>
+          <Text style={[styles.articleMetaText, { color: theme.colors.textSecondary }]}>
+            Permissions: {(license.permissions || []).slice(0, 3).join(', ') || 'See details'}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  /**
+   * Handle license press
+   */
+  const handleLicensePress = async (license: OssLicense) => {
+    const url = license.html_url || `https://choosealicense.com/licenses/${license.key}/`;
+    try {
+      Alert.alert(
+        'Open Source License',
+        `Open ${license.spdx_id} on its canonical page?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Open', 
+            onPress: async () => {
+              const result = await redirectService.handleProductClick({
+                productId: license.key,
+                provider: 'GitHub Licenses',
+                externalUrl: url,
+                productTitle: license.name,
+                price: 0,
+                currency: 'N/A'
+              });
+              
+              if (!result.success) {
+                Alert.alert('Error', result.error || 'Failed to open license');
+              }
+            }
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Error handling license press:', error);
+      Alert.alert('Error', 'Failed to open license');
+    }
   };
 
   const handleArticlePress = async (article: NewsArticle) => {
@@ -99,6 +432,111 @@ const NewsScreen: React.FC = () => {
     } catch (error) {
       console.error('Error handling article press:', error);
       Alert.alert('Error', 'Failed to open article');
+    }
+  };
+
+  /**
+   * Handle newsletter press
+   */
+  const handleNewsletterPress = async (newsletter: Newsletter) => {
+    try {
+      Alert.alert(
+        'Newsletter Subscription',
+        `Subscribe to ${newsletter.name}?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Subscribe', 
+            onPress: async () => {
+              const result = await redirectService.handleProductClick({
+                productId: newsletter.id,
+                provider: newsletter.publisher,
+                externalUrl: newsletter.subscribeUrl,
+                productTitle: newsletter.name,
+                price: 0,
+                currency: 'N/A'
+              });
+              
+              if (!result.success) {
+                Alert.alert('Error', result.error || 'Failed to open subscription page');
+              }
+            }
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Error handling newsletter press:', error);
+      Alert.alert('Error', 'Failed to open subscription page');
+    }
+  };
+
+  /**
+   * Handle book press
+   */
+  const handleBookPress = async (book: BookItem) => {
+    try {
+      Alert.alert(
+        'External Book Source',
+        `This will open ${book.source} in your browser. Continue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Open Book', 
+            onPress: async () => {
+              const result = await redirectService.handleProductClick({
+                productId: book.id,
+                provider: book.source,
+                externalUrl: book.externalUrl,
+                productTitle: book.title,
+                price: 0,
+                currency: 'N/A'
+              });
+              
+              if (!result.success) {
+                Alert.alert('Error', result.error || 'Failed to open book');
+              }
+            }
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Error handling book press:', error);
+      Alert.alert('Error', 'Failed to open book');
+    }
+  };
+
+  /**
+   * Handle paper press
+   */
+  const handlePaperPress = async (paper: AcademicPaper) => {
+    try {
+      Alert.alert(
+        'Academic Paper',
+        `This will open ${paper.source} in your browser. Continue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Open Paper', 
+            onPress: async () => {
+              const result = await redirectService.handleProductClick({
+                productId: paper.id,
+                provider: paper.source,
+                externalUrl: paper.externalUrl,
+                productTitle: paper.title,
+                price: 0,
+                currency: 'N/A'
+              });
+              
+              if (!result.success) {
+                Alert.alert('Error', result.error || 'Failed to open paper');
+              }
+            }
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Error handling paper press:', error);
+      Alert.alert('Error', 'Failed to open paper');
     }
   };
 
@@ -170,6 +608,43 @@ const NewsScreen: React.FC = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="News" />
       
+      {/* Content Type Tabs */}
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={[styles.categoryContainer, { backgroundColor: theme.colors.surface }]}
+        contentContainerStyle={styles.categoryContent}
+      >
+        {[
+          { id: 'all' as ContentType, name: 'All', icon: 'grid' },
+          { id: 'articles' as ContentType, name: 'Articles', icon: 'newspaper' },
+          { id: 'letters' as ContentType, name: 'Letters', icon: 'mail' },
+          { id: 'library' as ContentType, name: 'Library', icon: 'library' },
+          { id: 'papers' as ContentType, name: 'Papers', icon: 'document-text' },
+        ].map((contentType) => (
+          <TouchableOpacity
+            key={contentType.id}
+            style={[
+              styles.categoryButton,
+              activeContentType === contentType.id && styles.categoryButtonActive
+            ]}
+            onPress={() => setActiveContentType(contentType.id)}
+          >
+            <Ionicons 
+              name={contentType.icon as any} 
+              size={18} 
+              color={activeContentType === contentType.id ? '#FFFFFF' : theme.colors.textSecondary} 
+            />
+            <Text style={[
+              styles.categoryButtonText,
+              activeContentType === contentType.id && styles.categoryButtonTextActive
+            ]}>
+              {contentType.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
       {/* Category Filter */}
       <ScrollView 
         horizontal 
@@ -205,6 +680,42 @@ const NewsScreen: React.FC = () => {
         ))}
       </ScrollView>
 
+      {/* Time Filter */}
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={[styles.categoryContainer, { backgroundColor: theme.colors.surface }]}
+        contentContainerStyle={styles.categoryContent}
+      >
+        {[
+          { id: '1h' as TimeFilter, name: '1 Hour', icon: 'time' },
+          { id: '12h' as TimeFilter, name: '12 Hours', icon: 'time' },
+          { id: '24h' as TimeFilter, name: '24 Hours', icon: 'time' },
+          { id: 'all' as TimeFilter, name: 'All Time', icon: 'infinite' },
+        ].map((timeFilter) => (
+          <TouchableOpacity
+            key={timeFilter.id}
+            style={[
+              styles.categoryButton,
+              timeFilter === timeFilter.id && styles.categoryButtonActive
+            ]}
+            onPress={() => setTimeFilter(timeFilter.id)}
+          >
+            <Ionicons 
+              name={timeFilter.icon as any} 
+              size={18} 
+              color={timeFilter === timeFilter.id ? '#FFFFFF' : theme.colors.textSecondary} 
+            />
+            <Text style={[
+              styles.categoryButtonText,
+              timeFilter === timeFilter.id && styles.categoryButtonTextActive
+            ]}>
+              {timeFilter.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
       {/* Search Bar */}
       <View style={[styles.searchContainer, { backgroundColor: theme.colors.surface }]}>
         <TextInput
@@ -220,10 +731,10 @@ const NewsScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Articles List */}
+      {/* Content List */}
       <FlatList
-        data={articles}
-        renderItem={({ item }) => renderArticleCard(item)}
+        data={getAllContent()}
+        renderItem={({ item }) => renderContentCard(item)}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.articlesList}
         refreshControl={
@@ -233,7 +744,7 @@ const NewsScreen: React.FC = () => {
           <View style={styles.emptyState}>
             <Ionicons name="newspaper-outline" size={64} color={theme.colors.textSecondary} />
             <Text style={[styles.emptyStateText, { color: theme.colors.text }]}>
-              No articles found
+              No content found
             </Text>
             <Text style={[styles.emptyStateSubtext, { color: theme.colors.textSecondary }]}>
               Try a different search or category
@@ -393,6 +904,39 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
     textAlign: 'center',
+  },
+  bookImage: {
+    width: '100%',
+    height: 150,
+    resizeMode: 'cover',
+  },
+  newsletterBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3B82F620',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    gap: 4,
+  },
+  newsletterBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#3B82F6',
+  },
+  openAccessBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10B98120',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    gap: 4,
+  },
+  openAccessBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#10B981',
   },
 });
 

@@ -202,6 +202,100 @@ export default class TrophyService {
       },
       isEarned: false,
     },
+
+    // Medium Trophies
+    {
+      id: 'first_medium_post',
+      name: 'First Medium Post',
+      description: 'Publish your first Medium article',
+      icon: 'book',
+      rarity: 'common',
+      points: 10,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 1,
+        description: 'medium_posts_published >= 1',
+      },
+      isEarned: false,
+    },
+    {
+      id: 'medium_author',
+      name: 'Medium Author',
+      description: 'Publish 10 Medium articles',
+      icon: 'medal',
+      rarity: 'rare',
+      points: 50,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 10,
+        description: 'medium_posts_published >= 10',
+      },
+      isEarned: false,
+    },
+    {
+      id: 'deep_writer',
+      name: 'Deep Writer',
+      description: 'Write 20,000 words on Medium',
+      icon: 'document-text',
+      rarity: 'epic',
+      points: 100,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 20000,
+        description: 'medium_words_written >= 20000',
+      },
+      isEarned: false,
+    },
+
+    // Pinterest Trophies
+    {
+      id: 'pinterest_starter',
+      name: 'Pinterest Starter',
+      description: 'Create your first pin',
+      icon: 'pin',
+      rarity: 'common',
+      points: 10,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 1,
+        description: 'pinterest_pins_created >= 1',
+      },
+      isEarned: false,
+    },
+    {
+      id: 'pin_pro',
+      name: 'Pin Pro',
+      description: 'Create 50 pins',
+      icon: 'images',
+      rarity: 'rare',
+      points: 50,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 50,
+        description: 'pinterest_pins_created >= 50',
+      },
+      isEarned: false,
+    },
+    {
+      id: 'curator',
+      name: 'Curator',
+      description: 'Create 5 boards',
+      icon: 'albums',
+      rarity: 'rare',
+      points: 30,
+      category: 'achievement',
+      requirements: {
+        type: 'custom',
+        value: 5,
+        description: 'pinterest_boards_created >= 5',
+      },
+      isEarned: false,
+    },
   ];
 
   private constructor() {}
@@ -382,6 +476,7 @@ export default class TrophyService {
     daysActive: number;
     platformsConnected: number;
     trophiesEarned: number;
+    customCounters?: Record<string, number>;
   }> {
     try {
       // Get total Py earned
@@ -413,11 +508,15 @@ export default class TrophyService {
       });
       const trophiesEarned = earnedTrophies?.length || 0;
 
+      // Custom counters (Medium/Pinterest) can be sourced from a stats service; default empty for now
+      let customCounters: Record<string, number> = {};
+
       return {
         totalPyEarned,
         daysActive: uniqueDays,
         platformsConnected,
         trophiesEarned,
+        customCounters,
       };
     } catch (error) {
       console.error('Error getting user stats:', error);
@@ -426,6 +525,7 @@ export default class TrophyService {
         daysActive: 0,
         platformsConnected: 0,
         trophiesEarned: 0,
+        customCounters: {},
       };
     }
   }
@@ -443,6 +543,13 @@ export default class TrophyService {
         return userStats.platformsConnected;
       case 'trophies_earned':
         return userStats.trophiesEarned;
+      case 'custom': {
+        // Expect userStats.customCounters to contain keyed counters
+        // e.g., { medium_posts_published: number, medium_words_written: number, pinterest_pins_created: number, pinterest_boards_created: number }
+        const key = (requirements.description || '').split(' ')[0]; // e.g., 'medium_posts_published'
+        const value = userStats.customCounters?.[key] || 0;
+        return value;
+      }
       default:
         return 0;
     }

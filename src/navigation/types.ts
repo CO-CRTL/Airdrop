@@ -18,6 +18,7 @@ export type RootStackParamList = {
   Stocks: undefined;
   Developer: undefined;
   Extension: undefined;
+  Community: undefined;
 };
 
 // Legacy auth stack removed in favor of header popup
@@ -42,8 +43,11 @@ export type MainTabParamList = {
   Web: undefined;
   APIDocs: undefined;
   Developer: undefined;
+  Community: undefined;
+  Marketing: undefined;
   Settings: undefined;
   News: undefined;
+  Health: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 
