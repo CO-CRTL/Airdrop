@@ -39,6 +39,7 @@ import PartyDisplay from '../components/profile/PartyDisplay';
 import ADAPanels from '../components/profile/ADAPanels';
 import ProfileHighlights from '../components/profile/ProfileHighlights';
 import PortfolioService from '../services/PortfolioService';
+import CertificateService, { CertificateRecord } from '../services/CertificateService';
 import { client } from '../aws-config';
 import MiningSystemService from '../services/MiningSystemService';
 import AirdropService from '../services/AirdropService';
@@ -90,6 +91,7 @@ const ProfileScreen: React.FC = () => {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [profileViews, setProfileViews] = useState<number>(0);
   const [timesClaimed, setTimesClaimed] = useState<number>(0);
+  const [showcasedCertificates, setShowcasedCertificates] = useState<CertificateRecord[]>([]);
   const [totalAdaReward, setTotalAdaReward] = useState<number>(0);
   const [biggestWinAda, setBiggestWinAda] = useState<number>(0);
   const [timeOnline, setTimeOnline] = useState<number>(0); // minutes online today
@@ -292,10 +294,10 @@ const ProfileScreen: React.FC = () => {
 
   const handleShareProfile = () => {
     const profileUrl = `https://coins-online.app/profile/${user?.userId}`;
-    const shareText = `Check out my profile on COPY (Play): Airdrop! @${currentNickname || user?.username} ${profileUrl}`;
+    const shareText = `Check out my display on COPY (Play): Airdrop! @${currentNickname || user?.username} ${profileUrl}`;
     
     // In a real app, you would use Share from react-native
-    Alert.alert('Share Profile', `Share text: ${shareText}`);
+    Alert.alert('Share Display', `Share text: ${shareText}`);
   };
 
   const handleConnect = async () => {
@@ -405,7 +407,7 @@ const ProfileScreen: React.FC = () => {
   };
 
   const handleViewFriend = (friend: any) => {
-    Alert.alert('Friend Profile', `View profile for ${friend.name}`);
+    Alert.alert('Wallet Display', `View display for ${friend.name}`);
   };
 
   const handleUpgradeSubscription = () => {
@@ -569,14 +571,14 @@ const ProfileScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.welcomePrompt}>
-          <Text style={styles.welcomeTitle}>Your Copy (Play): Airdrop Coins Online Profile</Text>
+          <Text style={styles.welcomeTitle}>Your Copy (Play): Airdrop Coins Online Display</Text>
           <Text style={styles.welcomeText}>
-            Sign in to access your profile, manage your account settings, and view your mining statistics.
+            Sign in to access your display, manage your account settings, and view your mining statistics.
           </Text>
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
               <Ionicons name="person" size={20} color="#10B981" />
-              <Text style={styles.featureText}>Customize your profile</Text>
+              <Text style={styles.featureText}>Customize your display</Text>
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="settings" size={20} color="#10B981" />
@@ -599,9 +601,22 @@ const ProfileScreen: React.FC = () => {
   // Mock user PY balance - default to 0 for starter stats
   const userPYBalance = 0;
 
+  useEffect(() => {
+    const loadCertificates = async () => {
+      try {
+        if (!user) return;
+        const certs = await CertificateService.getInstance().getCertificates(user.userId || user.id || '');
+        setShowcasedCertificates(certs.filter(c => c.isShowcased));
+      } catch (e) {
+        console.error('Failed to load certificates for profile:', e);
+      }
+    };
+    loadCertificates();
+  }, [user]);
+
   return (
     <SafeAreaView style={styles.container}>
-      <AppHeader userPYBalance={userPYBalance} title="Profile" showFriendsChip={true} />
+      <AppHeader userPYBalance={userPYBalance} title="Display" showFriendsChip={true} />
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <ProfileHeader
           user={{
@@ -669,6 +684,29 @@ const ProfileScreen: React.FC = () => {
           joinDateIso={joinDateIso}
           timeOnline={timeOnline}
         />
+
+        {user && (
+          <View style={styles.sectionContainer}>
+            <Text style={styles.sectionTitle}>Certificates</Text>
+            <View style={styles.certificateList}>
+              {showcasedCertificates.length === 0 ? (
+                <Text style={styles.sectionSubtitle}>No showcased certificates yet. Enable showcase in Learn → Certificates.</Text>
+              ) : (
+                showcasedCertificates.map((c) => (
+                  <View key={c.id} style={styles.certificateItem}>
+                    <View style={styles.certificateHeader}>
+                      <Text style={styles.certificateTitle}>{c.title}</Text>
+                      <Text style={styles.certificateProvider}>{c.provider.toUpperCase()}</Text>
+                    </View>
+                    {c.credentialUrl ? (
+                      <Text style={styles.certificateLink} numberOfLines={1}>{c.credentialUrl}</Text>
+                    ) : null}
+                  </View>
+                ))
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Wallet Value Toggle */}
         <View style={styles.walletToggleContainer}>
@@ -907,6 +945,7 @@ const ProfileScreen: React.FC = () => {
         walletAddress={user.walletAddress || ''}
         currentAvatar={profileImage || undefined}
         currentAvatarType={avatarType}
+        currentNftData={nftData}
       />
 
       <SubscriptionPurchaseModal
@@ -1265,6 +1304,54 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  sectionContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  certificateList: {
+    gap: 12,
+  },
+  certificateItem: {
+    backgroundColor: '#F9FAFB',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  certificateHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  certificateTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    flex: 1,
+    marginRight: 8,
+  },
+  certificateProvider: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
+  certificateLink: {
+    fontSize: 12,
+    color: '#3154A5',
   },
 });
 

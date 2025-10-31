@@ -22,6 +22,7 @@ interface AvatarPickerModalProps {
   walletAddress: string;
   currentAvatar?: string;
   currentAvatarType?: 'picture' | 'nft';
+  currentNftData?: any;
 }
 
 const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
@@ -31,6 +32,7 @@ const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
   walletAddress,
   currentAvatar,
   currentAvatarType,
+  currentNftData,
 }) => {
   const [showNftPicker, setShowNftPicker] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -89,10 +91,14 @@ const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
     setShowNftPicker(true);
   };
 
-  const handleNftSelect = (imageUrl: string) => {
-    // For now, we'll pass null as nftData since the NftAvatarPickerModal doesn't return it
-    // In a real implementation, you'd modify NftAvatarPickerModal to return nftData
-    onSelect(imageUrl, 'nft', null);
+  const handleNftSelect = (imageUrl: string, nft: any) => {
+    // Extract policy id from unit when available (Cardano unit = policyId + hex-encoded asset name)
+    let policyId: string | undefined;
+    if (nft && nft.unit && typeof nft.unit === 'string' && nft.unit.length >= 56) {
+      policyId = nft.unit.substring(0, 56);
+    }
+    const nftData = { ...nft, policyId };
+    onSelect(imageUrl, 'nft', nftData);
     setShowNftPicker(false);
     onClose();
   };
@@ -153,6 +159,9 @@ const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
                     </View>
                   )}
                 </View>
+              {currentAvatarType === 'nft' && currentNftData?.policyId && (
+                <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>Policy ID: {currentNftData.policyId}</Text>
+              )}
                 <TouchableOpacity style={styles.removeButton} onPress={handleRemoveAvatar}>
                   <Ionicons name="trash-outline" size={16} color="#EF4444" />
                   <Text style={styles.removeButtonText}>Remove Avatar</Text>

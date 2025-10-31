@@ -268,8 +268,18 @@ class ProfileDataService {
   private async loadADAHandleData(): Promise<string | null> {
     try {
       const handleService = ADAHandleService.getInstance();
-      // This would need the wallet address, but we'll get it from user data
-      return null; // Placeholder
+      const authModule = await import('./AuthenticationService');
+      const authService = authModule.default.getInstance();
+      const current = await authService.getCurrentAuthUser();
+      const address = current?.walletAddress || '';
+      if (!address) return null;
+      // Fetch all handles and pick the primary per rule: use the first functional handle by default
+      const handles = await handleService.getAllHandlesForAddress(address);
+      if (Array.isArray(handles) && handles.length > 0) {
+        // Only first two can be functional; register the first by default
+        return handles[0] || null;
+      }
+      return null;
     } catch (error) {
       console.error('Error loading ADA handle data:', error);
       return null;

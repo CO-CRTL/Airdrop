@@ -10,7 +10,9 @@ import {
   Image,
   Linking,
   Modal,
-  FlatList
+  FlatList,
+  Switch,
+  Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,8 +30,13 @@ interface JobPlatform {
   authUrl?: string;
 }
 
+type WorkTab = 'jobs' | 'teams' | 'automate';
+
 const WorkScreen: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
+  const [activeTab, setActiveTab] = useState<WorkTab>('jobs');
+  
+  // Jobs tab state
   const [searchQuery, setSearchQuery] = useState('');
   const [location, setLocation] = useState('');
   const [remoteOnly, setRemoteOnly] = useState(false);
@@ -45,6 +52,21 @@ const WorkScreen: React.FC = () => {
   const [salaryMax, setSalaryMax] = useState<string>('');
   const [employmentType, setEmploymentType] = useState<string[]>([]);
   const [experienceLevel, setExperienceLevel] = useState<string[]>([]);
+  
+  // Teams tab state
+  const [teams, setTeams] = useState<any[]>([]);
+  const [showCreateTeam, setShowCreateTeam] = useState(false);
+  
+  // Automate tab state
+  const [automateSettings, setAutomateSettings] = useState({
+    tax: { enabled: false, airdropsAsDonations: true, exposeWashTraders: true },
+    voice: { enabled: false, autoTranscribe: true },
+    documents: { enabled: false, autoProcess: true },
+    email: { enabled: false, autoRespond: false, outOfOffice: false },
+    content: { enabled: false, platforms: [] as string[] },
+    trades: { enabled: false, strategies: [] as string[] },
+    recurring: { enabled: false, payments: [] as any[] }
+  });
 
   const platforms: JobPlatform[] = [
     { id: 'indeed', name: 'Indeed', icon: 'briefcase', enabled: true, requiresAuth: false },
@@ -123,23 +145,18 @@ const WorkScreen: React.FC = () => {
     );
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <AppHeader 
-        userPYBalance={1250.75} 
-        showSettings={isAuthenticated}
-      />
-      <ScrollView style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Find Work</Text>
-          <Text style={styles.subtitle}>
-            Search millions of jobs from Indeed, LinkedIn, and 8+ platforms
-          </Text>
-          <Text style={styles.tagline}>Aggregator acting as an index</Text>
-        </View>
+  const renderJobsTab = () => (
+    <>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>Find Work</Text>
+        <Text style={styles.subtitle}>
+          Search millions of jobs from Indeed, LinkedIn, and 8+ platforms
+        </Text>
+        <Text style={styles.tagline}>Aggregator acting as an index</Text>
+      </View>
 
-        {/* Search Bar */}
+      {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchRow}>
             <View style={styles.searchInputContainer}>
@@ -411,9 +428,488 @@ const WorkScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
+      
+      {/* Job Details Modal */}
+      <Modal
+        visible={showJobDetails}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowJobDetails(false)}
+      >
+        {selectedJob && (
+          <SafeAreaView style={styles.modalOverlay}>
+            <View style={styles.jobModalContainer}>
+              <View style={styles.jobModalHeader}>
+                <Text style={styles.jobModalTitle}>{selectedJob.title}</Text>
+                <TouchableOpacity onPress={() => setShowJobDetails(false)}>
+                  <Ionicons name="close" size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={styles.jobModalBody}>
+                <Text style={styles.jobModalCompany}>{selectedJob.company}</Text>
+                
+                <View style={styles.jobModalDetails}>
+                  <View style={styles.modalDetailRow}>
+                    <Ionicons name="location" size={20} color="#6B7280" />
+                    <Text style={styles.modalDetailText}>
+                      {selectedJob.location.remote ? 'Remote' : `${selectedJob.location.city}, ${selectedJob.location.state}`}
+                    </Text>
+                  </View>
+                  
+                  {selectedJob.salary.min && (
+                    <View style={styles.modalDetailRow}>
+                      <Ionicons name="cash" size={20} color="#6B7280" />
+                      <Text style={styles.modalDetailText}>
+                        ${selectedJob.salary.min.toLocaleString()} - ${selectedJob.salary.max?.toLocaleString() || 'N/A'} {selectedJob.salary.currency}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.modalDetailRow}>
+                    <Ionicons name="briefcase" size={20} color="#6B7280" />
+                    <Text style={styles.modalDetailText}>{selectedJob.employment.type}</Text>
+                  </View>
+
+                  <View style={styles.modalDetailRow}>
+                    <Ionicons name="person" size={20} color="#6B7280" />
+                    <Text style={styles.modalDetailText}>{selectedJob.employment.level}</Text>
+                  </View>
+                </View>
+
+                <Text style={styles.jobDescriptionTitle}>Description</Text>
+                <Text style={styles.jobDescription}>{selectedJob.description}</Text>
+
+                {selectedJob.requirements.skills.length > 0 && (
+                  <>
+                    <Text style={styles.jobDescriptionTitle}>Skills</Text>
+                    <View style={styles.skillsContainer}>
+                      {selectedJob.requirements.skills.map((skill, index) => (
+                        <View key={index} style={styles.skillTag}>
+                          <Text style={styles.skillText}>{skill}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </>
+                )}
+
+                {selectedJob.benefits.length > 0 && (
+                  <>
+                    <Text style={styles.jobDescriptionTitle}>Benefits</Text>
+                    {selectedJob.benefits.map((benefit, index) => (
+                      <Text key={index} style={styles.benefitText}>• {benefit}</Text>
+                    ))}
+                  </>
+                )}
+              </ScrollView>
+
+              <View style={styles.jobModalFooter}>
+                <TouchableOpacity
+                  style={styles.closeButton}
+                  onPress={() => setShowJobDetails(false)}
+                >
+                  <Text style={styles.closeButtonText}>Close</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.applyButton}
+                  onPress={() => {
+                    handleApply(selectedJob);
+                    setShowJobDetails(false);
+                  }}
+                >
+                  <Text style={styles.applyButtonText}>Apply Now</Text>
+                  <Ionicons name="arrow-forward" size={18} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SafeAreaView>
+        )}
+      </Modal>
+    </>
+  );
+
+  const renderTeamsTab = () => (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.title}>Teams</Text>
+        <Text style={styles.subtitle}>
+          Create and manage work teams for collaboration and automation
+        </Text>
+      </View>
+      
+      <View style={styles.teamsContainer}>
+        <TouchableOpacity
+          style={styles.createTeamButton}
+          onPress={() => setShowCreateTeam(true)}
+        >
+          <Ionicons name="add-circle" size={24} color="#3154A5" />
+          <Text style={styles.createTeamText}>Create New Team</Text>
+        </TouchableOpacity>
+
+        {teams.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="people-outline" size={64} color="#D1D5DB" />
+            <Text style={styles.emptyText}>No teams yet</Text>
+            <Text style={styles.emptySubtext}>Create a team to get started</Text>
+          </View>
+        ) : (
+          teams.map((team) => (
+            <TouchableOpacity key={team.id} style={styles.teamCard}>
+              <View style={styles.teamHeader}>
+                <Ionicons name="people" size={24} color="#3154A5" />
+                <View style={styles.teamInfo}>
+                  <Text style={styles.teamName}>{team.name}</Text>
+                  <Text style={styles.teamDescription}>{team.description}</Text>
+                </View>
+              </View>
+              <View style={styles.teamStats}>
+                <Text style={styles.teamStat}>{team.memberCount} members</Text>
+                <Text style={styles.teamStat}>•</Text>
+                <Text style={styles.teamStat}>{team.automationCount} automations</Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
+      </View>
+
+      <Modal
+        visible={showCreateTeam}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCreateTeam(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Create New Team</Text>
+              <TouchableOpacity onPress={() => setShowCreateTeam(false)}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={styles.filterLabel}>Team Name</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Enter team name"
+                placeholderTextColor="#9CA3AF"
+              />
+              <Text style={[styles.filterLabel, { marginTop: 16 }]}>Description</Text>
+              <TextInput
+                style={[styles.textInput, { minHeight: 80, textAlignVertical: 'top' }]}
+                placeholder="What's this team for?"
+                placeholderTextColor="#9CA3AF"
+                multiline
+              />
+              <TouchableOpacity
+                style={styles.applyButton}
+                onPress={() => setShowCreateTeam(false)}
+              >
+                <Text style={styles.applyButtonText}>Create Team</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+
+  const renderAutomateTab = () => (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.title}>Automate</Text>
+        <Text style={styles.subtitle}>
+          Automate workflows, taxes, communications, and more
+        </Text>
+      </View>
+
+      <View style={styles.automateContainer}>
+        {/* Tax Sources */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="receipt-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Tax Sources</Text>
+              <Text style={styles.automateSubtitle}>Automate tax categorization</Text>
+            </View>
+            <Switch
+              value={automateSettings.tax.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                tax: { ...automateSettings.tax, enabled: val }
+              })}
+            />
+          </View>
+          {automateSettings.tax.enabled && (
+            <View style={styles.automateOptions}>
+              <View style={styles.automateOption}>
+                <Text style={styles.automateOptionLabel}>Airdrops as donations</Text>
+                <Switch
+                  value={automateSettings.tax.airdropsAsDonations}
+                  onValueChange={(val) => setAutomateSettings({
+                    ...automateSettings,
+                    tax: { ...automateSettings.tax, airdropsAsDonations: val }
+                  })}
+                />
+              </View>
+              <View style={styles.automateOption}>
+                <Text style={styles.automateOptionLabel}>Expose wash traders live</Text>
+                <Switch
+                  value={automateSettings.tax.exposeWashTraders}
+                  onValueChange={(val) => setAutomateSettings({
+                    ...automateSettings,
+                    tax: { ...automateSettings.tax, exposeWashTraders: val }
+                  })}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Voice Calls */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="call-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Voice Calls</Text>
+              <Text style={styles.automateSubtitle}>Auto-transcribe and analyze</Text>
+            </View>
+            <Switch
+              value={automateSettings.voice.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                voice: { ...automateSettings.voice, enabled: val }
+              })}
+            />
+          </View>
+        </View>
+
+        {/* Documents */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="document-text-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Documents</Text>
+              <Text style={styles.automateSubtitle}>Auto-process and organize</Text>
+            </View>
+            <Switch
+              value={automateSettings.documents.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                documents: { ...automateSettings.documents, enabled: val }
+              })}
+            />
+          </View>
+        </View>
+
+        {/* Email/Message Responses */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="mail-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Email/Message Responses</Text>
+              <Text style={styles.automateSubtitle}>AI-powered auto responses</Text>
+            </View>
+            <Switch
+              value={automateSettings.email.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                email: { ...automateSettings.email, enabled: val }
+              })}
+            />
+          </View>
+          {automateSettings.email.enabled && (
+            <View style={styles.automateOptions}>
+              <View style={styles.automateOption}>
+                <Text style={styles.automateOptionLabel}>Auto-respond</Text>
+                <Switch
+                  value={automateSettings.email.autoRespond}
+                  onValueChange={(val) => setAutomateSettings({
+                    ...automateSettings,
+                    email: { ...automateSettings.email, autoRespond: val }
+                  })}
+                />
+              </View>
+              <View style={styles.automateOption}>
+                <Text style={styles.automateOptionLabel}>Out of office hours</Text>
+                <Switch
+                  value={automateSettings.email.outOfOffice}
+                  onValueChange={(val) => setAutomateSettings({
+                    ...automateSettings,
+                    email: { ...automateSettings.email, outOfOffice: val }
+                  })}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Content Posts */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="share-social-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Content Posts</Text>
+              <Text style={styles.automateSubtitle}>Schedule and auto-post content</Text>
+            </View>
+            <Switch
+              value={automateSettings.content.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                content: { ...automateSettings.content, enabled: val }
+              })}
+            />
+          </View>
+          {automateSettings.content.enabled && (
+            <View style={styles.automateOptions}>
+              <Text style={styles.filterLabel}>Platforms</Text>
+              <View style={styles.chipContainer}>
+                {['X (Twitter)', 'Reddit', 'Telegram'].map(platform => (
+                  <TouchableOpacity
+                    key={platform}
+                    style={[
+                      styles.chip,
+                      automateSettings.content.platforms.includes(platform) && styles.chipActive
+                    ]}
+                    onPress={() => {
+                      const platforms = automateSettings.content.platforms;
+                      setAutomateSettings({
+                        ...automateSettings,
+                        content: {
+                          ...automateSettings.content,
+                          platforms: platforms.includes(platform)
+                            ? platforms.filter(p => p !== platform)
+                            : [...platforms, platform]
+                        }
+                      });
+                    }}
+                  >
+                    <Text style={[
+                      styles.chipText,
+                      automateSettings.content.platforms.includes(platform) && styles.chipTextActive
+                    ]}>
+                      {platform}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Automated Trades */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="swap-horizontal-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Automated Trades (Agentic T)</Text>
+              <Text style={styles.automateSubtitle}>AI-powered trading strategies</Text>
+            </View>
+            <Switch
+              value={automateSettings.trades.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                trades: { ...automateSettings.trades, enabled: val }
+              })}
+            />
+          </View>
+        </View>
+
+        {/* Recurring Payments */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="repeat-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Recurring Payments</Text>
+              <Text style={styles.automateSubtitle}>ADA/ERG scheduled payouts</Text>
+            </View>
+            <Switch
+              value={automateSettings.recurring.enabled}
+              onValueChange={(val) => setAutomateSettings({
+                ...automateSettings,
+                recurring: { ...automateSettings.recurring, enabled: val }
+              })}
+            />
+          </View>
+          {automateSettings.recurring.enabled && (
+            <View style={styles.automateOptions}>
+              <Text style={styles.automateSubtitle}>
+                Set up recurring ADA/ERG payments to wallets on selected dates
+              </Text>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={() => Alert.alert('Coming Soon', 'Recurring payment setup')}
+              >
+                <Ionicons name="add" size={20} color="#3154A5" />
+                <Text style={styles.addButtonText}>Add Recurring Payment</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {/* Recurring Buys */}
+        <View style={styles.automateCard}>
+          <View style={styles.automateCardHeader}>
+            <Ionicons name="wallet-outline" size={24} color="#3154A5" />
+            <View style={styles.automateCardTitle}>
+              <Text style={styles.automateTitle}>Recurring Buys</Text>
+              <Text style={styles.automateSubtitle}>Via Ramp & Transak</Text>
+            </View>
+            <Switch
+              value={false}
+              onValueChange={() => Alert.alert('Integration', 'Ramp and Transak integration')}
+            />
+          </View>
+        </View>
+      </View>
+    </>
+  );
+
+  const tabs = [
+    { id: 'jobs' as WorkTab, label: 'Jobs', icon: 'briefcase-outline' },
+    { id: 'teams' as WorkTab, label: 'Teams', icon: 'people-outline' },
+    { id: 'automate' as WorkTab, label: 'Automate', icon: 'flash-outline' },
+  ];
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <AppHeader 
+        userPYBalance={1250.75} 
+        showSettings={isAuthenticated}
+      />
+      
+      {/* Tab Navigation */}
+      <View style={styles.tabContainer}>
+        {tabs.map(tab => (
+          <TouchableOpacity
+            key={tab.id}
+            style={[
+              styles.tab,
+              activeTab === tab.id && styles.activeTab
+            ]}
+            onPress={() => setActiveTab(tab.id)}
+          >
+            <Ionicons 
+              name={tab.icon as any} 
+              size={20} 
+              color={activeTab === tab.id ? '#3154A5' : '#6B7280'} 
+            />
+            <Text style={[
+              styles.tabLabel,
+              activeTab === tab.id && styles.activeTabLabel
+            ]}>
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView style={styles.content}>
+        {activeTab === 'jobs' && renderJobsTab()}
+        {activeTab === 'teams' && renderTeamsTab()}
+        {activeTab === 'automate' && renderAutomateTab()}
       </ScrollView>
 
-      {/* Job Details Modal */}
+      {/* Job Details Modal - shared across tabs */}
       <Modal
         visible={showJobDetails}
         transparent
@@ -1029,6 +1525,163 @@ const styles = StyleSheet.create({
   closeButtonText: {
     fontSize: 16,
     color: '#6B7280',
+    fontWeight: '600',
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    paddingHorizontal: 8,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 6,
+  },
+  activeTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: '#3154A5',
+  },
+  tabLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  activeTabLabel: {
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  teamsContainer: {
+    padding: 16,
+  },
+  createTeamButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EFF6FF',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    gap: 8,
+  },
+  createTeamText: {
+    fontSize: 16,
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  teamCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  teamHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 12,
+  },
+  teamInfo: {
+    flex: 1,
+  },
+  teamName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  teamDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  teamStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  teamStat: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  textInput: {
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#111827',
+    marginTop: 8,
+  },
+  automateContainer: {
+    padding: 16,
+  },
+  automateCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  automateCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  automateCardTitle: {
+    flex: 1,
+  },
+  automateTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  automateSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  automateOptions: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  automateOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  automateOptionLabel: {
+    fontSize: 14,
+    color: '#111827',
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EFF6FF',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 12,
+    gap: 8,
+  },
+  addButtonText: {
+    fontSize: 14,
+    color: '#3154A5',
     fontWeight: '600',
   },
 });

@@ -261,8 +261,8 @@ class FairAirdropQueueService {
         costSavings: 0
       };
 
-      // Determine optimal distribution strategy
-      const strategy = this.calculateOptimalDistribution(onlinePlayers.length);
+      // Determine optimal distribution strategy (dynamic caps)
+      const strategy = await this.calculateOptimalDistribution(onlinePlayers.length);
       
       // Process snapshot rewards
       await this.processSnapshotRewards(snapshot, onlinePlayers, strategy);
@@ -332,13 +332,30 @@ class FairAirdropQueueService {
   public async markBatchProcessed(
     batchId: string,
     recipients: MultiChainQueueEntry[],
-    transactionHashes: { cardano?: string; ergo?: string }
+    transactionHashes: { cardano?: string; ergo?: string },
+    chainDistribution?: {
+      cardano?: { recipients: number; amount: number };
+      ergo?: { recipients: number; amount: number };
+    }
   ): Promise<{ success: boolean; message: string }> {
     try {
       const status = await this.getQueueStatus();
       status.isProcessing = false;
-      status.nextAirdropPosition += recipients.length;
+      // Allow cycling through queue multiple times - wrap around instead of stopping
+      const currentQueueLength = (await this.getQueue()).length;
+      status.nextAirdropPosition = (status.nextAirdropPosition + recipients.length) % Math.max(1, currentQueueLength);
       await this.saveQueueStatus(status);
+
+      // Calculate unique wallets and holders
+      const uniqueWallets = new Set(recipients.map(r => r.userId)).size;
+      const uniqueCardanoWallets = new Set(
+        recipients.filter(r => r.preferredChain === 'cardano' || r.preferredChain === 'both')
+          .map(r => r.cardanoAddress)
+      ).size;
+      const uniqueErgoWallets = new Set(
+        recipients.filter(r => r.preferredChain === 'ergo' || r.preferredChain === 'both')
+          .map(r => r.ergoAddress)
+      ).size;
 
       // Record batch
       const batch: MultiChainAirdropBatch = {
@@ -349,9 +366,9 @@ class FairAirdropQueueService {
         estimatedFee: 0, // Will be calculated
         donatorAddress: '', // Will be set by donator
         createdAt: new Date(),
-        chainDistribution: {
-          cardano: { recipients: 0, amount: 0 },
-          ergo: { recipients: 0, amount: 0 }
+        chainDistribution: chainDistribution || {
+          cardano: { recipients: uniqueCardanoWallets, amount: 0 },
+          ergo: { recipients: uniqueErgoWallets, amount: 0 }
         }
       };
 
@@ -370,7 +387,7 @@ class FairAirdropQueueService {
   /**
    * Calculate optimal distribution strategy across chains
    */
-  private calculateOptimalDistribution(playerCount: number): {
+  private async calculateOptimalDistribution(playerCount: number): Promise<{
     chains: Array<{
       chain: string;
       recipients: number;
@@ -379,7 +396,7 @@ class FairAirdropQueueService {
     }>;
     totalCost: number;
     costSavings: number;
-  } {
+  }> {
     const multiChainService = MultiChainWalletService.getInstance();
     const chains = ['ergo', 'cardano']; // Prioritize ERGO for cost efficiency
     
@@ -391,7 +408,7 @@ class FairAirdropQueueService {
     for (const chain of chains) {
       if (remainingPlayers <= 0) break;
       
-      const capabilities = multiChainService.getChainCapabilities(chain);
+      const capabilities = await multiChainService.getDynamicChainCapabilities(chain as any);
       if (!capabilities) continue;
       
       const recipients = Math.min(remainingPlayers, capabilities.maxBatchSize);
@@ -532,7 +549,111 @@ class FairAirdropQueueService {
   }
 
   /**
-   * Get player's queue position
+   * Get player's queue position for a specific chain
+   */
+  public async getPlayerPositionByChain(
+    userId: string,
+    chain: 'cardano' | 'ergo' | 'both' | 'all'
+  ): Promise<{
+    position: number;
+    totalPlayers: number;
+    chainPosition?: number; // Position in chain-specific queue
+    chainTotalPlayers?: number; // Total players in chain-specific queue
+    isOnline: boolean;
+    lastActive: Date;
+    multiChainAddresses: {
+      cardano: string;
+      ergo: string;
+      btc: string;
+    };
+  }> {
+    try {
+      const queue = await this.getQueue();
+      const entry = queue.find(e => e.userId === userId);
+      
+      if (!entry) {
+        // Get chain-specific totals
+        let chainTotal = 0;
+        if (chain === 'cardano') {
+          chainTotal = queue.filter(e => e.preferredChain === 'cardano' || e.preferredChain === 'both').length;
+        } else if (chain === 'ergo') {
+          chainTotal = queue.filter(e => e.preferredChain === 'ergo' || e.preferredChain === 'both').length;
+        }
+
+        return {
+          position: -1,
+          totalPlayers: queue.length,
+          chainPosition: -1,
+          chainTotalPlayers: chainTotal,
+          isOnline: false,
+          lastActive: new Date(),
+          multiChainAddresses: {
+            cardano: '',
+            ergo: '',
+            btc: ''
+          }
+        };
+      }
+
+      // Get chain-specific position
+      let chainPosition = -1;
+      let chainTotalPlayers = 0;
+      
+      if (chain === 'cardano' || chain === 'all') {
+        const cardanoQueue = queue.filter(e => 
+          e.preferredChain === 'cardano' || e.preferredChain === 'both'
+        ).sort((a, b) => a.queuePosition - b.queuePosition);
+        chainTotalPlayers = cardanoQueue.length;
+        const cardanoIndex = cardanoQueue.findIndex(e => e.userId === userId);
+        if (cardanoIndex !== -1) {
+          chainPosition = cardanoIndex + 1;
+        }
+      }
+      
+      if (chain === 'ergo' || chain === 'all') {
+        const ergoQueue = queue.filter(e => 
+          e.preferredChain === 'ergo' || e.preferredChain === 'both'
+        ).sort((a, b) => a.queuePosition - b.queuePosition);
+        chainTotalPlayers = ergoQueue.length;
+        const ergoIndex = ergoQueue.findIndex(e => e.userId === userId);
+        if (ergoIndex !== -1 && chainPosition === -1) {
+          chainPosition = ergoIndex + 1;
+        }
+      }
+
+      return {
+        position: entry.queuePosition,
+        totalPlayers: queue.length,
+        chainPosition,
+        chainTotalPlayers,
+        isOnline: entry.isOnline,
+        lastActive: entry.lastActive,
+        multiChainAddresses: {
+          cardano: entry.cardanoAddress,
+          ergo: entry.ergoAddress,
+          btc: entry.btcAddress
+        }
+      };
+    } catch (error) {
+      console.error('Error getting player position by chain:', error);
+      return {
+        position: -1,
+        totalPlayers: 0,
+        chainPosition: -1,
+        chainTotalPlayers: 0,
+        isOnline: false,
+        lastActive: new Date(),
+        multiChainAddresses: {
+          cardano: '',
+          ergo: '',
+          btc: ''
+        }
+      };
+    }
+  }
+
+  /**
+   * Get player's queue position (original method - kept for compatibility)
    */
   public async getPlayerPosition(userId: string): Promise<{
     position: number;
@@ -788,6 +909,54 @@ class FairAirdropQueueService {
     } catch (error) {
       console.error('Error getting batches:', error);
       return [];
+    }
+  }
+
+  /**
+   * Get recent airdrop batches (public method)
+   */
+  public async getRecentBatches(limit: number = 10): Promise<MultiChainAirdropBatch[]> {
+    try {
+      const batches = await this.getBatches();
+      return batches
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit);
+    } catch (error) {
+      console.error('Error getting recent batches:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get airdrop progress in queue (how far a batch reached)
+   */
+  public async getAirdropQueueProgress(batchId: string): Promise<{
+    startPosition: number;
+    endPosition: number;
+    totalRecipients: number;
+    maxQueuePosition: number;
+  } | null> {
+    try {
+      const batches = await this.getBatches();
+      const batch = batches.find(b => b.batchId === batchId);
+      
+      if (!batch || batch.recipients.length === 0) {
+        return null;
+      }
+
+      const positions = batch.recipients.map(r => r.queuePosition);
+      const maxQueuePosition = Math.max(...positions);
+      const minQueuePosition = Math.min(...positions);
+
+      return {
+        startPosition: minQueuePosition,
+        endPosition: maxQueuePosition,
+        totalRecipients: batch.recipients.length,
+        maxQueuePosition: maxQueuePosition
+      };
+    } catch (error) {
+      console.error('Error getting airdrop queue progress:', error);
+      return null;
     }
   }
 

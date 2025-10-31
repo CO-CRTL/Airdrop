@@ -106,7 +106,7 @@ const CompactQueueDisplay: React.FC<CompactQueueDisplayProps> = ({ currentUserId
                 <Text style={[styles.statValue, styles.statValueHighlighted]}>
                   #{queueSummary.userPosition}
                 </Text>
-                <Text style={styles.statLabel}>Your Position</Text>
+                <Text style={styles.statLabel}>Your Position / {queueSummary.totalPlayers}</Text>
               </View>
             )}
             

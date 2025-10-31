@@ -20,7 +20,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LineChart, BarChart, PieChart, ProgressChart } from 'react-native-chart-kit';
+import { useNavigation } from '@react-navigation/native';
+import type { MainTabScreenProps } from '../navigation/types';
 import AnalyticsService, { DataSource, UserCustomization, BlockchainAnalytics, CrossPlatformStats } from '../services/AnalyticsService';
+import AdvertsDirectoryService from '../services/AdvertsDirectoryService';
 import PrivacySettingsService from '../services/PrivacySettingsService';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -28,10 +31,11 @@ const { width: screenWidth } = Dimensions.get('window');
 interface AnalyticsScreenProps {}
 
 const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
+  const navigation = useNavigation();
   const [analyticsService] = useState(() => AnalyticsService.getInstance());
   const [privacyService] = useState(() => PrivacySettingsService.getInstance());
   
-  const [selectedTimeframe, setSelectedTimeframe] = useState('7d');
+  const [selectedTimeframe, setSelectedTimeframe] = useState('7D');
   const [activeTab, setActiveTab] = useState('overview');
   const [refreshing, setRefreshing] = useState(false);
   const [customizationModal, setCustomizationModal] = useState(false);
@@ -41,23 +45,72 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
   const [crossPlatformStats, setCrossPlatformStats] = useState<CrossPlatformStats | null>(null);
 
   const timeframes = [
-    { key: '1h', label: '1 Hour', icon: 'time' },
-    { key: '24h', label: '24 Hours', icon: 'today' },
-    { key: '7d', label: '7 Days', icon: 'calendar' },
-    { key: '30d', label: '30 Days', icon: 'calendar-outline' },
-    { key: '90d', label: '90 Days', icon: 'calendar-clear' },
+    { key: '24H', label: '24H', icon: 'today' },
+    { key: '7D', label: '7D', icon: 'calendar' },
+    { key: '1M', label: '1M', icon: 'calendar-outline' },
+    { key: '1Y', label: '1Y', icon: 'calendar-clear' },
+    { key: 'ALL', label: 'ALL', icon: 'infinite' },
   ];
 
   const tabs = [
+    { key: 'adverts', label: 'Adverts', icon: 'megaphone', color: '#3154A5' },
     { key: 'overview', label: 'Overview', icon: 'analytics', color: '#3154A5' },
     { key: 'blockchain', label: 'Blockchain', icon: 'diamond', color: '#FF6B35' },
     { key: 'social', label: 'Social', icon: 'people', color: '#1DA1F2' },
+    { key: 'gaming', label: 'Gaming', icon: 'game-controller', color: '#7C3AED' },
+    { key: 'music', label: 'Music', icon: 'musical-notes', color: '#1DB954' },
     { key: 'finance', label: 'Finance', icon: 'trending-up', color: '#10B981' },
+    { key: 'prediction', label: 'Predictions', icon: 'analytics', color: '#00D4AA' },
     { key: 'health', label: 'Health', icon: 'heart', color: '#EF4444' },
     { key: 'news', label: 'News', icon: 'newspaper', color: '#F59E0B' },
     { key: 'custom', label: 'Custom', icon: 'settings', color: '#8B5CF6' },
     { key: 'privacy', label: 'Privacy', icon: 'shield-checkmark', color: '#10B981' },
   ];
+
+  const renderAdvertsTab = () => {
+    const grouped = AdvertsDirectoryService.getProvidersGrouped();
+    return (
+      <ScrollView style={styles.tabContainer}>
+        <View style={{ padding: 12, gap: 16 }}>
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 18, fontWeight: '700' }}>Adverts & Referrals</Text>
+            <Text style={{ fontSize: 12, opacity: 0.7 }}>Transparent directory of advertising platforms, referral schemes, exchanges, and analytics tools. Alphabetical within sections with Adverts pinned on top.</Text>
+          </View>
+
+          {grouped.map(section => (
+            <View key={section.category} style={{ gap: 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: '600' }}>{section.category}</Text>
+              <View style={{ gap: 8 }}>
+                {section.providers.map(p => (
+                  <TouchableOpacity key={p.id} onPress={() => {
+                    try {
+                      // Web
+                      if ((global as any)?.window?.open) {
+                        (global as any).window.open(p.referralUrl || p.url, '_blank');
+                        return;
+                      }
+                    } catch {}
+                  }}>
+                    <View style={{ padding: 12, borderRadius: 12, backgroundColor: '#FFFFFF', gap: 4 }}>
+                      <Text style={{ fontSize: 15, fontWeight: '600' }}>{p.name}</Text>
+                      {p.description ? (<Text style={{ fontSize: 12, opacity: 0.75 }}>{p.description}</Text>) : null}
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        <Text style={{ fontSize: 12, color: '#3154A5' }}>{p.url.replace(/^https?:\/\//, '')}</Text>
+                        {p.referralUrl ? (<Text style={{ fontSize: 12, color: '#10B981' }}>Referral available</Text>) : null}
+                        {p.supportedChains && p.supportedChains.length ? (
+                          <Text style={{ fontSize: 12, opacity: 0.7 }}>Chains: {p.supportedChains.join(', ')}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    );
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -173,6 +226,39 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
             style: { borderRadius: 16 },
           }}
         />
+      </View>
+
+      {/* Global Stats by Country (clickable chips) */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Global Stats by Country</Text>
+        <View style={styles.countryChips}>
+          {['Global', 'US', 'EU', 'India', 'Australia', 'Japan', 'Brazil', 'UK'].map(country => (
+            <TouchableOpacity 
+              key={country} 
+              style={styles.countryChip}
+              onPress={() => {
+                // Navigate to Maps screen with country filter
+                navigation.navigate('Main', {
+                  screen: 'Maps',
+                  params: { countryFilter: country }
+                });
+              }}
+            >
+              <Text style={styles.countryChipText}>{country}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={styles.globalUptime}>
+          <Text style={styles.globalUptimeTitle}>Chain Uptime</Text>
+          <View style={styles.uptimeRow}>
+            <Text style={styles.uptimeChain}>Ergo</Text>
+            <Text style={styles.uptimeValue}>100%</Text>
+          </View>
+          <View style={styles.uptimeRow}>
+            <Text style={styles.uptimeChain}>Cardano</Text>
+            <Text style={styles.uptimeValue}>100%</Text>
+          </View>
+        </View>
       </View>
     </ScrollView>
   );
@@ -374,6 +460,175 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
             backgroundGradientTo: '#ffffff',
             decimalPlaces: 0,
             color: (opacity = 1) => `rgba(29, 161, 242, ${opacity})`,
+            labelColor: (opacity = 1) => `rgba(107, 114, 128, ${opacity})`,
+            style: { borderRadius: 16 },
+          }}
+        />
+      </View>
+    </ScrollView>
+  );
+
+  const renderGamingTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={styles.sectionTitle}>Gaming & Live Streaming</Text>
+      
+      {/* Platform Stats */}
+      {dataSources.filter(s => s.category === 'gaming').map(source => (
+        <View key={source.id} style={styles.dataSourceCard}>
+          <View style={styles.dataSourceHeader}>
+            <Ionicons name={source.icon as any} size={24} color={source.color} />
+            <Text style={styles.dataSourceTitle}>{source.name}</Text>
+            <Switch
+              value={source.enabled}
+              onValueChange={(enabled) => toggleDataSource(source.id, enabled)}
+              trackColor={{ false: '#E5E7EB', true: source.color }}
+              thumbColor={source.enabled ? '#FFFFFF' : '#9CA3AF'}
+            />
+          </View>
+          {source.enabled && (
+            <View style={styles.socialMetrics}>
+              <View style={styles.metricRow}>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>12</Text>
+                  <Text style={styles.metricLabel}>Live Sessions</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>3.4K</Text>
+                  <Text style={styles.metricLabel}>Viewers</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>145</Text>
+                  <Text style={styles.metricLabel}>Messages</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+      ))}
+
+      {/* Quests & Achievements Across Platform */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Quests & Achievements</Text>
+        <View style={styles.financeCard}>
+          <View style={styles.financeHeader}>
+            <Ionicons name="trophy" size={24} color="#F59E0B" />
+            <Text style={styles.financeTitle}>Platform Achievements</Text>
+          </View>
+          <View style={styles.tradingMetrics}>
+            <View style={styles.metricRow}>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>156</Text>
+                <Text style={styles.metricLabel}>Quests Completed</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>89</Text>
+                <Text style={styles.metricLabel}>Achievements</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>45</Text>
+                <Text style={styles.metricLabel}>Rewards Earned</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  const renderMusicTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={styles.sectionTitle}>Music Platforms</Text>
+      {dataSources.filter(s => s.category === 'music').map(source => (
+        <View key={source.id} style={styles.dataSourceCard}>
+          <View style={styles.dataSourceHeader}>
+            <Ionicons name={source.icon as any} size={24} color={source.color} />
+            <Text style={styles.dataSourceTitle}>{source.name}</Text>
+            <Switch
+              value={source.enabled}
+              onValueChange={(enabled) => toggleDataSource(source.id, enabled)}
+              trackColor={{ false: '#E5E7EB', true: source.color }}
+              thumbColor={source.enabled ? '#FFFFFF' : '#9CA3AF'}
+            />
+          </View>
+          {source.enabled && (
+            <View style={styles.socialMetrics}>
+              <View style={styles.metricRow}>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>3,200</Text>
+                  <Text style={styles.metricLabel}>Minutes Listened</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>890</Text>
+                  <Text style={styles.metricLabel}>Likes</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>120</Text>
+                  <Text style={styles.metricLabel}>Shares</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+      ))}
+    </ScrollView>
+  );
+
+  const renderPredictionTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={styles.sectionTitle}>Prediction Markets</Text>
+      
+      {/* Bodega & Polymarket */}
+      {dataSources.filter(s => s.category === 'prediction_market').map(source => (
+        <View key={source.id} style={styles.dataSourceCard}>
+          <View style={styles.dataSourceHeader}>
+            <Ionicons name={source.icon as any} size={24} color={source.color} />
+            <Text style={styles.dataSourceTitle}>{source.name}</Text>
+            <Switch
+              value={source.enabled}
+              onValueChange={(enabled) => toggleDataSource(source.id, enabled)}
+              trackColor={{ false: '#E5E7EB', true: source.color }}
+              thumbColor={source.enabled ? '#FFFFFF' : '#9CA3AF'}
+            />
+          </View>
+          {source.enabled && (
+            <View style={styles.socialMetrics}>
+              <View style={styles.metricRow}>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>23</Text>
+                  <Text style={styles.metricLabel}>Active Markets</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>78%</Text>
+                  <Text style={styles.metricLabel}>Accuracy</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricValue}>$5,000</Text>
+                  <Text style={styles.metricLabel}>Total Volume</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+      ))}
+
+      {/* Prediction Market Chart */}
+      <View style={styles.chartSection}>
+        <Text style={styles.sectionTitle}>Market Performance</Text>
+        <BarChart
+          data={{
+            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            datasets: [{
+              data: [65, 78, 82, 75, 88, 90, 85]
+            }]
+          }}
+          width={screenWidth - 40}
+          height={220}
+          chartConfig={{
+            backgroundColor: '#ffffff',
+            backgroundGradientFrom: '#ffffff',
+            backgroundGradientTo: '#ffffff',
+            decimalPlaces: 0,
+            color: (opacity = 1) => `rgba(0, 212, 170, ${opacity})`,
             labelColor: (opacity = 1) => `rgba(107, 114, 128, ${opacity})`,
             style: { borderRadius: 16 },
           }}
@@ -754,10 +1009,14 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
   const renderTabContent = () => {
     switch (activeTab) {
+      case 'adverts': return renderAdvertsTab();
       case 'overview': return renderOverviewTab();
       case 'blockchain': return renderBlockchainTab();
       case 'social': return renderSocialTab();
+      case 'gaming': return renderGamingTab();
+      case 'music': return renderMusicTab();
       case 'finance': return renderFinanceTab();
+      case 'prediction': return renderPredictionTab();
       case 'health': return renderHealthTab();
       case 'news': return renderNewsTab();
       case 'custom': return renderCustomTab();
@@ -1295,6 +1554,52 @@ const styles = StyleSheet.create({
   },
   newsMetrics: {
     marginTop: 8,
+  },
+  countryChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  countryChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 16,
+  },
+  countryChipText: {
+    fontSize: 12,
+    color: '#374151',
+  },
+  globalUptime: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  globalUptimeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  uptimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  uptimeChain: {
+    fontSize: 14,
+    color: '#374151',
+  },
+  uptimeValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#10B981',
   },
   customizationCard: {
     backgroundColor: '#FFFFFF',

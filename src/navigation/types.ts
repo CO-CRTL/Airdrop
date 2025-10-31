@@ -19,6 +19,7 @@ export type RootStackParamList = {
   Developer: undefined;
   Extension: undefined;
   Community: undefined;
+  CustomPageBuilder: { pageId?: string } | undefined;
 };
 
 // Legacy auth stack removed in favor of header popup
@@ -26,7 +27,7 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Landing: undefined;
   Message: undefined;
-  Calendar: undefined;
+  Time: undefined;
   Maps: undefined;
   Weather: undefined;
   Work: undefined;
@@ -49,6 +50,9 @@ export type MainTabParamList = {
   Settings: undefined;
   News: undefined;
   Health: undefined;
+  Travel: undefined;
+  Custom: undefined;
+  CustomPageBuilder: { pageId?: string } | undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

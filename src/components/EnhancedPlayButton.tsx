@@ -12,7 +12,7 @@ import { useTheme } from '../context/ThemeContext';
 
 interface EnhancedPlayButtonProps {
   onConnect: () => void;
-  onActive: () => void;
+  onActive: (chain: 'ada' | 'erg' | 'all') => void;
   isConnected: boolean;
   isActive: boolean;
   isQueued: boolean;
@@ -20,6 +20,14 @@ interface EnhancedPlayButtonProps {
   totalCoins: number;
   isInfiniteMode: boolean;
   onInfiniteToggle: () => void;
+  queuePosition?: number;
+  queuePositionADA?: number;
+  queuePositionERG?: number;
+  totalPlayers?: number;
+  totalPlayersADA?: number;
+  totalPlayersERG?: number;
+  selectedChain: 'ada' | 'erg' | 'all';
+  onChainSelect: (chain: 'ada' | 'erg' | 'all') => void;
 }
 
 const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
@@ -31,7 +39,15 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
   coinsEarned,
   totalCoins,
   isInfiniteMode,
-  onInfiniteToggle
+  onInfiniteToggle,
+  queuePosition,
+  queuePositionADA,
+  queuePositionERG,
+  totalPlayers,
+  totalPlayersADA,
+  totalPlayersERG,
+  selectedChain,
+  onChainSelect
 }) => {
   const { theme } = useTheme();
   const [isAnimating, setIsAnimating] = useState(false);
@@ -154,13 +170,13 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
     } else if (isInfiniteMode) {
       return 'Infinite Mode';
     } else if (isQueued) {
-      return 'Processing...';
+      return 'Airdrop';
     } else if (isActive) {
       return 'Active';
     } else if (isConnected) {
-      return 'Connect';
+      return 'Sign Active';
     } else {
-      return 'Connect';
+      return 'Play';
     }
   };
 
@@ -168,11 +184,13 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
     if (isInfiniteMode) {
       return 'infinite';
     } else if (isQueued) {
-      return 'hourglass';
+      return 'gift';
     } else if (isActive) {
       return 'play';
+    } else if (isConnected) {
+      return 'finger-print'; // Sign Active icon
     } else {
-      return 'play-circle';
+      return 'play-circle'; // Play icon
     }
   };
 
@@ -184,15 +202,18 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
     } else if (isQueued) {
       return; // Do nothing while queued
     } else if (isConnected && !isActive) {
-      onActive();
+      onActive(selectedChain);
     } else if (!isConnected) {
       onConnect();
     }
   };
 
+  // Enhanced rainbow colors for happiness and joy - smoother transitions
   const rainbowColors = [
-    '#FF0000', '#FF7F00', '#FFFF00', '#00FF00', 
-    '#0000FF', '#4B0082', '#9400D3'
+    '#FF0080', '#FF4DA6', '#FF7FCC', '#FF99D9', 
+    '#FFB3E6', '#FFCCF2', '#FFE5F9', '#FFFFFF',
+    '#FFE5F9', '#FFCCF2', '#FFB3E6', '#FF99D9',
+    '#FF7FCC', '#FF4DA6', '#FF0080', '#FF0066'
   ];
 
   const interpolatedColor = rainbowAnimation.interpolate({
@@ -250,6 +271,118 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
           </Text>
         </Animated.View>
       </TouchableOpacity>
+
+      {/* Chain Selection - Show when connected but not queued */}
+      {isConnected && !isQueued && !isActive && (
+        <View style={styles.chainSelectionContainer}>
+          <Text style={[styles.chainSelectionLabel, { color: theme.colors.textSecondary }]}>Select Chain:</Text>
+          <View style={styles.chainButtons}>
+            <TouchableOpacity
+              style={[
+                styles.chainButton,
+                selectedChain === 'ada' && styles.chainButtonActive,
+                { 
+                  borderColor: selectedChain === 'ada' ? '#0047FF' : theme.colors.border,
+                  backgroundColor: selectedChain === 'ada' ? theme.colors.background : theme.colors.surface
+                }
+              ]}
+              onPress={() => onChainSelect('ada')}
+            >
+              <Ionicons 
+                name="logo-bitcoin" 
+                size={16} 
+                color={selectedChain === 'ada' ? '#0047FF' : theme.colors.textSecondary} 
+              />
+              <Text style={[
+                styles.chainButtonText,
+                selectedChain === 'ada' && styles.chainButtonTextActive,
+                { color: selectedChain === 'ada' ? theme.colors.text : theme.colors.textSecondary }
+              ]}>
+                ADA
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.chainButton,
+                selectedChain === 'erg' && styles.chainButtonActive,
+                { 
+                  borderColor: selectedChain === 'erg' ? '#FF6B35' : theme.colors.border,
+                  backgroundColor: selectedChain === 'erg' ? theme.colors.background : theme.colors.surface
+                }
+              ]}
+              onPress={() => onChainSelect('erg')}
+            >
+              <Ionicons 
+                name="flash" 
+                size={16} 
+                color={selectedChain === 'erg' ? '#FF6B35' : theme.colors.textSecondary} 
+              />
+              <Text style={[
+                styles.chainButtonText,
+                selectedChain === 'erg' && styles.chainButtonTextActive,
+                { color: selectedChain === 'erg' ? theme.colors.text : theme.colors.textSecondary }
+              ]}>
+                ERG
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.chainButton,
+                selectedChain === 'all' && styles.chainButtonActive,
+                { 
+                  borderColor: selectedChain === 'all' ? '#8A2BE2' : theme.colors.border,
+                  backgroundColor: selectedChain === 'all' ? theme.colors.background : theme.colors.surface
+                }
+              ]}
+              onPress={() => onChainSelect('all')}
+            >
+              <Ionicons 
+                name="apps" 
+                size={16} 
+                color={selectedChain === 'all' ? '#8A2BE2' : theme.colors.textSecondary} 
+              />
+              <Text style={[
+                styles.chainButtonText,
+                selectedChain === 'all' && styles.chainButtonTextActive,
+                { color: selectedChain === 'all' ? theme.colors.text : theme.colors.textSecondary }
+              ]}>
+                ALL
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Queue Position Display */}
+      {isQueued && (
+        <Animated.View style={styles.queuePositionContainer}>
+          {selectedChain === 'all' && queuePositionADA !== undefined && queuePositionERG !== undefined && (
+            <>
+              <Animated.Text style={[styles.queuePositionText, { color: '#0047FF' }]}>
+                ADA: {queuePositionADA} / {totalPlayersADA || totalPlayers}
+              </Animated.Text>
+              <Animated.Text style={[styles.queuePositionText, { color: '#FF6B35' }]}>
+                ERG: {queuePositionERG} / {totalPlayersERG || totalPlayers}
+              </Animated.Text>
+            </>
+          )}
+          {selectedChain === 'ada' && queuePositionADA !== undefined && totalPlayersADA !== undefined && (
+            <Animated.Text style={[styles.queuePositionText, { color: interpolatedColor }]}>
+              ADA: {queuePositionADA} / {totalPlayersADA}
+            </Animated.Text>
+          )}
+          {selectedChain === 'erg' && queuePositionERG !== undefined && totalPlayersERG !== undefined && (
+            <Animated.Text style={[styles.queuePositionText, { color: interpolatedColor }]}>
+              ERG: {queuePositionERG} / {totalPlayersERG}
+            </Animated.Text>
+          )}
+          {selectedChain === 'all' && queuePosition !== undefined && totalPlayers !== undefined && (
+            <Animated.Text style={[styles.queuePositionText, { color: interpolatedColor }]}>
+              Total: {queuePosition} / {totalPlayers}
+            </Animated.Text>
+          )}
+        </Animated.View>
+      )}
 
       {/* Coins display */}
       <View style={styles.coinsContainer}>
@@ -380,6 +513,52 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginTop: 4,
     textAlign: 'center',
+  },
+  chainSelectionContainer: {
+    marginTop: 16,
+    alignItems: 'center',
+    width: 280,
+  },
+  chainSelectionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  chainButtons: {
+    flexDirection: 'row',
+    gap: 8,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  chainButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 2,
+    gap: 6,
+  },
+  chainButtonActive: {},
+  chainButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  chainButtonTextActive: {
+    fontWeight: '700',
+  },
+  queuePositionContainer: {
+    marginTop: 12,
+    alignItems: 'center',
+    gap: 4,
+  },
+  queuePositionText: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
   coinsContainer: {
     marginTop: 20,

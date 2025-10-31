@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import ClaudeUpgradeNotificationService, { ClaudeUpgradeNotification } from '../../services/ClaudeUpgradeNotificationService';
+import RemindersService from '../../services/RemindersService';
+import type { Reminder } from '../../types/reminders';
 
 interface NotificationBellProps {
   userId: string;
@@ -25,8 +27,11 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [remindersDueCount, setRemindersDueCount] = useState(0);
 
   const notificationService = ClaudeUpgradeNotificationService.getInstance();
+  const remindersService = RemindersService.getInstance();
 
   useEffect(() => {
     if (userId) {
@@ -39,9 +44,14 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
       setIsLoading(true);
       const userNotifications = await notificationService.getUserNotifications(userId);
       const unread = await notificationService.getUnreadCount(userId);
+      // Also load reminders
+      const rems = await remindersService.list(userId);
+      const stats = await remindersService.stats(userId);
       
       setNotifications(userNotifications);
-      setUnreadCount(unread);
+      setUnreadCount(unread + stats.due);
+      setReminders(rems);
+      setRemindersDueCount(stats.due);
     } catch (error) {
       console.error('Error loading notifications:', error);
     } finally {
@@ -213,9 +223,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
             >
               <Text style={[styles.closeButtonText, { color: theme.colors.text }]}>✕</Text>
             </TouchableOpacity>
-            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
-              Claude+ Updates
-            </Text>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Notifications</Text>
             {unreadCount > 0 && (
               <TouchableOpacity
                 onPress={handleMarkAllRead}
@@ -231,22 +239,38 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
           <ScrollView style={styles.notificationsList}>
             {isLoading ? (
               <View style={styles.loadingContainer}>
-                <Text style={[styles.loadingText, { color: theme.colors.text }]}>
-                  Loading notifications...
-                </Text>
-              </View>
-            ) : notifications.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyIcon}>🔔</Text>
-                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
-                  No Notifications
-                </Text>
-                <Text style={[styles.emptyMessage, { color: theme.colors.textSecondary }]}>
-                  You'll see Claude+ updates and new features here
-                </Text>
+                <Text style={[styles.loadingText, { color: theme.colors.text }]}>Loading notifications...</Text>
               </View>
             ) : (
-              notifications.map(renderNotificationItem)
+              <>
+                {/* Reminders section */}
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Reminders {remindersDueCount > 0 ? `(${remindersDueCount} due)` : ''}</Text>
+                  {reminders.length === 0 ? (
+                    <Text style={[styles.emptyMessage, { color: theme.colors.textSecondary }]}>No reminders yet</Text>
+                  ) : (
+                    reminders.slice(0, 5).map(r => (
+                      <View key={r.id} style={[styles.notificationItem, { borderLeftColor: theme.colors.primary, borderLeftWidth: r.status === 'pending' ? 4 : 0 }]}>
+                        <Text style={[styles.notificationTitle, { color: theme.colors.text }]}>{r.title}</Text>
+                        {r.notes ? (
+                          <Text style={[styles.notificationMessage, { color: theme.colors.textSecondary }]}>{r.notes}</Text>
+                        ) : null}
+                      </View>
+                    ))
+                  )}
+                </View>
+
+                {/* Updates section */}
+                {notifications.length === 0 ? (
+                  <View style={styles.emptyContainer}>
+                    <Text style={styles.emptyIcon}>🔔</Text>
+                    <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No Updates</Text>
+                    <Text style={[styles.emptyMessage, { color: theme.colors.textSecondary }]}>You'll see updates and new features here</Text>
+                  </View>
+                ) : (
+                  notifications.map(renderNotificationItem)
+                )}
+              </>
             )}
           </ScrollView>
         </View>

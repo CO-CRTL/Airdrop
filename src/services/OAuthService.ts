@@ -2433,11 +2433,44 @@ export default class OAuthService {
    */
   async signInWithFacebook(): Promise<OAuthResult> {
     try {
-      // Facebook OAuth 2.0 implementation
+      // Facebook OAuth 2.0 implementation - Full production scopes
       const facebookConfig = {
-        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || 'your_facebook_app_id',
-        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
-        scopes: ['email', 'public_profile', 'pages_manage_posts', 'pages_read_engagement', 'pages_show_list', 'instagram_basic', 'instagram_content_publish']
+        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
+        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        scopes: [
+          // Basic
+          'email',
+          'public_profile',
+          // Pages & Feed
+          'pages_manage_posts',
+          'pages_read_engagement',
+          'pages_show_list',
+          'pages_read_user_content',
+          'pages_manage_metadata',
+          // Videos & Watch
+          'pages_read_video_views',
+          'pages_manage_videos',
+          // Live Streaming
+          'pages_manage_live_videos',
+          'pages_read_live_videos',
+          // Shop
+          'pages_manage_instant_articles',
+          'pages_manage_metadata',
+          'business_management',
+          // Messenger
+          'pages_messaging',
+          'pages_messaging_subscriptions',
+          // Analytics/Ads
+          'ads_read',
+          'ads_management',
+          'business_management',
+          // Instagram (where available)
+          'instagram_basic',
+          'instagram_manage_comments',
+          'instagram_manage_insights',
+          // Gaming (where available)
+          'pages_read_gaming_user_activity'
+        ]
       };
 
       const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
@@ -2659,6 +2692,7 @@ export default class OAuthService {
       };
     }
   }
+
 
   private async signInWithZoomMobile(): Promise<OAuthResult> {
     try {

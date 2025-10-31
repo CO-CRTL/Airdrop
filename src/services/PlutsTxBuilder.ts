@@ -256,33 +256,37 @@ class PlutsTxBuilder {
   /**
    * Get optimal chain for airdrop based on recipient count
    */
-  getOptimalChainForAirdrop(recipientCount: number): {
+  async getOptimalChainForAirdrop(recipientCount: number): Promise<{
     chain: string;
     batchSize: number;
     estimatedCost: number;
     reason: string;
-  } {
-    // ERGO is 800x cheaper and can handle more recipients
-    if (recipientCount <= 2000) {
+  }> {
+    // Use dynamic ERGO cap for safer sizing
+    const mc = (await import('./MultiChainWalletService')).default;
+    const caps = await mc.getDynamicChainCapabilities('ergo');
+    const ergoCap = caps?.maxBatchSize ?? 2000;
+
+    if (recipientCount <= ergoCap) {
       return {
         chain: 'ergo',
         batchSize: recipientCount,
-        estimatedCost: recipientCount * 0.001, // ERG
-        reason: `Single ERGO batch (800x cheaper than Cardano)`
+        estimatedCost: recipientCount * 0.001,
+        reason: `Single ERGO batch (adaptive cap ${ergoCap})`
       };
-    } else if (recipientCount <= 3500) {
+    } else if (recipientCount <= ergoCap + 1500) {
       return {
         chain: 'ergo',
-        batchSize: 2000,
+        batchSize: ergoCap,
         estimatedCost: recipientCount * 0.001,
-        reason: `ERGO batch + Cardano batch for remaining ${recipientCount - 2000} recipients`
+        reason: `ERGO batch + Cardano batch for remaining ${recipientCount - ergoCap} recipients`
       };
     } else {
       return {
         chain: 'ergo',
-        batchSize: 2000,
+        batchSize: ergoCap,
         estimatedCost: recipientCount * 0.001,
-        reason: `Multiple batches across ERGO and Cardano`
+        reason: `Multiple batches across ERGO and Cardano (adaptive cap ${ergoCap})`
       };
     }
   }

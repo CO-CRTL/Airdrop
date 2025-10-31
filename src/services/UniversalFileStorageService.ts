@@ -263,6 +263,21 @@ class UniversalFileStorageService {
         apiEndpoint: 'https://api.box.com/2.0'
       },
       {
+        id: 'iagon',
+        name: 'Iagon Compute',
+        icon: '⚡',
+        color: '#6366F1',
+        enabled: true,
+        rank: 'diamond',
+        trustScore: 90,
+        storageQuota: 1000000000000, // 1TB
+        storageUsed: 50000000000, // 50GB
+        features: ['Decentralized Storage', 'Compute', 'Blockchain-Based', 'High Performance', 'Global Distribution', 'Privacy-First', 'API Access'],
+        supportedFileTypes: ['all'],
+        maxFileSize: 10000000000000, // 10TB
+        apiEndpoint: 'https://api.iagon.com'
+      },
+      {
         id: 'native',
         name: 'Native Storage',
         icon: '💾',

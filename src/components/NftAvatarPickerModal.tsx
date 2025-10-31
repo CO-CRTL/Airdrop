@@ -16,7 +16,7 @@ import BlockfrostService, { CardanoNativeAsset } from '../services/BlockfrostSer
 interface NftAvatarPickerModalProps {
   visible: boolean;
   onClose: () => void;
-  onSelect: (imageUrl: string) => void;
+  onSelect: (imageUrl: string, nft: CardanoNativeAsset) => void;
   walletAddress: string;
 }
 
@@ -61,7 +61,7 @@ const NftAvatarPickerModal: React.FC<NftAvatarPickerModalProps> = ({
     if (selectedNft) {
       const imageUrl = blockfrostService.getAssetImage(selectedNft);
       if (imageUrl) {
-        onSelect(imageUrl);
+        onSelect(imageUrl, selectedNft);
       } else {
         Alert.alert('No Image', 'This NFT does not have an image available.');
       }

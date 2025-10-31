@@ -81,6 +81,10 @@ export interface OptimalChainResult {
 class MultiChainWalletService {
   private static instance: MultiChainWalletService;
   
+  // Dynamic ERGO cap caching
+  private cachedErgoCap: { value: number; at: number } | null = null;
+  private readonly ERGO_CAP_TTL_MS = 2 * 60 * 1000; // 2 minutes
+  
   // Chain capabilities configuration
   private readonly CHAIN_CAPABILITIES: Record<string, ChainCapabilities> = {
     cardano: {
@@ -403,6 +407,35 @@ class MultiChainWalletService {
    */
   getChainCapabilities(chainName: string): ChainCapabilities | null {
     return this.CHAIN_CAPABILITIES[chainName] || null;
+  }
+
+  /**
+   * Dynamic chain capabilities (ERGO maxBatchSize adapts to recent blocks)
+   */
+  public async getDynamicChainCapabilities(chain: 'cardano' | 'ergo' | 'btc'):
+    Promise<ChainCapabilities | null> {
+    const staticCaps = this.CHAIN_CAPABILITIES[chain];
+    if (!staticCaps) return null;
+    if (chain !== 'ergo') return staticCaps;
+
+    const now = Date.now();
+    if (this.cachedErgoCap && now - this.cachedErgoCap.at < this.ERGO_CAP_TTL_MS) {
+      return { ...staticCaps, maxBatchSize: this.cachedErgoCap.value };
+    }
+
+    try {
+      const adaptiveCap = await ErgoBlockchainService.getInstance().getAdaptiveBatchSize({
+        avgTokensPerRecipient: 0,
+        safetyMargin: 0.25,
+        maxHardCap: 5000,
+        minFloor: 1500
+      });
+      this.cachedErgoCap = { value: adaptiveCap, at: now };
+      return { ...staticCaps, maxBatchSize: adaptiveCap };
+    } catch (error) {
+      console.warn('Dynamic ERGO cap failed, using static caps:', error);
+      return staticCaps;
+    }
   }
 
   /**

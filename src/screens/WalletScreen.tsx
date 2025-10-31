@@ -9,6 +9,7 @@ import {
   Platform,
   Modal,
   TouchableOpacity,
+  Linking,
 } from 'react-native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,6 +52,7 @@ import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
 import GuildLevelsGrid from '../components/wallet/GuildLevelsGrid';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
 import OAuthService from '../services/OAuthService';
+import ProfileGridPanel from '../components/wallet/ProfileGridPanel';
 
 // Import new Py system components
 import PyBalanceDisplay from '../components/PyBalanceDisplay';
@@ -62,7 +64,7 @@ import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
 import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
 import SnekBurnStats from '../components/credits/SnekBurnStats';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -87,6 +89,7 @@ const WalletScreen: React.FC = () => {
 
   // Portfolio states
   const [timeframe, setTimeframe] = useState<Timeframe>('1D');
+  const [selectedProviderForPane, setSelectedProviderForPane] = useState<string | null>(null);
   const [hideSwap, setHideSwap] = useState<boolean>(false);
   const [swapVisible, setSwapVisible] = useState<boolean>(false);
   const [dailyRows, setDailyRows] = useState<any[]>([]);
@@ -556,6 +559,9 @@ const WalletScreen: React.FC = () => {
 
   const renderPortfolioTab = () => (
     <View style={styles.tabContent}>
+      {/* 3x7 Profile Panel with +, Gift, Auto-Lock and OAuth tiles */}
+      <ProfileGridPanel onSelectProvider={(pid) => setSelectedProviderForPane(pid)} />
+
       <PortfolioToggle
         activeToggle={portfolioToggle}
         onToggleChange={setPortfolioToggle}
@@ -587,6 +593,22 @@ const WalletScreen: React.FC = () => {
           onPress: () => setShowOAuthConnectionsModal(true)
         }}
       />
+
+      {/* Left-side provider toggle pane (simple placeholder area) */}
+      {selectedProviderForPane && (
+        <Card title={`Provider: ${selectedProviderForPane} Settings`}>
+          <View style={{ padding: 8 }}>
+            <Text style={{ color: '#6B7280', marginBottom: 8 }}>
+              Toggle options for {selectedProviderForPane}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Enable" onPress={() => Alert.alert('Enabled', `${selectedProviderForPane} enabled`)} />
+              <Button title="Disable" onPress={() => Alert.alert('Disabled', `${selectedProviderForPane} disabled`)} />
+              <Button title="Close" onPress={() => setSelectedProviderForPane(null)} />
+            </View>
+          </View>
+        </Card>
+      )}
 
       <GuildLevelsGrid userId={currentUserId || ''} onSelectPlatform={(pid) => {
         // Optional: navigate to platform detail if exists
@@ -660,6 +682,81 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
+  // Off-chain providers (external links; OAuth buttons where supported)
+  const offchainProviders: Array<{
+    id: string;
+    name: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    url?: string;
+    oauth?: boolean | 'refer' | 'rss';
+    taxUrl?: string;
+  }> = [
+    { id: 'stripe', name: 'Stripe', icon: 'card-outline', url: 'https://dashboard.stripe.com', oauth: true, taxUrl: 'https://stripe.com/tax' },
+    { id: 'square', name: 'Square', icon: 'square-outline', url: 'https://squareup.com', oauth: true },
+    { id: 'paypal', name: 'PayPal', icon: 'wallet-outline', url: 'https://www.paypal.com', oauth: true },
+    { id: 'gpay', name: 'Google Pay', icon: 'logo-google', url: 'https://pay.google.com', oauth: false },
+    { id: 'applepay', name: 'Apple Pay', icon: 'logo-apple', url: 'https://www.apple.com/apple-pay/', oauth: false },
+    { id: 'moonpay', name: 'MoonPay', icon: 'moon', url: 'https://buy.moonpay.com', oauth: false },
+    { id: 'monzo', name: 'Monzo', icon: 'card', url: 'https://monzo.com', oauth: 'refer' },
+    { id: 'revolut', name: 'Revolut', icon: 'wallet', url: 'https://www.revolut.com', oauth: 'refer' },
+    { id: 'sofi', name: 'SoFi', icon: 'trending-up', url: 'https://www.sofi.com', oauth: 'refer' },
+    { id: 'starling', name: 'Starling', icon: 'star', url: 'https://www.starlingbank.com', oauth: 'refer' },
+    { id: 'chime', name: 'Chime', icon: 'time', url: 'https://www.chime.com', oauth: 'refer' },
+    { id: 'wise', name: 'Wise', icon: 'globe-outline', url: 'https://wise.com', oauth: 'refer' },
+    { id: 'n26', name: 'N26', icon: 'cash-outline', url: 'https://n26.com', oauth: 'refer' },
+    { id: 'venmo', name: 'Venmo', icon: 'people-outline', url: 'https://venmo.com', oauth: 'refer' },
+    { id: 'cashapp', name: 'Cash App', icon: 'cash', url: 'https://cash.app', oauth: 'refer' },
+    { id: 'zelle', name: 'Zelle', icon: 'send-outline', url: 'https://www.zellepay.com', oauth: 'refer' },
+    // Tax / analytics (external)
+    { id: 'taptools', name: 'TapTools (RSS)', icon: 'stats-chart', url: 'https://www.taptools.io/', oauth: 'rss' },
+    { id: 'sage', name: 'Sage', icon: 'calculator-outline', url: 'https://www.sage.com', oauth: false },
+    { id: 'xero', name: 'Xero', icon: 'list-outline', url: 'https://www.xero.com', oauth: false },
+    { id: 'quickbooks', name: 'QuickBooks', icon: 'receipt-outline', url: 'https://quickbooks.intuit.com', oauth: false },
+  ];
+
+  const renderOffchainTab = () => (
+    <View style={styles.tabContent}>
+      <Text style={styles.sectionHeader}>Payments & Banking (Off-chain)</Text>
+      {offchainProviders.map((p) => (
+        <View key={p.id} style={styles.providerRow}>
+          <Ionicons name={p.icon} size={20} color="#3154A5" />
+          <Text style={styles.providerName}>{p.name}</Text>
+          {p.taxUrl ? (
+            <TouchableOpacity onPress={() => Linking.openURL(p.taxUrl!)}>
+              <Text style={styles.providerAction}>Tax</Text>
+            </TouchableOpacity>
+          ) : null}
+          {p.oauth === true ? (
+            <TouchableOpacity onPress={async () => {
+              try {
+                const oauthService = OAuthService.getInstance();
+                if (p.id === 'stripe' && (oauthService as any).signInWithStripe) {
+                  await (oauthService as any).signInWithStripe();
+                } else if (p.id === 'paypal' && (oauthService as any).signInWithPayPal) {
+                  await (oauthService as any).signInWithPayPal();
+                } else {
+                  if (p.url) Linking.openURL(p.url);
+                }
+              } catch (e) {
+                console.error('OAuth error', e);
+                if (p.url) Linking.openURL(p.url);
+              }
+            }}>
+              <Text style={styles.providerAction}>OAuth</Text>
+            </TouchableOpacity>
+          ) : p.url ? (
+            <TouchableOpacity onPress={() => Linking.openURL(p.url!)}>
+              <Text style={styles.providerAction}>Open</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+      <Text style={styles.disclaimer}>
+        Redirects via official providers (OAuth 2.0/API when available). We do not custody funds.
+      </Text>
+    </View>
+  );
+
   const renderActiveTab = () => {
     switch (activeTab) {
       case 'portfolio':
@@ -677,6 +774,8 @@ const WalletScreen: React.FC = () => {
             {React.createElement(require('../components/wallet/PortfolioTransactions').default, { rows: txRows })}
           </View>
         );
+      case 'offchain':
+        return renderOffchainTab();
       case 'dispense':
         return renderDispenseTab();
       case 'claim':
@@ -707,6 +806,8 @@ const WalletScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         );
+      case 'display':
+        return renderDisplayTab();
       
       default:
         return renderPortfolioTab();
@@ -974,6 +1075,45 @@ const WalletScreen: React.FC = () => {
       </Card>
     </View>
   );
+
+  const renderDisplayTab = () => {
+    // Mock guilds data - in real app, this would come from a service
+    const guilds = [
+      { id: '1', name: 'Cardano Warriors', members: 1250, level: 15, avatar: '🎮' },
+      { id: '2', name: 'Ergo Explorers', members: 890, level: 12, avatar: '⚡' },
+    ];
+
+    return (
+      <View style={styles.tabContent}>
+        <Card title="Guilds">
+          <View style={styles.guildsContainer}>
+            {guilds.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="people-outline" size={64} color="#D1D5DB" />
+                <Text style={styles.emptyText}>No guilds yet</Text>
+                <Text style={styles.emptySubtext}>Join a guild from the Gaming tab</Text>
+              </View>
+            ) : (
+              guilds.map((guild) => (
+                <TouchableOpacity key={guild.id} style={styles.guildCard}>
+                  <View style={styles.guildHeader}>
+                    <Text style={styles.guildAvatar}>{guild.avatar}</Text>
+                    <View style={styles.guildInfo}>
+                      <Text style={styles.guildName}>{guild.name}</Text>
+                      <Text style={styles.guildDetails}>
+                        Level {guild.level} • {guild.members.toLocaleString()} members
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </View>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        </Card>
+      </View>
+    );
+  };
 
   const renderCreditsTab = () => (
     <View style={styles.tabContent}>
@@ -1325,6 +1465,41 @@ const styles = StyleSheet.create({
   },
   tabContent: {
     flex: 1,
+  },
+  // Off-chain styles
+  sectionHeader: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 12,
+  },
+  providerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  providerName: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333333',
+    marginLeft: 12,
+  },
+  providerAction: {
+    fontSize: 12,
+    color: '#3154A5',
+    textDecorationLine: 'underline',
+    marginLeft: 12,
+  },
+  disclaimer: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginTop: 16,
   },
   transactionsContainer: {
     padding: 8,
@@ -1909,6 +2084,62 @@ const styles = StyleSheet.create({
     color: '#F97316',
     marginLeft: 'auto',
     marginTop: 4,
+  },
+  guildsContainer: {
+    padding: 16,
+  },
+  guildCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  guildHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  guildAvatar: {
+    fontSize: 32,
+    width: 48,
+    height: 48,
+    textAlign: 'center',
+    lineHeight: 48,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 24,
+  },
+  guildInfo: {
+    flex: 1,
+  },
+  guildName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  guildDetails: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  emptyContainer: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 8,
   },
 });
 

@@ -27,6 +27,7 @@ import ParentalGuidanceModal from './ParentalGuidanceModal';
 import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
+import NotificationBell from './notifications/NotificationBell';
 
 interface Bond {
   id: string;
@@ -366,6 +367,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <Ionicons name="sparkles-outline" size={18} color="#6B7280" />
           </TouchableOpacity>
         </View>
+        <NotificationBell userId={user?.userId || ''} />
       </View>
 
       {/* Wallet Connection Modal */}

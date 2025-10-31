@@ -9,6 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import LiveQueueService from '../../services/LiveQueueService';
 import { LiveQueueEntry } from '../../services/LiveQueueService';
+import LiveAirdropsDisplay from '../LiveAirdropsDisplay';
+import AirdropVisualizationBar from '../AirdropVisualizationBar';
 
 interface LiveQueueDisplayProps {
   currentUserId?: string;
@@ -177,10 +179,23 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
         <View style={styles.userPositionCard}>
           <Ionicons name="pulse" size={20} color="#10B981" />
           <Text style={styles.userPositionText}>
-            Your Position: <Text style={styles.userPositionNumber}>#{queueData.userPosition}</Text>
+            Your Position: <Text style={styles.userPositionNumber}>#{queueData.userPosition}</Text> / {queueData.totalPlayers}
           </Text>
         </View>
       )}
+
+      {/* Live Airdrops Display - Rainbow Queue */}
+      <AirdropVisualizationBar 
+        userId={currentUserId}
+        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
+        totalPlayers={queueData.totalPlayers}
+        chain="all"
+      />
+      <LiveAirdropsDisplay 
+        currentUserId={currentUserId}
+        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
+        totalPlayers={queueData.totalPlayers}
+      />
 
       {/* Queue List */}
       <ScrollView style={styles.queueList} showsVerticalScrollIndicator={false}>

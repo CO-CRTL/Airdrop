@@ -26,6 +26,7 @@ import SwapScreen from '../screens/SwapScreen';
 import StocksScreen from '../screens/StocksScreen';
 import EnhancedMessageScreen from '../screens/EnhancedMessageScreen';
 import CalendarScreen from '../screens/CalendarScreen';
+import TimeScreen from '../screens/TimeScreen';
 import GamingOAuthScreen from '../screens/GamingOAuthScreen';
 import CatalystScreen from '../screens/CatalystScreen';
 import EnhancedWebScreen from '../screens/EnhancedWebScreen';
@@ -43,6 +44,9 @@ import CommunityScreen from '../screens/CommunityScreen';
 import MarketingScreen from '../screens/MarketingScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import HealthScreen from '../screens/HealthScreen';
+import TravelScreen from '../screens/TravelScreen';
+import CustomScreen from '../screens/CustomScreen';
+import CustomPageBuilderScreen from '../screens/CustomPageBuilderScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -104,11 +108,14 @@ const MainNavigator = () => {
       { name: 'Work', component: WorkScreen, options: { title: 'Work' } },
       { name: 'Funding', component: FundingScreen, options: { title: 'Funding' } },
       { name: 'Message', component: EnhancedMessageScreen, options: { title: 'Messages' } },
-      { name: 'Calendar', component: CalendarScreen, options: { title: 'Calendar' } },
+      { name: 'Time', component: TimeScreen, options: { title: 'Time' } },
       { name: 'Maps', component: EnhancedMapsScreen, options: { title: 'Maps' } },
       { name: 'Weather', component: WeatherScreen, options: { title: 'Weather' } },
       { name: 'News', component: NewsScreen, options: { title: 'News' } },
       { name: 'Health', component: HealthScreen, options: { title: 'Health' } },
+      { name: 'Travel', component: TravelScreen, options: { title: 'Travel' } },
+      { name: 'Custom', component: CustomScreen, options: { title: 'Custom' } },
+      { name: 'CustomPageBuilder', component: CustomPageBuilderScreen, options: { title: 'Custom Page Builder' } },
       { name: 'Feed', component: FeedScreen },
       { name: 'Wallet', component: ProfileScreen },
       { name: 'Settings', component: SettingsScreen },
@@ -189,7 +196,7 @@ const MainNavigator = () => {
               iconName = focused ? 'logo-twitch' : 'logo-twitch';
             } else if (route.name === 'GamingTab') {
               iconName = focused ? 'game-controller' : 'game-controller-outline';
-            } else if (route.name === 'Calendar') {
+            } else if (route.name === 'Time') {
               iconName = focused ? 'calendar' : 'calendar-outline';
             } else if (route.name === 'Maps') {
               iconName = focused ? 'map' : 'map-outline';
@@ -213,6 +220,12 @@ const MainNavigator = () => {
               iconName = focused ? 'analytics' : 'analytics-outline';
             } else if (route.name === 'Health') {
               iconName = focused ? 'heart' : 'heart-outline';
+            } else if (route.name === 'Travel') {
+              iconName = focused ? 'airplane' : 'airplane-outline';
+            } else if (route.name === 'Custom') {
+              iconName = focused ? 'grid' : 'grid-outline';
+            } else if (route.name === 'CustomPageBuilder') {
+              iconName = focused ? 'create' : 'create-outline';
             }
 
             return <Ionicons name={iconName} size={size} color={color} />;
@@ -270,6 +283,14 @@ const AppNavigator = () => {
         <Stack.Screen
           name="Stocks"
           component={StocksScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="CustomPageBuilder"
+          component={CustomPageBuilderScreen}
           options={{
             presentation: 'card',
           }}

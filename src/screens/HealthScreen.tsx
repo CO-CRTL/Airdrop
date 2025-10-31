@@ -6,11 +6,11 @@ import {
   TouchableOpacity, 
   ScrollView, 
   ActivityIndicator, 
-  FlatList, 
   Alert,
   Dimensions,
-  Linking
+  Modal
 } from 'react-native';
+import { Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../components/AppHeader';
@@ -18,12 +18,11 @@ import HealthService, {
   type HealthData, 
   type HealthGoal, 
   type HealthInsight,
-  type CalorieCalculation,
-  type ProteinAnalysis,
-  type HealthFinanceCorrelation,
   type TradingSignal,
   type HealthStats,
-  type HealthCostResource
+  type HealthCostResource,
+  type HealthSourceConfig,
+  type AggregatedHealthData
 } from '../services/HealthService';
 
 const { width } = Dimensions.get('window');
@@ -38,24 +37,36 @@ const HealthScreen: React.FC = () => {
   const [insights, setInsights] = useState<HealthInsight[]>([]);
   const [connectedProviders, setConnectedProviders] = useState<Set<string>>(new Set());
   const [analytics, setAnalytics] = useState<any>(null);
-  const [calorieCalculation, setCalorieCalculation] = useState<CalorieCalculation | null>(null);
-  const [proteinAnalysis, setProteinAnalysis] = useState<ProteinAnalysis | null>(null);
-  const [healthFinanceCorrelation, setHealthFinanceCorrelation] = useState<HealthFinanceCorrelation | null>(null);
   const [tradingSignals, setTradingSignals] = useState<TradingSignal | null>(null);
   const [healthStats, setHealthStats] = useState<HealthStats | null>(null);
   const [costResources, setCostResources] = useState<HealthCostResource[]>([]);
+  const [sourceConfigs, setSourceConfigs] = useState<HealthSourceConfig[]>([]);
+  const [showSourceConfig, setShowSourceConfig] = useState(false);
 
   const healthService = HealthService.getInstance();
 
   useEffect(() => {
-    loadHealthData();
     loadGoals();
     loadInsights();
-    loadAnalytics();
-    loadAdvancedAnalytics();
     loadCostResources();
     checkProviderConnections();
   }, []);
+
+  useEffect(() => {
+    // Reload data when providers are connected or data changes
+    if (connectedProviders.size > 0) {
+      loadHealthData();
+      loadSourceConfigs();
+    }
+  }, [connectedProviders]);
+
+  useEffect(() => {
+    // Reload analytics when source configs change
+    if (connectedProviders.size > 0 && sourceConfigs.length > 0) {
+      loadAnalytics();
+      loadAdvancedAnalytics();
+    }
+  }, [sourceConfigs, connectedProviders]);
 
   const loadHealthData = async () => {
     try {
@@ -88,9 +99,44 @@ const HealthScreen: React.FC = () => {
     }
   };
 
+  const loadSourceConfigs = async () => {
+    try {
+      const configs = await healthService.getSourceConfigs('user1');
+      // If no configs exist, create defaults from connected providers
+      if (configs.length === 0 && healthData.length > 0) {
+        const defaultConfigs = createDefaultSourceConfigsFromData(healthData);
+        setSourceConfigs(defaultConfigs);
+      } else {
+        setSourceConfigs(configs);
+      }
+    } catch (error) {
+      console.error('Error loading source configs:', error);
+    }
+  };
+
+  const createDefaultSourceConfigsFromData = (data: HealthData[]): HealthSourceConfig[] => {
+    const configs: HealthSourceConfig[] = [];
+    const seenSources = new Set<string>();
+
+    data.forEach(d => {
+      if (d.sourceId && !seenSources.has(`${d.sourceId}_${d.dataType}`)) {
+        seenSources.add(`${d.sourceId}_${d.dataType}`);
+        configs.push({
+          sourceId: d.sourceId,
+          provider: d.provider,
+          dataType: d.dataType,
+          enabled: true, // All enabled by default
+          preferred: false // User can set preferred source
+        });
+      }
+    });
+
+    return configs;
+  };
+
   const loadAnalytics = async () => {
     try {
-      const analyticsData = await healthService.getHealthAnalytics('user1', 'week');
+      const analyticsData = await healthService.getHealthAnalytics('user1', 'week', sourceConfigs);
       setAnalytics(analyticsData);
     } catch (error) {
       console.error('Error loading analytics:', error);
@@ -99,40 +145,16 @@ const HealthScreen: React.FC = () => {
 
   const loadAdvancedAnalytics = async () => {
     try {
-      // Load calorie calculations
-      const calorieData = await healthService.calculateCalorieBurn('user1', {
-        weight: 70,
-        height: 175,
-        age: 30,
-        gender: 'male',
-        activityType: 'running',
-        duration: 30,
-        heartRate: 150
-      });
-      setCalorieCalculation(calorieData);
+      // Only load analytics if user has connected providers and data
+      if (healthData.length === 0 || connectedProviders.size === 0) {
+        return;
+      }
 
-      // Load protein analysis
-      const proteinData = await healthService.analyzeProteinIntake('user1', [
-        { protein: 25, foodType: 'chicken' },
-        { protein: 15, foodType: 'eggs' },
-        { protein: 20, foodType: 'fish' }
-      ]);
-      setProteinAnalysis(proteinData);
-
-      // Load health-finance correlation
-      const financeData = await healthService.analyzeHealthFinanceCorrelation('user1', healthData, [
-        { category: 'discretionary', amount: 200 },
-        { category: 'investment', return: 0.08 },
-        { category: 'savings', amount: 500 },
-        { category: 'income', amount: 5000 }
-      ]);
-      setHealthFinanceCorrelation(financeData);
-
-      // Load health metrics
+      // Load health metrics from provider data
       const signals = await healthService.generateHealthMetrics('user1', healthData);
       setTradingSignals(signals);
 
-      // Load health stats
+      // Load health stats from provider data
       const statsData = await healthService.getHealthStats('user1', healthData);
       setHealthStats(statsData);
     } catch (error) {
@@ -344,47 +366,93 @@ const HealthScreen: React.FC = () => {
 
   const renderOverview = () => (
     <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
-      {/* Daily Summary */}
+      {/* Daily Summary from Providers */}
       <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>Today's Summary</Text>
-        <View style={styles.summaryGrid}>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>
-              {analytics?.totalSteps?.toLocaleString() || '0'}
-            </Text>
-            <Text style={styles.summaryLabel}>Steps</Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>
-              {analytics?.avgSleepHours?.toFixed(1) || '0'}h
-            </Text>
-            <Text style={styles.summaryLabel}>Sleep</Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>
-              {analytics?.avgHeartRate || '0'}
-            </Text>
-            <Text style={styles.summaryLabel}>BPM</Text>
-          </View>
-          <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>
-              {analytics?.caloriesBurned?.toLocaleString() || '0'}
-            </Text>
-            <Text style={styles.summaryLabel}>Calories</Text>
-          </View>
+        <View style={styles.summaryHeader}>
+          <Text style={styles.summaryTitle}>Today's Summary</Text>
+          {connectedProviders.size > 0 && (
+            <TouchableOpacity 
+              style={styles.configButton}
+              onPress={() => setShowSourceConfig(true)}
+            >
+              <Ionicons name="settings-outline" size={18} color="#3154A5" />
+            </TouchableOpacity>
+          )}
         </View>
+        {connectedProviders.size > 0 && analytics ? (
+          <>
+            <View style={styles.summaryGrid}>
+              <View style={styles.summaryItem}>
+                <View style={styles.summaryValueContainer}>
+                  <Text style={styles.summaryValue}>
+                    {analytics?.totalSteps?.toLocaleString() || '0'}
+                  </Text>
+                  {analytics?.estimatedStepsDoubleCount > 0 && (
+                    <Text style={styles.doubleCountWarning}>
+                      ~{analytics.estimatedStepsDoubleCount} est. double count
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.summaryLabel}>Steps</Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>
+                  {analytics?.avgSleepHours?.toFixed(1) || '0'}h
+                </Text>
+                <Text style={styles.summaryLabel}>Sleep</Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>
+                  {analytics?.avgHeartRate || '0'}
+                </Text>
+                <Text style={styles.summaryLabel}>BPM</Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>
+                  {analytics?.caloriesBurned?.toLocaleString() || '0'}
+                </Text>
+                <Text style={styles.summaryLabel}>Calories</Text>
+              </View>
+            </View>
+            {analytics?.sourceBreakdown?.steps?.sources.length > 0 && (
+              <View style={styles.sourcesList}>
+                <Text style={styles.sourcesListTitle}>Sources:</Text>
+                {analytics.sourceBreakdown.steps.sources.map((source, index) => (
+                  <Text key={index} style={styles.sourceItem}>
+                    {source.provider}: {source.value.toLocaleString()} steps
+                  </Text>
+                ))}
+              </View>
+            )}
+          </>
+        ) : (
+          <View style={styles.emptyState}>
+            <Ionicons name="stats-chart" size={32} color="#D1D5DB" />
+            <Text style={[styles.emptyStateText, { fontSize: 14, marginTop: 8 }]}>
+              Connect providers to see summary data
+            </Text>
+          </View>
+        )}
       </View>
 
-      {/* Recent Health Data */}
+      {/* Recent Health Data from Providers */}
       <View style={styles.sectionContainer}>
-        <Text style={styles.sectionTitle}>Recent Data</Text>
-        {healthData.length > 0 ? (
+        <Text style={styles.sectionTitle}>Recent Data from Providers</Text>
+        {connectedProviders.size > 0 && healthData.length > 0 ? (
           healthData.slice(0, 4).map(renderHealthCard)
         ) : (
           <View style={styles.emptyState}>
             <Ionicons name="pulse" size={48} color="#D1D5DB" />
             <Text style={styles.emptyStateText}>No health data available</Text>
-            <Text style={styles.emptyStateSubtext}>Connect a provider to start tracking</Text>
+            <Text style={styles.emptyStateSubtext}>
+              Connect a health provider (Strava, Apple Health, Fitbit, etc.) to start tracking your health data
+            </Text>
+            <TouchableOpacity 
+              style={styles.connectProviderButton}
+              onPress={() => setActiveTab('providers')}
+            >
+              <Text style={styles.connectProviderButtonText}>Connect Providers</Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -646,93 +714,14 @@ const HealthScreen: React.FC = () => {
 
   const renderAnalytics = () => (
     <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
-      {/* Calorie Calculations */}
-      {calorieCalculation && (
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Calorie Burn Analysis</Text>
-          <View style={styles.analyticsCard}>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>BMR (Base Metabolic Rate)</Text>
-              <Text style={styles.analyticsValue}>{calorieCalculation.bmr} kcal</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>TDEE (Total Daily Energy)</Text>
-              <Text style={styles.analyticsValue}>{calorieCalculation.tdee} kcal</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Activity Calories</Text>
-              <Text style={styles.analyticsValue}>{calorieCalculation.activityCalories} kcal</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Calorie Deficit</Text>
-              <Text style={styles.analyticsValue}>{calorieCalculation.deficit} kcal</Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Protein Analysis */}
-      {proteinAnalysis && (
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Protein Intake Analysis</Text>
-          <View style={styles.analyticsCard}>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Daily Intake</Text>
-              <Text style={styles.analyticsValue}>{proteinAnalysis.dailyIntake}g</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Recommended</Text>
-              <Text style={styles.analyticsValue}>{proteinAnalysis.recommended}g</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Status</Text>
-              <Text style={[styles.analyticsValue, { color: getProteinStatusColor(proteinAnalysis.status) }]}>
-                {proteinAnalysis.status.toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Ratio</Text>
-              <Text style={styles.analyticsValue}>{proteinAnalysis.ratio}</Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Health-Finance Correlation */}
-      {healthFinanceCorrelation && (
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Health-Finance Correlation</Text>
-          <View style={styles.analyticsCard}>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Stress-Spending Impact</Text>
-              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.stressSpending}</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Sleep-Investment Correlation</Text>
-              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.sleepInvestmentCorrelation}</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Fitness-Financial Discipline</Text>
-              <Text style={styles.analyticsValue}>{healthFinanceCorrelation.fitnessFinancialDiscipline}</Text>
-            </View>
-            <View style={styles.analyticsRow}>
-              <Text style={styles.analyticsLabel}>Overall Health-Finance Score</Text>
-              <Text style={[styles.analyticsValue, { color: '#10B981', fontWeight: '700' }]}>
-                {healthFinanceCorrelation.overallHealthFinanceScore}
-              </Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Health Metrics */}
-      {tradingSignals && (
+      {/* Health Metrics from Providers */}
+      {connectedProviders.size > 0 && healthData.length > 0 && tradingSignals ? (
         <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Health Metrics Analysis</Text>
           <View style={styles.analyticsCard}>
             <View style={styles.analyticsRow}>
               <Text style={styles.analyticsLabel}>Stress Level</Text>
-              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.stressLevel) }]}>
+              <Text style={[styles.analyticsValue, { color: getHealthMetricColor(tradingSignals.stressLevel, 'stress') }]}>
                 {tradingSignals.stressLevel}
               </Text>
             </View>
@@ -756,10 +745,24 @@ const HealthScreen: React.FC = () => {
             </View>
           </View>
         </View>
+      ) : (
+        <View style={styles.emptyState}>
+          <Ionicons name="link" size={48} color="#D1D5DB" />
+          <Text style={styles.emptyStateText}>No Provider Data Available</Text>
+          <Text style={styles.emptyStateSubtext}>
+            Connect health providers (Strava, Apple Health, Fitbit, etc.) to see your health metrics and analytics
+          </Text>
+          <TouchableOpacity 
+            style={styles.connectProviderButton}
+            onPress={() => setActiveTab('providers')}
+          >
+            <Text style={styles.connectProviderButtonText}>Connect Providers</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
-      {/* Health Statistics */}
-      {healthStats && (
+      {/* Health Statistics from Providers */}
+      {connectedProviders.size > 0 && healthData.length > 0 && healthStats ? (
         <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Health Statistics</Text>
           <View style={styles.analyticsCard}>
@@ -792,9 +795,17 @@ const HealthScreen: React.FC = () => {
           <View style={styles.dataDisclaimerContainer}>
             <Ionicons name="information-circle" size={20} color="#6B7280" />
             <Text style={styles.dataDisclaimerText}>
-              These are factual data points from your health tracking. Consult healthcare professionals for medical interpretation.
+              Data displayed from your connected health providers. Consult healthcare professionals for medical interpretation.
             </Text>
           </View>
+        </View>
+      ) : connectedProviders.size === 0 && (
+        <View style={styles.emptyState}>
+          <Ionicons name="fitness" size={48} color="#D1D5DB" />
+          <Text style={styles.emptyStateText}>Connect Providers to View Stats</Text>
+          <Text style={styles.emptyStateSubtext}>
+            Your health statistics will be displayed here once you connect your health tracking providers
+          </Text>
         </View>
       )}
     </ScrollView>
@@ -808,39 +819,8 @@ const HealthScreen: React.FC = () => {
           Save money on healthcare with these verified resources
         </Text>
         
-        {/* Featured Cost Plus Drugs */}
-        <View style={styles.featuredResourceCard}>
-          <View style={styles.featuredBadge}>
-            <Ionicons name="star" size={16} color="#FFFFFF" />
-            <Text style={styles.featuredBadgeText}>FEATURED</Text>
-          </View>
-          <View style={styles.costResourceHeader}>
-            <View style={[styles.costResourceIcon, { backgroundColor: '#FC4C02' }]}>
-              <Ionicons name="medical" size={24} color="#FFFFFF" />
-            </View>
-            <View style={styles.costResourceInfo}>
-              <Text style={styles.costResourceName}>Cost Plus Drugs</Text>
-              <Text style={styles.costResourceDescription}>
-                Mark Cuban's transparent pricing initiative - helping people save on prescription medications
-              </Text>
-              <Text style={styles.costResourceSavings}>Up to 90% savings on prescription drugs</Text>
-            </View>
-            <View style={styles.verifiedBadge}>
-              <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-            </View>
-          </View>
-          <TouchableOpacity 
-            style={[styles.costResourceButton, { backgroundColor: '#FC4C02' }]}
-            onPress={() => Linking.openURL('https://www.costplusdrugs.com/mission/')}
-          >
-            <Text style={styles.costResourceButtonText}>Visit Cost Plus Drugs</Text>
-            <Ionicons name="open-outline" size={16} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-        
-        {/* Other Resources */}
-        <Text style={styles.categoryTitle}>Other Pharmacy Options</Text>
-        {costResources.filter(r => r.id !== 'costplus-drugs').map((resource) => (
+        {/* Resources sorted by cost savings and speed */}
+        {costResources.map((resource) => (
           <View key={resource.id} style={styles.costResourceCard}>
             <View style={styles.costResourceHeader}>
               <View style={styles.costResourceIcon}>
@@ -851,9 +831,24 @@ const HealthScreen: React.FC = () => {
                 />
               </View>
               <View style={styles.costResourceInfo}>
-                <Text style={styles.costResourceName}>{resource.name}</Text>
+                <View style={styles.costResourceNameRow}>
+                  <Text style={styles.costResourceName}>{resource.name}</Text>
+                  {resource.deliverySpeed === 'FAST' && (
+                    <View style={styles.speedBadge}>
+                      <Ionicons name="flash" size={12} color="#F59E0B" />
+                      <Text style={styles.speedBadgeText}>FAST</Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={styles.costResourceDescription}>{resource.description}</Text>
-                <Text style={styles.costResourceSavings}>{resource.costSavings}</Text>
+                <View style={styles.savingsRow}>
+                  <Text style={styles.costResourceSavings}>{resource.costSavings}</Text>
+                  {resource.averageSavings > 0 && (
+                    <Text style={styles.averageSavingsText}>
+                      Avg: {resource.averageSavings}% savings
+                    </Text>
+                  )}
+                </View>
               </View>
               {resource.verified && (
                 <View style={styles.verifiedBadge}>
@@ -874,11 +869,112 @@ const HealthScreen: React.FC = () => {
         <View style={styles.disclaimerContainer}>
           <Ionicons name="information-circle" size={20} color="#6B7280" />
           <Text style={styles.disclaimerText}>
-            These resources are provided for informational purposes. We do not take referrals or commissions from medication sales. 
-            Always consult with healthcare professionals for medical advice.
+            Resources are sorted by cost savings and delivery speed. We are an aggregator and do not take referrals, 
+            commissions, or affiliate payments from medication/pharmacy sales. Amazon Associates program does not allow 
+            medical/pharmacy referrals. Always consult with healthcare professionals for medical advice.
           </Text>
         </View>
       </View>
+
+      {/* Source Configuration Modal */}
+      <Modal visible={showSourceConfig} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.configModal}>
+            <View style={styles.configModalHeader}>
+              <Text style={styles.configModalTitle}>Configure Data Sources</Text>
+              <TouchableOpacity onPress={() => setShowSourceConfig(false)}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.configModalContent}>
+              <Text style={styles.configModalSubtitle}>
+                Select which data sources to include in your totals. You can cross-reference data
+                and choose the most accurate source for each metric.
+              </Text>
+
+              {/* Group configs by data type */}
+              {['steps', 'heart_rate', 'sleep', 'workout', 'calories'].map(dataType => {
+                const typeConfigs = sourceConfigs.filter(c => c.dataType === dataType);
+                if (typeConfigs.length === 0) return null;
+
+                return (
+                  <View key={dataType} style={styles.configTypeSection}>
+                    <Text style={styles.configTypeTitle}>
+                      {dataType.charAt(0).toUpperCase() + dataType.slice(1).replace('_', ' ')}
+                    </Text>
+                    {typeConfigs.map((config, index) => (
+                      <View key={index} style={styles.configItem}>
+                        <View style={styles.configItemInfo}>
+                          <Text style={styles.configItemProvider}>{config.provider}</Text>
+                          <Text style={styles.configItemSource}>
+                            {healthData.find(d => d.sourceId === config.sourceId)?.readFrom === 'device' ? 'Device' : 'OAuth'}
+                          </Text>
+                        </View>
+                        <View style={styles.configItemControls}>
+                          <TouchableOpacity
+                            style={[
+                              styles.configToggle,
+                              config.enabled && styles.configToggleActive
+                            ]}
+                            onPress={() => {
+                              const updated = sourceConfigs.map(c =>
+                                c.sourceId === config.sourceId ? { ...c, enabled: !c.enabled } : c
+                              );
+                              setSourceConfigs(updated);
+                              healthService.saveSourceConfigs('user1', updated);
+                            }}
+                          >
+                            <Ionicons 
+                              name={config.enabled ? 'checkmark' : 'close'} 
+                              size={16} 
+                              color={config.enabled ? '#FFFFFF' : '#9CA3AF'} 
+                            />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[
+                              styles.configPreferredButton,
+                              config.preferred && styles.configPreferredButtonActive
+                            ]}
+                            onPress={() => {
+                              const updated = sourceConfigs.map(c =>
+                                c.dataType === config.dataType
+                                  ? { ...c, preferred: c.sourceId === config.sourceId }
+                                  : { ...c, preferred: false }
+                              );
+                              setSourceConfigs(updated);
+                              healthService.saveSourceConfigs('user1', updated);
+                            }}
+                          >
+                            <Ionicons 
+                              name="star" 
+                              size={14} 
+                              color={config.preferred ? '#F59E0B' : '#9CA3AF'} 
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                );
+              })}
+
+              <View style={styles.configModalFooter}>
+                <TouchableOpacity
+                  style={styles.configSaveButton}
+                  onPress={() => {
+                    healthService.saveSourceConfigs('user1', sourceConfigs);
+                    setShowSourceConfig(false);
+                    loadAnalytics();
+                  }}
+                >
+                  <Text style={styles.configSaveButtonText}>Save Configuration</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 
@@ -1010,25 +1106,25 @@ const getTradingSignalColor = (signal: string): string => {
   }
 };
 
-const getHealthMetricColor = (metric: string): string => {
-  switch (metric) {
-    case 'LOW':
-    case 'EXCELLENT':
-    case 'HIGH':
-    case 'IMPROVING':
-      return '#10B981';
-    case 'HIGH':
-    case 'POOR':
-    case 'LOW':
-    case 'DECLINING':
-      return '#EF4444';
-    case 'MEDIUM':
-    case 'GOOD':
-    case 'STABLE':
-      return '#F59E0B';
-    default:
-      return '#6B7280';
+const getHealthMetricColor = (metric: string, context?: string): string => {
+  // For stress level: LOW is good (green), HIGH is bad (red)
+  // For sleep quality: HIGH is good (green), LOW is bad (red)
+  // For exercise frequency: HIGH is good (green), LOW is bad (red)
+  
+  if (context === 'stress') {
+    return metric === 'LOW' ? '#10B981' : metric === 'HIGH' ? '#EF4444' : '#F59E0B';
   }
+  
+  // For sleep quality and exercise frequency, HIGH is good
+  if (metric === 'HIGH' || metric === 'IMPROVING') {
+    return '#10B981';
+  }
+  
+  if (metric === 'LOW' || metric === 'DECLINING') {
+    return '#EF4444';
+  }
+  
+  return '#F59E0B'; // MEDIUM, STABLE
 };
 
 const getRiskColor = (risk: string): string => {
@@ -1399,6 +1495,18 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: 'center',
   },
+  connectProviderButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginTop: 16,
+  },
+  connectProviderButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   marketingNote: {
     flexDirection: 'row',
     backgroundColor: '#F0F9FF',
@@ -1575,34 +1683,180 @@ const styles = StyleSheet.create({
     flex: 1,
     lineHeight: 18,
   },
-  featuredResourceCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-    borderWidth: 2,
-    borderColor: '#FC4C02',
-  },
-  featuredBadge: {
-    backgroundColor: '#FC4C02',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  summaryHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    alignSelf: 'flex-start',
+    marginBottom: 16,
+  },
+  configButton: {
+    padding: 6,
+  },
+  summaryValueContainer: {
+    alignItems: 'center',
+  },
+  doubleCountWarning: {
+    fontSize: 10,
+    color: '#F59E0B',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  sourcesList: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  sourcesListTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  sourceItem: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  configModal: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    width: '90%',
+    maxHeight: '80%',
+  },
+  configModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  configModalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  configModalContent: {
+    padding: 20,
+  },
+  configModalSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  configTypeSection: {
+    marginBottom: 24,
+  },
+  configTypeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
     marginBottom: 12,
   },
-  featuredBadgeText: {
+  configItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  configItemInfo: {
+    flex: 1,
+  },
+  configItemProvider: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  configItemSource: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  configItemControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  configToggle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  configToggleActive: {
+    backgroundColor: '#10B981',
+  },
+  configPreferredButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  configPreferredButtonActive: {
+    backgroundColor: '#FEF3C7',
+  },
+  configModalFooter: {
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  configSaveButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  configSaveButtonText: {
     color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  costResourceNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  speedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginLeft: 8,
+  },
+  speedBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
-    marginLeft: 4,
+    fontWeight: '600',
+    color: '#F59E0B',
+    marginLeft: 2,
+  },
+  savingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  averageSavingsText: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    marginLeft: 8,
   },
 });
 

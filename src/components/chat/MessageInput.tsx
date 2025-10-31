@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Platform,
   Keyboard,
+  Text,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -35,6 +36,10 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const [inputText, setInputText] = useState('');
   const [inputHeight, setInputHeight] = useState(40);
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isAIEnabled, setIsAIEnabled] = useState(false);
+  const [aiSuggestedResponse, setAiSuggestedResponse] = useState<string | null>(null);
+  const [showAIReference, setShowAIReference] = useState(false);
+  const inputRef = useRef<TextInput>(null);
 
   const handleSend = () => {
     if (inputText.trim() && !disabled) {
@@ -57,6 +62,48 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const handleBlur = () => {
     setIsInputFocused(false);
     setInputHeight(40);
+  };
+
+  // Generate AI reference response when empty and AI is enabled
+  useEffect(() => {
+    if (inputText === '' && isAIEnabled && isInputFocused) {
+      // Mock AI reference response - in real app, this would come from an AI service
+      setAiSuggestedResponse('How can I help you today?');
+      setShowAIReference(true);
+    } else if (inputText.length > 0) {
+      setShowAIReference(false);
+    }
+  }, [inputText, isAIEnabled, isInputFocused]);
+
+  const handleTextChange = (text: string) => {
+    // If user types while AI reference is showing, clear it
+    if (showAIReference && text.length > 0) {
+      setShowAIReference(false);
+    }
+    setInputText(text);
+  };
+
+  const handleBackspace = (e: any) => {
+    // If text is empty and AI reference is showing, clear it on backspace
+    if (inputText === '' && showAIReference) {
+      setShowAIReference(false);
+      setAiSuggestedResponse(null);
+    }
+  };
+
+  const toggleAI = () => {
+    setIsAIEnabled(!isAIEnabled);
+    if (!isAIEnabled) {
+      inputRef.current?.focus();
+    }
+  };
+
+  const useAIReference = () => {
+    if (aiSuggestedResponse) {
+      setInputText(aiSuggestedResponse);
+      setShowAIReference(false);
+      setAiSuggestedResponse(null);
+    }
   };
 
   return (
@@ -93,26 +140,61 @@ const MessageInput: React.FC<MessageInputProps> = ({
           <Ionicons name="happy-outline" size={24} color={disabled ? "#A0A0A0" : "#6B7280"} />
         </TouchableOpacity>
         
-        <TextInput
-          style={[
-            styles.input,
-            { height: inputHeight },
-            disabled && styles.inputDisabled
-          ]}
-          placeholder={placeholder}
-          value={inputText}
-          onChangeText={setInputText}
-          multiline
-          numberOfLines={isInputFocused ? 3 : 1}
-          maxLength={500}
-          autoCapitalize="none"
-          returnKeyType="send"
-          onSubmitEditing={handleSend}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onContentSizeChange={handleContentSizeChange}
-          editable={!disabled}
-        />
+        <View style={styles.inputWrapper}>
+          <TextInput
+            ref={inputRef}
+            style={[
+              styles.input,
+              { height: inputHeight },
+              disabled && styles.inputDisabled
+            ]}
+            placeholder={placeholder}
+            value={inputText}
+            onChangeText={handleTextChange}
+            onKeyPress={handleBackspace}
+            multiline
+            numberOfLines={isInputFocused ? 3 : 1}
+            maxLength={500}
+            autoCapitalize="none"
+            returnKeyType="send"
+            onSubmitEditing={handleSend}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onContentSizeChange={handleContentSizeChange}
+            editable={!disabled}
+          />
+          {showAIReference && aiSuggestedResponse && (
+            <TouchableOpacity
+              style={styles.aiReferenceOverlay}
+              onPress={useAIReference}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.aiReferenceText}>{aiSuggestedResponse}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        
+        {/* AI Toggle Button */}
+        {isInputFocused && (
+          <TouchableOpacity
+            style={[styles.aiButton, isAIEnabled && styles.aiButtonActive]}
+            onPress={toggleAI}
+            disabled={disabled}
+          >
+            {isAIEnabled ? (
+              <Ionicons name="sparkles" size={20} color={isAIEnabled ? '#3154A5' : '#6B7280'} />
+            ) : (
+              <Ionicons name="help-circle-outline" size={20} color="#6B7280" />
+            )}
+          </TouchableOpacity>
+        )}
+        
+        {/* AI Circle Indicator */}
+        {isAIEnabled && isInputFocused && (
+          <View style={styles.aiIndicator}>
+            <View style={styles.aiIndicatorCircle} />
+          </View>
+        )}
         
         <TouchableOpacity 
           style={[
@@ -189,6 +271,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 8,
   },
+  inputWrapper: {
+    flex: 1,
+    position: 'relative',
+  },
   input: {
     flex: 1,
     backgroundColor: '#F3F4F6',
@@ -202,6 +288,42 @@ const styles = StyleSheet.create({
   inputDisabled: {
     backgroundColor: '#F9FAFB',
     color: '#A0A0A0',
+  },
+  aiReferenceOverlay: {
+    position: 'absolute',
+    top: 8,
+    left: 16,
+    right: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  aiReferenceText: {
+    fontSize: 16,
+    color: 'rgba(17, 24, 39, 0.5)', // 50% transparent
+    fontStyle: 'italic',
+  },
+  aiButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  aiButtonActive: {
+    backgroundColor: '#EFF6FF',
+  },
+  aiIndicator: {
+    position: 'absolute',
+    bottom: 12,
+    right: 56,
+  },
+  aiIndicatorCircle: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#3154A5',
   },
   sendButton: {
     width: 40,

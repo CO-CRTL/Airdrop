@@ -16,6 +16,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import AppHeader from '../components/AppHeader';
 import OAuthCourseService, { OAuthCourse, OAuthCourseProgress } from '../services/OAuthCourseService';
+import CertificateService, { CertificateRecord } from '../services/CertificateService';
 import NotionMessagingService from '../services/NotionMessagingService';
 import EducationalMissionService from '../services/EducationalMissionService';
 import EducationalAchievementService from '../services/EducationalAchievementService';
@@ -23,7 +24,7 @@ import { EducationalPlatform } from '../types/educationSystem';
 
 interface LearningScreenProps {}
 
-type LearningTab = 'all' | 'notion' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'my-courses' | 'progress' | 'missions' | 'achievements';
+type LearningTab = 'all' | 'notion' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'cloud' | 'certificates' | 'my-courses' | 'progress' | 'missions' | 'achievements';
 
 const LearningScreen: React.FC<LearningScreenProps> = () => {
   const { theme } = useTheme();
@@ -39,9 +40,11 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
   const [showCourseCreator, setShowCourseCreator] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OAuthCourse | null>(null);
   const [showCourseDetails, setShowCourseDetails] = useState(false);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
 
   // OAuth Service instances
   const courseService = OAuthCourseService.getInstance();
+  const certificateService = CertificateService.getInstance();
   const notionService = NotionMessagingService.getInstance();
   const missionService = EducationalMissionService.getInstance();
   const achievementService = EducationalAchievementService.getInstance();
@@ -55,6 +58,10 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
     try {
       if (activeTab === 'all') {
         await loadAllCourses();
+      } else if (activeTab === 'cloud') {
+        await loadCloudCourses();
+      } else if (activeTab === 'certificates') {
+        await loadCertificates();
       } else if (activeTab === 'my-courses') {
         await loadMyCourses();
       } else if (activeTab === 'progress') {
@@ -80,6 +87,68 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
       setCourses(allCourses);
     } catch (error) {
       console.error('Error loading all courses:', error);
+    }
+  };
+
+  const loadCloudCourses = async () => {
+    // Placeholder curated cloud courses across AWS, Azure, GCP
+    const curated: OAuthCourse[] = [
+      {
+        id: 'aws_cloud_practitioner',
+        title: 'AWS Certified Cloud Practitioner (Foundational)',
+        description: 'Fundamentals of AWS cloud, core services, security, pricing.',
+        creatorId: 'system',
+        creatorName: 'Cloud Academy',
+        tier: 2,
+        category: 'Cloud',
+        difficulty: 'College',
+        lessons: [],
+        finalTest: { id: '', title: '', questions: [], timeLimit: 0 },
+        edPoints: 200,
+        createdAt: new Date(),
+        isApproved: true,
+      },
+      {
+        id: 'gcp_cloud_digital_leader',
+        title: 'Google Cloud Digital Leader',
+        description: 'Core GCP products, use-cases, and value proposition overview.',
+        creatorId: 'system',
+        creatorName: 'Cloud Academy',
+        tier: 2,
+        category: 'Cloud',
+        difficulty: 'College',
+        lessons: [],
+        finalTest: { id: '', title: '', questions: [], timeLimit: 0 },
+        edPoints: 200,
+        createdAt: new Date(),
+        isApproved: true,
+      },
+      {
+        id: 'azure_fundamentals_az900',
+        title: 'Microsoft Azure Fundamentals (AZ-900)',
+        description: 'Azure services, security, governance, and pricing basics.',
+        creatorId: 'system',
+        creatorName: 'Cloud Academy',
+        tier: 2,
+        category: 'Cloud',
+        difficulty: 'College',
+        lessons: [],
+        finalTest: { id: '', title: '', questions: [], timeLimit: 0 },
+        edPoints: 200,
+        createdAt: new Date(),
+        isApproved: true,
+      },
+    ];
+    setCourses(curated);
+  };
+
+  const loadCertificates = async () => {
+    try {
+      if (!user?.id) return;
+      const list = await certificateService.getCertificates(user.id);
+      setCertificates(list);
+    } catch (e) {
+      console.error('Error loading certificates:', e);
     }
   };
 
@@ -259,6 +328,78 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
     </TouchableOpacity>
   );
 
+  const handleAddCertificate = async () => {
+    if (!user?.id) {
+      Alert.alert('Login required', 'Please log in to add certificates.');
+      return;
+    }
+    Alert.prompt(
+      'Add Certificate',
+      'Paste title (e.g., AWS Cloud Practitioner) and optional credential URL separated by a newline.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Add',
+          onPress: async (text?: string) => {
+            const value = text || '';
+            const [titleLine, urlLine] = value.split('\n');
+            const rec = await certificateService.addCertificate(user.id, {
+              provider: 'other',
+              title: (titleLine || 'Certificate').trim(),
+              credentialUrl: (urlLine || '').trim() || undefined,
+            });
+            setCertificates(prev => [rec, ...prev]);
+          },
+        },
+      ],
+      'plain-text'
+    );
+  };
+
+  const handleImportCoursera = async () => {
+    if (!user?.id) return;
+    Alert.prompt(
+      'Import Coursera',
+      'Paste Coursera certificate URL (optional).',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Import',
+          onPress: async (url?: string) => {
+            const rec = await certificateService.importFromCoursera(user.id, { credentialUrl: url, title: 'Coursera Certificate' });
+            if (rec) setCertificates(prev => [rec, ...prev]);
+          },
+        },
+      ],
+      'plain-text'
+    );
+  };
+
+  const handleImportAWS = async () => {
+    if (!user?.id) return;
+    Alert.prompt(
+      'Import AWS Cert',
+      'Enter title (e.g., AWS CCP). You can edit later.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Import',
+          onPress: async (title?: string) => {
+            const rec = await certificateService.importFromAWS(user.id, { title: title || 'AWS Certificate' });
+            setCertificates(prev => [rec, ...prev]);
+          },
+        },
+      ],
+      'plain-text'
+    );
+  };
+
+  const toggleShowcase = async (certId: string, value: boolean) => {
+    if (!user?.id) return;
+    await certificateService.toggleShowcase(user.id, certId, value);
+    setCertificates(prev => prev.map(c => (c.id === certId ? { ...c, isShowcased: value } : c)));
+  };
+
   // Helper functions for colors
   const getDifficultyColor = (difficulty: string): string => {
     switch (difficulty) {
@@ -418,6 +559,8 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
         {renderTabButton('mit-ocw', 'MIT OCW', 'school')}
         {renderTabButton('stanford-online', 'Stanford', 'university')}
         {renderTabButton('harvard-online', 'Harvard', 'library')}
+        {renderTabButton('cloud', 'Cloud', 'cloud')}
+        {renderTabButton('certificates', 'Certificates', 'medal')}
         {renderTabButton('spotify', 'Spotify', 'musical-notes')}
         {renderTabButton('amazon-music', 'Amazon Music', 'musical-notes')}
         {renderTabButton('pandora', 'Pandora', 'musical-notes')}
@@ -519,6 +662,47 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
                 )}
               </View>
             ))}
+          </View>
+        ) : activeTab === 'certificates' ? (
+          <View style={styles.certificatesContainer}>
+            <View style={styles.providerRow}>
+              <TouchableOpacity style={[styles.providerButton, { backgroundColor: theme.colors.surface }]} onPress={handleImportAWS}>
+                <Text style={[styles.providerText, { color: theme.colors.text }]}>AWS</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.providerButton, { backgroundColor: theme.colors.surface }]} onPress={handleImportCoursera}>
+                <Text style={[styles.providerText, { color: theme.colors.text }]}>Coursera</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.providerButton, { backgroundColor: theme.colors.surface }]} onPress={handleAddCertificate}>
+                <Text style={[styles.providerText, { color: theme.colors.text }]}>Add</Text>
+              </TouchableOpacity>
+            </View>
+            {certificates.length === 0 ? (
+              <View style={styles.emptyCerts}> 
+                <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>No certificates yet.</Text>
+              </View>
+            ) : (
+              certificates.map((c) => (
+                <View key={c.id} style={[styles.certCard, { backgroundColor: theme.colors.surface }]}>
+                  <View style={styles.certHeader}>
+                    <Text style={[styles.certTitle, { color: theme.colors.text }]}>{c.title}</Text>
+                    <Text style={[styles.certProvider, { color: theme.colors.textSecondary }]}>{c.provider.toUpperCase()}</Text>
+                  </View>
+                  {c.credentialUrl ? (
+                    <Text style={[styles.certLink, { color: theme.colors.primary }]} numberOfLines={1}>{c.credentialUrl}</Text>
+                  ) : null}
+                  <View style={styles.certActions}>
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: c.isShowcased ? '#10B981' : theme.colors.surface, borderWidth: 1, borderColor: '#10B981' }]}
+                      onPress={() => toggleShowcase(c.id, !c.isShowcased)}
+                    >
+                      <Text style={[styles.actionButtonText, { color: c.isShowcased ? '#FFFFFF' : '#10B981' }]}>
+                        {c.isShowcased ? 'Showcased' : 'Showcase on Wallet'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
         ) : (
           <View style={styles.coursesContainer}>
@@ -1005,6 +1189,57 @@ const styles = StyleSheet.create({
   joinButtonText: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  certificatesContainer: {
+    gap: 16,
+  },
+  providerRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  providerButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  providerText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emptyCerts: {
+    alignItems: 'center',
+    paddingVertical: 24,
+  },
+  emptyText: {
+    fontSize: 14,
+  },
+  certCard: {
+    padding: 16,
+    borderRadius: 12,
+    gap: 8,
+  },
+  certHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  certTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    flex: 1,
+    marginRight: 8,
+  },
+  certProvider: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  certLink: {
+    fontSize: 12,
+  },
+  certActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
 });
 

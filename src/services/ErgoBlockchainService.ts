@@ -329,6 +329,73 @@ class ErgoBlockchainService {
   }
 
   /**
+   * Get recent ERGO blocks (size and tx count only) for moving-average estimation
+   */
+  async getRecentBlocks(limit: number = 7): Promise<Array<{ size?: number; txsCount?: number }>> {
+    try {
+      const safeLimit = Math.max(1, Math.min(20, limit));
+      const res = await fetch(`${this.API_ENDPOINTS[0]}/blocks?limit=${safeLimit}`);
+      const data = await res.json();
+      const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : []);
+      return items.map((b: any) => ({
+        size: b.size || b.blockSize,
+        txsCount: b.txsCount || b.transactionsCount
+      }));
+    } catch (error) {
+      console.error('Error fetching ERGO recent blocks:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Adaptive batch cap using a 7-block moving average with safety margin and token awareness
+   */
+  async getAdaptiveBatchSize(options?: {
+    avgTokensPerRecipient?: number;
+    safetyMargin?: number;
+    maxHardCap?: number;
+    minFloor?: number;
+  }): Promise<number> {
+    const {
+      avgTokensPerRecipient = 0,
+      safetyMargin = 0.25,
+      maxHardCap = 5000,
+      minFloor = 1500
+    } = options || {};
+
+    try {
+      const blocks = await this.getRecentBlocks(7);
+      if (!blocks.length) return 2000;
+
+      const avgSize = Math.max(
+        600000,
+        Math.floor(blocks.reduce((s, b) => s + (b.size || 0), 0) / blocks.length) || 600000
+      );
+      const avgTxs = Math.max(
+        80,
+        Math.floor(blocks.reduce((s, b) => s + (b.txsCount || 0), 0) / blocks.length) || 80
+      );
+
+      const usableBlockBytes = Math.max(10000, Math.floor(avgSize * (1 - safetyMargin)));
+      const bytesPerTx = Math.max(2000, Math.floor(usableBlockBytes / avgTxs));
+
+      const baseOutputBytes = 200;
+      const tokenOverheadPerOutput = 60 * avgTokensPerRecipient;
+      const avgOutputBytes = baseOutputBytes + tokenOverheadPerOutput;
+
+      const outputsPerTx = Math.max(500, Math.floor(bytesPerTx / avgOutputBytes));
+      const dynamicCap = Math.max(minFloor, Math.min(maxHardCap, outputsPerTx));
+
+      // Extra conservative ceiling when no tokens are included
+      const safeCap = avgTokensPerRecipient === 0 ? Math.min(dynamicCap, 3000) : dynamicCap;
+      return safeCap;
+    } catch (error) {
+      console.error('Error computing adaptive ERGO batch size:', error);
+      return 2000;
+    }
+  }
+
+  /**
    * Calculate estimated fee for batch size
    */
   calculateEstimatedFee(recipientCount: number): number {

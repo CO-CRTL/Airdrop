@@ -9,7 +9,7 @@ import PrivacySettingsService from './PrivacySettingsService';
 export interface DataSource {
   id: string;
   name: string;
-  category: 'blockchain' | 'social' | 'finance' | 'health' | 'news' | 'weather' | 'gaming' | 'music' | 'custom';
+  category: 'blockchain' | 'social' | 'finance' | 'health' | 'news' | 'weather' | 'gaming' | 'music' | 'custom' | 'prediction_market' | 'analytics';
   icon: string;
   color: string;
   enabled: boolean;
@@ -243,16 +243,6 @@ class AnalyticsService {
       refreshInterval: 60
     });
 
-    this.addDataSource({
-      id: 'tiktok',
-      name: 'TikTok',
-      category: 'social',
-      icon: 'musical-notes',
-      color: '#000000',
-      enabled: false,
-      privacyLevel: 'private',
-      refreshInterval: 60
-    });
 
     // Financial Sources
     this.addDataSource({
@@ -282,7 +272,7 @@ class AnalyticsService {
     this.addDataSource({
       id: 'polymarket',
       name: 'Polymarket',
-      category: 'finance',
+      category: 'prediction_market',
       icon: 'analytics',
       color: '#00D4AA',
       enabled: true,
@@ -294,12 +284,84 @@ class AnalyticsService {
     this.addDataSource({
       id: 'yougov',
       name: 'YouGov',
-      category: 'finance',
+      category: 'custom',
       icon: 'people-circle',
       color: '#FF6B35',
       enabled: false,
       privacyLevel: 'aggregate',
       refreshInterval: 60
+    });
+
+    // Regional opinion and market research (aggregate)
+    this.addDataSource({
+      id: 'eurobarometer',
+      name: 'Eurobarometer (EU)',
+      category: 'custom',
+      icon: 'people',
+      color: '#1D4ED8',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'ipsos',
+      name: 'Ipsos (Global)',
+      category: 'custom',
+      icon: 'people',
+      color: '#0EA5E9',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'pew',
+      name: 'Pew Research (US)',
+      category: 'custom',
+      icon: 'people',
+      color: '#111827',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'gallup',
+      name: 'Gallup (US)',
+      category: 'custom',
+      icon: 'people',
+      color: '#10B981',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'lokniti',
+      name: 'CSDS-Lokniti (India)',
+      category: 'custom',
+      icon: 'people',
+      color: '#DC2626',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'newspoll',
+      name: 'Newspoll (Australia)',
+      category: 'custom',
+      icon: 'people',
+      color: '#9333EA',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
+    });
+    this.addDataSource({
+      id: 'essential_poll',
+      name: 'Essential (Australia)',
+      category: 'custom',
+      icon: 'people',
+      color: '#6D28D9',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      refreshInterval: 1440
     });
 
     // News Sources
@@ -360,6 +422,42 @@ class AnalyticsService {
       refreshInterval: 60
     });
 
+    this.addDataSource({
+      id: 'strava',
+      name: 'STRAVA',
+      category: 'health',
+      icon: 'bicycle',
+      color: '#FC4C02',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://www.strava.com/api/v3',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'oura',
+      name: 'OURA',
+      category: 'health',
+      icon: 'cloud',
+      color: '#00A86B',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://api.ouraring.com/v2',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'google_fit',
+      name: 'Google Fit',
+      category: 'health',
+      icon: 'fitness',
+      color: '#4285F4',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://www.googleapis.com/fitness/v1',
+      refreshInterval: 60
+    });
+
     // Weather & Environment
     this.addDataSource({
       id: 'openweather',
@@ -382,6 +480,43 @@ class AnalyticsService {
       color: '#171a21',
       enabled: false,
       privacyLevel: 'private',
+      apiEndpoint: 'https://api.steampowered.com',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'epic_games',
+      name: 'Epic Games',
+      category: 'gaming',
+      icon: 'rocket',
+      color: '#313131',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://api.epicgames.com',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'xbox_live',
+      name: 'Xbox Live',
+      category: 'gaming',
+      icon: 'logo-xbox',
+      color: '#107C10',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://xboxapi.com',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'playstation',
+      name: 'PlayStation',
+      category: 'gaming',
+      icon: 'logo-playstation',
+      color: '#003087',
+      enabled: false,
+      privacyLevel: 'private',
+      apiEndpoint: 'https://api.playstation.com',
       refreshInterval: 60
     });
 
@@ -394,6 +529,18 @@ class AnalyticsService {
       enabled: false,
       privacyLevel: 'private',
       refreshInterval: 30
+    });
+
+    this.addDataSource({
+      id: 'discord',
+      name: 'Discord Live',
+      category: 'gaming',
+      icon: 'chatbubbles',
+      color: '#5865F2',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      apiEndpoint: 'https://discord.com/api',
+      refreshInterval: 15
     });
 
     // Music
@@ -419,6 +566,28 @@ class AnalyticsService {
       refreshInterval: 60
     });
 
+    this.addDataSource({
+      id: 'soundcloud',
+      name: 'SoundCloud',
+      category: 'music',
+      icon: 'cloud',
+      color: '#FF5500',
+      enabled: false,
+      privacyLevel: 'private',
+      refreshInterval: 60
+    });
+
+    this.addDataSource({
+      id: 'amazon_music',
+      name: 'Amazon Music',
+      category: 'music',
+      icon: 'musical-notes',
+      color: '#9146FF',
+      enabled: false,
+      privacyLevel: 'private',
+      refreshInterval: 60
+    });
+
     // Business & Local
     this.addDataSource({
       id: 'yelp',
@@ -434,11 +603,59 @@ class AnalyticsService {
     this.addDataSource({
       id: 'bodega',
       name: 'Bodega',
-      category: 'custom',
+      category: 'prediction_market',
       icon: 'storefront',
       color: '#8B5CF6',
       enabled: false,
       privacyLevel: 'aggregate',
+      refreshInterval: 60
+    });
+
+    // Exchanges (Business)
+    this.addDataSource({
+      id: 'binance',
+      name: 'Binance',
+      category: 'finance',
+      icon: 'business',
+      color: '#F3BA2F',
+      enabled: true,
+      privacyLevel: 'public',
+      apiEndpoint: 'https://api.binance.com',
+      refreshInterval: 10
+    });
+    this.addDataSource({
+      id: 'coinbase',
+      name: 'Coinbase',
+      category: 'finance',
+      icon: 'business',
+      color: '#0052FF',
+      enabled: true,
+      privacyLevel: 'public',
+      apiEndpoint: 'https://api.exchange.coinbase.com',
+      refreshInterval: 10
+    });
+    this.addDataSource({
+      id: 'kraken',
+      name: 'Kraken',
+      category: 'finance',
+      icon: 'business',
+      color: '#4A4AFF',
+      enabled: true,
+      privacyLevel: 'public',
+      apiEndpoint: 'https://api.kraken.com',
+      refreshInterval: 10
+    });
+
+    // Google Analytics (Marketing, Dev, Web Analytics)
+    this.addDataSource({
+      id: 'google_analytics',
+      name: 'Google Analytics',
+      category: 'analytics',
+      icon: 'analytics',
+      color: '#4285F4',
+      enabled: true,
+      privacyLevel: 'aggregate',
+      apiEndpoint: 'https://analyticsreporting.googleapis.com/v4',
       refreshInterval: 60
     });
   }
@@ -990,19 +1207,21 @@ class AnalyticsService {
     const now = new Date();
     const cutoff = new Date();
     
-    switch (timeframe) {
-      case '1h':
-        cutoff.setHours(now.getHours() - 1);
-        break;
-      case '24h':
+    switch (timeframe.toUpperCase()) {
+      case '24H':
         cutoff.setDate(now.getDate() - 1);
         break;
-      case '7d':
+      case '7D':
         cutoff.setDate(now.getDate() - 7);
         break;
-      case '30d':
+      case '1M':
         cutoff.setDate(now.getDate() - 30);
         break;
+      case '1Y':
+        cutoff.setFullYear(now.getFullYear() - 1);
+        break;
+      case 'ALL':
+        return data;
       default:
         return data;
     }

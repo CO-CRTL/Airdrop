@@ -9,6 +9,35 @@ export interface HealthData {
   unit: string;
   timestamp: Date;
   metadata?: any;
+  sourceId?: string; // Unique identifier for the data source (e.g., device UUID, OAuth provider ID)
+  timeWindow?: string; // Time window identifier for deduplication
+  readFrom?: 'device' | 'oauth'; // How data was read
+}
+
+export interface HealthSourceConfig {
+  sourceId: string;
+  provider: string;
+  dataType: string;
+  enabled: boolean; // Whether to include in totals
+  preferred: boolean; // Whether this is the preferred source for this data type
+}
+
+export interface AggregatedHealthData {
+  total: number;
+  estimatedDoubleCount: number; // Estimated overlap when multiple sources active
+  sources: {
+    sourceId: string;
+    provider: string;
+    value: number;
+    enabled: boolean;
+  }[];
+  timeWindows: {
+    window: string;
+    sources: string[];
+    overlap: boolean; // True if multiple sources active in this window
+    highestValue: number;
+    sumValue: number;
+  }[];
 }
 
 export interface HealthGoal {
@@ -62,7 +91,7 @@ export interface HealthFinanceCorrelation {
 
 export interface TradingSignal {
   stressLevel: 'HIGH' | 'MEDIUM' | 'LOW';
-  sleepQuality: 'EXCELLENT' | 'GOOD' | 'POOR';
+  sleepQuality: 'HIGH' | 'MEDIUM' | 'LOW';
   exerciseFrequency: 'HIGH' | 'MEDIUM' | 'LOW';
   overallHealthTrend: 'IMPROVING' | 'STABLE' | 'DECLINING';
 }
@@ -85,6 +114,9 @@ export interface HealthCostResource {
   category: 'medication' | 'supplements' | 'equipment' | 'services';
   costSavings: string;
   verified: boolean;
+  averageSavings: number; // Percentage savings
+  deliverySpeed: 'FAST' | 'MEDIUM' | 'SLOW';
+  noReferral: boolean; // True if we don't take referrals/commissions
 }
 
 export interface HealthProvider {
@@ -114,31 +146,187 @@ class HealthService {
     return HealthService.instance;
   }
 
-  // Health Data Management - Live API Integration
+  // Health Data Management - Live API Integration (Keeps all data separate)
   async getHealthData(userId: string, dateRange?: { start: Date; end: Date }): Promise<HealthData[]> {
     try {
-      const data: HealthData[] = [];
+      const rawData: HealthData[] = [];
       
-      // Strava API Integration
+      // Fetch from all connected providers - keep all data separate
       const stravaData = await this.fetchStravaData(userId, dateRange);
-      data.push(...stravaData);
+      rawData.push(...stravaData);
 
-      // Apple Health Integration (iOS only)
       const appleHealthData = await this.fetchAppleHealthData(userId, dateRange);
-      data.push(...appleHealthData);
+      rawData.push(...appleHealthData);
 
-      // Fitbit API Integration
       const fitbitData = await this.fetchFitbitData(userId, dateRange);
-      data.push(...fitbitData);
+      rawData.push(...fitbitData);
 
-      // Google Fit API Integration
       const googleFitData = await this.fetchGoogleFitData(userId, dateRange);
-      data.push(...googleFitData);
+      rawData.push(...googleFitData);
 
-      return data.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      // Add time windows for overlap detection (but don't deduplicate)
+      const dataWithWindows = rawData.map(data => ({
+        ...data,
+        timeWindow: this.getTimeWindow(data),
+        readFrom: data.metadata?.readFrom || (data.sourceId?.includes('oauth') ? 'oauth' : 'device')
+      }));
+      
+      return dataWithWindows.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     } catch (error) {
       console.error('Error fetching health data:', error);
       return [];
+    }
+  }
+
+  // Get time window identifier for a data point
+  private getTimeWindow(data: HealthData): string {
+    const timestamp = new Date(data.timestamp).getTime();
+    let windowSize = 60 * 60 * 1000; // Default: 1 hour
+
+    switch (data.dataType) {
+      case 'heart_rate':
+        windowSize = 5 * 60 * 1000; // 5 minutes
+        break;
+      case 'sleep':
+        windowSize = 24 * 60 * 60 * 1000; // 1 day
+        break;
+      case 'steps':
+      case 'workout':
+      case 'calories':
+      case 'distance':
+        windowSize = 60 * 60 * 1000; // 1 hour
+        break;
+      case 'weight':
+        windowSize = 24 * 60 * 60 * 1000; // 1 day
+        break;
+    }
+
+    const windowStart = Math.floor(timestamp / windowSize) * windowSize;
+    return `${data.dataType}_${windowStart}`;
+  }
+
+  // Aggregate health data with user-configured source selection
+  // Returns totals with estimated double count when multiple sources overlap
+  async aggregateHealthDataByDataType(
+    userId: string, 
+    dataType: string, 
+    sourceConfigs: HealthSourceConfig[],
+    allData: HealthData[]
+  ): Promise<AggregatedHealthData> {
+    try {
+      // Filter data by type and enabled sources
+      const enabledSourceIds = new Set(
+        sourceConfigs.filter(c => c.enabled && c.dataType === dataType).map(c => c.sourceId)
+      );
+      
+      const relevantData = allData.filter(d => 
+        d.dataType === dataType && 
+        d.sourceId && 
+        enabledSourceIds.has(d.sourceId)
+      );
+
+      if (relevantData.length === 0) {
+        return {
+          total: 0,
+          estimatedDoubleCount: 0,
+          sources: [],
+          timeWindows: []
+        };
+      }
+
+      // Group by time windows to detect overlaps
+      const timeWindows = new Map<string, HealthData[]>();
+      relevantData.forEach(data => {
+        const window = data.timeWindow || this.getTimeWindow(data);
+        if (!timeWindows.has(window)) {
+          timeWindows.set(window, []);
+        }
+        timeWindows.get(window)!.push(data);
+      });
+
+      // Calculate totals and overlaps
+      const sources = new Map<string, { sourceId: string; provider: string; value: number; enabled: boolean }>();
+      const windowDetails: AggregatedHealthData['timeWindows'] = [];
+      let total = 0;
+      let estimatedDoubleCount = 0;
+
+      timeWindows.forEach((dataPoints, window) => {
+        const hasOverlap = dataPoints.length > 1;
+        const sumInWindow = dataPoints.reduce((sum, d) => sum + d.value, 0);
+        const highestInWindow = Math.max(...dataPoints.map(d => d.value));
+        
+        // Track source values
+        dataPoints.forEach(data => {
+          const existing = sources.get(data.sourceId || '');
+          if (existing) {
+            existing.value += data.value;
+          } else {
+            sources.set(data.sourceId || '', {
+              sourceId: data.sourceId || '',
+              provider: data.provider,
+              value: data.value,
+              enabled: true
+            });
+          }
+        });
+
+        // If overlap detected, estimate double count
+        // Conservative estimate: difference between sum and highest
+        if (hasOverlap) {
+          const overlapAmount = sumInWindow - highestInWindow;
+          estimatedDoubleCount += overlapAmount;
+          total += highestInWindow; // Use highest to avoid double counting
+        } else {
+          total += sumInWindow; // Single source, count fully
+        }
+
+        windowDetails.push({
+          window,
+          sources: dataPoints.map(d => d.provider),
+          overlap: hasOverlap,
+          highestValue: highestInWindow,
+          sumValue: sumInWindow
+        });
+      });
+
+      return {
+        total,
+        estimatedDoubleCount: Math.round(estimatedDoubleCount),
+        sources: Array.from(sources.values()),
+        timeWindows: windowDetails
+      };
+    } catch (error) {
+      console.error('Error aggregating health data:', error);
+      return {
+        total: 0,
+        estimatedDoubleCount: 0,
+        sources: [],
+        timeWindows: []
+      };
+    }
+  }
+
+  // Get or create source configurations for a user
+  async getSourceConfigs(userId: string): Promise<HealthSourceConfig[]> {
+    try {
+      // This would fetch from database - for now return defaults
+      // Users can configure which sources are enabled/preferred
+      return [];
+    } catch (error) {
+      console.error('Error getting source configs:', error);
+      return [];
+    }
+  }
+
+  // Save source configuration
+  async saveSourceConfigs(userId: string, configs: HealthSourceConfig[]): Promise<boolean> {
+    try {
+      // Save to database
+      // await this.client.models.HealthSourceConfig.create(...)
+      return true;
+    } catch (error) {
+      console.error('Error saving source configs:', error);
+      return false;
     }
   }
 
@@ -183,12 +371,14 @@ class HealthService {
         value: activity.distance / 1000, // Convert meters to kilometers
         unit: 'km',
         timestamp: new Date(activity.start_date),
+        sourceId: `strava_oauth_${userId}`, // OAuth source identifier
         metadata: {
           activityType: activity.type,
           duration: activity.moving_time,
           calories: activity.calories,
           averageHeartRate: activity.average_heartrate,
-          maxHeartRate: activity.max_heartrate
+          maxHeartRate: activity.max_heartrate,
+          source: 'Strava OAuth API'
         }
       }));
     } catch (error) {
@@ -204,7 +394,7 @@ class HealthService {
       // For now, return mock data that would come from HealthKit
       const data: HealthData[] = [];
 
-      // Steps data
+      // Steps data - from device HealthKit
       data.push({
         id: `apple_steps_${Date.now()}`,
         userId,
@@ -213,10 +403,11 @@ class HealthService {
         value: Math.floor(Math.random() * 5000) + 5000,
         unit: 'steps',
         timestamp: new Date(),
-        metadata: { source: 'HealthKit' }
+        sourceId: `apple_device_${userId}`, // Device source identifier
+        metadata: { source: 'HealthKit', readFrom: 'device' }
       });
 
-      // Heart rate data
+      // Heart rate data - from device HealthKit
       data.push({
         id: `apple_hr_${Date.now()}`,
         userId,
@@ -225,7 +416,8 @@ class HealthService {
         value: Math.floor(Math.random() * 20) + 60,
         unit: 'bpm',
         timestamp: new Date(),
-        metadata: { source: 'HealthKit' }
+        sourceId: `apple_device_${userId}`, // Device source identifier
+        metadata: { source: 'HealthKit', readFrom: 'device' }
       });
 
       return data;
@@ -255,7 +447,9 @@ class HealthService {
           value: parseInt(stepsData['activities-steps'][0].value),
           unit: 'steps',
           timestamp: new Date(stepsData['activities-steps'][0].dateTime),
-          metadata: { source: 'Fitbit API' }
+          sourceId: `fitbit_oauth_${userId}`, // OAuth source identifier
+          metadata: { source: 'Fitbit API', readFrom: 'oauth' },
+          readFrom: 'oauth'
         });
       }
 
@@ -272,7 +466,9 @@ class HealthService {
             value: restingHR,
             unit: 'bpm',
             timestamp: new Date(today),
-            metadata: { source: 'Fitbit API', type: 'resting' }
+            sourceId: `fitbit_oauth_${userId}`, // OAuth source identifier
+            metadata: { source: 'Fitbit API', readFrom: 'oauth', type: 'resting' },
+            readFrom: 'oauth'
           });
         }
       }
@@ -316,7 +512,9 @@ class HealthService {
           value: steps,
           unit: 'steps',
           timestamp: today,
-          metadata: { source: 'Google Fit API' }
+          sourceId: `google_oauth_${userId}`, // OAuth source identifier
+          metadata: { source: 'Google Fit API', readFrom: 'oauth' },
+          readFrom: 'oauth'
         });
       }
 
@@ -829,9 +1027,9 @@ class HealthService {
         avgHeartRate < 65 ? 'LOW' : 'MEDIUM';
       
       // Factual sleep quality based on duration data
-      const sleepQuality: 'EXCELLENT' | 'GOOD' | 'POOR' = 
-        avgSleepHours > 7.5 ? 'EXCELLENT' : 
-        avgSleepHours < 6 ? 'POOR' : 'GOOD';
+      const sleepQuality: 'HIGH' | 'MEDIUM' | 'LOW' = 
+        avgSleepHours > 7.5 ? 'HIGH' : 
+        avgSleepHours < 6 ? 'LOW' : 'MEDIUM';
       
       // Factual exercise frequency based on workout count
       const exerciseFrequency: 'HIGH' | 'MEDIUM' | 'LOW' = 
@@ -840,8 +1038,8 @@ class HealthService {
       
       // Overall health trend based on data patterns
       const overallHealthTrend: 'IMPROVING' | 'STABLE' | 'DECLINING' = 
-        (stressLevel === 'LOW' && sleepQuality === 'EXCELLENT' && exerciseFrequency === 'HIGH') ? 'IMPROVING' :
-        (stressLevel === 'HIGH' && sleepQuality === 'POOR' && exerciseFrequency === 'LOW') ? 'DECLINING' : 'STABLE';
+        (stressLevel === 'LOW' && sleepQuality === 'HIGH' && exerciseFrequency === 'HIGH') ? 'IMPROVING' :
+        (stressLevel === 'HIGH' && sleepQuality === 'LOW' && exerciseFrequency === 'LOW') ? 'DECLINING' : 'STABLE';
       
       return {
         stressLevel,
@@ -922,9 +1120,9 @@ class HealthService {
     }
   }
 
-  // Health Cost Resources
+  // Health Cost Resources (Sorted by cost savings and speed)
   async getHealthCostResources(): Promise<HealthCostResource[]> {
-    return [
+    const resources: HealthCostResource[] = [
       {
         id: 'costplus-drugs',
         name: 'Cost Plus Drugs',
@@ -932,16 +1130,10 @@ class HealthService {
         url: 'https://www.costplusdrugs.com/mission/',
         category: 'medication',
         costSavings: 'Up to 90% savings on prescription drugs',
-        verified: true
-      },
-      {
-        id: 'amazon-pharmacy',
-        name: 'Amazon Pharmacy',
-        description: 'Prescription medications delivered to your door with Prime benefits',
-        url: 'https://pharmacy.amazon.com/',
-        category: 'medication',
-        costSavings: 'Competitive pricing with delivery',
-        verified: true
+        verified: true,
+        averageSavings: 90,
+        deliverySpeed: 'MEDIUM',
+        noReferral: true // No referrals taken - purely helping people
       },
       {
         id: 'goodrx',
@@ -950,7 +1142,10 @@ class HealthService {
         url: 'https://www.goodrx.com/',
         category: 'medication',
         costSavings: 'Average 80% savings on prescriptions',
-        verified: true
+        verified: true,
+        averageSavings: 80,
+        deliverySpeed: 'FAST', // Immediate coupons at local pharmacies
+        noReferral: true // No referrals for medications
       },
       {
         id: 'rxsaver',
@@ -959,7 +1154,22 @@ class HealthService {
         url: 'https://www.rxsaver.com/',
         category: 'medication',
         costSavings: 'Up to 85% off prescription costs',
-        verified: true
+        verified: true,
+        averageSavings: 85,
+        deliverySpeed: 'FAST', // Immediate savings at pharmacies
+        noReferral: true // No referrals for medications
+      },
+      {
+        id: 'amazon-pharmacy',
+        name: 'Amazon Pharmacy',
+        description: 'Prescription medications delivered to your door with Prime benefits',
+        url: 'https://pharmacy.amazon.com/',
+        category: 'medication',
+        costSavings: 'Competitive pricing with delivery',
+        verified: true,
+        averageSavings: 60, // Competitive but not always cheapest
+        deliverySpeed: 'FAST', // Prime delivery
+        noReferral: true // Amazon Associates does NOT allow medical/pharmacy referrals
       },
       {
         id: 'singlecare',
@@ -968,16 +1178,10 @@ class HealthService {
         url: 'https://www.singlecare.com/',
         category: 'medication',
         costSavings: 'Average 70% savings on prescriptions',
-        verified: true
-      },
-      {
-        id: 'cvs-caremark',
-        name: 'CVS Caremark',
-        description: 'Pharmacy benefit management and prescription savings programs',
-        url: 'https://www.caremark.com/',
-        category: 'medication',
-        costSavings: 'Discounted rates for CVS customers',
-        verified: true
+        verified: true,
+        averageSavings: 70,
+        deliverySpeed: 'FAST', // Immediate savings
+        noReferral: true // No referrals for medications
       },
       {
         id: 'walgreens-savings',
@@ -986,7 +1190,22 @@ class HealthService {
         url: 'https://www.walgreens.com/pharmacy/prescription-savings-club',
         category: 'medication',
         costSavings: 'Up to 80% savings on prescriptions',
-        verified: true
+        verified: true,
+        averageSavings: 80,
+        deliverySpeed: 'FAST', // In-store pickup
+        noReferral: true // No referrals for medications
+      },
+      {
+        id: 'cvs-caremark',
+        name: 'CVS Caremark',
+        description: 'Pharmacy benefit management and prescription savings programs',
+        url: 'https://www.caremark.com/',
+        category: 'medication',
+        costSavings: 'Discounted rates for CVS customers',
+        verified: true,
+        averageSavings: 65,
+        deliverySpeed: 'FAST', // In-store pickup
+        noReferral: true // No referrals for medications
       },
       {
         id: 'medicare-gov',
@@ -995,9 +1214,22 @@ class HealthService {
         url: 'https://www.medicare.gov/',
         category: 'services',
         costSavings: 'Help finding affordable Medicare plans',
-        verified: true
+        verified: true,
+        averageSavings: 0, // Information service
+        deliverySpeed: 'MEDIUM',
+        noReferral: true // Government service, no referrals
       }
     ];
+    
+    // Sort by average savings (highest first), then by delivery speed
+    return resources.sort((a, b) => {
+      if (a.averageSavings !== b.averageSavings) {
+        return b.averageSavings - a.averageSavings; // Higher savings first
+      }
+      // If savings are equal, prioritize fast delivery
+      const speedOrder = { 'FAST': 3, 'MEDIUM': 2, 'SLOW': 1 };
+      return speedOrder[b.deliverySpeed] - speedOrder[a.deliverySpeed];
+    });
   }
 
   // Privacy-First Data Processing
@@ -1046,51 +1278,88 @@ class HealthService {
     };
   }
 
-  // Analytics
-  async getHealthAnalytics(userId: string, period: 'week' | 'month' | 'year'): Promise<{
+  // Analytics with source configuration support
+  async getHealthAnalytics(
+    userId: string, 
+    period: 'week' | 'month' | 'year',
+    sourceConfigs?: HealthSourceConfig[]
+  ): Promise<{
     totalSteps: number;
+    estimatedStepsDoubleCount: number;
     avgHeartRate: number;
     avgSleepHours: number;
     totalWorkouts: number;
     caloriesBurned: number;
     trends: any[];
+    sourceBreakdown: {
+      steps: AggregatedHealthData;
+      heartRate: AggregatedHealthData;
+      sleep: AggregatedHealthData;
+      workouts: AggregatedHealthData;
+      calories: AggregatedHealthData;
+    };
   }> {
     try {
-      const data = await this.getHealthData(userId);
+      const allData = await this.getHealthData(userId);
       
-      const stepsData = data.filter(d => d.dataType === 'steps');
-      const heartRateData = data.filter(d => d.dataType === 'heart_rate');
-      const sleepData = data.filter(d => d.dataType === 'sleep');
-      const workoutData = data.filter(d => d.dataType === 'workout');
-      const caloriesData = data.filter(d => d.dataType === 'calories');
+      // Get source configs if not provided
+      const configs = sourceConfigs || await this.getSourceConfigs(userId);
+      
+      // Aggregate by data type with source configuration
+      const stepsAggregated = await this.aggregateHealthDataByDataType(userId, 'steps', configs, allData);
+      const heartRateAggregated = await this.aggregateHealthDataByDataType(userId, 'heart_rate', configs, allData);
+      const sleepAggregated = await this.aggregateHealthDataByDataType(userId, 'sleep', configs, allData);
+      const workoutsAggregated = await this.aggregateHealthDataByDataType(userId, 'workout', configs, allData);
+      const caloriesAggregated = await this.aggregateHealthDataByDataType(userId, 'calories', configs, allData);
 
-      const totalSteps = stepsData.reduce((sum, d) => sum + d.value, 0);
+      // Calculate averages for non-cumulative metrics
+      const heartRateData = allData.filter(d => 
+        d.dataType === 'heart_rate' && 
+        configs.some(c => c.enabled && c.dataType === 'heart_rate' && c.sourceId === d.sourceId)
+      );
       const avgHeartRate = heartRateData.length > 0 
         ? heartRateData.reduce((sum, d) => sum + d.value, 0) / heartRateData.length 
         : 0;
-      const avgSleepHours = sleepData.length > 0 
-        ? sleepData.reduce((sum, d) => sum + d.value, 0) / sleepData.length 
-        : 0;
-      const totalWorkouts = workoutData.length;
-      const caloriesBurned = caloriesData.reduce((sum, d) => sum + d.value, 0);
+
+      const sleepData = allData.filter(d => 
+        d.dataType === 'sleep' && 
+        configs.some(c => c.enabled && c.dataType === 'sleep' && c.sourceId === d.sourceId)
+      );
+      const avgSleepHours = sleepAggregated.total / (sleepAggregated.timeWindows.length || 1);
 
       return {
-        totalSteps,
+        totalSteps: stepsAggregated.total,
+        estimatedStepsDoubleCount: stepsAggregated.estimatedDoubleCount,
         avgHeartRate: Math.round(avgHeartRate),
         avgSleepHours: Math.round(avgSleepHours * 10) / 10,
-        totalWorkouts,
-        caloriesBurned,
-        trends: []
+        totalWorkouts: workoutsAggregated.total,
+        caloriesBurned: caloriesAggregated.total,
+        trends: [],
+        sourceBreakdown: {
+          steps: stepsAggregated,
+          heartRate: heartRateAggregated,
+          sleep: sleepAggregated,
+          workouts: workoutsAggregated,
+          calories: caloriesAggregated
+        }
       };
     } catch (error) {
       console.error('Error fetching health analytics:', error);
       return {
         totalSteps: 0,
+        estimatedStepsDoubleCount: 0,
         avgHeartRate: 0,
         avgSleepHours: 0,
         totalWorkouts: 0,
         caloriesBurned: 0,
-        trends: []
+        trends: [],
+        sourceBreakdown: {
+          steps: { total: 0, estimatedDoubleCount: 0, sources: [], timeWindows: [] },
+          heartRate: { total: 0, estimatedDoubleCount: 0, sources: [], timeWindows: [] },
+          sleep: { total: 0, estimatedDoubleCount: 0, sources: [], timeWindows: [] },
+          workouts: { total: 0, estimatedDoubleCount: 0, sources: [], timeWindows: [] },
+          calories: { total: 0, estimatedDoubleCount: 0, sources: [], timeWindows: [] }
+        }
       };
     }
   }
