@@ -28,6 +28,9 @@ import AppInitializationService from './src/services/AppInitializationService';
 // Import navigation directly
 import AppNavigator from './src/navigation';
 
+// Import review prompt system
+import ReviewPromptWrapper from './src/components/ReviewPromptWrapper';
+
 // Error Boundary Component
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -220,6 +223,7 @@ export default function App() {
                     <StatusBar style="auto" />
                       <AppNavigator />
                   </NavigationContainer>
+                  <ReviewPromptWrapper />
                 </PhishingProtectionProvider>
               </AuthProvider>
             </EpochProvider>

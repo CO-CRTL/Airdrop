@@ -272,13 +272,6 @@ const FairAirdropSystem: React.FC<FairAirdropSystemProps> = ({
           </View>
         )}
 
-        {/* Windows Score Update */}
-        <TouchableOpacity
-          style={[styles.button, styles.secondaryButton]}
-          onPress={() => handleUpdateWindowsScore(windowsScore + 100)}
-        >
-          <Text style={styles.buttonText}>Update Windows Score (+100)</Text>
-        </TouchableOpacity>
 
         {/* Create Airdrop (for testing) */}
         {walletAddress && (

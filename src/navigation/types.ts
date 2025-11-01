@@ -16,6 +16,10 @@ export type RootStackParamList = {
   };
   Swap: undefined;
   Stocks: undefined;
+  StockDetail: {
+    symbol: string;
+    stockData?: any;
+  };
   Developer: undefined;
   Extension: undefined;
   Community: undefined;

@@ -7,6 +7,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+interface PlatformInfo {
+  platform: string;
+  count: number;
+  following: number;
+}
+
 interface ProfileTopStatsProps {
   stats: {
     totalPy: number;
@@ -20,6 +26,8 @@ interface ProfileTopStatsProps {
     ergPy?: number;
     adaCo?: number;
     ergCo?: number;
+    // Friends platforms
+    friendPlatforms?: PlatformInfo[];
   };
 }
 
@@ -101,8 +109,9 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
     {
       icon: 'people-outline',
       label: 'Friends',
-      value: (stats.totalCoins ?? 0).toString(),
+      value: (stats.friends ?? 0).toString(),
       color: '#8B5CF6',
+      platforms: stats.friendPlatforms || [],
     },
     {
       icon: 'gift-outline',
@@ -117,6 +126,22 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
       color: stats.isStaked ? '#10B981' : '#EF4444',
     },
   ];
+
+  const getPlatformIcon = (platform: string): string => {
+    const iconMap: { [key: string]: string } = {
+      discord: 'logo-discord',
+      snapchat: 'logo-snapchat',
+      instagram: 'logo-instagram',
+      twitter: 'logo-twitter',
+      facebook: 'logo-facebook',
+      twitch: 'logo-twitch',
+      youtube: 'logo-youtube',
+      tiktok: 'musical-notes',
+      telegram: 'send',
+      whatsapp: 'logo-whatsapp',
+    };
+    return iconMap[platform.toLowerCase()] || 'globe-outline';
+  };
 
   return (
     <View style={styles.container}>
@@ -162,6 +187,8 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
               style={styles.statItem}
               onTouchStart={() => setHoveredStat(stat.label)}
               onTouchEnd={() => setHoveredStat(null)}
+              onMouseEnter={() => setHoveredStat(stat.label)}
+              onMouseLeave={() => setHoveredStat(null)}
             >
               <View style={[styles.statIcon, { backgroundColor: `${stat.color}20` }]}>
                 <Ionicons name={stat.icon as any} size={20} color={stat.color} />
@@ -192,6 +219,27 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
                   <Text style={styles.tooltipText}>
                     {stat.split.erg.toFixed(2)} ERG ({(100 - adaPercent).toFixed(1)}%)
                   </Text>
+                </View>
+              )}
+              
+              {/* Friends platforms tooltip on hover */}
+              {hoveredStat === stat.label && stat.label === 'Friends' && stat.platforms && stat.platforms.length > 0 && (
+                <View style={styles.tooltip}>
+                  <Text style={styles.tooltipTitle}>Friends Across Platforms</Text>
+                  {stat.platforms.map((platform, idx) => (
+                    <View key={idx} style={styles.platformRow}>
+                      <Ionicons 
+                        name={getPlatformIcon(platform.platform) as any} 
+                        size={14} 
+                        color="#FFFFFF" 
+                        style={styles.platformIcon}
+                      />
+                      <Text style={styles.tooltipText}>
+                        {platform.platform.charAt(0).toUpperCase() + platform.platform.slice(1)}: {platform.count}
+                        {platform.following > 0 && ` (${platform.following} following)`}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               )}
             </View>
@@ -295,6 +343,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     marginVertical: 1,
+  },
+  tooltipTitle: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  platformRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 2,
+  },
+  platformIcon: {
+    marginRight: 6,
   },
 });
 

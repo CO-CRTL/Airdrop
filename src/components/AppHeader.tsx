@@ -28,6 +28,7 @@ import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
 import NotificationBell from './notifications/NotificationBell';
+import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
 
 interface Bond {
   id: string;
@@ -78,6 +79,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
+  const [networkLatency, setNetworkLatency] = useState<number | null>(null);
+  const [latencyStatus, setLatencyStatus] = useState<'good' | 'medium' | 'poor'>('good');
 
   // Handle spending password change
   const handleSpendingPasswordChange = async () => {
@@ -114,6 +117,176 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<string[]>([]);
   const [totalOAuthProviders] = useState(4); // Google, Discord, Twitter, GitHub
   const [showWalletAddress, setShowWalletAddress] = useState(true);
+
+  // Measure network latency - live from device/host connection
+  useEffect(() => {
+    let isMounted = true;
+
+    const updateConnectionInfo = async (state?: NetInfoState) => {
+      if (!isMounted) return;
+
+      try {
+        // Get current network state if not provided
+        const netInfo = state || await NetInfo.fetch();
+        
+        if (!netInfo.isConnected) {
+          setNetworkLatency(null);
+          return;
+        }
+
+        // For web platforms, use navigator.connection API for real connection metrics
+        if (typeof navigator !== 'undefined' && 'connection' in navigator) {
+          const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+          
+          if (connection) {
+            // RTT (Round Trip Time) is the actual latency from device
+            const rtt = connection.rtt || 0;
+            
+            // Downlink is estimated bandwidth in Mbps
+            const downlink = connection.downlink || 0;
+            
+            // Effective type (4g, 3g, etc.)
+            const effectiveType = connection.effectiveType || 'unknown';
+            
+            // Use RTT if available, otherwise estimate from effectiveType
+            let latency: number | null = null;
+            
+            if (rtt > 0) {
+              latency = rtt;
+            } else {
+              // Estimate from effectiveType
+              const typeLatency: { [key: string]: number } = {
+                'slow-2g': 3000,
+                '2g': 2000,
+                '3g': 1000,
+                '4g': 200,
+              };
+              latency = typeLatency[effectiveType] || 500;
+            }
+            
+            // Convert downlink to display format
+            if (latency !== null) {
+              setNetworkLatency(latency);
+              
+              // Determine status based on latency and bandwidth
+              if (latency < 200 && downlink > 1) {
+                setLatencyStatus('good');
+              } else if (latency < 500 && downlink > 0.5) {
+                setLatencyStatus('medium');
+              } else {
+                setLatencyStatus('poor');
+              }
+            }
+            
+            return;
+          }
+        }
+
+        // For React Native platforms, use NetInfo details
+        // Some platforms provide signal strength or connection quality
+        if (netInfo.details) {
+          const details = netInfo.details as any;
+          
+          // For cellular connections, estimate from type
+          let estimatedLatency: number | null = null;
+          
+          if (netInfo.type === 'wifi') {
+            // WiFi typically has low latency
+            estimatedLatency = 50; // Fast WiFi
+            setLatencyStatus('good');
+          } else if (netInfo.type === 'cellular') {
+            // Estimate based on cellular generation if available
+            const cellularGeneration = details.cellularGeneration || 'unknown';
+            
+            const cellularLatency: { [key: string]: number } = {
+              '5g': 100,
+              '4g': 200,
+              '3g': 500,
+              '2g': 2000,
+            };
+            
+            estimatedLatency = cellularLatency[cellularGeneration] || 300;
+            
+            if (estimatedLatency < 200) {
+              setLatencyStatus('good');
+            } else if (estimatedLatency < 500) {
+              setLatencyStatus('medium');
+            } else {
+              setLatencyStatus('poor');
+            }
+          } else {
+            estimatedLatency = 500;
+            setLatencyStatus('medium');
+          }
+          
+          if (estimatedLatency !== null) {
+            setNetworkLatency(estimatedLatency);
+          }
+        } else {
+          // Fallback: estimate from connection type
+          const typeLatency: { [key: string]: number } = {
+            'wifi': 50,
+            'cellular': 300,
+            'ethernet': 10,
+            'bluetooth': 200,
+            'wimax': 150,
+            'none': 0,
+          };
+          
+          const estimatedLatency = typeLatency[netInfo.type as NetInfoStateType] || 500;
+          setNetworkLatency(estimatedLatency);
+          
+          if (estimatedLatency < 200) {
+            setLatencyStatus('good');
+          } else if (estimatedLatency < 500) {
+            setLatencyStatus('medium');
+          } else {
+            setLatencyStatus('poor');
+          }
+        }
+      } catch (error) {
+        console.error('Error getting network info:', error);
+        setNetworkLatency(null);
+      }
+    };
+
+    // Initial fetch
+    updateConnectionInfo();
+
+    // Subscribe to network state changes - this gives us LIVE updates
+    const unsubscribe = NetInfo.addEventListener(state => {
+      if (isMounted) {
+        updateConnectionInfo(state);
+      }
+    });
+
+    // For web platforms, also listen to connection changes
+    if (typeof navigator !== 'undefined' && 'connection' in navigator) {
+      const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+      
+      if (connection && connection.addEventListener) {
+        const handleConnectionChange = () => {
+          if (isMounted) {
+            updateConnectionInfo();
+          }
+        };
+        
+        connection.addEventListener('change', handleConnectionChange);
+        
+        return () => {
+          unsubscribe();
+          if (connection.removeEventListener) {
+            connection.removeEventListener('change', handleConnectionChange);
+          }
+        };
+      }
+    }
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, []);
 
   // Load currency rates and preferences
   useEffect(() => {
@@ -367,6 +540,72 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <Ionicons name="sparkles-outline" size={18} color="#6B7280" />
           </TouchableOpacity>
         </View>
+        {/* Network Latency Indicator - Clickable to refresh */}
+        <TouchableOpacity
+          onPress={async () => {
+            // Manual refresh on tap
+            const startTime = performance.now();
+            try {
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), 5000);
+              
+              try {
+                await fetch('https://www.google.com/favicon.ico', {
+                  method: 'HEAD',
+                  cache: 'no-cache',
+                  signal: controller.signal,
+                });
+                clearTimeout(timeoutId);
+              } catch (fetchError) {
+                clearTimeout(timeoutId);
+                throw fetchError;
+              }
+              
+              const endTime = performance.now();
+              const latency = Math.round(endTime - startTime);
+              setNetworkLatency(latency);
+              
+              if (latency < 200) {
+                setLatencyStatus('good');
+              } else if (latency < 500) {
+                setLatencyStatus('medium');
+              } else {
+                setLatencyStatus('poor');
+              }
+            } catch (error) {
+              console.error('Error refreshing latency:', error);
+            }
+          }}
+          activeOpacity={0.7}
+        >
+          {networkLatency !== null ? (
+            <View style={[
+              styles.latencyIndicator,
+              latencyStatus === 'good' && styles.latencyGood,
+              latencyStatus === 'medium' && styles.latencyMedium,
+              latencyStatus === 'poor' && styles.latencyPoor,
+            ]}>
+              <Ionicons 
+                name="pulse" 
+                size={14} 
+                color={latencyStatus === 'good' ? '#10B981' : latencyStatus === 'medium' ? '#F59E0B' : '#EF4444'} 
+              />
+              <Text style={[
+                styles.latencyText,
+                latencyStatus === 'good' && styles.latencyTextGood,
+                latencyStatus === 'medium' && styles.latencyTextMedium,
+                latencyStatus === 'poor' && styles.latencyTextPoor,
+              ]}>
+                {networkLatency}ms
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.latencyIndicator, styles.latencyLoading]}>
+              <Ionicons name="sync-outline" size={14} color="#6B7280" />
+              <Text style={styles.latencyTextLoading}>--ms</Text>
+            </View>
+          )}
+        </TouchableOpacity>
         <NotificationBell userId={user?.userId || ''} />
       </View>
 
@@ -2452,6 +2691,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+  latencyIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginRight: 4,
+  },
+  latencyGood: {
+    backgroundColor: '#D1FAE5',
+  },
+  latencyMedium: {
+    backgroundColor: '#FEF3C7',
+  },
+  latencyPoor: {
+    backgroundColor: '#FEE2E2',
+  },
+  latencyText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  latencyTextGood: {
+    color: '#059669',
+  },
+  latencyTextMedium: {
+    color: '#D97706',
+  },
+  latencyTextPoor: {
+    color: '#DC2626',
+  },
+  latencyLoading: {
+    backgroundColor: '#F3F4F6',
+  },
+  latencyTextLoading: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6B7280',
   },
 });
 

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import CrossScreenLivestreamService, { LiveStream } from '../../services/CrossScreenLivestreamService';
+import StoriesCircleRow, { StorySource } from '../common/StoriesCircleRow';
 
 interface LivePageProps {
   userId: string;
@@ -36,8 +37,29 @@ const LivePage: React.FC<LivePageProps> = ({
   const [streamDescription, setStreamDescription] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['twitch', 'youtube']);
+  const [liveContent, setLiveContent] = useState<any[]>([]);
 
   const crossScreenService = CrossScreenLivestreamService.getInstance();
+
+  // Live content sources for circle row
+  const liveSources: StorySource[] = [
+    {
+      id: 'facebook-live',
+      name: 'Facebook',
+      icon: 'logo-facebook',
+      color: '#1877F2',
+      hasNewStories: true,
+      type: 'live'
+    },
+    {
+      id: 'instagram-live',
+      name: 'Instagram',
+      icon: 'logo-instagram',
+      color: '#E4405F',
+      hasNewStories: true,
+      type: 'live'
+    }
+  ];
 
   const categories = [
     { id: 'music', name: 'Music', icon: '🎵', color: '#FF6B6B' },
@@ -65,7 +87,24 @@ const LivePage: React.FC<LivePageProps> = ({
 
   useEffect(() => {
     loadActiveStreams();
+    loadLiveContent();
   }, []);
+
+  const loadLiveContent = async () => {
+    // This would load Facebook Live and Instagram Live content
+    // Placeholder for now
+    setLiveContent([]);
+  };
+
+  const handleLiveSourcePress = (source: StorySource) => {
+    // Load live content from the selected source
+    loadLiveContentFromSource(source.id);
+  };
+
+  const loadLiveContentFromSource = async (sourceId: string) => {
+    // Placeholder - would fetch actual live content from Facebook/Instagram
+    console.log('Loading live content from:', sourceId);
+  };
 
   const loadActiveStreams = async () => {
     try {
@@ -137,6 +176,25 @@ const LivePage: React.FC<LivePageProps> = ({
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Live Content Circle Row */}
+      <View style={[styles.liveCircleRowContainer, { backgroundColor: theme.colors.surface }]}>
+        <StoriesCircleRow
+          stories={liveSources}
+          onStoryPress={handleLiveSourcePress}
+          circleSize={70}
+        />
+      </View>
+
+      {/* Live Video Content */}
+      {liveContent.length > 0 && (
+        <View style={[styles.liveContentSection, { backgroundColor: theme.colors.surface }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            Live Now
+          </Text>
+          {/* Video content would be rendered here */}
+        </View>
+      )}
+
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
         <Text style={[styles.title, { color: theme.colors.text }]}>
@@ -570,6 +628,14 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  liveCircleRowContainer: {
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  liveContentSection: {
+    padding: 16,
+    marginBottom: 16,
   },
 });
 

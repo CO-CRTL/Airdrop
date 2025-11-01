@@ -11,6 +11,7 @@ import {
   ScrollView,
   SafeAreaView,
 } from 'react-native';
+import { Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -24,7 +25,7 @@ import { EducationalPlatform } from '../types/educationSystem';
 
 interface LearningScreenProps {}
 
-type LearningTab = 'all' | 'notion' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'cloud' | 'certificates' | 'my-courses' | 'progress' | 'missions' | 'achievements';
+type LearningTab = 'all' | 'notion' | 'olympus' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'cloud' | 'certificates' | 'my-courses' | 'progress' | 'missions' | 'achievements';
 
 const LearningScreen: React.FC<LearningScreenProps> = () => {
   const { theme } = useTheme();
@@ -547,6 +548,7 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
       <View style={[styles.tabContainer, { backgroundColor: theme.colors.surface }]}>
         {renderTabButton('all', 'All', 'library')}
         {renderTabButton('notion', 'Notion', 'document-text')}
+        {renderTabButton('olympus', 'Olympus', 'book')}
         {renderTabButton('udemy', 'Udemy', 'school')}
         {renderTabButton('coursera', 'Coursera', 'library')}
         {renderTabButton('khan', 'Khan', 'calculator')}
@@ -866,6 +868,34 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
                     Join Course
                   </Text>
                 </TouchableOpacity>
+                {selectedCourse.platform === 'olympus' && (
+                  <View style={{ gap: 12, marginTop: 12 }}>
+                    <TouchableOpacity
+                      style={[styles.joinButton, { backgroundColor: '#0EA5E9' }]}
+                      onPress={() => {
+                        const url = (selectedCourse.platformData && (selectedCourse.platformData as any).link) as string | undefined;
+                        if (url) Linking.openURL(url);
+                      }}
+                    >
+                      <Text style={[styles.joinButtonText, { color: '#FFFFFF' }]}>Open Article</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.joinButton, { backgroundColor: '#10B981' }]}
+                      onPress={async () => {
+                        if (!user?.id) return;
+                        const res = await courseService.completeCourse(selectedCourse.id, user.id, 0);
+                        if (res.success) {
+                          Alert.alert('Completed', 'Completion recorded (external XP tracked by Olympus)');
+                          setShowCourseDetails(false);
+                        } else {
+                          Alert.alert('Error', res.error || 'Failed to mark completed');
+                        }
+                      }}
+                    >
+                      <Text style={[styles.joinButtonText, { color: '#FFFFFF' }]}>Mark as Completed</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </>
             )}
           </ScrollView>

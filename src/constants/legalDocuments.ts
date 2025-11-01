@@ -1,239 +1,212 @@
 // Legal document content for Cardano Online app
 
-export const PRIVACY_POLICY = `Privacy Policy - Cardano Online
+export const PRIVACY_POLICY = `Privacy Policy - Coins Online
 
 Last Updated: January 2025
 
-Cardano Online ("CO", "we", "our", or "us") is a fully decentralized, privacy-first application that operates with ZERO data collection and NO COOKIES. This Privacy Policy describes our minimal data practices in our decentralized Cardano Online mobile and web application.
+Coins Online ("CO", "we", "our", or "us") is a fully decentralized, privacy-first platform that operates with ZERO data collection and NO COOKIES. This Privacy Policy describes our minimal data practices in our decentralized Coins Online platform.
 
-1. ZERO DATA COLLECTION (PRIVACY-FIRST)
+1. NO COOKIES - ZERO TRACKING
 
 Hard No-Cookies Policy:
 • NO COOKIES used anywhere in the application
 • NO client-side data storage or tracking
 • NO user analytics or behavior tracking
 • NO personal data collection whatsoever
+• NO third-party tracking pixels or scripts
+
+2. OAUTH CONNECTIONS
 
 OAuth Integration (Data Minimization):
-• Only wallet address stored (no email, name, or personal data)
-• OAuth data remains between user and provider
-• No OAuth data stored on our servers
-• Users control their OAuth connections
+• OAuth connections are between you and the provider (Google, Discord, GitHub, etc.)
+• We do NOT store OAuth provider data
+• We do NOT access your OAuth account information
+• Any data shared during OAuth remains between you and the provider
+• You must accept each provider's Terms of Service when connecting
+• We comply with OAuth 2.0 specifications and provider agreements
+• You can disconnect OAuth providers at any time
 
-On-Chain Data Only:
-• Public blockchain data (wallet addresses, transactions, balances)
-• On-chain activity (public blockchain records)
-• Token balances and staking status (public data)
-• No private keys, seed phrases, or sensitive data collected
+3. WHAT WE STORE
 
-2. PRIVACY-FIRST DESIGN
+Minimal Data Storage:
+• Wallet addresses only (for app functionality)
+• No email addresses
+• No names or personal identifiers
+• No private keys, seed phrases, or sensitive data
+• Server-side sessions only (for authentication)
 
-No Traditional Data Collection:
-• No KYC verification required
-• No geo-location tracking
-• No personal identification beyond wallet address
-• No compliance restrictions
-• No centralized data storage
-• No user tracking or analytics
-
-Server-Side Sessions Only:
-• Sessions stored server-side only (no client-side storage)
-• Wallet-based authentication with message signing
-• 24-hour session duration aligned with airdrop queue
-• Automatic cleanup of expired sessions
-
-3. HOW WE USE YOUR INFORMATION
-
-Core App Functionality:
-• Process on-chain secret signs for Claude AI credits (2 per 24h, infinite stacking)
-• Enable wallet connections and reward claims
-• Provide server-side session management
-• Process on-chain data for public display
-
-No Data Usage:
-• NO user analytics or behavior tracking
-• NO data monetization or selling
-• NO personal information processing
-• NO user profiling or targeting
-
-4. DATA SHARING (NONE)
-
-No Data Sharing:
-• We do NOT share any user data
-• We do NOT sell user information
-• We do NOT track users across platforms
-• We do NOT use data for advertising
-
-Blockchain Transparency:
-• On-chain data is public by nature (wallet addresses, transactions, balances)
-• Users control what social data is visible through opt-in settings
-• No personal information is stored or shared
+On-Chain Data:
+• We display public blockchain data (wallet addresses, transactions, balances)
+• This data is public by nature on the Cardano and Ergo blockchains
+• Wallet addresses are stored only because they are publicly available on-chain
+• We do not collect or store this data ourselves beyond what is publicly available
 
 4. DATA SECURITY
-
-We implement industry-standard security measures to protect your information:
-
-Technical Safeguards:
-• Encryption of data in transit and at rest
-• Secure AWS infrastructure with access controls
-• Regular security audits and monitoring
-• Multi-factor authentication for sensitive operations
-
-Access Controls:
-• Employee access limited to necessary functions only
-• Regular access reviews and training
-• Segregation of development and production environments
 
 Wallet Security:
 • We NEVER store private keys or seed phrases
 • All wallet connections use secure, industry-standard protocols
-• Users maintain full control of their Cardano wallets
+• Users maintain full control of their Cardano and Ergo wallets
+• We provide infrastructure only, not custodial services
 
-5. YOUR PRIVACY RIGHTS
+Server Security:
+• Encryption of data in transit
+• Secure infrastructure with access controls
+• No sensitive user data stored
+
+5. THIRD-PARTY SERVICES
+
+Integration Services:
+• We integrate with many third-party services (exchanges, CEXs, DEXs, bridges)
+• When you use these services, their privacy policies and terms apply
+• We are not responsible for third-party data practices
+• Referral links are transparently displayed when applicable
+
+6. YOUR PRIVACY RIGHTS
 
 Access and Control:
-• View and update your profile information
-• Download your personal data
-• Delete your account and associated data
-• Opt out of marketing communications
-
-Wallet Management:
-• Connect or disconnect Cardano wallets at any time
-• Control reward claiming and distribution
-• Manage transaction history visibility
+• Connect or disconnect Cardano and Ergo wallets at any time
+• Disconnect OAuth providers at any time
+• Delete your account at any time
+• No personal data to download (we don't collect it)
 
 Data Retention:
-We retain your data only as long as necessary to provide our services. Specifically:
-• Account data: Until account deletion
-• Transaction records: 7 years for regulatory compliance
-• Usage analytics: 2 years for service improvement
-• Chat messages: 1 year unless deleted earlier
+• Wallet addresses: Until account deletion (for app functionality)
+• Server sessions: Automatic cleanup after expiration
+• No other data retained (we don't collect it)
 
-6. CHILDREN'S PRIVACY
+7. CHILDREN'S PRIVACY
 
-Our app is intended for users 18 years and older. We do not knowingly collect personal information from children under 18. If you believe we have collected information from a child under 18, please contact us immediately.
-
-7. INTERNATIONAL TRANSFERS
-
-Your information may be processed and stored in various countries where our service providers operate. We ensure appropriate safeguards are in place to protect your data in accordance with this Privacy Policy and applicable laws.
+Our platform is intended for users 18 years and older. Users 13-18 may use the platform with parental consent and supervision. We do not knowingly collect personal information from children under 18.
 
 8. UPDATES TO THIS POLICY
 
-We may update this Privacy Policy periodically. We will notify you of material changes through the app or via email. Your continued use of the app after changes become effective constitutes acceptance of the updated policy.
+We may update this Privacy Policy periodically. We will notify you of material changes through the platform. Your continued use of the platform after changes become effective constitutes acceptance of the updated policy.
 
 9. CONTACT US
 
-For questions about this Privacy Policy or to exercise your privacy rights, contact us at:
+For questions about this Privacy Policy, contact us at:
 
-Email: privacy@cardanoonline.app
-Support: support@cardanoonline.app
+Email: privacy@coinsoinline.app
+Support: support@coinsoinline.app
 
-For specific data requests or concerns, please include:
-• Your username or email address
-• Detailed description of your request
-• Any relevant transaction or activity details
+This Privacy Policy is effective as of January 2025 and governs your use of the Coins Online platform and services.`;
 
-This Privacy Policy is effective as of January 2025 and governs your use of the Cardano Online application and services.`;
-
-export const TERMS_OF_SERVICE = `Terms of Service - Cardano Online
+export const TERMS_OF_SERVICE = `Terms of Service - Coins Online
 
 Last Updated: January 2025
 
-These Terms of Service ("Terms") govern your use of the Cardano Online mobile and web application ("CO", "App", "Service") operated by Cardano Online ("we", "our", or "us"). By accessing or using our App, you agree to be bound by these Terms.
+These Terms of Service ("Terms") govern your use of the Coins Online platform ("CO", "Platform", "Service") operated by Coins Online ("we", "our", or "us"). By accessing or using our Platform, you agree to be bound by these Terms.
 
 1. ACCEPTANCE OF TERMS
 
-By creating an account, connecting a wallet, or using any part of our Service, you acknowledge that you have read, understood, and agree to these Terms and our Privacy Policy. If you do not agree to these Terms, you must not use our Service.
+By creating an account, connecting a wallet, or using any part of our Platform, you acknowledge that you have read, understood, and agree to these Terms and our Privacy Policy. If you do not agree to these Terms, you must not use our Platform.
 
 2. SERVICE DESCRIPTION
 
-Cardano Online is a reward-based application that enables users to:
-• Earn CO tokens through daily mining activities (clicking, walking, watching advertisements)
-• Connect Cardano wallets to claim and manage CO token rewards
+Coins Online is a reward-based platform that enables users to:
+• Earn PY/CO coins through daily verification activities
+• Connect Cardano and Ergo wallets to claim and manage CO/PY coin rewards
 • Participate in social features including chat, groups, and announcements
 • Build and manage Circle of Trust networks
-• Participate in airdrops and token distribution events
+• Participate in airdrops and coin distribution events
 
 3. ELIGIBILITY AND ACCOUNT REQUIREMENTS
 
 Age Requirements:
-• You must be at least 18 years old to use our Service
-• If you are between 13-18, you may use the Service only with parental consent and supervision
+• You must be at least 18 years old to use our Platform
+• If you are between 13-18, you may use the Platform only with parental consent and supervision (guardian guidance required)
 
 Account Responsibilities:
-• Provide accurate and complete information when creating your account
-• Maintain the security and confidentiality of your account credentials
-• Notify us immediately of any unauthorized access to your account
-• You are responsible for all activities that occur under your account
+• We do not control wallet creation - wallets are self-custodial
+• You are responsible for your wallet security and access
+• You are responsible for all activities that occur through your connected wallet
 
 Geographic Restrictions:
-• Our Service may not be available in all countries or jurisdictions
+• Our Platform may not be available in all countries or jurisdictions
 • You are responsible for complying with local laws and regulations
+• Certain features may be restricted or unavailable based on your location
+• You are solely responsible for determining which features are legal in your jurisdiction
+• We do not provide legal advice about your jurisdiction
+• Use of features that are illegal in your jurisdiction is prohibited
 
 4. WALLET CONNECTION AND CRYPTOCURRENCY
 
-Wallet Security:
-• You maintain full control and responsibility for your Cardano wallet and private keys
+Self-Custody Acknowledgment:
+• This is a non-custodial service - we never hold your assets
+• You maintain full control and responsibility for your Cardano and Ergo wallets and private keys
 • We NEVER request, store, or have access to your private keys or seed phrases
 • You are solely responsible for the security of your wallet and any transactions
+• All transactions are executed by you, through your wallet
+• We cannot reverse, freeze, or recover any blockchain transactions
+• Lost private keys = lost funds permanently
 
-CO Token Rewards:
-• CO tokens are distributed based on verified daily activities
+CO/PY Coin Rewards:
+• CO and PY coins are distributed based on verified daily activities
 • Reward calculations are subject to our algorithms and may change
-• Token distribution occurs through daily settlement processes on the Cardano blockchain
+• Coin distribution occurs through daily settlement processes on the Cardano and Ergo blockchains
 • Rewards are not guaranteed and may vary based on network participation and activity
 
 Blockchain Transactions:
-• All CO token transactions are recorded on the Cardano blockchain
+• All CO/PY coin transactions are recorded on the Cardano and Ergo blockchains
 • Blockchain transactions are irreversible and immutable
-• You are responsible for transaction fees associated with claiming rewards
+• You are responsible for on-chain transaction fees
 • We are not liable for blockchain network delays or failures
+
+4A. OAUTH PROVIDER TERMS AND CONDITIONS
+
+OAuth Provider Agreements:
+• When you connect an OAuth provider (Google, Discord, GitHub, etc.), you agree to that provider's Terms of Service
+• We facilitate OAuth connections but are NOT a party to your agreement with the provider
+• Each OAuth provider has its own Terms of Service, Privacy Policy, and data practices
+• You must review and accept each provider's terms when connecting
+• We comply with OAuth 2.0 specifications and provider requirements
+• Disputes with OAuth providers must be resolved directly with that provider
+• We are not responsible for OAuth provider terms, data practices, or service availability
+
+Provider Responsibilities:
+• Each OAuth provider is responsible for its own services
+• Provider downtime, data breaches, or policy changes are not our liability
+• You can disconnect OAuth providers at any time through our app
+• OAuth data remains between you and the provider
 
 5. USER CONDUCT AND PROHIBITED ACTIVITIES
 
 Acceptable Use:
-• Use the Service for legitimate purposes only
+• Use the Platform for legitimate purposes only
 • Respect other users in chat and social features
 • Comply with all applicable laws and regulations
 • Provide accurate information about your activities
 
-Prohibited Activities:
-• Creating multiple accounts to fraudulently claim rewards
-• Using automated tools, bots, or scripts to simulate activity
-• Attempting to manipulate reward calculations or exploit system vulnerabilities
-• Sharing false or misleading information about CO tokens or the Service
-• Harassing, threatening, or abusing other users
-• Violating intellectual property rights
-• Attempting to reverse engineer or hack the Service
-
-Mining and Activity Verification:
-• Daily mining requires watching advertisements to verify human activity
-• Only genuine human activity counts toward rewards
-• We reserve the right to verify and validate all claimed activities
-• Fraudulent activity will result in account suspension and forfeiture of rewards
+Prohibited Activities (Awareness of Ill-Intent):
+• We do not control wallet creation - wallets are self-custodial and user-controlled
+• These prohibitions are to make users aware that using the Platform for fraudulent purposes is not permitted
+• Using multiple wallets to fraudulently claim rewards is prohibited
+• Using automated tools, bots, or scripts to simulate activity is prohibited
+• Attempting to manipulate reward calculations or exploit system vulnerabilities is prohibited
+• Sharing false or misleading information about CO/PY coins or the Platform is prohibited
+• Harassing, threatening, or abusing other users is prohibited
+• Violating intellectual property rights is prohibited
+• Attempting to reverse engineer or hack the Platform is prohibited
 
 6. INTELLECTUAL PROPERTY
 
 Our Rights:
-• The Cardano Online app, including all content, features, and functionality, is owned by us
+• The Coins Online platform, including all content, features, and functionality, is owned by us
 • Our trademarks, logos, and service marks are our exclusive property
 • You may not use our intellectual property without express written permission
-
-Your Content:
-• You retain ownership of content you create (messages, profile information)
-• By using our Service, you grant us a license to use your content to provide and improve our Service
-• You represent that you have the right to share any content you provide
 
 7. PRIVACY AND DATA PROTECTION
 
 Data Collection:
-• We collect and process personal information as described in our Privacy Policy
-• By using our Service, you consent to our data practices
-• We implement reasonable security measures to protect your information
+• We collect and process minimal information as described in our Privacy Policy
+• By using our Platform, you consent to our data practices
+• We implement reasonable security measures to protect information
 
 Communications:
-• We may send you notifications, updates, and promotional communications
-• You can opt out of marketing communications while continuing to receive service-related messages
+• We may send standard notifications and updates to all users via the platform
+• All communications are standard - no tailored emails as we do not collect personal data
+• Service-related messages are sent to all users equally
 
 8. SERVICE AVAILABILITY AND MODIFICATIONS
 
@@ -243,52 +216,80 @@ Service Availability:
 • Mobile and web versions may have different features and availability
 
 Service Modifications:
-• We reserve the right to modify, suspend, or discontinue any part of our Service
-• We may change reward calculations, token distribution methods, or features
+• We reserve the right to modify, suspend, or discontinue any part of our Platform
+• We may change reward calculations, coin distribution methods, or features
 • We will provide reasonable notice of material changes when possible
 
 9. DISCLAIMERS AND LIMITATIONS OF LIABILITY
 
 Service "As Is":
-• Our Service is provided "as is" without warranties of any kind
-• We do not guarantee the accuracy, completeness, or availability of the Service
-• We are not responsible for third-party services, including Cardano blockchain network
+• Our Platform is provided "as is" without warranties of any kind
+• We do not guarantee the accuracy, completeness, or availability of the Platform
+• We are not responsible for third-party services, including Cardano and Ergo blockchain networks
+
+9A. AGGREGATOR SERVICES - WE DO NOT FACILITATE TRADES
+
+Service Aggregation:
+• We are an aggregator/integrator, NOT a trading platform
+• We provide interfaces and redirects to third-party services (DEXs, CEXs, bridges)
+• We do NOT execute trades, swaps, or transactions
+• We do NOT custody funds or assets
+• All trades occur directly between you and third-party platforms
+
+Third-Party Trading Platforms:
+• When you use swap/trading features, you are redirected to third-party platforms
+• We aggregate links to: DEXs (Uniswap, Jupiter, DexHunter, etc.), CEXs (Coinbase, Binance, Kraken, etc.), Bridges, and other services
+• Each third-party platform has its own Terms of Service and Privacy Policy
+• You are responsible for reviewing and accepting each platform's terms
+• Transactions occur on third-party platforms, not through us
+• Referral links are transparently displayed when applicable
+
+No Facilitation:
+• We do NOT facilitate, execute, or process trades
+• We do NOT handle payment processing
+• We do NOT act as an intermediary
+• We are NOT responsible for:
+  - Trade execution or settlement
+  - Transaction failures
+  - Platform fees or charges
+  - Trading platform availability
+  - Exchange rate fluctuations
+  - Platform security or data breaches
+
+Integration Disclaimer:
+• We constantly integrate new services and platforms
+• Service availability may change without notice
+• We are not responsible for broken integrations or service changes
+• You use third-party services at your own risk
+• Features may vary by jurisdiction - use at your own discretion based on local laws
 
 Financial Disclaimers:
-• CO tokens have no guaranteed monetary value
-• Token values may fluctuate or become worthless
+• CO/PY coins have no guaranteed monetary value
+• Coin values may fluctuate or become worthless
 • We are not providing financial, investment, or tax advice
-• We do not facilitate, execute, or recommend any trading activities
-• All trading features are for educational/simulation purposes only
+• Trading activities occur on third-party platforms, not through us
 • You participate at your own risk and should consult professionals for financial decisions
 
 Limitation of Liability:
 • To the maximum extent permitted by law, we are not liable for any indirect, incidental, special, or consequential damages
-• Our total liability to you will not exceed the value of CO tokens in your account or $100, whichever is less
-• We are not liable for losses due to blockchain network issues, wallet problems, or user error
+• We are not liable for losses due to blockchain network issues, wallet problems, user error, or third-party platform failures
 
 10. INDEMNIFICATION
 
 You agree to indemnify and hold us harmless from any claims, losses, damages, liabilities, and expenses arising from:
-• Your use of the Service
+• Your use of the Platform
 • Your violation of these Terms
 • Your violation of any rights of another party
 • Your wallet transactions or cryptocurrency activities
 
-11. TERMINATION
+11. WALLET AND ACCOUNT ACCESS
 
-Termination by You:
-• You may delete your account at any time through the app settings
-• Unclaimed CO tokens may be forfeited upon account deletion
-
-Termination by Us:
-• We may suspend or terminate your account for violations of these Terms
-• We may terminate the Service entirely with reasonable notice
-• Upon termination, your access to the Service and unclaimed rewards may be forfeited
-
-Effect of Termination:
-• These Terms will survive termination where necessary
-• You remain responsible for activities that occurred before termination
+Account Access:
+• Your account is tied to your self-custodial wallet
+• You control your wallet - we do not terminate or control wallet access
+• You may disconnect your wallet from the Platform at any time
+• Unclaimed CO/PY coins remain in your wallet - we do not forfeit user assets
+• This is a free-world platform - users maintain full control of their wallets
 
 12. DISPUTE RESOLUTION
 
@@ -311,33 +312,22 @@ Severability:
 
 Updates to Terms:
 • We may update these Terms periodically
-• Material changes will be communicated through the app or email
+• Material changes will be communicated through the platform
 • Continued use after changes constitutes acceptance of updated Terms
 
 Contact Information:
 • We reserve the right to communicate with you electronically regarding these Terms
-• Legal notices should be sent to: legal@cardanoonline.app
+• Legal notices should be sent to: legal@coinsoinline.app
 
-14. EMERGENCY PROCEDURES
+14. CONTACT US
 
-Security Incidents:
-• Report security vulnerabilities to: security@cardanoonline.app
-• Do not publicly disclose security issues until we have had time to address them
+For questions about these Terms or our Platform, contact us at:
 
-Account Recovery:
-• If you lose access to your account, contact support immediately
-• We may require identity verification for account recovery
-• Recovery of wallet access is your responsibility
+General Support: support@coinsoinline.app
+Legal Matters: legal@coinsoinline.app
+Security Issues: security@coinsoinline.app
 
-15. CONTACT US
-
-For questions about these Terms or our Service, contact us at:
-
-General Support: support@cardanoonline.app
-Legal Matters: legal@cardanoonline.app
-Security Issues: security@cardanoonline.app
-
-By using Cardano Online, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. These Terms are effective as of January 2025.`;
+By using Coins Online, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. These Terms are effective as of January 2025.`;
 
 // Document titles for easy reference
 export const DOCUMENT_TITLES = {

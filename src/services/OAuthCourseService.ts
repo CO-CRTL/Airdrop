@@ -2,6 +2,8 @@ import Constants from 'expo-constants';
 import NotionMessagingService from './NotionMessagingService';
 import TrophyService from './TrophyService';
 import { EducationalPlatform } from '../types/educationSystem';
+import OlympusInsightsService from './OlympusInsightsService';
+const OLYMPUS_REFERRAL_URL = 'https://t.co/eM2i6iyaHP';
 
 export interface OAuthCourse {
   id: string;
@@ -406,6 +408,20 @@ export default class OAuthCourseService {
         courses.push(...this.convertNotionPagesToCourses(notionPages));
       }
 
+      if (!platform || platform === 'olympus') {
+        const olympus = OlympusInsightsService.getInstance();
+        // NOTE: Update sources with real Olympus Insights RSS feeds
+        const rssItems = await olympus.fetchAll({
+          sources: [
+            // Example placeholders; replace with actual Olympus Insights RSS URLs
+            'https://example.com/olympus/insights/rss.xml'
+          ],
+          maxItems: 200
+        });
+        const olympusCourses = rssItems.map(item => this.convertOlympusItemToCourse(item));
+        courses.push(...olympusCourses);
+      }
+
       // For other educational platforms, you would integrate with their APIs here
       // This is where you'd add Udemy, Coursera, Khan Academy, etc. integrations
 
@@ -470,6 +486,45 @@ export default class OAuthCourseService {
       notionPageId: page.id,
       notionContent: page
     }));
+  }
+
+  private convertOlympusItemToCourse(item: any): OAuthCourse {
+    const id = `olympus_${item.id}`;
+    return {
+      id,
+      title: item.title || 'Olympus Insight',
+      description: item.description || '',
+      creatorId: 'olympus',
+      creatorName: item.author || 'Olympus Insights',
+      tier: 1,
+      category: (item.categories && item.categories[0]) || 'Crypto',
+      difficulty: 'Primary',
+      lessons: [
+        {
+          id: `${id}_lesson_1`,
+          title: 'Read the article',
+          content: OLYMPUS_REFERRAL_URL || item.link,
+          order: 1,
+          questions: []
+        }
+      ],
+      finalTest: {
+        id: `${id}_quiz`,
+        title: 'Quick check',
+        questions: [],
+        timeLimit: 0
+      },
+      edPoints: 0,
+      createdAt: item.publishedAt ? new Date(item.publishedAt) : new Date(),
+      isApproved: true,
+      platform: 'olympus',
+      platformData: {
+        link: OLYMPUS_REFERRAL_URL || item.link,
+        originalLink: item.link,
+        imageUrl: item.imageUrl,
+        categories: item.categories
+      }
+    };
   }
 
   private convertAirtableRecordsToCourses(records: any[]): OAuthCourse[] {

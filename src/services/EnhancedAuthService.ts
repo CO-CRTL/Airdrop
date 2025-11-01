@@ -138,6 +138,17 @@ export default class EnhancedAuthService {
         },
       });
 
+      // Track signup for review prompt system
+      // Privacy-first: Only stores locally via AsyncStorage, no cookies
+      try {
+        const AppOpenTrackingService = (await import('./AppOpenTrackingService')).default;
+        const trackingService = AppOpenTrackingService.getInstance();
+        await trackingService.trackSignup(result.userId);
+      } catch (error) {
+        console.error('Error tracking signup for review prompt:', error);
+        // Non-critical, continue with signup flow
+      }
+
       return {
         success: true,
         user: {

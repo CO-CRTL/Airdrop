@@ -28,9 +28,45 @@ import ExternalRedirectService from '../services/ExternalRedirectService';
 
 const { width } = Dimensions.get('window');
 
-type NewsCategory = 'all' | 'crypto' | 'traditional';
+type NewsCategory = 'all' | 'crypto' | 'traditional' | 'sports';
 type ContentType = 'all' | 'articles' | 'letters' | 'library' | 'papers';
 type TimeFilter = '1h' | '12h' | '24h' | 'all';
+
+// Sports genres/categories
+export const SPORTS_GENRES = [
+  'Premier League',
+  'Champions League',
+  'La Liga',
+  'F1',
+  'NFL',
+  'MLB',
+  'NBA',
+  'Tennis',
+  'Golf',
+  'Cricket',
+  'Live',
+  'World Cup',
+  'Cycling',
+  'Europa League',
+  'Serie A',
+  'International Football',
+  'League Cup',
+  'Championship',
+  'League One',
+  'League Two',
+  'NCAAM',
+  'NHL',
+  'Boxing',
+  'MMA',
+  'Memorabilia & Collectibles',
+  'NCAAF',
+  'College Sports',
+  'NASCAR',
+  'Olympics',
+  'Paralympics',
+] as const;
+
+export type SportsGenre = typeof SPORTS_GENRES[number];
 
 const NewsScreen: React.FC = () => {
   const { theme, isDark } = useTheme();
@@ -50,6 +86,8 @@ const NewsScreen: React.FC = () => {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedSportsGenre, setSelectedSportsGenre] = useState<SportsGenre | null>(null);
+  const [showSportsGenres, setShowSportsGenres] = useState(false);
   
   const newsService = NewsAggregationService.getInstance();
   const libraryService = LibraryService.getInstance();
@@ -60,7 +98,7 @@ const NewsScreen: React.FC = () => {
 
   useEffect(() => {
     loadContent();
-  }, [activeCategory, activeContentType, timeFilter, selectedSources, selectedLocations]);
+  }, [activeCategory, activeContentType, timeFilter, selectedSources, selectedLocations, selectedSportsGenre]);
 
   const loadContent = async () => {
     setLoading(true);
@@ -75,8 +113,16 @@ const NewsScreen: React.FC = () => {
       // Load content based on active content type
       switch (activeContentType) {
         case 'articles':
+          let articlesQuery = searchQuery;
+          // If sports category is active, add sports genre to query
+          if (activeCategory === 'sports' && selectedSportsGenre) {
+            articlesQuery = `${selectedSportsGenre} ${searchQuery || ''}`.trim();
+          } else if (activeCategory === 'sports') {
+            articlesQuery = `sports ${searchQuery || ''}`.trim();
+          }
+          
           const articlesResult = await newsService.searchNews(
-            searchQuery || undefined,
+            articlesQuery || undefined,
             activeCategory,
             20
           );
@@ -656,6 +702,7 @@ const NewsScreen: React.FC = () => {
           { id: 'all' as NewsCategory, name: 'All News', icon: 'newspaper' },
           { id: 'crypto' as NewsCategory, name: 'Crypto', icon: 'logo-bitcoin' },
           { id: 'traditional' as NewsCategory, name: 'Traditional', icon: 'document-text' },
+          { id: 'sports' as NewsCategory, name: 'Sports', icon: 'football' },
         ].map((category) => (
           <TouchableOpacity
             key={category.id}
@@ -663,7 +710,15 @@ const NewsScreen: React.FC = () => {
               styles.categoryButton,
               activeCategory === category.id && styles.categoryButtonActive
             ]}
-            onPress={() => setActiveCategory(category.id)}
+            onPress={() => {
+              setActiveCategory(category.id);
+              if (category.id === 'sports') {
+                setShowSportsGenres(true);
+              } else {
+                setShowSportsGenres(false);
+                setSelectedSportsGenre(null);
+              }
+            }}
           >
             <Ionicons 
               name={category.icon as any} 
@@ -679,6 +734,65 @@ const NewsScreen: React.FC = () => {
           </TouchableOpacity>
         ))}
       </ScrollView>
+
+      {/* Sports Genres Filter - Only shown when Sports category is active */}
+      {activeCategory === 'sports' && (
+        <View style={[styles.sportsGenresContainer, { backgroundColor: theme.colors.surface }]}>
+          <View style={styles.sportsGenresHeader}>
+            <Text style={[styles.sportsGenresTitle, { color: theme.colors.text }]}>
+              Sports Genres
+            </Text>
+            <TouchableOpacity onPress={() => setShowSportsGenres(!showSportsGenres)}>
+              <Ionicons 
+                name={showSportsGenres ? 'chevron-up' : 'chevron-down'} 
+                size={20} 
+                color={theme.colors.textSecondary} 
+              />
+            </TouchableOpacity>
+          </View>
+          
+          {showSportsGenres && (
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.sportsGenresContent}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.sportsGenreButton,
+                  !selectedSportsGenre && styles.sportsGenreButtonActive
+                ]}
+                onPress={() => setSelectedSportsGenre(null)}
+              >
+                <Text style={[
+                  styles.sportsGenreButtonText,
+                  !selectedSportsGenre && styles.sportsGenreButtonTextActive
+                ]}>
+                  All
+                </Text>
+              </TouchableOpacity>
+              
+              {SPORTS_GENRES.map((genre) => (
+                <TouchableOpacity
+                  key={genre}
+                  style={[
+                    styles.sportsGenreButton,
+                    selectedSportsGenre === genre && styles.sportsGenreButtonActive
+                  ]}
+                  onPress={() => setSelectedSportsGenre(genre)}
+                >
+                  <Text style={[
+                    styles.sportsGenreButtonText,
+                    selectedSportsGenre === genre && styles.sportsGenreButtonTextActive
+                  ]}>
+                    {genre}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
 
       {/* Time Filter */}
       <ScrollView 
@@ -937,6 +1051,48 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     color: '#10B981',
+  },
+  sportsGenresContainer: {
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  sportsGenresHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  sportsGenresTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  sportsGenresContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  sportsGenreButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  sportsGenreButtonActive: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
+  },
+  sportsGenreButtonText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  sportsGenreButtonTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });
 

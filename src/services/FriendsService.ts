@@ -1,16 +1,41 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+export type PlatformProvider = 
+  | 'discord' 
+  | 'snapchat' 
+  | 'instagram' 
+  | 'twitter' 
+  | 'facebook' 
+  | 'twitch' 
+  | 'youtube' 
+  | 'tiktok' 
+  | 'telegram' 
+  | 'whatsapp'
+  | 'other';
+
+export interface PlatformConnection {
+  platform: PlatformProvider;
+  platformId: string;
+  username: string;
+  displayName: string;
+  avatar?: string;
+  profileUrl?: string;
+  isFollowing: boolean;
+  followedAt?: Date;
+}
+
 export interface Friend {
   id: string;
   username: string;
   displayName: string;
-  provider: 'discord' | 'other';
+  provider: PlatformProvider;
   providerId: string;
   avatar?: string;
   isOnline: boolean;
   lastSeen?: Date;
   addedAt: Date;
   isActive: boolean; // Active in the last 24 hours
+  platforms?: PlatformConnection[]; // All platforms this friend is on
 }
 
 export interface FriendsStats {
@@ -386,6 +411,132 @@ export default class FriendsService {
       await this.calculateFriendsStats();
     } catch (error) {
       console.error('Error updating friends stats:', error);
+    }
+  }
+
+  /**
+   * Follow friend on all platforms
+   */
+  async followOnAllPlatforms(friendId: string, platforms: PlatformConnection[]): Promise<{ success: boolean; followed: number; error?: string }> {
+    try {
+      const friends = await this.getFriends();
+      const friendIndex = friends.findIndex(f => f.id === friendId);
+      
+      if (friendIndex === -1) {
+        return {
+          success: false,
+          followed: 0,
+          error: 'Friend not found'
+        };
+      }
+
+      const friend = friends[friendIndex];
+      
+      // Update platforms with follow status
+      const updatedPlatforms = (friend.platforms || []).map(platform => {
+        const updatedPlatform = platforms.find(p => p.platform === platform.platform && p.platformId === platform.platformId);
+        if (updatedPlatform) {
+          return {
+            ...platform,
+            isFollowing: true,
+            followedAt: new Date(),
+          };
+        }
+        return platform;
+      });
+
+      // Add new platforms that aren't in the list
+      platforms.forEach(platform => {
+        const exists = updatedPlatforms.find(p => p.platform === platform.platform && p.platformId === platform.platformId);
+        if (!exists) {
+          updatedPlatforms.push({
+            ...platform,
+            isFollowing: true,
+            followedAt: new Date(),
+          });
+        }
+      });
+
+      friends[friendIndex].platforms = updatedPlatforms;
+      await this.saveFriends(friends);
+      await this.updateFriendsStats();
+
+      const followedCount = updatedPlatforms.filter(p => p.isFollowing).length;
+
+      return {
+        success: true,
+        followed: followedCount
+      };
+    } catch (error) {
+      console.error('Error following on all platforms:', error);
+      return {
+        success: false,
+        followed: 0,
+        error: 'Failed to follow on all platforms'
+      };
+    }
+  }
+
+  /**
+   * Add platform connection to friend
+   */
+  async addPlatformToFriend(friendId: string, platform: PlatformConnection): Promise<{ success: boolean; error?: string }> {
+    try {
+      const friends = await this.getFriends();
+      const friendIndex = friends.findIndex(f => f.id === friendId);
+      
+      if (friendIndex === -1) {
+        return {
+          success: false,
+          error: 'Friend not found'
+        };
+      }
+
+      const friend = friends[friendIndex];
+      const existingPlatforms = friend.platforms || [];
+      
+      // Check if platform already exists
+      const platformExists = existingPlatforms.find(
+        p => p.platform === platform.platform && p.platformId === platform.platformId
+      );
+
+      if (platformExists) {
+        // Update existing platform
+        existingPlatforms.forEach(p => {
+          if (p.platform === platform.platform && p.platformId === platform.platformId) {
+            Object.assign(p, platform);
+          }
+        });
+      } else {
+        // Add new platform
+        existingPlatforms.push(platform);
+      }
+
+      friends[friendIndex].platforms = existingPlatforms;
+      await this.saveFriends(friends);
+      await this.updateFriendsStats();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error adding platform to friend:', error);
+      return {
+        success: false,
+        error: 'Failed to add platform'
+      };
+    }
+  }
+
+  /**
+   * Get friend platforms
+   */
+  async getFriendPlatforms(friendId: string): Promise<PlatformConnection[]> {
+    try {
+      const friends = await this.getFriends();
+      const friend = friends.find(f => f.id === friendId);
+      return friend?.platforms || [];
+    } catch (error) {
+      console.error('Error getting friend platforms:', error);
+      return [];
     }
   }
 }

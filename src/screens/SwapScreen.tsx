@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import ComprehensiveSwapService, { SwapOption } from '../services/ComprehensiveSwapService';
@@ -36,6 +36,26 @@ const SwapScreen: React.FC<SwapScreenProps> = () => {
   const handleProviderSelect = (provider: any) => {
     if (!provider.available) return;
 
+    // Show referral disclaimer if applicable
+    if (provider.isReferral && provider.referralDisclaimer) {
+      Alert.alert(
+        'Referral Link',
+        provider.referralDisclaimer + '\n\n' + 'This link supports Cardano Online. Click OK to continue.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Continue', 
+            onPress: () => {
+              if (provider.url) {
+                Linking.openURL(provider.url);
+              }
+            }
+          }
+        ]
+      );
+      return;
+    }
+
     switch (provider.type) {
       case 'embedded':
         // Open embedded interface (DEXHunter)
@@ -45,17 +65,16 @@ const SwapScreen: React.FC<SwapScreenProps> = () => {
         }
         break;
       case 'redirect':
-        // Open in browser
+      case 'referral':
+        // Open in browser (or referral URL)
         if (provider.url) {
-          // Use Linking.openURL(provider.url)
-          console.log('Opening', provider.url);
+          Linking.openURL(provider.url);
         }
         break;
       case 'deep_link':
         // Open mobile app
         if (provider.url) {
-          // Use deep linking
-          console.log('Deep linking to', provider.url);
+          Linking.openURL(provider.url);
         }
         break;
       case 'oauth':
@@ -102,6 +121,12 @@ const SwapScreen: React.FC<SwapScreenProps> = () => {
           <Text style={styles.detailLabel}>Type:</Text>
           <Text style={styles.detailValue}>{provider.type.toUpperCase()}</Text>
         </View>
+        {provider.isReferral && (
+          <View style={styles.referralBadge}>
+            <Ionicons name="link" size={12} color="#f59e0b" />
+            <Text style={styles.referralText}>Referral Link</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.featuresContainer}>
@@ -357,6 +382,22 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 10,
     fontWeight: '600',
+  },
+  referralBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  referralText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#f59e0b',
+    marginLeft: 4,
   },
 });
 

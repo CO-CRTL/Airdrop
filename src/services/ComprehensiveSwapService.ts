@@ -9,7 +9,7 @@ export interface SwapProvider {
   name: string;
   description: string;
   icon: string;
-  type: 'embedded' | 'redirect' | 'deep_link' | 'oauth';
+  type: 'embedded' | 'redirect' | 'deep_link' | 'oauth' | 'referral';
   url?: string;
   available: boolean;
   fees: string;
@@ -19,6 +19,9 @@ export interface SwapProvider {
   supportedTokens: string[];
   oauthSupported: boolean;
   apiEndpoint?: string;
+  referralCode?: string;
+  isReferral?: boolean;
+  referralDisclaimer?: string;
 }
 
 export interface SwapOption {
@@ -56,7 +59,7 @@ class ComprehensiveSwapService {
   }
 
   private initializeProviders(): void {
-    // DEX Providers (Cardano Native)
+    // DEX Providers (Cardano Native) - Embedded interfaces
     this.providers.set('dexhunter', {
       id: 'dexhunter',
       name: 'DEXHunter',
@@ -70,7 +73,8 @@ class ComprehensiveSwapService {
       features: ['Native Cardano', 'Low fees', 'Advanced trading', 'Liquidity pools'],
       supportedTokens: ['CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'SUNDAE', 'ADA'],
       oauthSupported: false,
-      apiEndpoint: 'https://dhapi.io'
+      apiEndpoint: 'https://dhapi.io',
+      isReferral: false
     });
 
     this.providers.set('saturn_swap', {
@@ -78,8 +82,8 @@ class ComprehensiveSwapService {
       name: 'Saturn Swap',
       description: 'Cardano DEX with yield farming',
       icon: 'planet',
-      type: 'redirect',
-      url: 'https://saturnswap.io',
+      type: 'referral',
+      url: 'https://saturnswap.io?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.3%',
       defaultToken: 'CO',
@@ -87,7 +91,10 @@ class ComprehensiveSwapService {
       features: ['Yield farming', 'Liquidity pools', 'Cardano native'],
       supportedTokens: ['CO', 'PY', 'ADA', 'MIN'],
       oauthSupported: false,
-      apiEndpoint: 'https://api.saturnswap.io'
+      apiEndpoint: 'https://api.saturnswap.io',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Saturn Swap.'
     });
 
     this.providers.set('strike_finance', {
@@ -95,8 +102,8 @@ class ComprehensiveSwapService {
       name: 'Strike Finance',
       description: 'Cardano DeFi protocol with lending',
       icon: 'flash',
-      type: 'redirect',
-      url: 'https://strike.finance',
+      type: 'referral',
+      url: 'https://strike.finance?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.5%',
       defaultToken: 'PY',
@@ -104,7 +111,10 @@ class ComprehensiveSwapService {
       features: ['Lending', 'Borrowing', 'Yield farming'],
       supportedTokens: ['PY', 'CO', 'ADA', 'MIN'],
       oauthSupported: false,
-      apiEndpoint: 'https://api.strike.finance'
+      apiEndpoint: 'https://api.strike.finance',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Strike Finance.'
     });
 
     this.providers.set('snek_fun', {
@@ -112,8 +122,8 @@ class ComprehensiveSwapService {
       name: 'Snek.fun',
       description: 'Community-driven Cardano DEX',
       icon: 'flame',
-      type: 'redirect',
-      url: 'https://snek.fun',
+      type: 'referral',
+      url: 'https://snek.fun?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.5%',
       defaultToken: 'FUN',
@@ -121,7 +131,10 @@ class ComprehensiveSwapService {
       features: ['Community focused', 'FUN token', 'Simple interface'],
       supportedTokens: ['FUN', 'CO', 'PY', 'ADA'],
       oauthSupported: false,
-      apiEndpoint: 'https://api.snek.fun'
+      apiEndpoint: 'https://api.snek.fun',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Snek.fun.'
     });
 
     this.providers.set('ergo_dex', {
@@ -227,14 +240,14 @@ class ComprehensiveSwapService {
       apiEndpoint: 'https://api.pancakeswap.info/api/v2'
     });
 
-    // CEX Providers
+    // CEX Providers - Referrals for those without interfaces
     this.providers.set('coinbase', {
       id: 'coinbase',
       name: 'Coinbase Advanced',
       description: 'Leading US exchange with advanced trading',
       icon: 'card',
-      type: 'oauth',
-      url: 'https://coinbase.com/advanced-trade',
+      type: 'referral',
+      url: 'https://coinbase.com/join/YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.5%',
       defaultToken: 'ADA',
@@ -242,7 +255,10 @@ class ComprehensiveSwapService {
       features: ['KYC compliant', 'Advanced trading', 'High liquidity', 'US regulated'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.coinbase.com/v2'
+      apiEndpoint: 'https://api.coinbase.com/v2',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Coinbase.'
     });
 
     this.providers.set('binance', {
@@ -250,8 +266,8 @@ class ComprehensiveSwapService {
       name: 'Binance',
       description: 'World\'s largest crypto exchange',
       icon: 'globe',
-      type: 'oauth',
-      url: 'https://binance.com',
+      type: 'referral',
+      url: 'https://binance.com/en/register?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.1%',
       defaultToken: 'ADA',
@@ -259,7 +275,10 @@ class ComprehensiveSwapService {
       features: ['Lowest fees', 'High volume', 'Global access', 'Wide selection'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'BNB', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.binance.com/api/v3'
+      apiEndpoint: 'https://api.binance.com/api/v3',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Binance.'
     });
 
     this.providers.set('kraken', {
@@ -267,8 +286,8 @@ class ComprehensiveSwapService {
       name: 'Kraken',
       description: 'Secure and reliable US exchange',
       icon: 'shield',
-      type: 'oauth',
-      url: 'https://kraken.com',
+      type: 'referral',
+      url: 'https://kraken.com/sign-up?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.26%',
       defaultToken: 'ADA',
@@ -276,7 +295,10 @@ class ComprehensiveSwapService {
       features: ['High security', 'Good for beginners', 'US compliant', 'Staking rewards'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.kraken.com/0/public'
+      apiEndpoint: 'https://api.kraken.com/0/public',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Kraken.'
     });
 
     this.providers.set('kucoin', {
@@ -284,8 +306,8 @@ class ComprehensiveSwapService {
       name: 'KuCoin',
       description: 'Global exchange with wide token selection',
       icon: 'diamond',
-      type: 'oauth',
-      url: 'https://kucoin.com',
+      type: 'referral',
+      url: 'https://kucoin.com/land/register/r?r=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.1%',
       defaultToken: 'ADA',
@@ -293,7 +315,10 @@ class ComprehensiveSwapService {
       features: ['Wide selection', 'Low fees', 'Global access', 'Futures trading'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'KCS', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.kucoin.com/api/v1'
+      apiEndpoint: 'https://api.kucoin.com/api/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to KuCoin.'
     });
 
     this.providers.set('gemini', {
@@ -301,8 +326,8 @@ class ComprehensiveSwapService {
       name: 'Gemini',
       description: 'US regulated exchange with institutional focus',
       icon: 'shield',
-      type: 'oauth',
-      url: 'https://gemini.com',
+      type: 'referral',
+      url: 'https://gemini.com/share/YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.5%',
       defaultToken: 'ADA',
@@ -310,7 +335,10 @@ class ComprehensiveSwapService {
       features: ['US regulated', 'Institutional grade', 'High security', 'Staking rewards'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.gemini.com/v1'
+      apiEndpoint: 'https://api.gemini.com/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Gemini.'
     });
 
     this.providers.set('bitget', {
@@ -318,8 +346,8 @@ class ComprehensiveSwapService {
       name: 'Bitget',
       description: 'Major derivatives and spot exchange',
       icon: 'trending-up',
-      type: 'oauth',
-      url: 'https://bitget.com',
+      type: 'referral',
+      url: 'https://bitget.com/register?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.1%',
       defaultToken: 'ADA',
@@ -327,7 +355,10 @@ class ComprehensiveSwapService {
       features: ['Derivatives trading', 'Copy trading', 'Low fees', 'Global access'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.bitget.com/api/v1'
+      apiEndpoint: 'https://api.bitget.com/api/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Bitget.'
     });
 
     this.providers.set('bitfinex', {
@@ -335,8 +366,8 @@ class ComprehensiveSwapService {
       name: 'Bitfinex',
       description: 'Major spot exchange with advanced trading',
       icon: 'analytics',
-      type: 'oauth',
-      url: 'https://bitfinex.com',
+      type: 'referral',
+      url: 'https://bitfinex.com/?refcode=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.2%',
       defaultToken: 'ADA',
@@ -344,7 +375,10 @@ class ComprehensiveSwapService {
       features: ['Advanced trading', 'High liquidity', 'Margin trading', 'Lending'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.bitfinex.com/v1'
+      apiEndpoint: 'https://api.bitfinex.com/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Bitfinex.'
     });
 
     this.providers.set('crypto_com', {
@@ -352,8 +386,8 @@ class ComprehensiveSwapService {
       name: 'Crypto.com',
       description: 'Major retail exchange with card rewards',
       icon: 'card',
-      type: 'oauth',
-      url: 'https://crypto.com',
+      type: 'referral',
+      url: 'https://crypto.com/app/YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.4%',
       defaultToken: 'ADA',
@@ -361,7 +395,10 @@ class ComprehensiveSwapService {
       features: ['Card rewards', 'Staking rewards', 'Retail focused', 'Mobile app'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH', 'CRO'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.crypto.com/v1'
+      apiEndpoint: 'https://api.crypto.com/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Crypto.com.'
     });
 
     this.providers.set('bybit', {
@@ -369,8 +406,8 @@ class ComprehensiveSwapService {
       name: 'Bybit',
       description: 'Major derivatives exchange with spot trading',
       icon: 'flash',
-      type: 'oauth',
-      url: 'https://bybit.com',
+      type: 'referral',
+      url: 'https://bybit.com/register?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.1%',
       defaultToken: 'ADA',
@@ -378,7 +415,10 @@ class ComprehensiveSwapService {
       features: ['Derivatives trading', 'Copy trading', 'Low fees', 'High liquidity'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.bybit.com/v1'
+      apiEndpoint: 'https://api.bybit.com/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Bybit.'
     });
 
     this.providers.set('okx', {
@@ -386,8 +426,8 @@ class ComprehensiveSwapService {
       name: 'OKX',
       description: 'Major global exchange with advanced features',
       icon: 'globe',
-      type: 'oauth',
-      url: 'https://okx.com',
+      type: 'referral',
+      url: 'https://okx.com/join/YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.1%',
       defaultToken: 'ADA',
@@ -395,7 +435,10 @@ class ComprehensiveSwapService {
       features: ['Advanced trading', 'DeFi integration', 'Low fees', 'Global access'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.okx.com/api/v1'
+      apiEndpoint: 'https://api.okx.com/api/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to OKX.'
     });
 
     this.providers.set('huobi', {
@@ -403,8 +446,8 @@ class ComprehensiveSwapService {
       name: 'Huobi Global',
       description: 'Major global exchange with wide selection',
       icon: 'trending-up',
-      type: 'oauth',
-      url: 'https://huobi.com',
+      type: 'referral',
+      url: 'https://huobi.com/register?ref=YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.2%',
       defaultToken: 'ADA',
@@ -412,7 +455,10 @@ class ComprehensiveSwapService {
       features: ['Wide selection', 'Global access', 'Futures trading', 'Staking'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH', 'HT'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.huobi.pro/v1'
+      apiEndpoint: 'https://api.huobi.pro/v1',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Huobi Global.'
     });
 
     this.providers.set('gate_io', {
@@ -420,8 +466,8 @@ class ComprehensiveSwapService {
       name: 'Gate.io',
       description: 'Global exchange with wide token selection',
       icon: 'gate',
-      type: 'oauth',
-      url: 'https://gate.io',
+      type: 'referral',
+      url: 'https://gate.io/signup/YOUR_REFERRAL_CODE',
       available: true,
       fees: '0.2%',
       defaultToken: 'ADA',
@@ -429,7 +475,10 @@ class ComprehensiveSwapService {
       features: ['Wide selection', 'Global access', 'Futures trading', 'Staking'],
       supportedTokens: ['ADA', 'BTC', 'ETH', 'SOL', 'MATIC', 'DOT', 'AVAX', 'LINK', 'UNI', 'ATOM', 'XRP', 'LTC', 'BCH', 'GT'],
       oauthSupported: true,
-      apiEndpoint: 'https://api.gateio.ws/api/v4'
+      apiEndpoint: 'https://api.gateio.ws/api/v4',
+      referralCode: 'YOUR_REFERRAL_CODE',
+      isReferral: true,
+      referralDisclaimer: 'This is a referral link. You will be redirected to Gate.io.'
     });
 
     // Bridge Providers
@@ -815,6 +864,33 @@ class ComprehensiveSwapService {
    */
   public getOAuthProviders(): SwapProvider[] {
     return Array.from(this.providers.values()).filter(p => p.oauthSupported);
+  }
+
+  /**
+   * Get referral URL for a provider
+   */
+  public getReferralUrl(providerId: string): string | null {
+    const provider = this.providers.get(providerId);
+    if (!provider || !provider.isReferral || !provider.url) {
+      return null;
+    }
+    return provider.url;
+  }
+
+  /**
+   * Check if provider is a referral
+   */
+  public isReferral(providerId: string): boolean {
+    const provider = this.providers.get(providerId);
+    return provider?.isReferral || false;
+  }
+
+  /**
+   * Get referral disclaimer for a provider
+   */
+  public getReferralDisclaimer(providerId: string): string | null {
+    const provider = this.providers.get(providerId);
+    return provider?.referralDisclaimer || null;
   }
 }
 

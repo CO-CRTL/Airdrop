@@ -8,7 +8,7 @@ import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -2544,6 +2544,106 @@ export default class OAuthService {
       return { 
         success: false, 
         error: error instanceof Error ? error.message : 'Facebook authentication failed' 
+      };
+    }
+  }
+
+  /**
+   * Sign in with Snapchat
+   */
+  async signInWithSnapchat(): Promise<OAuthResult> {
+    try {
+      // Snapchat OAuth 2.0 implementation
+      const snapchatConfig = {
+        clientId: process.env.EXPO_PUBLIC_SNAPCHAT_CLIENT_ID || Constants.expoConfig?.extra?.SNAPCHAT_CLIENT_ID || 'your_snapchat_client_id',
+        redirectUri: process.env.EXPO_PUBLIC_SNAPCHAT_REDIRECT_URI || Constants.expoConfig?.extra?.SNAPCHAT_REDIRECT_URI || 'your_redirect_uri',
+        scopes: [
+          'user.display_name',
+          'user.bitmoji.avatar',
+          'user.external_id',
+          'user.phone_number',
+          'friends',
+          'games',
+          'camera',
+          'messaging',
+        ]
+      };
+
+      const authUrl = `https://accounts.snapchat.com/accounts/oauth2/authorize?` +
+        `client_id=${snapchatConfig.clientId}&` +
+        `redirect_uri=${encodeURIComponent(snapchatConfig.redirectUri)}&` +
+        `scope=${snapchatConfig.scopes.join('+')}&` +
+        `response_type=code&` +
+        `state=${Date.now()}`;
+
+      // Open Snapchat OAuth in browser
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        snapchatConfig.redirectUri
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (code) {
+          // Exchange code for access token
+          const tokenResponse = await fetch('https://accounts.snapchat.com/login/oauth2/access_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: snapchatConfig.clientId,
+              client_secret: process.env.EXPO_PUBLIC_SNAPCHAT_CLIENT_SECRET || 'your_snapchat_client_secret',
+              redirect_uri: snapchatConfig.redirectUri,
+              code: code,
+              grant_type: 'authorization_code'
+            })
+          });
+
+          const tokenData = await tokenResponse.json();
+          
+          if (tokenData.access_token) {
+            // Get user profile
+            const profileResponse = await fetch(`https://kit.snapchat.com/v1/me?access_token=${tokenData.access_token}`);
+            const profile = await profileResponse.json();
+
+            // Generate or retrieve Onboarder Wallet
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('snapchat', profile.external_id || profile.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            // Connect Snapchat service
+            const snapchatService = (await import('./SnapchatService')).default.getInstance();
+            await snapchatService.connectSnapchat(tokenData.access_token, profile);
+
+            const oauthUser: OAuthUser = {
+              id: profile.external_id || profile.id,
+              provider: 'snapchat',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            return {
+              success: true,
+              user: oauthUser
+            };
+          }
+        }
+      }
+
+      return { success: false, error: 'Snapchat authentication failed' };
+    } catch (error) {
+      console.error('Snapchat OAuth error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Snapchat authentication failed' 
       };
     }
   }

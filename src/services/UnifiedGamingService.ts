@@ -546,6 +546,26 @@ class UnifiedGamingService {
       // Update profile stats
       this.updateGamingStats(profile, activity);
 
+      // Auto-start cross-screen livestream for gaming sessions when allowed
+      if (activity.type === 'game_played') {
+        try {
+          const CrossScreenLivestreamService = (require('./CrossScreenLivestreamService').default);
+          const cross = CrossScreenLivestreamService.getInstance();
+          const toggle = await cross["getUserLiveContentToggle"]?.(userId);
+          if (!toggle || (toggle.allowLiveContent && toggle.allowUserStreams)) {
+            await cross.startCrossScreenStream(userId, {
+              title: activity.gameTitle ? `${activity.gameTitle} • Live` : 'Gaming • Live',
+              description: activity.gameTitle ? `Playing ${activity.gameTitle}` : 'Live gaming session',
+              category: 'gaming',
+              tags: ['gaming'],
+              screens: ['feed', 'watch']
+            });
+          }
+        } catch (e) {
+          console.warn('Auto-stream start failed', e);
+        }
+      }
+
       // Check for party events (when $1+ is donated)
       if (activity.type === 'donation_made' && activity.amount && activity.amount >= 1) {
         await this.triggerPartyEvent(userId, activity.amount);

@@ -106,6 +106,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     ['google', 'discord', 'unity', 'microsoft'],
     // Secondary OAuth Providers  
     ['twitch', 'github', 'itch', 'facebook'],
+    // Social Media Platforms
+    ['snapchat', 'instagram', 'twitter', 'tiktok'],
     // Additional OAuth Providers
     ['shopify', 'slack', 'reddit', 'stripe'],
   ];
@@ -161,6 +163,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'reddit':
           result = await oauthService.signInWithReddit();
+          break;
+        case 'snapchat':
+          result = await oauthService.signInWithSnapchat();
           break;
         case 'stripe':
           result = await oauthService.signInWithStripe();

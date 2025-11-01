@@ -107,6 +107,55 @@ class StocksService {
       supportedTokens: ['SNEK', 'CO', 'PY', 'ADA'],
       category: 'stocks'
     });
+
+    // Stock Trading Platforms
+    this.providers.set('robinhood', {
+      id: 'robinhood',
+      name: 'Robinhood',
+      description: 'Commission-free stock and crypto trading platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://robinhood.com',
+      available: true,
+      fees: '0% commission',
+      defaultToken: 'USD',
+      rating: 4.2,
+      features: ['Commission-free', 'Mobile app', 'Stocks', 'Crypto', 'Options', 'Fractional shares'],
+      supportedTokens: ['USD', 'BTC', 'ETH', 'ADA', 'DOGE', 'SOL'],
+      category: 'stocks'
+    });
+
+    this.providers.set('tradingview', {
+      id: 'tradingview',
+      name: 'TradingView',
+      description: 'Advanced charting and stock analysis platform',
+      icon: 'stats-chart',
+      type: 'redirect',
+      url: 'https://tradingview.com',
+      available: true,
+      fees: 'Free tier available',
+      defaultToken: 'USD',
+      rating: 4.8,
+      features: ['Advanced charts', 'Technical analysis', 'Social trading', 'Screening', 'Alerts', '1-second charts'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
+
+    this.providers.set('yahoo_finance', {
+      id: 'yahoo_finance',
+      name: 'Yahoo Finance',
+      description: 'Free stock market data and financial news',
+      icon: 'bar-chart',
+      type: 'redirect',
+      url: 'https://finance.yahoo.com',
+      available: true,
+      fees: 'Free',
+      defaultToken: 'USD',
+      rating: 4.5,
+      features: ['Free API', 'Real-time quotes', 'Financial news', 'Portfolio tracking', 'Market data'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
   }
 
   /**

@@ -24,6 +24,7 @@ import TwitchGamingScreen from '../screens/TwitchGamingScreen';
 import GamingTabScreen from '../screens/GamingTabScreen';
 import SwapScreen from '../screens/SwapScreen';
 import StocksScreen from '../screens/StocksScreen';
+import StockDetailScreen from '../screens/StockDetailScreen';
 import EnhancedMessageScreen from '../screens/EnhancedMessageScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import TimeScreen from '../screens/TimeScreen';
@@ -283,6 +284,14 @@ const AppNavigator = () => {
         <Stack.Screen
           name="Stocks"
           component={StocksScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="StockDetail"
+          component={StockDetailScreen}
           options={{
             presentation: 'card',
           }}

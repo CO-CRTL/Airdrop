@@ -53,6 +53,7 @@ import GuildLevelsGrid from '../components/wallet/GuildLevelsGrid';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
 import OAuthService from '../services/OAuthService';
 import ProfileGridPanel from '../components/wallet/ProfileGridPanel';
+import CrossScreenLivestreamService from '../services/CrossScreenLivestreamService';
 
 // Import new Py system components
 import PyBalanceDisplay from '../components/PyBalanceDisplay';
@@ -101,6 +102,7 @@ const WalletScreen: React.FC = () => {
   const [portfolioToggle, setPortfolioToggle] = useState<PortfolioToggleType>('ALL');
   
   const [epochNumber, setEpochNumber] = useState<number>(0);
+  const [liveNowBanner, setLiveNowBanner] = useState<{ title: string; username: string; streamId: string } | null>(null);
   
   // Price states for dollar conversion (live prices)
   const [adaPrice, setAdaPrice] = useState<number>(0.50);
@@ -222,6 +224,27 @@ const WalletScreen: React.FC = () => {
 
     loadEpochInfo();
   }, []);
+
+  // Load live-now banner for Wallet (Feed screen proxy)
+  useEffect(() => {
+    const loadLiveNow = async () => {
+      try {
+        if (!isAuthenticated || !currentUserId) return;
+        const cross = CrossScreenLivestreamService.getInstance();
+        const streams = await cross.getLiveStreamsForScreen('feed', currentUserId);
+        if (streams && streams.length > 0) {
+          setLiveNowBanner({ title: streams[0].title, username: streams[0].username, streamId: streams[0].id });
+        } else {
+          setLiveNowBanner(null);
+        }
+      } catch (e) {
+        setLiveNowBanner(null);
+      }
+    };
+    loadLiveNow();
+    const interval = setInterval(loadLiveNow, 15000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, currentUserId]);
 
   // Load portfolio data (pie slices, transactions, unclaimed) when address, source, or filter changes
   useEffect(() => {
@@ -1282,6 +1305,18 @@ const WalletScreen: React.FC = () => {
       <ScrollView style={styles.scrollView}>
 
         <View style={styles.content}>
+          {liveNowBanner && (
+            <Card>
+              <View style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="radio" size={18} color="#EF4444" />
+                <Text style={{ fontWeight: '700', color: '#111827' }}>Live now</Text>
+                <Text style={{ color: '#6B7280' }}>• {liveNowBanner.username}</Text>
+              </View>
+              <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+                <Text style={{ color: '#111827' }}>{liveNowBanner.title}</Text>
+              </View>
+            </Card>
+          )}
           <InvestmentDisclaimer />
           <Card>
             <View style={styles.walletContent}>

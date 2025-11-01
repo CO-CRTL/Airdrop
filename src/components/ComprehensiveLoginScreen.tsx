@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
 import DiscordVoiceService from '../services/DiscordVoiceService';
 import { useTheme } from '../context/ThemeContext';
+import { getSignupPresetsOrdered, getProviderConfig } from '../config/OAuthProviderConfig';
 
 interface ComprehensiveLoginScreenProps {
   onSuccess: (user: any) => void;
@@ -208,6 +209,47 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
     </TouchableOpacity>
   );
 
+  // Build Sign-up presets based on ordered config
+  const signupPresetProviders: LoginProvider[] = getSignupPresetsOrdered()
+    .map(id => {
+      const cfg = getProviderConfig(id);
+      if (!cfg) return null;
+      // Map to available OAuthService methods where implemented
+      const methodMap: Record<string, () => Promise<any>> = {
+        google: () => oauthService.signInWithGoogle(),
+        discord: () => oauthService.signInWithDiscord(),
+        microsoft: () => oauthService.signInWithOutlook(),
+        outlook: () => oauthService.signInWithOutlook(),
+        facebook: () => oauthService.signInWithFacebook(),
+        twitch: () => oauthService.signInWithTwitch(),
+        github: () => oauthService.signInWithGitHub(),
+        itch: () => oauthService.signInWithItch(),
+        slack: () => oauthService.signInWithSlack(),
+        stripe: () => oauthService.signInWithStripe(),
+        zoom: () => oauthService.signInWithZoom?.(),
+        notion: () => oauthService.signInWithNotion?.(),
+        yahoo: () => oauthService.signInWithYahoo?.(),
+        gitlab: () => oauthService.signInWithGitLab?.(),
+        medium: () => oauthService.signInWithMedium?.(),
+        pinterest: () => oauthService.signInWithPinterest?.(),
+        'recovery_phrase': () => oauthService.signInWithRecoveryPhrase(),
+        'create_wallet': () => oauthService.signInWithCreateWallet(),
+      } as any;
+
+      const method = methodMap[id];
+      const isAvailable = typeof method === 'function';
+
+      return {
+        id: cfg.id,
+        name: cfg.displayName,
+        icon: cfg.icon,
+        color: cfg.color,
+        method: isAvailable ? method : async () => { throw new Error('Not implemented'); },
+        isAvailable,
+      } as LoginProvider;
+    })
+    .filter(Boolean) as LoginProvider[];
+
   const renderDiscordFeatures = () => {
     if (!showDiscordFeatures) return null;
 
@@ -298,6 +340,17 @@ const ComprehensiveLoginScreen: React.FC<ComprehensiveLoginScreenProps> = ({
           </TouchableOpacity>
 
           {renderDiscordFeatures()}
+
+          {/* Sign-up Integrations Preset */}
+          <View style={{ marginTop: 10 }}>
+            <Text style={styles.sectionTitle}>Sign up with integrations</Text>
+            <Text style={{ textAlign: 'center', color: '#666', marginBottom: 10 }}>
+              3-Party integrations for OAuth 2.0 and API access. Airdrop and connect to integrate!
+            </Text>
+            <View style={styles.providersContainer}>
+              {signupPresetProviders.map(renderProviderButton)}
+            </View>
+          </View>
 
           {/* Additional Methods */}
           <View style={styles.additionalMethodsContainer}>
