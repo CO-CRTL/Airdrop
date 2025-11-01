@@ -41,6 +41,8 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const pageAnimations = useRef(
     Array.from({ length: 4 }, () => new Animated.Value(0))
@@ -67,6 +69,16 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
   };
 
   const handleSlotPress = (slot: NavigationSlot) => {
+    // Don't trigger press if dragging
+    if (isDragging) return;
+    
+    // If folder, toggle folder state (could open folder modal)
+    if (slot.isFolder && slot.folderItems && slot.folderItems.length > 0) {
+      // Open folder - in a real implementation, this would show a modal with folder contents
+      console.log('Opening folder:', slot.label);
+      return;
+    }
+    
     if (slot.id === 'add') {
       onAddPress?.();
       return;
@@ -78,6 +90,95 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
     if (slot.screenName) {
       onNavigate(slot.screenName, slot.customPageId);
     }
+  };
+
+  const handleLongPress = (slot: NavigationSlot, index: number) => {
+    // Don't allow dragging locked slots or empty slots
+    if (slot.isLocked || !slot.screenName) return;
+    
+    setDragIndex(index);
+    setIsDragging(true);
+  };
+
+  const handleDragRelease = async (targetIndex: number) => {
+    if (dragIndex === null || !user?.userId) {
+      setIsDragging(false);
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
+    const sourceIndex = dragIndex;
+    const sourceSlot = slots[sourceIndex];
+    const targetSlot = slots[targetIndex];
+
+    // Can't drag to locked slots or empty slots
+    if (targetSlot.isLocked || !targetSlot.screenName) {
+      setIsDragging(false);
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
+    // Don't do anything if dropping on itself
+    if (sourceIndex === targetIndex) {
+      setIsDragging(false);
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
+    // Create folder if dropping icon onto another icon
+    const updatedSlots = [...slots];
+    
+    if (targetSlot.isFolder) {
+      // Add to existing folder
+      const folderItems = [...(targetSlot.folderItems || []), sourceSlot];
+      updatedSlots[targetIndex] = {
+        ...targetSlot,
+        folderItems,
+      };
+      // Remove source from main grid
+      updatedSlots.splice(sourceIndex, 1);
+    } else {
+      // Create new folder
+      const folderId = `folder_${Date.now()}`;
+      const newFolder: NavigationSlot = {
+        id: folderId,
+        screenName: '',
+        icon: 'folder',
+        label: 'Folder',
+        color: targetSlot.color,
+        order: targetSlot.order,
+        isLocked: false,
+        isFolder: true,
+        folderItems: [targetSlot, sourceSlot],
+      };
+      
+      updatedSlots[targetIndex] = newFolder;
+      // Remove source from main grid
+      if (sourceIndex < targetIndex) {
+        updatedSlots.splice(sourceIndex, 1);
+      } else {
+        updatedSlots.splice(sourceIndex, 1);
+      }
+    }
+
+    // Reorder slots to maintain order
+    updatedSlots.forEach((slot, idx) => {
+      slot.order = idx;
+    });
+
+    setSlots(updatedSlots);
+    
+    // Save to storage
+    if (user?.userId) {
+      await CustomPageService.saveNavigationGrid(user.userId, updatedSlots);
+    }
+
+    setIsDragging(false);
+    setDragIndex(null);
+    setDragOverIndex(null);
   };
 
   const handleSwipeLeft = () => {
@@ -151,6 +252,9 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
       return <View key={slot.id} style={[styles.slot, { width: SLOT_SIZE }]} />;
     }
 
+    const isDraggedOver = dragOverIndex === index;
+    const isBeingDragged = dragIndex === index;
+
     return (
       <TouchableOpacity
         key={slot.id}
@@ -159,10 +263,23 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
           {
             width: SLOT_SIZE,
             backgroundColor: isActive ? slot.color : theme.colors.surface,
-            borderColor: isActive ? slot.color : theme.colors.border,
+            borderColor: isActive ? slot.color : (isDraggedOver ? theme.colors.primary : theme.colors.border),
+            borderWidth: isDraggedOver ? 3 : 1,
+            opacity: isBeingDragged ? 0.5 : 1,
           },
         ]}
         onPress={() => handleSlotPress(slot)}
+        onLongPress={() => handleLongPress(slot, index)}
+        onPressIn={() => {
+          if (isDragging && dragIndex !== null && dragIndex !== index) {
+            setDragOverIndex(index);
+          }
+        }}
+        onPressOut={() => {
+          if (isDragging && dragIndex !== null && dragOverIndex === index) {
+            handleDragRelease(index);
+          }
+        }}
         activeOpacity={0.7}
       >
         <View style={styles.iconContainer}>
@@ -171,6 +288,13 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
             size={expanded ? 28 : 24}
             color={isActive ? theme.colors.background : slot.color}
           />
+          {slot.isFolder && (
+            <View style={styles.folderBadge}>
+              <Text style={styles.folderBadgeText}>
+                {slot.folderItems?.length || 0}
+              </Text>
+            </View>
+          )}
           {slot.isLocked && (
             <View style={styles.lockBadge}>
               <Ionicons name="lock-closed" size={10} color={theme.colors.text} />
@@ -204,7 +328,10 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
     return (
       <View style={styles.expandedContainer} {...panResponder.panHandlers}>
         <View style={styles.gridRow}>
-          {currentPageSlots.map((slot, index) => renderSlot(slot, startIndex + index))}
+          {currentPageSlots.map((slot, localIndex) => {
+            const globalIndex = startIndex + localIndex;
+            return renderSlot(slot, globalIndex);
+          })}
           {/* Fill remaining slots if less than 7 */}
           {Array.from({ length: Math.max(0, 7 - currentPageSlots.length) }).map((_, i) => (
             <View key={`empty-${i}`} style={[styles.slot, { width: SLOT_SIZE }]} />
@@ -334,6 +461,25 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     borderRadius: 8,
     padding: 2,
+  },
+  folderBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+  },
+  folderBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '600',
   },
   label: {
     marginTop: 4,

@@ -9,8 +9,7 @@ export interface Cip30Api {
   submitTx(txCbor: string): Promise<string>;
 }
 
-export type Cip30WalletId =
-  | 'lace' | 'nami' | 'flint' | 'gero' | 'typhon' | 'nufi' | 'eternl' | 'yoroi' | 'vespr' | 'begin' | 'tokeo';
+export type Cip30WalletId = 'brave';
 
 export interface ConnectedWalletInfo {
   walletId: Cip30WalletId;
@@ -36,26 +35,28 @@ class CardanoPluTsService {
     const cardano: any = (window as any).cardano;
     if (!cardano) throw new Error('No Cardano wallet detected');
 
-    const candidateIds: Cip30WalletId[] = preferred ? [preferred] : (Object.keys(cardano) as Cip30WalletId[]);
-    const targetId = candidateIds.find(id => !!cardano[id]);
-    if (!targetId) throw new Error('No compatible wallet available');
+    // Only support Brave wallet
+    const walletId: Cip30WalletId = 'brave';
+    if (!cardano[walletId]) {
+      throw new Error('Brave Wallet not detected. Please install Brave Browser with Brave Wallet enabled.');
+    }
 
-    const api: Cip30Api = await cardano[targetId].enable();
+    const api: Cip30Api = await cardano[walletId].enable();
     const addresses = await api.getUsedAddresses();
     if (!addresses?.length) throw new Error('No addresses in wallet');
     const networkId = await api.getNetworkId();
 
-    return { walletId: targetId, address: addresses[0], networkId, api };
+    return { walletId, address: addresses[0], networkId, api };
   }
 
   async signMessageWeb(message: string, preferred?: Cip30WalletId): Promise<{ signature: string; address: string }>{
-    const { api, address } = await this.connectWebWallet(preferred);
+    const { api, address } = await this.connectWebWallet('brave');
     const signature = await api.signData(address, message);
     return { signature, address };
   }
 
   async signAndSubmitSimpleTxWeb(txCborHex: string, preferred?: Cip30WalletId): Promise<string> {
-    const { api } = await this.connectWebWallet(preferred);
+    const { api } = await this.connectWebWallet('brave');
     const signed = await api.signTx(txCborHex, false);
     const txHash = await api.submitTx(signed);
     return txHash;

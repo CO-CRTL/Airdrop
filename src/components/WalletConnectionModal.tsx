@@ -256,8 +256,8 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           throw new Error(result.error || 'Failed to connect MetaMask');
         }
       } else {
-        // Handle Cardano wallet connections with Sign Message (Connect = Login)
-        const connected = await CardanoBlockchainService.connectWallet(selectedWallet);
+        // Handle Brave Wallet connections with Sign Message (Connect = Login)
+        const connected = await CardanoBlockchainService.connectWallet('brave');
         
         if (connected?.address) {
           // Sign message for proof of ownership (free login)

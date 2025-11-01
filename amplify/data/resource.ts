@@ -546,6 +546,196 @@ const schema = a.schema({
     ])
     .authorization((allow) => [allow.owner()]),
 
+  // Community Collaboration Proposals
+  CollaborationProposal: a
+    .model({
+      owner: a.string(),
+      proposalId: a.string().required(),
+      title: a.string().required(),
+      category: a.enum(['integration', 'partnership', 'ideas']).required(),
+      subcategory: a.string(),
+      description: a.string().required(),
+      website: a.string(),
+      contactEmail: a.string(),
+      oauthUrl: a.string(),
+      redirectUri: a.string(),
+      scopes: a.string().array(),
+      
+      // Proposer info (on-chain)
+      proposedBy: a.string().required(),
+      proposedByDisplay: a.string(),
+      proposedByChain: a.enum(['ada', 'erg']).required(),
+      proposedByTxHash: a.string().required(),
+      proposedAt: a.datetime().required(),
+      
+      // Cardano Epoch tracking
+      proposedEpoch: a.integer().required(),
+      completedEpoch: a.integer(),
+      
+      // Co-signers
+      cosigners: a.json(),
+      pendingInvites: a.integer().default(0),
+      
+      // Voting stats
+      totalPyVotesAda: a.integer().default(0),
+      totalPyVotesErg: a.integer().default(0),
+      totalPyVotes: a.integer().default(0),
+      
+      // Daily demand tracking
+      dailyVotesHistory: a.json(),
+      currentDailyVotes: a.integer().default(0),
+      dailyStreak: a.integer().default(0),
+      streakStartDate: a.date(),
+      lastHighDemandDate: a.date(),
+      
+      // Level/Prominence
+      level: a.integer().default(1),
+      prominence: a.string().default('new'),
+      
+      // Status
+      status: a.enum(['active', 'archived', 'approved', 'integrated', 'completed']).required(),
+      
+      // Completion tracking
+      completedAt: a.datetime(),
+      isFeatureInPlatform: a.boolean().default(false),
+      featureDescription: a.string(),
+      
+      // Full history
+      proposalHistory: a.json(),
+      
+      // Admin flexibility
+      isAdminAdded: a.boolean().default(false),
+      adminAddedBy: a.string(),
+      adminAddedAt: a.datetime(),
+      
+      // Threshold metrics
+      activeUserRatio: a.float().default(0),
+      totalSupplyRatio: a.float().default(0),
+      
+      // Archive system
+      archivedAt: a.datetime(),
+      archivedReason: a.string(),
+      reactivatedAt: a.datetime(),
+      reactivationTxHash: a.string(),
+    })
+    .secondaryIndexes((index) => [
+      index('status'),
+      index('category'),
+      index('proposedEpoch'),
+      index('completedEpoch'),
+      index('proposedAt'),
+      index('totalPyVotes'),
+      index('isFeatureInPlatform'),
+    ])
+    .authorization((allow) => [
+      allow.authenticated().to(['read']),
+      allow.owner().to(['read', 'update', 'delete']),
+    ]),
+
+  // Co-sign Invite Request
+  CosignInvite: a
+    .model({
+      owner: a.string(),
+      inviteId: a.string().required(),
+      proposalId: a.string().required(),
+      proposerAddress: a.string().required(),
+      
+      // Recipient
+      recipientType: a.enum(['wallet', 'guild', 'team', 'friend']).required(),
+      recipientAddress: a.string(),
+      recipientId: a.string(),
+      recipientDisplay: a.string().required(),
+      
+      // Invite status
+      status: a.enum(['pending', 'accepted', 'declined', 'expired']).required(),
+      invitedAt: a.datetime().required(),
+      expiresAt: a.datetime().required(),
+      acceptedAt: a.datetime(),
+      acceptedTxHash: a.string(),
+      
+      // Message
+      message: a.string(),
+    })
+    .secondaryIndexes((index) => [
+      index('proposalId'),
+      index('recipientAddress'),
+      index('recipientId'),
+      index('status'),
+    ])
+    .authorization((allow) => [
+      allow.owner().to(['read', 'update']),
+    ]),
+
+  // PY Vote Record (on-chain)
+  PyVoteRecord: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      proposalId: a.string().required(),
+      chain: a.enum(['ada', 'erg']).required(),
+      pyAmount: a.integer().required(),
+      burned: a.boolean().default(true),
+      burnTxHash: a.string().required(),
+      burnAddress: a.string().required(),
+      pitAddress: a.string(),
+      treasuryContribution: a.float(),
+      treasuryTxHash: a.string(),
+      votedAt: a.datetime().required(),
+      votingDate: a.string().required(),
+      
+      // User info
+      userAdaHandle: a.string(),
+      userErgoAddress: a.string(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('proposalId'),
+      index('chain'),
+      index('votedAt'),
+      index('votingDate'),
+    ])
+    .authorization((allow) => [
+      allow.owner().to(['read']),
+      allow.publicApiKey().to(['read']),
+    ]),
+
+  // Daily voting cooldown
+  DailyPyVoteCooldown: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      chain: a.enum(['ada', 'erg']).required(),
+      lastVoteDate: a.string().required(),
+      lastVoteTime: a.datetime().required(),
+      votesToday: a.integer().default(0),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('chain'),
+      index('lastVoteDate'),
+    ])
+    .authorization((allow) => [
+      allow.owner().to(['read', 'update']),
+    ]),
+
+  // Platform metrics (for threshold calculations)
+  PlatformMetrics: a
+    .model({
+      metricDate: a.string().required(),
+      totalPySupplyAda: a.integer().required(),
+      totalPySupplyErg: a.integer().required(),
+      totalPyMinted24h: a.integer().required(),
+      activeUsers24h: a.integer().required(),
+      activeWallets24h: a.integer().required(),
+      lastUpdated: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('metricDate'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+    ]),
+
   // Universal Cache for API responses
   UniversalCache: a
     .model({

@@ -588,6 +588,11 @@ const ChatScreen = () => {
                   message: replyingTo.text
                 } : null}
                 onCancelReply={cancelReply}
+                userId={currentUser.id}
+                chatId={selectedChat?.id}
+                onCommandExecuted={(command, result) => {
+                  console.log('Command executed:', command, result);
+                }}
               />
             </>
           )}

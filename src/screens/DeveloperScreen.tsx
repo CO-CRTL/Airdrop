@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
 import { CloudDrivenFile } from '../types/driveSystem';
+import Terminal from '../components/terminal/Terminal';
 
 const DeveloperScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -56,6 +57,7 @@ const DeveloperScreen: React.FC = () => {
     container: { flex: 1, backgroundColor: theme.colors.background },
     header: { padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     title: { fontSize: 20, fontWeight: '700', color: theme.colors.text },
+    description: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 12 },
     section: { padding: 16, gap: 12 },
     card: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16 },
     button: { backgroundColor: theme.colors.primary, paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
@@ -132,6 +134,19 @@ const DeveloperScreen: React.FC = () => {
             <TouchableOpacity style={[styles.button, isConverting && { opacity: 0.6 }]} onPress={handleConvert} disabled={isConverting}>
               <Text style={styles.buttonText}>{isConverting ? 'Working...' : (convertDirection==='export' ? 'Export to .cd' : 'Import .cd')}</Text>
             </TouchableOpacity>
+          </View>
+          
+          {/* Terminal Section */}
+          <View style={styles.card}>
+            <Text style={styles.title}>Terminal</Text>
+            <Text style={styles.description}>Execute commands and interact with cloud services</Text>
+            {user?.userId && (
+              <Terminal 
+                userId={user.userId} 
+                context={{ screen: 'Developer' }}
+                height={400}
+              />
+            )}
           </View>
         </View>
       </ScrollView>

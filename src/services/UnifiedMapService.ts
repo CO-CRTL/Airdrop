@@ -5,6 +5,7 @@
 
 import NASAAPIService from './NASAAPIService';
 import OAuthService from './OAuthService';
+import MapProviderService, { MapProvider } from './MapProviderService';
 
 export interface MapMode {
   id: 'universe' | 'world' | 'vicinity';
@@ -81,12 +82,14 @@ class UnifiedMapService {
   private static instance: UnifiedMapService;
   private nasaService: NASAAPIService;
   private oauthService: OAuthService;
+  private mapProviderService: MapProviderService;
   private readonly PRIVACY_RADIUS = 1000; // 1km default radius
   private readonly ANONYMIZATION_LEVEL = 0.001; // ~100m grid
 
   private constructor() {
     this.nasaService = NASAAPIService.getInstance();
     this.oauthService = OAuthService.getInstance();
+    this.mapProviderService = MapProviderService.getInstance();
   }
 
   public static getInstance(): UnifiedMapService {
@@ -420,14 +423,33 @@ class UnifiedMapService {
   }
 
   /**
+   * Get default map provider
+   */
+  public async getDefaultMapProvider(): Promise<MapProvider> {
+    return await this.mapProviderService.getDefaultProvider();
+  }
+
+  /**
+   * Get navigation URL using default provider
+   */
+  public async getNavigationUrl(destination: { lat: number; lng: number } | string): Promise<string> {
+    const provider = await this.mapProviderService.getDefaultProvider();
+    return this.mapProviderService.getNavigationUrl(provider, destination);
+  }
+
+  /**
    * Get service status
    */
   public async getServiceStatus(): Promise<{
     nasaAPI: boolean;
     oauthProviders: { [key: string]: boolean };
     privacyMode: boolean;
+    defaultMapProvider: MapProvider;
+    availableMapProviders: string[];
   }> {
     const nasaStatus = await this.nasaService.getAPIStatus();
+    const defaultProvider = await this.mapProviderService.getDefaultProvider();
+    const availableProviders = this.mapProviderService.getAvailableProviders().map(p => p.id);
     
     return {
       nasaAPI: nasaStatus.available,
@@ -438,7 +460,9 @@ class UnifiedMapService {
         yelp: false,
         apple: false
       },
-      privacyMode: true
+      privacyMode: true,
+      defaultMapProvider: defaultProvider,
+      availableMapProviders: availableProviders
     };
   }
 }

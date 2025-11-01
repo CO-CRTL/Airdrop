@@ -123,36 +123,14 @@ class CardanoBlockchainService {
 
   public getAvailableWallets(): Array<{id: string, name: string, icon: string, isAvailable: boolean, platform: 'mobile' | 'web' | 'both'}> {
     const wallets = [
-      { id: 'vespr', name: 'Vespr', icon: '🟣', isAvailable: false, platform: 'both' as const },
-      { id: 'eternl', name: 'Eternl', icon: '🔶', isAvailable: false, platform: 'both' as const },
-      { id: 'tokeo', name: 'Tokeo', icon: '🟡', isAvailable: false, platform: 'both' as const },
-      { id: 'metamask', name: 'MetaMask', icon: '🦊', isAvailable: false, platform: 'both' as const },
-      { id: 'begin', name: 'Begin', icon: '🟢', isAvailable: false, platform: 'both' as const },
-      { id: 'yoroi', name: 'Yoroi', icon: '🟠', isAvailable: false, platform: 'both' as const },
-      { id: 'lace', name: 'Lace', icon: '💎', isAvailable: false, platform: 'web' as const },
-      { id: 'nami', name: 'Nami', icon: '🔷', isAvailable: false, platform: 'web' as const },
-      { id: 'flint', name: 'Flint', icon: '🔥', isAvailable: false, platform: 'web' as const },
-      { id: 'gero', name: 'Gero', icon: '🟡', isAvailable: false, platform: 'web' as const },
-      { id: 'typhon', name: 'Typhon', icon: '🌪️', isAvailable: false, platform: 'web' as const },
-      { id: 'nufi', name: 'NuFi', icon: '🔵', isAvailable: false, platform: 'web' as const },
+      { id: 'brave', name: 'Brave Wallet', icon: '🦁', isAvailable: false, platform: 'web' as const },
     ];
 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const cardano = (window as any).cardano;
-      const ethereum = (window as any).ethereum;
-        wallets.forEach(wallet => {
-        if (wallet.id === 'metamask') {
-          wallet.isAvailable = !!ethereum;
-          return;
-        }
-          if (wallet.platform === 'web' || wallet.platform === 'both') {
-          wallet.isAvailable = !!(cardano && cardano[wallet.id]);
-          }
-        });
-    } else if (Platform.OS === 'ios' || Platform.OS === 'android') {
       wallets.forEach(wallet => {
-        if (wallet.platform === 'both') {
-          wallet.isAvailable = this.checkMobileWalletSupport(wallet.id);
+        if (wallet.platform === 'web' || wallet.platform === 'both') {
+          wallet.isAvailable = !!(cardano && cardano[wallet.id]);
         }
       });
     }
@@ -161,14 +139,17 @@ class CardanoBlockchainService {
   }
 
   private checkMobileWalletSupport(walletId: string): boolean {
-    const supportedMobileWallets = ['vespr', 'tokeo', 'eternl', 'yoroi', 'begin', 'metamask'];
-    return supportedMobileWallets.includes(walletId);
+    // Only Brave Wallet is supported
+    return walletId === 'brave';
   }
 
   public async connectWallet(walletId?: string): Promise<CardanoWallet | null> {
     try {
+      // Default to Brave wallet if not specified
+      const targetWalletId = walletId || 'brave';
+      
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const info = await PluTs.connectWebWallet(walletId as Cip30WalletId | undefined);
+        const info = await PluTs.connectWebWallet(targetWalletId as Cip30WalletId);
         const balance = 0; // balance via CIP-30 getBalance may be hex; omit for now
         return {
           address: info.address,
@@ -177,7 +158,7 @@ class CardanoBlockchainService {
           walletId: info.walletId
         };
       } else if (Platform.OS === 'ios' || Platform.OS === 'android') {
-        return await this.connectMobileWallet(walletId);
+        return await this.connectMobileWallet(targetWalletId);
       } else {
         throw new Error('Unsupported platform for wallet connection');
       }

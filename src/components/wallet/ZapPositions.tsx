@@ -79,8 +79,8 @@ const ZapPositions: React.FC<ZapPositionsProps> = ({ walletAddress }) => {
   const handleReinvest = async (poolId: string, harvestedAmount: number) => {
     try {
       Alert.alert(
-        'REINVEST Fees',
-        'Reinvest your harvested fees back into this liquidity position?\n\n• Fees will be split 50/50 for the token pair\n• Reinvested amount will earn additional yield\n• This compounds your earnings over time',
+        'ENHANCE (Reinvest Fees)',
+        'Reinvest your harvested fees back into this liquidity position?\n\n• Fees will be split 50/50 for the token pair\n• Reinvested amount will earn additional yield\n• This compounds your earnings over time\n• NO platform fees - only DEX and on-chain fees',
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -90,7 +90,7 @@ const ZapPositions: React.FC<ZapPositionsProps> = ({ walletAddress }) => {
                 const txHash = await zapService.executeReinvest(walletAddress, poolId, harvestedAmount);
                 Alert.alert(
                   'Success!',
-                  `REINVEST transaction submitted!\nTx Hash: ${txHash.substring(0, 20)}...\n\nYour fees have been reinvested for compound growth.`
+                  `ENHANCE transaction submitted!\nTx Hash: ${txHash.substring(0, 20)}...\n\nYour fees have been reinvested for compound growth. NO platform fees - only DEX and on-chain fees.`
                 );
                 await loadPositions(); // Refresh positions
               } catch (error) {

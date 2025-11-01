@@ -10,6 +10,9 @@ import MapboxService from '../services/MapboxService';
 import WazeService from '../services/WazeService';
 import YelpService, { YelpBusiness } from '../services/YelpService';
 import FoursquareService, { FoursquareVenue } from '../services/FoursquareService';
+import MapProviderService, { MapProvider } from '../services/MapProviderService';
+import RideBookingService, { RideEstimate, RideProvider } from '../services/RideBookingService';
+import SocialLocationService from '../services/SocialLocationService';
 
 
 const EnhancedMapsScreen: React.FC = () => {
@@ -40,7 +43,19 @@ const EnhancedMapsScreen: React.FC = () => {
   const wazeService = WazeService.getInstance();
   const yelpService = YelpService.getInstance();
   const foursquareService = FoursquareService.getInstance();
+  const mapProviderService = MapProviderService.getInstance();
+  const rideBookingService = RideBookingService.getInstance();
+  const socialLocationService = SocialLocationService.getInstance();
   const mapRef = useRef<HTMLDivElement>(null);
+
+  // Map provider state
+  const [currentMapProvider, setCurrentMapProvider] = useState<MapProvider>('waze');
+  const [showProviderSelector, setShowProviderSelector] = useState(false);
+  
+  // Ride booking state
+  const [rideEstimates, setRideEstimates] = useState<RideEstimate[]>([]);
+  const [showRideBooking, setShowRideBooking] = useState(false);
+  const [rideDestination, setRideDestination] = useState<{ lat: number; lng: number; address?: string } | null>(null);
 
   // State for map mode specific data
   const [yelpBusinesses, setYelpBusinesses] = useState<YelpBusiness[]>([]);
@@ -65,21 +80,32 @@ const EnhancedMapsScreen: React.FC = () => {
     }
   }, [currentMapMode]);
 
-  // Get user location
+  // Get user location and set default provider
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setCurrentLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          });
-        },
-        (error) => {
-          console.log('Geolocation error:', error);
-        }
-      );
-    }
+    const initializeLocationAndProvider = async () => {
+      // Get default map provider (Waze)
+      const defaultProvider = await mapProviderService.getDefaultProvider();
+      setCurrentMapProvider(defaultProvider);
+
+      // Get user location
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            const location = {
+              lat: position.coords.latitude,
+              lng: position.coords.longitude
+            };
+            setCurrentLocation(location);
+            discoveryService.setLocation(location);
+          },
+          (error) => {
+            console.log('Geolocation error:', error);
+          }
+        );
+      }
+    };
+
+    initializeLocationAndProvider();
   }, []);
 
   const loadDiscoveryData = async () => {
@@ -211,8 +237,10 @@ const EnhancedMapsScreen: React.FC = () => {
     switch (type) {
       case 'event': return <Ionicons name="calendar" size={16} color="#EF4444" />;
       case 'business': return <Ionicons name="storefront" size={16} color="#3B82F6" />;
-      case 'space': return <Ionicons name="planet" size={16} color="#8B5CF6" />;
+      case 'space': return <Ionicons name="planet" size={16} color="#8B7280" />;
       case 'general': return <Ionicons name="information-circle" size={16} color="#6B7280" />;
+      case 'ride': return <Ionicons name="car" size={16} color="#10B981" />;
+      case 'social': return <Ionicons name="people" size={16} color="#8B5CF6" />;
       default: return <Ionicons name="location" size={16} color="#6B7280" />;
     }
   };
@@ -223,7 +251,54 @@ const EnhancedMapsScreen: React.FC = () => {
       case 'business': return 'text-blue-600 bg-blue-100';
       case 'space': return 'text-purple-600 bg-purple-100';
       case 'general': return 'text-gray-600 bg-gray-100';
+      case 'ride': return 'text-green-600 bg-green-100';
+      case 'social': return 'text-purple-600 bg-purple-100';
       default: return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  const handleProviderChange = async (provider: MapProvider) => {
+    try {
+      await mapProviderService.setDefaultProvider(provider);
+      setCurrentMapProvider(provider);
+      setShowProviderSelector(false);
+    } catch (error) {
+      console.error('Error changing map provider:', error);
+    }
+  };
+
+  const handleRideBooking = async (destination?: { lat: number; lng: number; address?: string }) => {
+    if (!currentLocation) return;
+
+    const dest = destination || rideDestination || currentLocation;
+    setRideDestination(dest);
+    
+    setIsLoading(true);
+    try {
+      const estimates = await rideBookingService.getRideEstimates(
+        currentLocation,
+        dest,
+        { maxRadius: 25, preferLowerCost: true }
+      );
+      setRideEstimates(estimates);
+      setShowRideBooking(true);
+    } catch (error) {
+      console.error('Error getting ride estimates:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRequestRide = async (provider: RideProvider) => {
+    if (!currentLocation || !rideDestination) return;
+
+    try {
+      await rideBookingService.requestRide(provider, currentLocation, rideDestination);
+      setShowRideBooking(false);
+      alert(`Opening ${provider} app for booking...`);
+    } catch (error) {
+      console.error('Error requesting ride:', error);
+      alert('Failed to request ride. Please try again.');
     }
   };
 
@@ -258,7 +333,38 @@ const EnhancedMapsScreen: React.FC = () => {
           <div className="flex items-center space-x-4 text-xs text-gray-500">
             <span>Type: {item.type}</span>
             <span>Source: {item.source}</span>
+            {item.metadata?.provider && (
+              <span className="text-blue-600">Provider: {item.metadata.provider}</span>
+            )}
+            {item.metadata?.price && (
+              <span className="text-green-600">${item.metadata.price}</span>
+            )}
+            {item.metadata?.eventDate && (
+              <span>{new Date(item.metadata.eventDate).toLocaleDateString()}</span>
+            )}
           </div>
+          {item.type === 'ride' && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleRideBooking(item.location);
+              }}
+              className="mt-2 px-3 py-1 bg-green-500 text-white rounded text-xs hover:bg-green-600"
+            >
+              Book Ride
+            </button>
+          )}
+          {item.type === 'event' && item.metadata?.url && (
+            <a
+              href={item.metadata.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="mt-2 inline-block px-3 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600"
+            >
+              View Event
+            </a>
+          )}
         </div>
       </div>
     </div>
@@ -277,6 +383,22 @@ const EnhancedMapsScreen: React.FC = () => {
           <h1 className="text-2xl font-bold text-gray-900">Discovery Maps</h1>
           <div className="flex items-center space-x-2">
             <button
+              onClick={() => handleRideBooking()}
+              className="px-3 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors flex items-center space-x-1"
+              title="Book a ride"
+            >
+              <Ionicons name="car" size={16} />
+              <span className="text-sm">Ride</span>
+            </button>
+            <button
+              onClick={() => setShowProviderSelector(!showProviderSelector)}
+              className="px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center space-x-1"
+              title="Change map provider"
+            >
+              <Ionicons name="map" size={16} />
+              <span className="text-sm">{currentMapProvider}</span>
+            </button>
+            <button
               onClick={() => setShowFilters(!showFilters)}
               className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
             >
@@ -290,6 +412,40 @@ const EnhancedMapsScreen: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Map Provider Selector */}
+        {showProviderSelector && (
+          <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-blue-900">Select Map Provider (Default: Waze)</span>
+              <button onClick={() => setShowProviderSelector(false)}>
+                <Ionicons name="close" size={20} color="#1E40AF" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {mapProviderService.getAvailableProviders().map((provider) => (
+                <button
+                  key={provider.id}
+                  onClick={() => handleProviderChange(provider.id)}
+                  className={`
+                    flex items-center space-x-2 px-3 py-2 rounded-lg text-sm transition-colors
+                    ${currentMapProvider === provider.id
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-white text-gray-700 hover:bg-blue-100 border border-blue-200'
+                    }
+                  `}
+                  title={provider.description}
+                >
+                  <Ionicons name={provider.icon as any} size={16} />
+                  <span>{provider.name}</span>
+                  {currentMapProvider === provider.id && (
+                    <Ionicons name="checkmark" size={16} />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Map Mode Selector */}
         <div className="mt-4 flex items-center space-x-2">
@@ -500,6 +656,65 @@ const EnhancedMapsScreen: React.FC = () => {
           onLevelChange={handlePrivacyLevelChange}
           onClose={() => setShowPrivacySettings(false)}
         />
+      )}
+
+      {/* Ride Booking Modal */}
+      {showRideBooking && rideEstimates.length > 0 && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-gray-900">Ride Options</h3>
+              <button
+                onClick={() => setShowRideBooking(false)}
+                className="p-1 hover:bg-gray-100 rounded"
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </button>
+            </div>
+            <div className="space-y-3 mb-4">
+              {rideEstimates.map((estimate) => (
+                <div
+                  key={`${estimate.provider}-${estimate.productId}`}
+                  className="border border-gray-200 rounded-lg p-4 hover:border-green-500 transition-colors"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <span className="font-semibold text-gray-900 capitalize">
+                          {estimate.provider}
+                        </span>
+                        <span className="text-sm text-gray-600">{estimate.productName}</span>
+                      </div>
+                      <div className="text-sm text-gray-500 mt-1">
+                        {estimate.estimatedDuration} min • {estimate.estimatedDistance.toFixed(1)} mi
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-green-600">
+                        {estimate.estimatedCost.display}
+                      </div>
+                      {estimate.surgeMultiplier && estimate.surgeMultiplier > 1 && (
+                        <div className="text-xs text-red-600">
+                          {estimate.surgeMultiplier}x surge
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleRequestRide(estimate.provider)}
+                    className="w-full mt-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                    disabled={!estimate.available}
+                  >
+                    {estimate.available ? 'Book Ride' : 'Not Available'}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 text-center">
+              Booking will open {rideEstimates[0]?.provider} app
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

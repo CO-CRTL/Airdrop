@@ -22,7 +22,7 @@ export type RootStackParamList = {
   };
   Developer: undefined;
   Extension: undefined;
-  Community: undefined;
+  Camera: undefined;
   CustomPageBuilder: { pageId?: string } | undefined;
 };
 
@@ -48,7 +48,7 @@ export type MainTabParamList = {
   Web: undefined;
   APIDocs: undefined;
   Developer: undefined;
-  Community: undefined;
+  Camera: undefined;
   Marketing: undefined;
   Analytics: undefined;
   Settings: undefined;

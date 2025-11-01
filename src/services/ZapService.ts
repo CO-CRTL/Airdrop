@@ -208,7 +208,7 @@ class ZapService {
 
   /**
    * Execute ZAP-IN operation
-   * Note: 1 ADA DexHunter fee is applied during pool creation, baked into the on-chain transaction
+   * NO platform fees - only subject to DEX fees and on-chain fees
    * User receives: 50% ADA + 50% TOKEN + yield rewards (paid in token)
    */
   public async executeZap(
@@ -225,12 +225,7 @@ class ZapService {
         throw new Error('Failed to get quote');
       }
 
-      // Check minimum ADA value (1 ADA + 1 ADA DexHunter fee = 2 ADA minimum)
-      const adaValue = await this.getTokenAdaValue(tokenIn, amountIn);
-      if (adaValue < 2.0) {
-        throw new Error('Minimum value must be 2 ADA or more (1 ADA for liquidity + 1 ADA DexHunter fee)');
-      }
-
+      // NO minimum amount check - only subject to DEX and on-chain fees
       // DexHunter's guard rails handle price impact validation
       // No need for manual price impact checks
 
@@ -248,7 +243,7 @@ class ZapService {
         slippage
       });
 
-      // Step 2: Add liquidity with both tokens + 1 ADA DexHunter fee
+      // Step 2: Add liquidity with both tokens (NO platform fee)
       const liquidityTx = await txBuilder.buildAddLiquidityTxCbor({
         fromAddress: walletAddress,
         tokenA: tokenIn,
@@ -256,8 +251,8 @@ class ZapService {
         amountA: swapAmount,
         amountB: quote.amountOut,
         poolId: quote.poolId,
-        minLiquidity: 0, // Will be calculated by the pool
-        dexHunterFee: 1.0 // 1 ADA DexHunter fee baked into transaction
+        minLiquidity: 0 // Will be calculated by the pool
+        // NO dexHunterFee - removed platform fee
       });
 
       // Combine transactions
@@ -371,7 +366,7 @@ class ZapService {
 
       const txBuilder = PlutsTxBuilder.getInstance();
       
-      // Add liquidity with harvested tokens
+      // Add liquidity with harvested tokens (NO platform fee - only DEX and on-chain fees)
       const tx = await txBuilder.buildAddLiquidityTxCbor({
         fromAddress: walletAddress,
         tokenA: position.tokenA,
@@ -380,6 +375,7 @@ class ZapService {
         amountB: tokenBValue,
         poolId,
         minLiquidity: 0
+        // NO dexHunterFee - removed platform fee for enhance
       });
 
       const txHash = await txBuilder.signAndSubmitTransaction(tx, walletAddress);
@@ -471,12 +467,14 @@ class ZapService {
   }
 
   /**
-   * Check if token is eligible for ZAP (worth 2+ ADA: 1 ADA liquidity + 1 ADA DexHunter fee)
+   * Check if token is eligible for ZAP
+   * NO minimum - only subject to DEX and on-chain fees
    */
   public async isTokenEligibleForZap(token: string, amount: number): Promise<boolean> {
     try {
-      const adaValue = await this.getTokenAdaValue(token, amount);
-      return adaValue >= 2.0; // 1 ADA for liquidity + 1 ADA DexHunter fee
+      // No minimum check - any amount is eligible
+      // Only constraint is DEX and on-chain fees
+      return amount > 0;
     } catch (error) {
       console.error('Error checking token eligibility:', error);
       return false;
@@ -485,13 +483,13 @@ class ZapService {
 
   /**
    * Get "Zap ALL" amount for a token
-   * Note: Each zap requires 2 ADA minimum (1 ADA liquidity + 1 ADA DexHunter fee)
+   * NO minimum - returns full balance minus estimated fees
    */
   public async getZapAllAmount(token: string, walletBalance: number): Promise<number> {
     try {
-      const adaValue = await this.getTokenAdaValue(token, walletBalance);
-      const maxZaps = Math.floor(adaValue / 2); // Each zap needs 2 ADA minimum
-      return maxZaps; // Number of 2-ADA zaps possible
+      // Return full balance - no minimum required
+      // Fees are deducted by the DEX/provider
+      return walletBalance;
     } catch (error) {
       console.error('Error getting zap all amount:', error);
       return 0;

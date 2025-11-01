@@ -19,6 +19,7 @@ import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
+import CollaborationOrderbook from '../components/wallet/CollaborationOrderbook';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -701,6 +702,11 @@ const WalletScreen: React.FC = () => {
         userId={currentUserId || ''} 
       />
       <View style={{ height: 16 }} />
+      
+      {/* Collaboration Orderbook */}
+      <CollaborationOrderbook />
+      
+      <View style={{ height: 16 }} />
       <LiveQueueDisplay currentUserId={currentUserId} />
     </View>
   );
@@ -1023,16 +1029,22 @@ const WalletScreen: React.FC = () => {
 
   const renderZapTab = () => (
     <View style={styles.tabContent}>
-      {!walletConnected ? (
+      {!walletConnected ? ( // TODO: Add !ergoWalletConnected when Ergo wallet integration is complete
         <View style={styles.walletConnectionContainer}>
           <Text style={styles.walletConnectionTitle}>Connect Your Wallet</Text>
           <Text style={styles.walletConnectionSubtitle}>
-            Connect your Cardano wallet to access ZAP-IN liquidity features and earn yield on your tokens.
+            Connect your Cardano or Ergo wallet to access ZAP-IN liquidity features and earn yield on your tokens.
           </Text>
           
           <Button
-            title="Connect Wallet"
+            title="Connect Cardano Wallet"
             onPress={() => setShowWalletConnectionModal(true)}
+            style={styles.connectWalletButton}
+          />
+          <View style={{ height: 8 }} />
+          <Button
+            title="Connect Ergo Wallet"
+            onPress={() => {/* TODO: Connect Ergo wallet */}}
             style={styles.connectWalletButton}
           />
         </View>
@@ -1044,9 +1056,21 @@ const WalletScreen: React.FC = () => {
                 Provide liquidity to earn yield on your tokens. ZAP-IN converts your tokens into liquidity pool positions that earn fees from trading volume.
               </Text>
               
+              <View style={styles.zapChainInfo}>
+                <Text style={styles.zapChainInfoText}>
+                  🟣 Cardano: MinSwap ZAP-IN | 🟠 Ergo: Ergo DEX ZAP-IN
+                </Text>
+                <Text style={styles.zapChainInfoSubtext}>
+                  NO platform fees - only subject to DEX and on-chain fees
+                </Text>
+              </View>
+              
               <View style={styles.zapHighlight}>
                 <Text style={styles.zapHighlightText}>
                   ⚡ You can withdraw at ANY TIME - no lock-in period!
+                </Text>
+                <Text style={styles.zapHighlightText}>
+                  💰 NO minimum amounts - only DEX and network fees
                 </Text>
               </View>
               
@@ -1061,7 +1085,10 @@ const WalletScreen: React.FC = () => {
           <View style={{ height: 16 }} />
 
           <Card title="Your ZAP Positions">
-            <ZapPositions walletAddress={claimingAddress} />
+            <ZapPositions 
+              walletAddress={claimingAddress || ''}
+              // ergoAddress={ergoClaimingAddress} // TODO: Pass Ergo address when available
+            />
           </Card>
         </View>
       )}
@@ -1352,7 +1379,8 @@ const WalletScreen: React.FC = () => {
       <ZapInModal
         visible={showZapModal}
         onClose={() => setShowZapModal(false)}
-        walletAddress={claimingAddress}
+        walletAddress={claimingAddress || ''}
+        ergoAddress={undefined} // TODO: Add Ergo wallet address when Ergo wallet integration is complete
         userTokens={userTokens}
       />
 
@@ -1863,6 +1891,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     borderRadius: 8,
   },
+  zapChainInfo: {
+    backgroundColor: '#EFF6FF',
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3154A5',
+  },
+  zapChainInfoText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E40AF',
+    marginBottom: 4,
+  },
+  zapChainInfoSubtext: {
+    fontSize: 12,
+    color: '#3B82F6',
+  },
   zapHighlight: {
     backgroundColor: '#FEF3C7',
     padding: 12,
@@ -1876,6 +1922,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#92400E',
     textAlign: 'center',
+    marginBottom: 4,
   },
   // Py system styles
   pyContainer: {

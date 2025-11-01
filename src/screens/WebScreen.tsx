@@ -28,101 +28,20 @@ interface Browser {
 
 const browsers: Browser[] = [
   {
-    id: 'chrome',
-    name: 'Google Chrome',
-    icon: 'logo-chrome',
-    color: '#4285F4',
-    description: 'Fast, secure, and feature-rich browser',
-    urlScheme: 'googlechrome://',
-    downloadUrl: 'https://www.google.com/chrome/',
-  },
-  {
-    id: 'firefox',
-    name: 'Mozilla Firefox',
-    icon: 'logo-firefox',
-    color: '#FF7139',
-    description: 'Privacy-focused and customizable',
-    urlScheme: 'firefox://',
-    downloadUrl: 'https://www.mozilla.org/firefox/',
-  },
-  {
-    id: 'safari',
-    name: 'Safari',
-    icon: 'logo-safari',
-    color: '#007AFF',
-    description: 'Apple\'s fast and energy-efficient browser',
-    urlScheme: 'x-web-search://',
-    downloadUrl: 'https://www.apple.com/safari/',
-  },
-  {
-    id: 'edge',
-    name: 'Microsoft Edge',
-    icon: 'logo-edge',
-    color: '#0078D4',
-    description: 'Built for Windows with modern features',
-    urlScheme: 'microsoft-edge://',
-    downloadUrl: 'https://www.microsoft.com/edge',
-  },
-  {
     id: 'brave',
     name: 'Brave Browser',
     icon: 'shield',
     color: '#FB542B',
-    description: 'Privacy-first with built-in ad blocking',
+    description: 'Privacy-first browser with built-in Cardano wallet and rewards',
     urlScheme: 'brave://',
     downloadUrl: 'https://brave.com/',
-  },
-  {
-    id: 'opera',
-    name: 'Opera',
-    icon: 'logo-opera',
-    color: '#FF1B2D',
-    description: 'Innovative features and built-in VPN',
-    urlScheme: 'opera://',
-    downloadUrl: 'https://www.opera.com/',
-  },
-  {
-    id: 'vivaldi',
-    name: 'Vivaldi',
-    icon: 'layers',
-    color: '#EF3939',
-    description: 'Highly customizable for power users',
-    urlScheme: 'vivaldi://',
-    downloadUrl: 'https://vivaldi.com/',
-  },
-  {
-    id: 'tor',
-    name: 'Tor Browser',
-    icon: 'shield-checkmark',
-    color: '#7D4698',
-    description: 'Maximum privacy and anonymity',
-    urlScheme: 'tor://',
-    downloadUrl: 'https://www.torproject.org/',
-  },
-  {
-    id: 'duckduckgo',
-    name: 'DuckDuckGo',
-    icon: 'search',
-    color: '#DE5833',
-    description: 'Privacy-focused search and browsing',
-    urlScheme: 'ddg://',
-    downloadUrl: 'https://duckduckgo.com/app',
-  },
-  {
-    id: 'arc',
-    name: 'Arc Browser',
-    icon: 'diamond',
-    color: '#FF6B35',
-    description: 'Revolutionary browser experience',
-    urlScheme: 'arc://',
-    downloadUrl: 'https://arc.net/',
   },
 ];
 
 const WebScreen: React.FC = () => {
   const { theme } = useTheme();
   const [selectedUrl, setSelectedUrl] = useState('');
-  const [selectedBrowser, setSelectedBrowser] = useState<Browser | null>(null);
+  const [selectedBrowser, setSelectedBrowser] = useState<Browser | null>(browsers[0]);
 
   const isDark = theme === 'dark';
 

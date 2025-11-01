@@ -113,6 +113,9 @@ export interface NavigationSlot {
   isLocked: boolean; // Landing, Settings, + are locked
   isCustomPage?: boolean;
   customPageId?: string;
+  isFolder?: boolean;
+  folderItems?: NavigationSlot[]; // Items inside folder
+  parentFolderId?: string; // If this slot is inside a folder
 }
 
 export interface NavigationGrid {

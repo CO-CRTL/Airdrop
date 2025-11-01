@@ -9,6 +9,7 @@ import {
   Text,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import UniversalCommandService from '../../services/UniversalCommandService';
 
 interface MessageInputProps {
   onSendMessage: (text: string, messageType?: 'text' | 'image' | 'voice' | 'file', attachmentUrl?: string) => void;
@@ -22,6 +23,9 @@ interface MessageInputProps {
     message: string;
   } | null;
   onCancelReply?: () => void;
+  userId?: string;
+  chatId?: string;
+  onCommandExecuted?: (command: string, result: any) => void;
 }
 
 const MessageInput: React.FC<MessageInputProps> = ({
@@ -32,6 +36,9 @@ const MessageInput: React.FC<MessageInputProps> = ({
   placeholder = "Type a message...",
   replyTo,
   onCancelReply,
+  userId,
+  chatId,
+  onCommandExecuted,
 }) => {
   const [inputText, setInputText] = useState('');
   const [inputHeight, setInputHeight] = useState(40);
@@ -39,12 +46,36 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const [isAIEnabled, setIsAIEnabled] = useState(false);
   const [aiSuggestedResponse, setAiSuggestedResponse] = useState<string | null>(null);
   const [showAIReference, setShowAIReference] = useState(false);
+  const [showCommandSuggestions, setShowCommandSuggestions] = useState(false);
+  const [commandSuggestions, setCommandSuggestions] = useState<string[]>([]);
   const inputRef = useRef<TextInput>(null);
+  const commandService = UniversalCommandService;
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (inputText.trim() && !disabled) {
-      onSendMessage(inputText.trim());
+      // Check if it's a command
+      if (commandService.isCommand(inputText.trim()) && userId) {
+        // Execute command
+        const result = await commandService.executeCommand(
+          inputText.trim(),
+          {
+            userId,
+            chatId,
+            isTerminal: false,
+          }
+        );
+        
+        // Notify parent
+        onCommandExecuted?.(inputText.trim(), result);
+        
+        // Send command result as message
+        onSendMessage(result.output || result.error || 'Command executed');
+      } else {
+        // Regular message
+        onSendMessage(inputText.trim());
+      }
       setInputText('');
+      setShowCommandSuggestions(false);
     }
   };
 
@@ -81,6 +112,29 @@ const MessageInput: React.FC<MessageInputProps> = ({
       setShowAIReference(false);
     }
     setInputText(text);
+    
+    // Show command suggestions if typing a command
+    if (text.trim().startsWith('/') && userId) {
+      const availableCommands = commandService.getAvailableCommands({
+        userId,
+        chatId,
+        isTerminal: false,
+      });
+      
+      const query = text.slice(1).toLowerCase();
+      const filtered = availableCommands.filter(cmd => 
+        cmd.toLowerCase().startsWith(query)
+      );
+      
+      if (filtered.length > 0) {
+        setCommandSuggestions(filtered.slice(0, 5));
+        setShowCommandSuggestions(true);
+      } else {
+        setShowCommandSuggestions(false);
+      }
+    } else {
+      setShowCommandSuggestions(false);
+    }
   };
 
   const handleBackspace = (e: any) => {
@@ -171,6 +225,24 @@ const MessageInput: React.FC<MessageInputProps> = ({
             >
               <Text style={styles.aiReferenceText}>{aiSuggestedResponse}</Text>
             </TouchableOpacity>
+          )}
+          
+          {/* Command Suggestions */}
+          {showCommandSuggestions && commandSuggestions.length > 0 && (
+            <View style={styles.commandSuggestions}>
+              {commandSuggestions.map((cmd, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.commandSuggestionItem}
+                  onPress={() => {
+                    setInputText(`/${cmd}`);
+                    setShowCommandSuggestions(false);
+                  }}
+                >
+                  <Text style={styles.commandSuggestionText}>/{cmd}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           )}
         </View>
         
@@ -336,6 +408,33 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: '#E5E7EB',
+  },
+  commandSuggestions: {
+    position: 'absolute',
+    bottom: 50,
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    maxHeight: 150,
+    zIndex: 1000,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  commandSuggestionItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  commandSuggestionText: {
+    fontSize: 14,
+    color: '#3154A5',
+    fontFamily: 'monospace',
   },
 });
 

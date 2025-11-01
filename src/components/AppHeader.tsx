@@ -28,6 +28,7 @@ import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
 import NotificationBell from './notifications/NotificationBell';
+import CommandModal from './CommandModal';
 import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
 
 interface Bond {
@@ -76,6 +77,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showDriveModal, setShowDriveModal] = useState(false);
   const [showContentPreferencesModal, setShowContentPreferencesModal] = useState(false);
   const [showBackgroundPlaybackSettings, setShowBackgroundPlaybackSettings] = useState(false);
+  const [showCommandModal, setShowCommandModal] = useState(false);
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -606,6 +608,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </View>
           )}
         </TouchableOpacity>
+        {isAuthenticated && user?.userId && (
+          <TouchableOpacity
+            onPress={() => setShowCommandModal(true)}
+            style={styles.commandButton}
+          >
+            <Ionicons name="terminal-outline" size={20} color="#3154A5" />
+          </TouchableOpacity>
+        )}
         <NotificationBell userId={user?.userId || ''} />
       </View>
 
@@ -691,6 +701,15 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           visible={showParentalGuidance}
           onClose={() => setShowParentalGuidance(false)}
         />
+
+        {/* Command Modal */}
+        {user?.userId && (
+          <CommandModal
+            visible={showCommandModal}
+            onClose={() => setShowCommandModal(false)}
+            userId={user.userId}
+          />
+        )}
 
 
       {/* Info Modal - Streamlined Getting Started Guide */}
@@ -2730,6 +2749,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#6B7280',
+  },
+  commandButton: {
+    padding: 8,
+    marginRight: 8,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
   },
 });
 

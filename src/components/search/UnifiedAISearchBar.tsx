@@ -187,6 +187,80 @@ const UnifiedAISearchBar: React.FC<UnifiedAISearchBarProps> = ({
     }
   };
 
+  const handleCameraCapture = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+    
+    if (permissionResult.granted === false) {
+      Alert.alert('Permission Required', 'Please grant camera permissions to scan menus and use visual search');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const imageUri = result.assets[0].uri;
+      setSelectedImage(imageUri);
+      
+      // Process with AI/Lens for menu scanning and reference
+      if (query.trim()) {
+        // If there's a query, process image with AI
+        handleSearchWithImage(imageUri);
+      } else {
+        // If no query, show image for user to ask about
+        onImageSelected?.(imageUri);
+        onImageAttach?.(imageUri);
+      }
+    }
+  };
+
+  const handleSearchWithImage = async (imageUri: string) => {
+    try {
+      setIsSearching(true);
+      
+      // Import GoogleLensService dynamically
+      const { default: GoogleLensService } = await import('../../services/GoogleLensService');
+      const lensService = GoogleLensService.getInstance();
+      
+      // Process image with Google Lens/Visual Search
+      const lensResult = await lensService.analyzeImage(imageUri, query);
+      
+      if (lensResult.success && lensResult.analysis) {
+        // Combine query with image analysis
+        const combinedQuery = `${query}\n\n[Image Analysis]\n${lensResult.analysis}`;
+        const finalQuery = query || lensResult.analysis;
+        
+        // Use existing search logic with image context
+        const geminiService = GeminiFlashService.getInstance();
+        if (geminiService.isAvailable()) {
+          const geminiResult = await geminiService.generateResponse({
+            message: finalQuery,
+            type: selectedMode === 'reference' ? 'reveal' : 'reference'
+          });
+          
+          if (geminiResult.success) {
+            onSearchResult(geminiResult.content, selectedMode);
+          }
+        }
+      } else {
+        // Fallback: just attach image
+        onImageSelected?.(imageUri);
+        onImageAttach?.(imageUri);
+      }
+    } catch (error) {
+      console.error('Camera search error:', error);
+      // Fallback: just attach image
+      onImageSelected?.(imageUri);
+      onImageAttach?.(imageUri);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   const handleQuantityPurchase = async () => {
     const tokens = parseFloat(quantity);
     if (isNaN(tokens) || tokens < 1) {
@@ -351,6 +425,14 @@ const UnifiedAISearchBar: React.FC<UnifiedAISearchBarProps> = ({
           editable={!isSearching}
         />
 
+        {/* Camera Capture Button */}
+        <TouchableOpacity
+          style={[styles.iconButton, { backgroundColor: theme.colors.primary }]}
+          onPress={handleCameraCapture}
+        >
+          <Ionicons name="camera" size={20} color="white" />
+        </TouchableOpacity>
+
         {/* Photo Picker Button */}
         <TouchableOpacity
           style={[styles.iconButton, { backgroundColor: theme.colors.primary }]}
@@ -440,6 +522,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 10
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8
+  },
+  imagePreview: {
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative'
+  },
+  previewImage: {
+    width: '100%',
+    height: 200,
+    resizeMode: 'cover'
+  },
+  removeImage: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 20,
+    padding: 4
   },
   modalDescription: {
     fontSize: 14,

@@ -12,17 +12,21 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Button from '../Button';
 import Card from '../Card';
-import ZapService, { ZapPool, ZapQuote } from '../../services/ZapService';
+import MinSwapZapService, { MinSwapZapPool, MinSwapZapQuote } from '../../services/MinSwapZapService';
+import ErgoDexZapService, { ErgoDexZapPool, ErgoDexZapQuote } from '../../services/ErgoDexZapService';
+import { ZapPool, ZapQuote } from '../../services/ZapService';
 
 interface ZapInModalProps {
   visible: boolean;
   onClose: () => void;
   walletAddress: string;
+  ergoAddress?: string; // Ergo wallet address
   userTokens: Array<{
     id: string;
     symbol: string;
     balance: number;
     adaValue: number;
+    chain?: 'cardano' | 'ergo'; // Chain indicator
   }>;
 }
 
@@ -30,24 +34,27 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
   visible,
   onClose,
   walletAddress,
+  ergoAddress,
   userTokens,
 }) => {
+  const [selectedChain, setSelectedChain] = useState<'cardano' | 'ergo'>('cardano');
   const [pools, setPools] = useState<ZapPool[]>([]);
   const [selectedToken, setSelectedToken] = useState<string>('');
-  const [zapAmount, setZapAmount] = useState<string>('1');
+  const [zapAmount, setZapAmount] = useState<string>('');
   const [slippage, setSlippage] = useState<number>(0.5);
   const [quote, setQuote] = useState<ZapQuote | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
 
-  const zapService = ZapService.getInstance();
+  const minSwapZapService = MinSwapZapService.getInstance();
+  const ergoDexZapService = ErgoDexZapService.getInstance();
 
-  // Load pools on mount
+  // Load pools on mount or chain change
   useEffect(() => {
     if (visible) {
       loadPools();
     }
-  }, [visible]);
+  }, [visible, selectedChain]);
 
   // Load quote when token or amount changes
   useEffect(() => {
@@ -56,13 +63,38 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
     } else {
       setQuote(null);
     }
-  }, [selectedToken, zapAmount, slippage]);
+  }, [selectedToken, zapAmount, slippage, selectedChain]);
 
   const loadPools = async () => {
     try {
       setLoading(true);
-      const poolsData = await zapService.loadPools();
-      setPools(poolsData);
+      if (selectedChain === 'cardano') {
+        const poolsData = await minSwapZapService.getZapPools();
+        setPools(poolsData.map(p => ({
+          poolId: p.poolId,
+          tokenA: p.tokenA,
+          tokenB: p.tokenB,
+          apr: p.apr,
+          aprBand: p.apr < 5 ? 'low' : p.apr < 20 ? 'medium' : 'high',
+          tvl: p.tvl,
+          feeRate: p.feeRate,
+          volume30d: p.volume24h * 30,
+          isActive: true
+        })));
+      } else {
+        const poolsData = await ergoDexZapService.getZapPools();
+        setPools(poolsData.map(p => ({
+          poolId: p.poolId,
+          tokenA: p.tokenA,
+          tokenB: p.tokenB,
+          apr: p.apr,
+          aprBand: p.apr < 5 ? 'low' : p.apr < 20 ? 'medium' : 'high',
+          tvl: p.tvl,
+          feeRate: p.feeRate,
+          volume30d: p.volume24h * 30,
+          isActive: true
+        })));
+      }
     } catch (error) {
       console.error('Error loading pools:', error);
       Alert.alert('Error', 'Failed to load liquidity pools');
@@ -77,8 +109,34 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
     try {
       setQuoteLoading(true);
       const amount = parseFloat(zapAmount);
-      const quoteData = await zapService.getZapQuote(selectedToken, amount, slippage);
-      setQuote(quoteData);
+      
+      if (selectedChain === 'cardano') {
+        const quoteData = await minSwapZapService.getZapInQuote(selectedToken, amount);
+        setQuote(quoteData ? {
+          tokenIn: quoteData.tokenIn,
+          tokenOut: quoteData.tokenOut,
+          amountIn: quoteData.amountIn,
+          amountOut: quoteData.amountOut,
+          priceImpact: quoteData.priceImpact,
+          slippage: quoteData.slippage,
+          poolId: quoteData.poolId,
+          estimatedFees: 0, // MinSwap fees only, no platform fees
+          minAmountOut: quoteData.minAmountOut
+        } : null);
+      } else {
+        const quoteData = await ergoDexZapService.getZapInQuote(selectedToken, amount);
+        setQuote(quoteData ? {
+          tokenIn: quoteData.tokenIn,
+          tokenOut: quoteData.tokenOut,
+          amountIn: quoteData.amountIn,
+          amountOut: 0, // Ergo quote structure different
+          priceImpact: quoteData.priceImpact,
+          slippage: quoteData.slippage,
+          poolId: quoteData.poolId,
+          estimatedFees: 0.001, // Ergo network fees only (~0.001 ERG)
+          minAmountOut: quoteData.minAmountOut
+        } : null);
+      }
     } catch (error) {
       console.error('Error loading quote:', error);
       setQuote(null);
@@ -93,33 +151,27 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
     try {
       setLoading(true);
       const amount = parseFloat(zapAmount);
+      const address = selectedChain === 'cardano' ? walletAddress : (ergoAddress || '');
       
-      // Check minimum ADA value
-      const tokenData = userTokens.find(t => t.id === selectedToken);
-      if (!tokenData) {
-        Alert.alert('Error', 'Token not found');
+      if (!address) {
+        Alert.alert('Error', `Please connect your ${selectedChain === 'cardano' ? 'Cardano' : 'Ergo'} wallet`);
         return;
       }
 
-      const adaValue = (amount / tokenData.balance) * tokenData.adaValue;
-      if (adaValue < 2.0) {
-        Alert.alert('Error', 'Minimum value must be 2 ADA or more (1 ADA for liquidity + 1 ADA DexHunter fee)');
-        return;
+      // NO minimum checks - only subject to DEX and on-chain fees
+      let txHash: string;
+      if (selectedChain === 'cardano') {
+        txHash = await minSwapZapService.executeZapIn(address, selectedToken, amount, slippage);
+      } else {
+        txHash = await ergoDexZapService.executeZapIn(address, selectedToken, amount, slippage);
       }
-
-      const txHash = await zapService.executeZap(
-        walletAddress,
-        selectedToken,
-        amount,
-        slippage
-      );
 
       Alert.alert(
         'Success!',
-        `ZAP-IN transaction submitted!\nTx Hash: ${txHash.substring(0, 20)}...`,
+        `ZAP-IN transaction submitted on ${selectedChain === 'cardano' ? 'Cardano (MinSwap)' : 'Ergo (Ergo DEX)'}!\nTx Hash: ${txHash.substring(0, 20)}...`,
         [{ text: 'OK', onPress: onClose }]
       );
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error executing zap:', error);
       Alert.alert('Error', error.message || 'Failed to execute ZAP-IN');
     } finally {
@@ -134,13 +186,8 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
       const tokenData = userTokens.find(t => t.id === selectedToken);
       if (!tokenData) return;
 
-      const maxZaps = await zapService.getZapAllAmount(selectedToken, tokenData.balance);
-      if (maxZaps < 1) {
-        Alert.alert('Error', 'Not enough value for ZAP-IN (minimum 2 ADA: 1 ADA liquidity + 1 ADA DexHunter fee)');
-        return;
-      }
-
-      setZapAmount(maxZaps.toString());
+      // NO minimum - return full balance
+      setZapAmount(tokenData.balance.toString());
     } catch (error) {
       console.error('Error getting zap all amount:', error);
     }
@@ -158,7 +205,15 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
     return 'High';
   };
 
-  const eligibleTokens = userTokens.filter(token => token.adaValue >= 2.0);
+  // Filter tokens by selected chain (NO minimum filter)
+  const eligibleTokens = userTokens.filter(token => {
+    // If token has chain property, filter by it
+    if (token.chain) {
+      return token.chain === selectedChain;
+    }
+    // Otherwise show all tokens (assume they can be used on selected chain)
+    return true;
+  });
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
@@ -175,12 +230,56 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
           {/* Disclosure */}
           <Card style={styles.disclosureCard}>
             <View style={styles.disclosureHeader}>
-              <Ionicons name="warning" size={20} color="#F59E0B" />
-              <Text style={styles.disclosureTitle}>Important Notice</Text>
+              <Ionicons name="information-circle" size={20} color="#3154A5" />
+              <Text style={styles.disclosureTitle}>No Platform Fees</Text>
             </View>
             <Text style={styles.disclosureText}>
-              Zapping a selected token essentially means you are selling half of the amount you Zap for the other token part of the Trading Pair. You will earn yield based on trading volume but may experience impermanent loss.
+              ZAP-IN operations are subject only to {selectedChain === 'cardano' ? 'MinSwap' : 'Ergo DEX'} fees and on-chain network fees. No platform fees are charged. You are selling half of your tokens for the other token in the trading pair to provide liquidity.
             </Text>
+          </Card>
+
+          {/* Chain Selection */}
+          <Card title="Select Chain">
+            <View style={styles.chainSelector}>
+              <TouchableOpacity
+                style={[
+                  styles.chainButton,
+                  selectedChain === 'cardano' && styles.selectedChainButton
+                ]}
+                onPress={() => {
+                  setSelectedChain('cardano');
+                  setSelectedToken('');
+                  setQuote(null);
+                  setZapAmount('');
+                }}
+              >
+                <Text style={[
+                  styles.chainLabel,
+                  selectedChain === 'cardano' && styles.selectedChainLabel
+                ]}>
+                  🟣 Cardano (MinSwap)
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.chainButton,
+                  selectedChain === 'ergo' && styles.selectedChainButton
+                ]}
+                onPress={() => {
+                  setSelectedChain('ergo');
+                  setSelectedToken('');
+                  setQuote(null);
+                  setZapAmount('');
+                }}
+              >
+                <Text style={[
+                  styles.chainLabel,
+                  selectedChain === 'ergo' && styles.selectedChainLabel
+                ]}>
+                  🟠 Ergo (Ergo DEX)
+                </Text>
+              </TouchableOpacity>
+            </View>
           </Card>
 
           {/* Token Selection */}
@@ -197,14 +296,17 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                 >
                   <Text style={styles.tokenSymbol}>{token.symbol}</Text>
                   <Text style={styles.tokenValue}>
-                    {token.adaValue.toFixed(2)} ADA
+                    {selectedChain === 'cardano' 
+                      ? `${token.adaValue.toFixed(2)} ADA`
+                      : `${token.balance.toFixed(2)} tokens`
+                    }
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
             {eligibleTokens.length === 0 && (
               <Text style={styles.noTokensText}>
-                No tokens eligible for ZAP-IN (minimum 2 ADA value required: 1 ADA liquidity + 1 ADA DexHunter fee)
+                No tokens available for {selectedChain === 'cardano' ? 'Cardano' : 'Ergo'} ZAP-IN
               </Text>
             )}
           </Card>
@@ -227,7 +329,7 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                 />
               </View>
               <Text style={styles.amountHint}>
-                Minimum: 2 ADA value required (1 ADA liquidity + 1 ADA DexHunter fee)
+                NO minimum - only subject to {selectedChain === 'cardano' ? 'MinSwap' : 'Ergo DEX'} and network fees
               </Text>
             </Card>
           )}
@@ -235,7 +337,7 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
           {/* Slippage Settings */}
           <Card title="Slippage Protection">
             <View style={styles.slippageContainer}>
-              <Text style={styles.slippageLabel}>Slippage Tolerance (DexHunter Guard Rails)</Text>
+              <Text style={styles.slippageLabel}>Slippage Tolerance</Text>
               <View style={styles.slippageButtons}>
                 {[0.1, 0.5, 1.0].map((value) => (
                   <TouchableOpacity
@@ -258,7 +360,7 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                 ))}
               </View>
               <Text style={styles.slippageHint}>
-                DexHunter's guard rails protect against high price impact
+                Maximum acceptable price slippage for the transaction
               </Text>
             </View>
           </Card>
@@ -270,7 +372,7 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                 <View style={styles.quoteRow}>
                   <Text style={styles.quoteLabel}>You will receive:</Text>
                   <Text style={styles.quoteValue}>
-                    {quote.amountOut.toFixed(6)} {quote.tokenOut}
+                    {quote.amountOut > 0 ? `${quote.amountOut.toFixed(6)} ${quote.tokenOut}` : 'LP Tokens'}
                   </Text>
                 </View>
                 <View style={styles.quoteRow}>
@@ -285,13 +387,16 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                 <View style={styles.quoteRow}>
                   <Text style={styles.quoteLabel}>Pool ID:</Text>
                   <Text style={styles.quoteValue} numberOfLines={1}>
-                    {quote.poolId}
+                    {quote.poolId.substring(0, 20)}...
                   </Text>
                 </View>
                 <View style={styles.quoteRow}>
                   <Text style={styles.quoteLabel}>Estimated Fees:</Text>
                   <Text style={styles.quoteValue}>
-                    {quote.estimatedFees.toFixed(6)} ADA
+                    {selectedChain === 'cardano' 
+                      ? `${quote.estimatedFees.toFixed(6)} ADA`
+                      : `${quote.estimatedFees.toFixed(6)} ERG`
+                    }
                   </Text>
                 </View>
               </View>
@@ -311,7 +416,7 @@ const ZapInModal: React.FC<ZapInModalProps> = ({
                         {pool.tokenA}/{pool.tokenB}
                       </Text>
                       <Text style={styles.poolId} numberOfLines={1}>
-                        {pool.poolId}
+                        {pool.poolId.substring(0, 20)}...
                       </Text>
                     </View>
                     <View style={styles.poolStats}>
@@ -384,8 +489,8 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   disclosureCard: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#F59E0B',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3154A5',
     marginBottom: 16,
   },
   disclosureHeader: {
@@ -396,13 +501,39 @@ const styles = StyleSheet.create({
   disclosureTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#92400E',
+    color: '#1E40AF',
     marginLeft: 8,
   },
   disclosureText: {
     fontSize: 14,
-    color: '#92400E',
+    color: '#1E40AF',
     lineHeight: 20,
+  },
+  chainSelector: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  chainButton: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+  },
+  selectedChainButton: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3154A5',
+  },
+  chainLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  selectedChainLabel: {
+    color: '#3154A5',
+    fontWeight: '600',
   },
   tokenGrid: {
     flexDirection: 'row',

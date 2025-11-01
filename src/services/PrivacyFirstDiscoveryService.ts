@@ -26,10 +26,22 @@ export interface PrivacyWarning {
 export interface DiscoveryData {
   id: string;
   name: string;
-  type: 'event' | 'business' | 'space' | 'general';
+  type: 'event' | 'business' | 'space' | 'general' | 'ride' | 'social';
   description: string;
   source: 'static' | 'api';
   privacyLevel: 'incognito' | 'vicinity' | 'exact';
+  location?: {
+    lat: number;
+    lng: number;
+    address?: string;
+  };
+  metadata?: {
+    provider?: string;
+    eventDate?: string;
+    price?: string;
+    rating?: number;
+    url?: string;
+  };
 }
 
 class PrivacyFirstDiscoveryService {
@@ -37,6 +49,7 @@ class PrivacyFirstDiscoveryService {
   private currentPrivacyLevel: PrivacyLevel['id'] = 'incognito';
   private userConsent: boolean = false;
   private consentTimestamp: number | null = null;
+  private currentLocation?: { lat: number; lng: number };
 
   private constructor() {}
 
@@ -157,6 +170,13 @@ class PrivacyFirstDiscoveryService {
   }
 
   /**
+   * Set current location for discovery data
+   */
+  public setLocation(location?: { lat: number; lng: number }): void {
+    this.currentLocation = location;
+  }
+
+  /**
    * Get discovery data based on current privacy level
    */
   public async getDiscoveryData(): Promise<DiscoveryData[]> {
@@ -234,34 +254,71 @@ class PrivacyFirstDiscoveryService {
       return this.getIncognitoData();
     }
 
-    // This would make API calls with general location data
-    // For now, return mock data to show the concept
-    return [
-      {
-        id: 'vicinity-1',
-        name: 'Local Events Within 5 Miles',
-        type: 'event',
-        description: 'Events happening in your vicinity (location shared with external APIs)',
-        source: 'api',
-        privacyLevel: 'vicinity'
-      },
-      {
-        id: 'vicinity-2',
-        name: 'Nearby Coffee Shops',
-        type: 'business',
-        description: 'Coffee shops in your area (location shared with external APIs)',
-        source: 'api',
-        privacyLevel: 'vicinity'
-      },
-      {
-        id: 'vicinity-3',
-        name: 'Dating Events Nearby',
-        type: 'event',
-        description: 'Dating and social events in your vicinity',
-        source: 'api',
-        privacyLevel: 'vicinity'
+    const data: DiscoveryData[] = [];
+
+    // Add event data from TicketProviderService
+    if (this.currentLocation) {
+      try {
+        const TicketProviderService = (await import('./TicketProviderService')).default;
+        const ticketService = TicketProviderService.getInstance();
+        
+        const events = await ticketService.searchTickets({
+          limit: 10,
+          sortBy: 'distance',
+          dateFrom: new Date().toISOString()
+        });
+
+        events.tickets.forEach((ticket, index) => {
+          if (ticket.venue.coordinates) {
+            data.push({
+              id: `event-${ticket.id}`,
+              name: ticket.event.name,
+              type: 'event',
+              description: `${ticket.event.description} - ${ticket.venue.name}`,
+              source: 'api',
+              privacyLevel: 'vicinity',
+              location: ticket.venue.coordinates,
+              metadata: {
+                provider: ticket.provider,
+                eventDate: ticket.event.date,
+                price: `${ticket.currency} ${ticket.price}`,
+                url: `https://${ticket.provider}.com/events/${ticket.providerId}`
+              }
+            });
+          }
+        });
+      } catch (error) {
+        console.warn('Error fetching events:', error);
       }
-    ];
+    }
+
+    // Add ride booking options
+    data.push({
+      id: 'vicinity-rides',
+      name: 'Uber & Lyft Available',
+      type: 'ride',
+      description: 'Book rides through Uber, Lyft, or Waymo for maximum availability',
+      source: 'api',
+      privacyLevel: 'vicinity',
+      metadata: {
+        provider: 'ride_booking'
+      }
+    });
+
+    // Add social platform locations if available
+    data.push({
+      id: 'vicinity-social',
+      name: 'Social Locations',
+      type: 'social',
+      description: 'Places from Facebook, Instagram, and Snapchat',
+      source: 'api',
+      privacyLevel: 'vicinity',
+      metadata: {
+        provider: 'social_platforms'
+      }
+    });
+
+    return data;
   }
 
   /**
@@ -272,34 +329,105 @@ class PrivacyFirstDiscoveryService {
       return this.getIncognitoData();
     }
 
-    // This would make API calls with exact location data
-    // For now, return mock data to show the concept
-    return [
-      {
-        id: 'exact-1',
-        name: 'Turn-by-Turn Navigation',
-        type: 'general',
-        description: 'Real-time navigation (exact location shared with external APIs)',
-        source: 'api',
-        privacyLevel: 'exact'
-      },
-      {
-        id: 'exact-2',
-        name: 'Real-Time Traffic',
-        type: 'general',
-        description: 'Live traffic updates (exact location shared with external APIs)',
-        source: 'api',
-        privacyLevel: 'exact'
-      },
-      {
-        id: 'exact-3',
-        name: 'Emergency Services',
-        type: 'general',
-        description: 'Emergency location sharing (exact location shared with external APIs)',
-        source: 'api',
-        privacyLevel: 'exact'
+    const data: DiscoveryData[] = [];
+
+    // Navigation services
+    data.push({
+      id: 'exact-1',
+      name: 'Turn-by-Turn Navigation',
+      type: 'general',
+      description: 'Real-time navigation (exact location shared with external APIs)',
+      source: 'api',
+      privacyLevel: 'exact'
+    });
+
+    data.push({
+      id: 'exact-2',
+      name: 'Real-Time Traffic',
+      type: 'general',
+      description: 'Live traffic updates (exact location shared with external APIs)',
+      source: 'api',
+      privacyLevel: 'exact'
+    });
+
+    // Add ride booking with exact location
+    if (this.currentLocation) {
+      try {
+        const RideBookingService = (await import('./RideBookingService')).default;
+        const rideService = RideBookingService.getInstance();
+        
+        const availability = await rideService.getProviderAvailability(this.currentLocation);
+        
+        const rideProviders = [];
+        if (availability.uber) rideProviders.push('Uber');
+        if (availability.lyft) rideProviders.push('Lyft');
+        if (availability.waymo) rideProviders.push('Waymo');
+
+        if (rideProviders.length > 0) {
+          data.push({
+            id: 'exact-rides',
+            name: `Ride Booking: ${rideProviders.join(', ')}`,
+            type: 'ride',
+            description: `Book rides with exact location - ${rideProviders.join(', ')} available`,
+            source: 'api',
+            privacyLevel: 'exact',
+            location: this.currentLocation,
+            metadata: {
+              provider: 'ride_booking'
+            }
+          });
+        }
+      } catch (error) {
+        console.warn('Error checking ride availability:', error);
       }
-    ];
+    }
+
+    // Exact location events
+    if (this.currentLocation) {
+      try {
+        const TicketProviderService = (await import('./TicketProviderService')).default;
+        const ticketService = TicketProviderService.getInstance();
+        
+        const events = await ticketService.searchTickets({
+          limit: 5,
+          sortBy: 'distance',
+          dateFrom: new Date().toISOString()
+        });
+
+        events.tickets.forEach((ticket) => {
+          if (ticket.venue.coordinates) {
+            data.push({
+              id: `exact-event-${ticket.id}`,
+              name: ticket.event.name,
+              type: 'event',
+              description: `${ticket.event.name} at ${ticket.venue.name} - ${ticket.event.date}`,
+              source: 'api',
+              privacyLevel: 'exact',
+              location: ticket.venue.coordinates,
+              metadata: {
+                provider: ticket.provider,
+                eventDate: ticket.event.date,
+                price: `${ticket.currency} ${ticket.price}`,
+                rating: ticket.seller.rating
+              }
+            });
+          }
+        });
+      } catch (error) {
+        console.warn('Error fetching exact location events:', error);
+      }
+    }
+
+    data.push({
+      id: 'exact-3',
+      name: 'Emergency Services',
+      type: 'general',
+      description: 'Emergency location sharing (exact location shared with external APIs)',
+      source: 'api',
+      privacyLevel: 'exact'
+    });
+
+    return data;
   }
 
   /**

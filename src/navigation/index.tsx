@@ -41,7 +41,7 @@ import WeatherScreen from '../screens/WeatherScreen';
 import WorkScreen from '../screens/WorkScreen';
 import FundingScreen from '../screens/FundingScreen';
 import NewsScreen from '../screens/NewsScreen';
-import CommunityScreen from '../screens/CommunityScreen';
+import CameraScreen from '../screens/CameraScreen';
 import MarketingScreen from '../screens/MarketingScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import HealthScreen from '../screens/HealthScreen';
@@ -121,7 +121,7 @@ const MainNavigator = () => {
       { name: 'Wallet', component: ProfileScreen },
       { name: 'Settings', component: SettingsScreen },
       { name: 'Developer', component: DeveloperScreen, options: { title: 'Developer' } },
-      { name: 'Community', component: CommunityScreen, options: { title: 'Community' } },
+      { name: 'Camera', component: CameraScreen, options: { title: 'Camera' } },
       { name: 'Marketing', component: MarketingScreen, options: { title: 'Marketing' } },
       { name: 'Analytics', component: AnalyticsScreen, options: { title: 'Analytics' } },
     ];
@@ -213,8 +213,8 @@ const MainNavigator = () => {
               iconName = focused ? 'globe' : 'globe-outline';
             } else if (route.name === 'APIDocs') {
               iconName = focused ? 'document-text' : 'document-text-outline';
-            } else if (route.name === 'Community') {
-              iconName = focused ? 'people' : 'people-outline';
+            } else if (route.name === 'Camera') {
+              iconName = focused ? 'camera' : 'camera-outline';
             } else if (route.name === 'Marketing') {
               iconName = focused ? 'megaphone' : 'megaphone-outline';
             } else if (route.name === 'Analytics') {

@@ -45,7 +45,7 @@ const EnhancedWebScreen: React.FC = () => {
   const { user } = useAuth();
   const [claudeQuery, setClaudeQuery] = useState('');
   const [browserQuery, setBrowserQuery] = useState('');
-  const [selectedBrowser, setSelectedBrowser] = useState('firefox');
+  const [selectedBrowser, setSelectedBrowser] = useState('brave');
   const [isClaudeSearching, setIsClaudeSearching] = useState(false);
   const [isBrowserSearching, setIsBrowserSearching] = useState(false);
   const [dualAIResult, setDualAIResult] = useState<DualAIResearchResult | null>(null);
@@ -55,66 +55,14 @@ const EnhancedWebScreen: React.FC = () => {
   const contextAwareClaude = ContextAwareClaudeService.getInstance();
   const oauthService = OAuthService.getInstance();
 
-  // Available browsers with OAuth integration
+  // Only Brave Browser is supported
   const browsers: Browser[] = [
-    {
-      id: 'in-app',
-      name: 'In-App Browser',
-      icon: 'globe',
-      color: '#3154A5',
-      description: 'Stay in app with AI integration',
-      urlScheme: 'in-app://',
-    },
-    {
-      id: 'chrome',
-      name: 'Chrome + Gemini',
-      icon: 'logo-chrome',
-      color: '#4285F4',
-      description: 'Google AI integration (requires Google OAuth)',
-      urlScheme: 'googlechrome://',
-      downloadUrl: 'https://www.google.com/chrome/',
-      requiresOAuth: true,
-      aiModels: ['gemini', 'bard', 'google_ai'],
-    },
-    {
-      id: 'edge',
-      name: 'Edge + Copilot',
-      icon: 'logo-edge',
-      color: '#0078D4',
-      description: 'Microsoft AI integration (requires Microsoft OAuth)',
-      urlScheme: 'microsoft-edge://',
-      downloadUrl: 'https://www.microsoft.com/edge',
-      requiresOAuth: true,
-      aiModels: ['copilot', 'bing_ai', 'azure_openai'],
-    },
-    {
-      id: 'safari',
-      name: 'Safari + Apple Intelligence',
-      icon: 'logo-safari',
-      color: '#007AFF',
-      description: 'Apple AI integration (requires Apple OAuth)',
-      urlScheme: 'x-web-search://',
-      downloadUrl: 'https://www.apple.com/safari/',
-      requiresOAuth: true,
-      aiModels: ['apple_intelligence', 'siri_ai'],
-    },
-    {
-      id: 'firefox',
-      name: 'Firefox',
-      icon: 'logo-firefox',
-      color: '#FF7139',
-      description: 'Privacy-focused browsing (Default)',
-      urlScheme: 'firefox://',
-      downloadUrl: 'https://www.mozilla.org/firefox/',
-      requiresOAuth: false,
-      aiModels: [],
-    },
     {
       id: 'brave',
       name: 'Brave Browser',
       icon: 'shield',
       color: '#FB542B',
-      description: 'Privacy-first with AI features',
+      description: 'Privacy-first browser with built-in Cardano wallet and rewards',
       urlScheme: 'brave://',
       downloadUrl: 'https://brave.com/',
     },
@@ -559,7 +507,7 @@ const EnhancedWebScreen: React.FC = () => {
       </View>
 
       {/* OAuth Provider Button - Add OAuth to enable AI models */}
-      {selectedBrowser !== 'firefox' && selectedBrowser !== 'brave' && (
+      {false && (
         <View style={styles.searchContainer}>
           <TouchableOpacity 
             style={styles.button} 
