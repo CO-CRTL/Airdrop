@@ -65,16 +65,31 @@ export interface FoursquareSearchParams {
   sort?: 'DISTANCE' | 'RELEVANCE';
 }
 
+interface CachedFoursquareData {
+  data: FoursquareVenue[];
+  timestamp: number;
+  expiresAt: number;
+}
+
 class FoursquareService {
   private static instance: FoursquareService;
   private clientId?: string;
   private clientSecret?: string;
   private baseUrl = 'https://api.foursquare.com/v3';
+  
+  // Cache for location searches - 15 minutes TTL (NOT for traffic/navigation)
+  // IMPORTANT: Traffic and navigation APIs remain real-time (no caching) for safety
+  private readonly CACHE_TTL = 15 * 60 * 1000; // 15 minutes
+  private venueCache = new Map<string, CachedFoursquareData>();
+  private detailsCache = new Map<string, CachedFoursquareData>();
 
   private constructor() {
     const config = getMapConfig();
     this.clientId = config.foursquare.clientId;
     this.clientSecret = config.foursquare.clientSecret;
+    
+    // Clean up expired cache entries every 5 minutes
+    setInterval(() => this.cleanExpiredCache(), 5 * 60 * 1000);
   }
 
   public static getInstance(): FoursquareService {
@@ -93,12 +108,24 @@ class FoursquareService {
   }
 
   /**
-   * Search venues
+   * Search venues (cached for 15 minutes)
    */
-  public async searchVenues(params: FoursquareSearchParams): Promise<FoursquareVenue[]> {
+  public async searchVenues(params: FoursquareSearchParams, forceRefresh: boolean = false): Promise<FoursquareVenue[]> {
     if (!this.clientId || !this.clientSecret) {
       console.warn('Foursquare credentials not configured');
       return this.getMockVenues();
+    }
+
+    // Generate cache key
+    const cacheKey = this.generateSearchCacheKey(params);
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.venueCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log('✅ Foursquare search cache HIT');
+        return cached.data;
+      }
     }
 
     try {
@@ -113,7 +140,16 @@ class FoursquareService {
 
       // Note: You'd need an access token, but for now we'll use mock data
       // In production, implement OAuth flow for Foursquare
-      return this.getMockVenues();
+      const venues = this.getMockVenues();
+      
+      // Cache the results
+      this.venueCache.set(cacheKey, {
+        data: venues,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.CACHE_TTL
+      });
+      
+      return venues;
     } catch (error) {
       console.error('Error searching Foursquare venues:', error);
       return this.getMockVenues();
@@ -134,13 +170,14 @@ class FoursquareService {
   }
 
   /**
-   * Search nearby venues
+   * Search nearby venues (cached for 15 minutes)
    */
   public async searchNearby(
     lat: number,
     lng: number,
     radius: number = 1000,
-    categories?: string[]
+    categories?: string[],
+    forceRefresh: boolean = false
   ): Promise<FoursquareVenue[]> {
     return this.searchVenues({
       ll: `${lat},${lng}`,
@@ -148,22 +185,23 @@ class FoursquareService {
       categories: categories?.join(','),
       sort: 'DISTANCE',
       limit: 20
-    });
+    }, forceRefresh);
   }
 
   /**
-   * Get popular venues
+   * Get popular venues (cached for 15 minutes)
    */
   public async getPopularVenues(
     lat: number,
     lng: number,
-    limit: number = 10
+    limit: number = 10,
+    forceRefresh: boolean = false
   ): Promise<FoursquareVenue[]> {
     return this.searchVenues({
       ll: `${lat},${lng}`,
       limit,
       sort: 'RELEVANCE'
-    });
+    }, forceRefresh);
   }
 
   /**
@@ -232,6 +270,51 @@ class FoursquareService {
         price: 2
       }
     ];
+  }
+
+  /**
+   * Generate cache key for search queries
+   */
+  private generateSearchCacheKey(params: FoursquareSearchParams): string {
+    // Parse and round coordinates for better cache hits
+    const [lat, lng] = params.ll.split(',').map(Number);
+    const roundedLat = Math.round(lat / 0.001) * 0.001;
+    const roundedLng = Math.round(lng / 0.001) * 0.001;
+    const radiusKey = params.radius ? Math.round(params.radius / 100) * 100 : '';
+    const queryKey = params.query?.toLowerCase().trim() || '';
+    const categoriesKey = params.categories || '';
+    const sortKey = params.sort || '';
+    const limitKey = params.limit || '';
+    
+    return `search:${roundedLat}:${roundedLng}:${radiusKey}:${queryKey}:${categoriesKey}:${sortKey}:${limitKey}`;
+  }
+
+  /**
+   * Clean up expired cache entries
+   */
+  private cleanExpiredCache(): void {
+    const now = Date.now();
+    
+    for (const [key, value] of this.venueCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.venueCache.delete(key);
+      }
+    }
+    
+    for (const [key, value] of this.detailsCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.detailsCache.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Clear all caches
+   */
+  public clearCache(): void {
+    this.venueCache.clear();
+    this.detailsCache.clear();
+    console.log('🗑️ Foursquare caches cleared');
   }
 
   /**

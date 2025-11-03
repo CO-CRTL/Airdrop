@@ -10,11 +10,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import UniversalCommandService from '../../services/UniversalCommandService';
+import MentionAutocomplete from './MentionAutocomplete';
+import { MentionableUser } from '../../services/MentionService';
 
 interface MessageInputProps {
-  onSendMessage: (text: string, messageType?: 'text' | 'image' | 'voice' | 'file', attachmentUrl?: string) => void;
+  onSendMessage: (text: string, messageType?: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt', attachmentUrl?: string, metadata?: any) => void;
   onShowAttachmentOptions: () => void;
   onShowEmojiPicker: () => void;
+  onShareGame?: () => void;
+  onShareTerminal?: () => void;
+  onShareAIPrompt?: () => void;
   disabled?: boolean;
   placeholder?: string;
   replyTo?: {
@@ -32,6 +37,9 @@ const MessageInput: React.FC<MessageInputProps> = ({
   onSendMessage,
   onShowAttachmentOptions,
   onShowEmojiPicker,
+  onShareGame,
+  onShareTerminal,
+  onShareAIPrompt,
   disabled = false,
   placeholder = "Type a message...",
   replyTo,
@@ -48,6 +56,9 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const [showAIReference, setShowAIReference] = useState(false);
   const [showCommandSuggestions, setShowCommandSuggestions] = useState(false);
   const [commandSuggestions, setCommandSuggestions] = useState<string[]>([]);
+  const [showMentionAutocomplete, setShowMentionAutocomplete] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState('');
+  const [mentionStartIndex, setMentionStartIndex] = useState(-1);
   const inputRef = useRef<TextInput>(null);
   const commandService = UniversalCommandService;
 
@@ -113,6 +124,28 @@ const MessageInput: React.FC<MessageInputProps> = ({
     }
     setInputText(text);
     
+    // Check for @mention
+    const lastAtIndex = text.lastIndexOf('@');
+    if (lastAtIndex !== -1) {
+      // Check if @ is at start of word (not part of email)
+      const beforeAt = lastAtIndex > 0 ? text[lastAtIndex - 1] : '';
+      const isStartOfWord = beforeAt === '' || beforeAt === ' ' || beforeAt === '\n';
+      
+      if (isStartOfWord) {
+        const afterAt = text.substring(lastAtIndex + 1);
+        const spaceIndex = afterAt.indexOf(' ');
+        const query = spaceIndex !== -1 ? afterAt.substring(0, spaceIndex) : afterAt;
+        
+        setMentionQuery(query);
+        setMentionStartIndex(lastAtIndex);
+        setShowMentionAutocomplete(true);
+      } else {
+        setShowMentionAutocomplete(false);
+      }
+    } else {
+      setShowMentionAutocomplete(false);
+    }
+    
     // Show command suggestions if typing a command
     if (text.trim().startsWith('/') && userId) {
       const availableCommands = commandService.getAvailableCommands({
@@ -158,6 +191,25 @@ const MessageInput: React.FC<MessageInputProps> = ({
       setShowAIReference(false);
       setAiSuggestedResponse(null);
     }
+  };
+
+  const handleMentionSelect = (mention: MentionableUser) => {
+    if (mentionStartIndex === -1) return;
+    
+    // Replace @query with @username
+    const before = inputText.substring(0, mentionStartIndex);
+    const after = inputText.substring(mentionStartIndex + 1 + mentionQuery.length);
+    const newText = `${before}@${mention.username} ${after}`;
+    
+    setInputText(newText);
+    setShowMentionAutocomplete(false);
+    setMentionQuery('');
+    setMentionStartIndex(-1);
+    
+    // Focus back on input
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 100);
   };
 
   return (
@@ -268,6 +320,33 @@ const MessageInput: React.FC<MessageInputProps> = ({
           </View>
         )}
         
+        {/* Game, Terminal, AI Prompt Buttons */}
+        <View style={styles.actionButtons}>
+          <TouchableOpacity
+            style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
+            onPress={onShareGame}
+            disabled={disabled}
+          >
+            <Ionicons name="game-controller" size={20} color={disabled ? "#A0A0A0" : "#8B5CF6"} />
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
+            onPress={onShareTerminal}
+            disabled={disabled}
+          >
+            <Ionicons name="terminal" size={20} color={disabled ? "#A0A0A0" : "#10B981"} />
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
+            onPress={onShareAIPrompt}
+            disabled={disabled}
+          >
+            <Ionicons name="chatbubble-ellipses" size={20} color={disabled ? "#A0A0A0" : "#F59E0B"} />
+          </TouchableOpacity>
+        </View>
+        
         <TouchableOpacity 
           style={[
             styles.sendButton,
@@ -283,6 +362,19 @@ const MessageInput: React.FC<MessageInputProps> = ({
           />
         </TouchableOpacity>
       </View>
+
+      {/* Mention Autocomplete Modal */}
+      <MentionAutocomplete
+        visible={showMentionAutocomplete}
+        query={mentionQuery}
+        onSelect={handleMentionSelect}
+        onClose={() => {
+          setShowMentionAutocomplete(false);
+          setMentionQuery('');
+          setMentionStartIndex(-1);
+        }}
+        currentUserId={userId || ''}
+      />
     </View>
   );
 };
@@ -408,6 +500,24 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: '#E5E7EB',
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 4,
+    gap: 4,
+  },
+  actionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionButtonDisabled: {
+    backgroundColor: '#F9FAFB',
+    opacity: 0.5,
   },
   commandSuggestions: {
     position: 'absolute',

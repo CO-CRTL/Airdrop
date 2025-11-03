@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import PrivacyFirstDiscoveryService, { DiscoveryData } from '../services/PrivacyFirstDiscoveryService';
 import PrivacyWarningModal from '../components/PrivacyWarningModal';
 import PrivacyStatusIndicator from '../components/PrivacyStatusIndicator';
 import PrivacySettingsModal from '../components/PrivacySettingsModal';
 import SpaceMapVisualization from '../components/SpaceMapVisualization';
-import UnifiedMapService, { SpaceObject } from '../services/UnifiedMapService';
+import UnifiedMapService, { SpaceObject, WorldLocation } from '../services/UnifiedMapService';
 import MapboxService from '../services/MapboxService';
 import WazeService from '../services/WazeService';
 import YelpService, { YelpBusiness } from '../services/YelpService';
@@ -13,6 +13,27 @@ import FoursquareService, { FoursquareVenue } from '../services/FoursquareServic
 import MapProviderService, { MapProvider } from '../services/MapProviderService';
 import RideBookingService, { RideEstimate, RideProvider } from '../services/RideBookingService';
 import SocialLocationService from '../services/SocialLocationService';
+import CountryHolidayCard from '../components/CountryHolidayCard';
+
+// Utility functions for debouncing and throttling
+const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
+  let timeout: NodeJS.Timeout | null = null;
+  return (...args: Parameters<T>) => {
+    if (timeout) clearTimeout(timeout);
+    timeout = setTimeout(() => func(...args), wait);
+  };
+};
+
+const throttle = <T extends (...args: any[]) => any>(func: T, limit: number): ((...args: Parameters<T>) => void) => {
+  let inThrottle: boolean = false;
+  return (...args: Parameters<T>) => {
+    if (!inThrottle) {
+      func(...args);
+      inThrottle = true;
+      setTimeout(() => inThrottle = false, limit);
+    }
+  };
+};
 
 
 const EnhancedMapsScreen: React.FC = () => {
@@ -35,6 +56,8 @@ const EnhancedMapsScreen: React.FC = () => {
   const [spaceObjects, setSpaceObjects] = useState<SpaceObject[]>([]);
   const [selectedSpaceObject, setSelectedSpaceObject] = useState<SpaceObject | null>(null);
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | undefined>();
+  const [worldLocations, setWorldLocations] = useState<WorldLocation[]>([]);
+  const [selectedCountryLocation, setSelectedCountryLocation] = useState<WorldLocation | null>(null);
   
   // Services
   const discoveryService = PrivacyFirstDiscoveryService.getInstance();
@@ -138,6 +161,13 @@ const EnhancedMapsScreen: React.FC = () => {
       if (currentLocation && mapboxService.isConfigured()) {
         // Mapbox globe would be loaded here
         console.log('Loading Mapbox globe for:', currentLocation);
+        
+        // Load world locations with holidays
+        const locations = await unifiedMapService.getWorldLocations({
+          center: currentLocation,
+          zoom: 5
+        });
+        setWorldLocations(locations);
       }
     } catch (error) {
       console.error('Error loading world map:', error);
@@ -146,28 +176,31 @@ const EnhancedMapsScreen: React.FC = () => {
     }
   };
 
-  const loadVicinityData = async () => {
+  const loadVicinityData = async (forceRefresh: boolean = false) => {
     if (!currentLocation) return;
     
     setIsLoading(true);
     try {
-      // Load Yelp businesses
+      // Load Yelp businesses (cached for 15 minutes)
       if (yelpService.isConfigured()) {
         const yelpResults = await yelpService.searchNearby(
           currentLocation.lat,
           currentLocation.lng,
           1600, // 1 mile radius
-          ['restaurants', 'food', 'cafes']
+          ['restaurants', 'food', 'cafes'],
+          forceRefresh
         );
         setYelpBusinesses(yelpResults);
       }
 
-      // Load Foursquare venues
+      // Load Foursquare venues (cached for 15 minutes)
       if (foursquareService.isConfigured()) {
         const foursquareResults = await foursquareService.searchNearby(
           currentLocation.lat,
           currentLocation.lng,
-          1000
+          1000,
+          undefined,
+          forceRefresh
         );
         setFoursquareVenues(foursquareResults);
       }
@@ -178,23 +211,74 @@ const EnhancedMapsScreen: React.FC = () => {
     }
   };
 
+  // Throttled version of loadVicinityData for viewport changes (max once per 2 seconds)
+  const throttledLoadVicinityData = useRef(
+    throttle(loadVicinityData, 2000)
+  ).current;
+
   const handleSearch = async (query: string) => {
-    if (!query.trim()) return;
+    setSearchQuery(query);
+    
+    if (!query.trim()) {
+      // Reset to full discovery data when search is cleared
+      loadDiscoveryData();
+      return;
+    }
 
     setIsLoading(true);
     try {
-      // Filter discovery data based on search query
-      const filteredData = discoveryData.filter(item => 
-        item.name.toLowerCase().includes(query.toLowerCase()) ||
-        item.description.toLowerCase().includes(query.toLowerCase())
+      // Use UnifiedMapService searchAllModes which is cached
+      const searchResults = await unifiedMapService.searchAllModes(
+        query,
+        currentLocation,
+        ['universe', 'world', 'vicinity']
       );
-      setDiscoveryData(filteredData);
+      
+      // Merge search results into discovery data
+      const searchData: DiscoveryData[] = [
+        ...searchResults.universe.map(obj => ({
+          id: obj.id,
+          name: obj.name,
+          type: 'general',
+          description: obj.description || `Space object: ${obj.type}`,
+          source: 'api',
+          privacyLevel: 'none' as const,
+          location: obj.coordinates.lat && obj.coordinates.lng 
+            ? { lat: obj.coordinates.lat, lng: obj.coordinates.lng }
+            : undefined
+        })),
+        ...searchResults.world.map(loc => ({
+          id: loc.id,
+          name: loc.name,
+          type: 'general',
+          description: loc.description || loc.address,
+          source: 'api',
+          privacyLevel: 'low' as const,
+          location: loc.coordinates
+        })),
+        ...searchResults.vicinity.map(loc => ({
+          id: loc.id,
+          name: loc.name,
+          type: 'general',
+          description: `${loc.type} - ${loc.distance.toFixed(0)}m away`,
+          source: 'api',
+          privacyLevel: 'high' as const,
+          location: loc.coordinates
+        }))
+      ];
+      
+      setDiscoveryData(searchData);
     } catch (error) {
       console.error('Error searching:', error);
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Debounced version of handleSearch (wait 400ms after user stops typing)
+  const debouncedHandleSearch = useRef(
+    debounce(handleSearch, 400)
+  ).current;
 
   const handlePrivacyLevelChange = async (level: string) => {
     const privacyLevel = level as 'incognito' | 'vicinity' | 'exact';
@@ -505,9 +589,14 @@ const EnhancedMapsScreen: React.FC = () => {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const query = e.target.value;
+                setSearchQuery(query);
+                // Use debounced search to reduce API calls (waits 400ms after user stops typing)
+                debouncedHandleSearch(query);
+              }}
               onKeyPress={(e) => e.key === 'Enter' && handleSearch(searchQuery)}
-              placeholder="Search discovery data..."
+              placeholder="Search discovery data... (debounced for efficiency)"
               className="flex-1 bg-transparent outline-none text-gray-700"
             />
             <button
@@ -549,7 +638,7 @@ const EnhancedMapsScreen: React.FC = () => {
                 onObjectSelect={setSelectedSpaceObject}
               />
             ) : currentMapMode === 'world' ? (
-              <div className="w-full h-full bg-gray-200 flex flex-col items-center justify-center p-4">
+              <div className="w-full h-full bg-gray-200 flex flex-col p-4 overflow-y-auto">
                 <div className="text-center text-gray-500 mb-4">
                   <Ionicons name="map" size={64} color="#9CA3AF" />
                   <p className="text-lg font-medium mt-4">World Map</p>
@@ -567,6 +656,26 @@ const EnhancedMapsScreen: React.FC = () => {
                     </div>
                   )}
                 </div>
+                
+                {/* Country Holiday Cards */}
+                {worldLocations.filter(loc => loc.type === 'country').length > 0 && (
+                  <div className="mt-4">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                      Countries & Special Days
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {worldLocations
+                        .filter(loc => loc.type === 'country' && (loc.holidays?.length || loc.upcomingHolidays?.length))
+                        .map(location => (
+                          <CountryHolidayCard
+                            key={location.id}
+                            location={location}
+                            onSelect={() => setSelectedCountryLocation(location)}
+                          />
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="w-full h-full bg-gray-200 flex flex-col items-center justify-center p-4">

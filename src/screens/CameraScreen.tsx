@@ -268,15 +268,15 @@ const CameraScreen: React.FC = () => {
       if (result.success) {
         const platforms = result.savedTo.join(', ');
         Alert.alert(
-          'Saved to Driven! 🎉',
+          'Saved to Drive! 🎉',
           `Saved to ${result.savedTo.length} platform(s): ${platforms}${result.failed.length > 0 ? `\n(${result.failed.length} failed)` : ''}`
         );
       } else {
         Alert.alert('Error', 'No storage platforms connected. Connect Google Drive, OneDrive, Snapchat, or other platforms in OAuth settings.');
       }
     } catch (error) {
-      console.error('Error saving to Driven:', error);
-      Alert.alert('Error', 'Failed to save photo to Driven');
+      console.error('Error saving to Drive:', error);
+      Alert.alert('Error', 'Failed to save photo to Drive');
     }
   };
 
@@ -410,7 +410,7 @@ const CameraScreen: React.FC = () => {
     { destination: 'instagram', icon: 'logo-instagram', label: 'Instagram' },
     { destination: 'facebook', icon: 'logo-facebook', label: 'Facebook' },
     { destination: 'twitter', icon: 'logo-twitter', label: 'Twitter' },
-    { destination: 'drive', icon: 'cloud-upload', label: 'Driven' },
+    { destination: 'drive', icon: 'cloud-upload', label: 'Drive' },
     { destination: 'message', icon: 'chatbubbles', label: 'Send to Friends' },
     { destination: 'profile', icon: 'person-circle', label: 'Profile Picture' },
   ];

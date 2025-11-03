@@ -17,13 +17,13 @@ import {
   DriveFilter,
   DriveTransition,
   DriveMasterSlide,
-  CloudDrivenFile,
-  CloudDrivenKind,
 } from '../types/driveSystem';
 import OAuthService from './OAuthService';
 import SnapchatService from './SnapchatService';
 import FacebookService from './FacebookService';
 import UniversalFileStorageService from './UniversalFileStorageService';
+import OAuthFileConverterService from './OAuthFileConverterService';
+import AdobeFigmaDriveService from './AdobeFigmaDriveService';
 
 class DriveService {
   private static instance: DriveService;
@@ -1076,13 +1076,16 @@ class DriveService {
     try {
       const shareId = `share_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
+      // Map 'comment' to 'view' for DriveShare permissions type
+      const sharePermissions: 'view' | 'edit' | 'admin' = permissions === 'comment' ? 'view' : (permissions === 'edit' ? 'edit' : 'view');
+      
       const share: DriveShare = {
         id: shareId,
         fileId: documentId,
         fileType: documentType,
         sharedBy: userId,
         sharedWith,
-        permissions,
+        permissions: sharePermissions,
         createdAt: new Date(),
       };
 
@@ -1161,153 +1164,352 @@ class DriveService {
     }
   }
 
-  // ---- Cloud Driven (.cd) import/export ----
-  // Note: .cd format is ONLY for structured documents/spreadsheets/presentations
-  // Photos use universal standards (jpg/png) - see savePhoto() method
-  public async exportToCloudDriven(
+  // ---- File Converter: Export/Import using standard formats (PDF, DOCX, XLSX, PPTX, etc.) ----
+  // Frictionless file on/off ramps using universal standards - no proprietary formats
+  /**
+   * Export using OAuth converter providers (Google Drive, Microsoft, Adobe, etc.)
+   */
+  public async exportToStandardFormatWithOAuth(
     userId: string,
-    id: string,
-    type: 'document' | 'spreadsheet' | 'presentation'
-  ): Promise<{ success: boolean; file?: CloudDrivenFile; error?: string }> {
+    fileId: string,
+    sourceFormat: string,
+    targetFormat: string,
+    providerId: string = 'google'
+  ): Promise<{ success: boolean; fileData?: string; fileName?: string; mimeType?: string; error?: string }> {
     try {
-      let file: CloudDrivenFile | null = null;
-      const nowIso = new Date().toISOString();
+      const oauthConverter = OAuthFileConverterService.getInstance();
+      const result = await oauthConverter.convertFile(userId, fileId, sourceFormat, targetFormat, providerId);
 
-      if (type === 'document') {
-        const docs = await this.getDriveDocuments(userId);
-        const doc = docs.find(d => d.id === id);
-        if (!doc) return { success: false, error: 'Not found' };
-        file = {
-          $schema: 'https://cloud-driven.org/schema/v1',
-          kind: 'type',
-          meta: {
-            id: doc.id,
-            title: doc.title,
-            ownerId: userId,
-            guardians: doc.sharedWith || [],
-            tags: doc.tags || [],
-            createdAt: doc.createdAt.toISOString(),
-            updatedAt: doc.updatedAt.toISOString(),
-            version: doc.version,
-          },
-          payload: {
-            content: doc.content,
-            contentType: doc.type,
-          },
-          integrity: {},
-        };
-      } else if (type === 'spreadsheet') {
-        const sheets = await this.getDriveSpreadsheets(userId);
-        const sheet = sheets.find(s => s.id === id);
-        if (!sheet) return { success: false, error: 'Not found' };
-        file = {
-          $schema: 'https://cloud-driven.org/schema/v1',
-          kind: 'spread',
-          meta: {
-            id: sheet.id,
-            title: sheet.name,
-            ownerId: userId,
-            guardians: sheet.sharedWith || [],
-            tags: sheet.tags || [],
-            createdAt: sheet.createdAt.toISOString(),
-            updatedAt: sheet.updatedAt.toISOString(),
-            version: sheet.version,
-          },
-          payload: {
-            data: sheet.data,
-            formulas: sheet.formulas,
-            styles: sheet.styles,
-          },
-          integrity: {},
-        };
-      } else if (type === 'presentation') {
-        const pres = await this.getDrivePresentations(userId);
-        const p = pres.find(s => s.id === id);
-        if (!p) return { success: false, error: 'Not found' };
-        file = {
-          $schema: 'https://cloud-driven.org/schema/v1',
-          kind: 'show',
-          meta: {
-            id: p.id,
-            title: p.title,
-            ownerId: userId,
-            guardians: p.sharedWith || [],
-            tags: p.tags || [],
-            createdAt: p.createdAt.toISOString(),
-            updatedAt: p.updatedAt.toISOString(),
-            version: p.version,
-          },
-          payload: {
-            slides: p.slides.map(s => ({ id: s.id, title: s.title, content: s.content, order: s.order })),
-            theme: p.theme,
-          },
-          integrity: {},
+      if (result.success && result.downloadUrl) {
+        // Download converted file
+        const response = await fetch(result.downloadUrl);
+        const blob = await response.blob();
+        const reader = new FileReader();
+        const base64 = await new Promise<string>((resolve, reject) => {
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+
+        return {
+          success: true,
+          fileData: base64.split(',')[1],
+          fileName: `converted_${fileId}.${targetFormat}`,
+          mimeType: this.getMimeType(targetFormat),
         };
       }
 
-      if (!file) return { success: false, error: 'Unsupported type' };
+      return { success: false, error: result.error };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'OAuth conversion failed',
+      };
+    }
+  }
 
-      return { success: true, file };
+  /**
+   * Get Adobe/Figma files from connected accounts
+   */
+  public async getCreativeCloudFiles(
+    userId: string,
+    provider: 'adobe' | 'figma'
+  ): Promise<{ success: boolean; files?: any[]; error?: string }> {
+    try {
+      const creativeService = AdobeFigmaDriveService.getInstance();
+      
+      if (provider === 'adobe') {
+        return await creativeService.getAdobeFiles(userId);
+      } else {
+        return await creativeService.getFigmaFiles(userId);
+      }
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to get creative cloud files',
+      };
+    }
+  }
+
+  /**
+   * Import Adobe/Figma file to Drive
+   */
+  public async importCreativeCloudFile(
+    userId: string,
+    fileId: string,
+    provider: 'adobe' | 'figma'
+  ): Promise<{ success: boolean; fileId?: string; error?: string }> {
+    try {
+      const creativeService = AdobeFigmaDriveService.getInstance();
+      return await creativeService.importToDrive(userId, fileId, provider);
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to import creative cloud file',
+      };
+    }
+  }
+
+  /**
+   * Get MIME type from format
+   */
+  private getMimeType(format: string): string {
+    const mimeTypes: { [key: string]: string } = {
+      pdf: 'application/pdf',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+    };
+    return mimeTypes[format.toLowerCase()] || 'application/octet-stream';
+  }
+
+  public async exportToStandardFormat(
+    userId: string,
+    id: string,
+    type: 'document' | 'spreadsheet' | 'presentation',
+    format: 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'txt' | 'csv' = 'pdf',
+    useOAuth: boolean = false,
+    oauthProvider?: string
+  ): Promise<{ success: boolean; fileData?: string; fileName?: string; mimeType?: string; error?: string }> {
+    try {
+      // Try OAuth conversion first if requested
+      if (useOAuth && oauthProvider) {
+        const extension = format;
+        const sourceExtension = type === 'document' ? 'docx' : type === 'spreadsheet' ? 'xlsx' : 'pptx';
+        const oauthResult = await this.exportToStandardFormatWithOAuth(userId, id, sourceExtension, extension, oauthProvider);
+        if (oauthResult.success) {
+          return oauthResult;
+        }
+        // Fall back to default conversion if OAuth fails
+      }
+      if (type === 'document') {
+        const docs = await this.getDriveDocuments(userId);
+        const doc = docs.find(d => d.id === id);
+        if (!doc) return { success: false, error: 'Document not found' };
+        
+        // Export document to standard format
+        const fileName = `${doc.title.replace(/[^a-z0-9]/gi, '_')}.${format}`;
+        let fileData = '';
+        let mimeType = '';
+        
+        if (format === 'pdf') {
+          mimeType = 'application/pdf';
+          // Simple PDF-like structure (in production, use actual PDF library)
+          fileData = JSON.stringify({
+            title: doc.title,
+            content: doc.content,
+            type: doc.type,
+            createdAt: doc.createdAt.toISOString(),
+            updatedAt: doc.updatedAt.toISOString(),
+            version: doc.version,
+            tags: doc.tags,
+            sharedWith: doc.sharedWith,
+          }, null, 2);
+        } else if (format === 'docx') {
+          mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+          fileData = doc.content; // Plain text for now, would need DOCX library in production
+        } else if (format === 'txt') {
+          mimeType = 'text/plain';
+          fileData = doc.content;
+        }
+        
+        return { success: true, fileData, fileName, mimeType };
+      } else if (type === 'spreadsheet') {
+        const sheets = await this.getDriveSpreadsheets(userId);
+        const sheet = sheets.find(s => s.id === id);
+        if (!sheet) return { success: false, error: 'Spreadsheet not found' };
+        
+        const fileName = `${sheet.name.replace(/[^a-z0-9]/gi, '_')}.${format}`;
+        let fileData = '';
+        let mimeType = '';
+        
+        if (format === 'xlsx') {
+          mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+          // Export spreadsheet data as JSON (would use XLSX library in production)
+          fileData = JSON.stringify({
+            name: sheet.name,
+            data: sheet.data,
+            formulas: sheet.formulas,
+            styles: sheet.styles,
+            createdAt: sheet.createdAt.toISOString(),
+            updatedAt: sheet.updatedAt.toISOString(),
+            version: sheet.version,
+            tags: sheet.tags,
+            sharedWith: sheet.sharedWith,
+          }, null, 2);
+        } else if (format === 'csv') {
+          mimeType = 'text/csv';
+          // Convert to CSV
+          fileData = sheet.data.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+        }
+        
+        return { success: true, fileData, fileName, mimeType };
+      } else if (type === 'presentation') {
+        const pres = await this.getDrivePresentations(userId);
+        const p = pres.find(s => s.id === id);
+        if (!p) return { success: false, error: 'Presentation not found' };
+        
+        const fileName = `${p.title.replace(/[^a-z0-9]/gi, '_')}.${format}`;
+        let fileData = '';
+        let mimeType = '';
+        
+        if (format === 'pptx') {
+          mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+          // Export presentation as JSON (would use PPTX library in production)
+          fileData = JSON.stringify({
+            title: p.title,
+            theme: p.theme,
+            slides: p.slides.map(s => ({ id: s.id, title: s.title, content: s.content, order: s.order })),
+            createdAt: p.createdAt.toISOString(),
+            updatedAt: p.updatedAt.toISOString(),
+            version: p.version,
+            tags: p.tags,
+            sharedWith: p.sharedWith,
+          }, null, 2);
+        } else if (format === 'pdf') {
+          mimeType = 'application/pdf';
+          // Simple PDF-like structure
+          fileData = JSON.stringify({
+            title: p.title,
+            theme: p.theme,
+            slides: p.slides,
+            createdAt: p.createdAt.toISOString(),
+            updatedAt: p.updatedAt.toISOString(),
+          }, null, 2);
+        }
+        
+        return { success: true, fileData, fileName, mimeType };
+      }
+
+      return { success: false, error: 'Unsupported type' };
     } catch (e) {
-      console.error('exportToCloudDriven error', e);
+      console.error('exportToStandardFormat error', e);
       return { success: false, error: 'Export failed' };
     }
   }
 
-  public async importFromCloudDriven(
+  public async importFromStandardFormat(
     userId: string,
-    cd: CloudDrivenFile
-  ): Promise<{ success: boolean; newId?: string; error?: string }> {
+    fileData: string,
+    fileName: string,
+    mimeType: string
+  ): Promise<{ success: boolean; newId?: string; type?: 'document' | 'spreadsheet' | 'presentation'; error?: string }> {
     try {
-      // parental/guardian propagation
-      const guardians = cd.meta.guardians || [];
-
-      if (cd.kind === 'type') {
-        const r = await this.createDocument(userId, cd.meta.title, (cd.payload as any).content, (cd.payload as any).contentType || 'text');
-        if (!r.success || !r.documentId) return { success: false, error: r.error || 'Create failed' };
-        await this.updateDocument(userId, r.documentId, {
-          isShared: guardians.length > 0,
-          sharedWith: guardians,
-          tags: cd.meta.tags || [],
-        } as any);
-        return { success: true, newId: r.documentId };
-      }
-
-      if (cd.kind === 'spread') {
-        const r = await this.createSpreadsheet(userId, cd.meta.title, (cd.payload as any).data?.length || 10, (cd.payload as any).data?.[0]?.length || 10);
-        if (!r.success || !r.spreadsheetId) return { success: false, error: r.error || 'Create failed' };
-        // apply data
+      // Determine file type from mime type or extension
+      const extension = fileName.split('.').pop()?.toLowerCase() || '';
+      
+      if (mimeType.includes('wordprocessingml') || extension === 'docx' || extension === 'doc' || extension === 'txt') {
+        // Import document
+        let content = fileData;
+        let title = fileName.replace(/\.[^/.]+$/, '');
+        
+        // If it's JSON (from our export), parse it
+        if (fileData.trim().startsWith('{')) {
+          try {
+            const parsed = JSON.parse(fileData);
+            content = parsed.content || fileData;
+            title = parsed.title || title;
+          } catch {
+            // Not JSON, use as-is
+          }
+        }
+        
+        const r = await this.createDocument(userId, title, content, 'text');
+        if (!r.success || !r.documentId) return { success: false, error: r.error || 'Import failed' };
+        return { success: true, newId: r.documentId, type: 'document' };
+      } else if (mimeType.includes('spreadsheetml') || extension === 'xlsx' || extension === 'csv' || extension === 'xls') {
+        // Import spreadsheet
+        let data: any[][] = [];
+        let name = fileName.replace(/\.[^/.]+$/, '');
+        
+        if (extension === 'csv') {
+          // Parse CSV
+          const lines = fileData.split('\n');
+          data = lines.map(line => {
+            const row: any[] = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+              const char = line[i];
+              if (char === '"') {
+                inQuotes = !inQuotes;
+              } else if (char === ',' && !inQuotes) {
+                row.push(current.trim());
+                current = '';
+              } else {
+                current += char;
+              }
+            }
+            row.push(current.trim());
+            return row;
+          });
+        } else {
+          // Try to parse as JSON (from our export)
+          try {
+            const parsed = JSON.parse(fileData);
+            data = parsed.data || [];
+            name = parsed.name || name;
+          } catch {
+            // Not JSON, create empty spreadsheet
+            data = [['']];
+          }
+        }
+        
+        const r = await this.createSpreadsheet(userId, name, data.length || 10, data[0]?.length || 10);
+        if (!r.success || !r.spreadsheetId) return { success: false, error: r.error || 'Import failed' };
+        
+        // Apply data
         const sheets = await this.getDriveSpreadsheets(userId);
         const idx = sheets.findIndex(s => s.id === r.spreadsheetId);
-        if (idx !== -1) {
-          sheets[idx].data = (cd.payload as any).data || sheets[idx].data;
-          sheets[idx].formulas = (cd.payload as any).formulas || {};
-          sheets[idx].styles = (cd.payload as any).styles || {};
-          sheets[idx].sharedWith = guardians;
-          sheets[idx].isShared = guardians.length > 0;
+        if (idx !== -1 && data.length > 0) {
+          sheets[idx].data = data;
           await AsyncStorage.setItem(`${this.DRIVE_SPREADSHEETS_KEY}_${userId}`, JSON.stringify(sheets));
         }
-        return { success: true, newId: r.spreadsheetId };
-      }
-
-      if (cd.kind === 'show') {
-        const r = await this.createPresentation(userId, cd.meta.title, (cd.payload as any).theme || 'default');
-        if (!r.success || !r.presentationId) return { success: false, error: r.error || 'Create failed' };
-        // apply slides
+        
+        return { success: true, newId: r.spreadsheetId, type: 'spreadsheet' };
+      } else if (mimeType.includes('presentationml') || extension === 'pptx' || extension === 'ppt') {
+        // Import presentation
+        let title = fileName.replace(/\.[^/.]+$/, '');
+        let slides: Array<{ id: string; title: string; content: string; order: number }> = [];
+        let theme = 'default';
+        
+        // Try to parse as JSON (from our export)
+        try {
+          const parsed = JSON.parse(fileData);
+          title = parsed.title || title;
+          slides = parsed.slides || [{ id: '1', title: 'Slide 1', content: '', order: 0 }];
+          theme = parsed.theme || 'default';
+        } catch {
+          // Not JSON, create default presentation
+          slides = [{ id: '1', title: 'Slide 1', content: fileData, order: 0 }];
+        }
+        
+        const r = await this.createPresentation(userId, title, theme);
+        if (!r.success || !r.presentationId) return { success: false, error: r.error || 'Import failed' };
+        
+        // Apply slides
         const pres = await this.getDrivePresentations(userId);
         const idx = pres.findIndex(p => p.id === r.presentationId);
-        if (idx !== -1) {
-          pres[idx].slides = (cd.payload as any).slides || pres[idx].slides;
-          pres[idx].sharedWith = guardians;
-          pres[idx].isShared = guardians.length > 0;
+        if (idx !== -1 && slides.length > 0) {
+          pres[idx].slides = slides.map((s, i) => ({
+            id: s.id || `slide-${i}`,
+            title: s.title,
+            content: s.content,
+            order: s.order !== undefined ? s.order : i,
+            animations: [],
+          }));
           await AsyncStorage.setItem(`${this.DRIVE_PRESENTATIONS_KEY}_${userId}`, JSON.stringify(pres));
         }
-        return { success: true, newId: r.presentationId };
+        
+        return { success: true, newId: r.presentationId, type: 'presentation' };
       }
 
-      return { success: false, error: 'Unsupported kind' };
+      return { success: false, error: 'Unsupported file format' };
     } catch (e) {
-      console.error('importFromCloudDriven error', e);
+      console.error('importFromStandardFormat error', e);
       return { success: false, error: 'Import failed' };
     }
   }
@@ -1579,6 +1781,12 @@ class DriveService {
         case 'apple':
           return await this.savePhotoToiCloud(userId, imageUri, fileName);
         
+        case 'iagon':
+          return await this.savePhotoToIagon(userId, imageUri, fileName);
+        
+        case 'filecoin':
+          return await this.savePhotoToFilecoin(userId, imageUri, fileName);
+        
         default:
           return { platform, success: false, error: 'Cloud storage platform not implemented' };
       }
@@ -1625,20 +1833,12 @@ class DriveService {
         case 'facebook':
         case 'instagram':
           // Instagram uses Facebook API
-          const facebookService = FacebookService.getInstance();
-          const fbUser = facebookService.getUser();
-          if (!fbUser || !facebookService.accessToken) {
-            return {
-              platform: platform.toLowerCase(),
-              success: false,
-              error: 'Platform not connected',
-            };
-          }
-          // Placeholder - would implement actual Facebook Photos API upload
+          // Facebook/Instagram photo saving would require proper OAuth token
+          // This is a placeholder implementation
           return {
             platform: platform.toLowerCase(),
-            success: true,
-            url: imageUri,
+            success: false,
+            error: 'Facebook/Instagram photo saving requires OAuth token. Implementation pending.',
           };
         
         case 'twitter':
@@ -1781,13 +1981,93 @@ class DriveService {
       return {
         platform: 'icloud',
         success: true,
-        url: imageUri,
+        fileId: imageUri,
       };
     } catch (error) {
       return {
         platform: 'icloud',
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save to iCloud',
+      };
+    }
+  }
+
+  /**
+   * Save photo to Iagon Compute (decentralized storage)
+   */
+  private async savePhotoToIagon(
+    userId: string,
+    imageUri: string,
+    fileName: string
+  ): Promise<{
+    platform: string;
+    success: boolean;
+    fileId?: string;
+    error?: string;
+  }> {
+    try {
+      // Iagon decentralized storage integration
+      // Would use Iagon API to upload file to decentralized network
+      const universalStorage = UniversalFileStorageService.getInstance();
+      const blob = await this.imageUriToBlob(imageUri);
+      const result = await universalStorage.uploadFile(
+        userId,
+        fileName,
+        blob as any,
+        'iagon'
+      );
+      
+      return {
+        platform: 'iagon',
+        success: result.success || false,
+        fileId: result.fileId,
+        error: result.error,
+      };
+    } catch (error) {
+      return {
+        platform: 'iagon',
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to save to Iagon',
+      };
+    }
+  }
+
+  /**
+   * Save photo to Filecoin (decentralized IPFS storage)
+   */
+  private async savePhotoToFilecoin(
+    userId: string,
+    imageUri: string,
+    fileName: string
+  ): Promise<{
+    platform: string;
+    success: boolean;
+    fileId?: string;
+    error?: string;
+  }> {
+    try {
+      // Filecoin/IPFS decentralized storage integration
+      // Would use Filecoin API or IPFS to upload file to decentralized network
+      const universalStorage = UniversalFileStorageService.getInstance();
+      const blob = await this.imageUriToBlob(imageUri);
+      const result = await universalStorage.uploadFile(
+        userId,
+        fileName,
+        blob as any,
+        'filecoin'
+      );
+      
+      return {
+        platform: 'filecoin',
+        success: result.success || false,
+        fileId: result.fileId,
+        error: result.error,
+      };
+    } catch (error) {
+      return {
+        platform: 'filecoin',
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to save to Filecoin',
       };
     }
   }

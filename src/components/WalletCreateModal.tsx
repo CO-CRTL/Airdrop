@@ -12,11 +12,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
+import { useScreenCaptureProtection } from '../hooks/useScreenCaptureProtection';
+import WalletProviderService from '../services/WalletProviderService';
 
 interface WalletCreateModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreateWallet: (displayName: string) => void;
+  onCreateWallet: (displayName: string, createAllWallets?: boolean) => void;
   loading?: boolean;
 }
 
@@ -30,6 +32,11 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
   const [step, setStep] = useState<'form' | 'warning' | 'confirm'>('form');
   const [mnemonic, setMnemonic] = useState('');
   const [showMnemonic, setShowMnemonic] = useState(false);
+  const [coldStorageEducated, setColdStorageEducated] = useState(false);
+  const [createAllWallets, setCreateAllWallets] = useState(false);
+
+  // Protect screen when seed phrase is visible
+  useScreenCaptureProtection(showMnemonic);
 
   const handleCreateWallet = () => {
     if (!displayName.trim()) {
@@ -46,7 +53,7 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
   };
 
   const handleBackupComplete = () => {
-    onCreateWallet(displayName.trim());
+    onCreateWallet(displayName.trim(), createAllWallets);
   };
 
   const handleClose = () => {
@@ -54,6 +61,8 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
     setDisplayName('');
     setMnemonic('');
     setShowMnemonic(false);
+    setColdStorageEducated(false);
+    setCreateAllWallets(false);
     onClose();
   };
 
@@ -76,6 +85,49 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
         />
       </View>
 
+      {/* Educational Checkbox about Cold Storage */}
+      <View style={styles.educationBox}>
+        <View style={styles.educationHeader}>
+          <Ionicons name="shield-checkmark" size={24} color="#6366F1" />
+          <Text style={styles.educationTitle}>Control Your Data</Text>
+        </View>
+        <Text style={styles.educationText}>
+          <Text style={styles.educationBold}>Cold Storage (Hardware Wallets):</Text> Your private keys never leave the device. Maximum security - you have full control of your data and assets.{'\n\n'}
+          <Text style={styles.educationBold}>Hot Wallets:</Text> Connected to the internet for convenience but require careful security practices.
+        </Text>
+        <TouchableOpacity
+          style={styles.checkboxContainer}
+          onPress={() => setColdStorageEducated(!coldStorageEducated)}
+        >
+          <View style={[styles.checkbox, coldStorageEducated && styles.checkboxChecked]}>
+            {coldStorageEducated && <Ionicons name="checkmark" size={16} color="#fff" />}
+          </View>
+          <Text style={styles.checkboxLabel}>
+            I understand the difference between cold storage and hot wallets, and how I can control my data
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Create All Wallets Option */}
+      <View style={styles.createAllBox}>
+        <TouchableOpacity
+          style={styles.checkboxContainer}
+          onPress={() => setCreateAllWallets(!createAllWallets)}
+        >
+          <View style={[styles.checkbox, createAllWallets && styles.checkboxChecked]}>
+            {createAllWallets && <Ionicons name="checkmark" size={16} color="#fff" />}
+          </View>
+          <View style={styles.checkboxLabelContainer}>
+            <Text style={styles.checkboxLabel}>
+              Create wallets for all providers (Brave, MetaMask, Ledger, Phantom, Trezor)
+            </Text>
+            <Text style={styles.checkboxSubtext}>
+              This will set up wallet connections for all primary wallets. You'll need to complete the connection process for each.
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.warningBox}>
         <Ionicons name="warning" size={20} color="#ff9500" />
         <Text style={styles.warningText}>
@@ -87,7 +139,8 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
         title="Create Wallet"
         onPress={handleCreateWallet}
         loading={loading}
-        style={styles.createButton}
+        disabled={!coldStorageEducated}
+        style={[styles.createButton, !coldStorageEducated && styles.createButtonDisabled]}
       />
     </View>
   );
@@ -430,6 +483,81 @@ const styles = StyleSheet.create({
   },
   backupButton: {
     marginTop: 8
+  },
+  educationBox: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#C7D2FE'
+  },
+  educationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8
+  },
+  educationTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#4F46E5'
+  },
+  educationText: {
+    fontSize: 14,
+    color: '#4B5563',
+    lineHeight: 20,
+    marginBottom: 16
+  },
+  educationBold: {
+    fontWeight: '600',
+    color: '#1F2937'
+  },
+  checkboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2
+  },
+  checkboxChecked: {
+    backgroundColor: '#6366F1',
+    borderColor: '#6366F1'
+  },
+  checkboxLabelContainer: {
+    flex: 1
+  },
+  checkboxLabel: {
+    fontSize: 14,
+    color: '#374151',
+    lineHeight: 20,
+    fontWeight: '500'
+  },
+  checkboxSubtext: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+    lineHeight: 16
+  },
+  createAllBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#BAE6FD'
+  },
+  createButtonDisabled: {
+    opacity: 0.5
   }
 });
 

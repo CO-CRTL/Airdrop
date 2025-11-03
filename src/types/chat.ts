@@ -28,8 +28,25 @@ export interface Message {
     username: string;
     message: string;
   };
-  messageType?: 'text' | 'image' | 'voice' | 'file';
+  messageType?: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt';
   attachmentUrl?: string;
+  gameInvite?: {
+    gameId: string;
+    gameName: string;
+    inviteCode: string;
+    deepLink: string;
+    maxPlayers?: number;
+    isPublic: boolean;
+    playersJoined?: number;
+  };
+  terminalCommand?: {
+    command: string;
+    output?: string;
+  };
+  aiPrompt?: {
+    prompt: string;
+    response?: string;
+  };
 }
 
 export interface ChatGroup {

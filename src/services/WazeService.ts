@@ -63,6 +63,10 @@ class WazeService {
 
   /**
    * Get route information (using fallback to estimation)
+   * 
+   * NOTE: Traffic and navigation data MUST remain real-time (no caching)
+   * This is critical for safety - traffic conditions change rapidly and
+   * cached data could mislead users and potentially cause accidents.
    */
   public async getRouteInfo(
     from: { lat: number; lng: number },
@@ -70,6 +74,7 @@ class WazeService {
   ): Promise<WazeRoute> {
     // Note: Waze doesn't have a public API
     // This is a placeholder that would estimate based on distance
+    // IMPORTANT: No caching here - traffic data must be real-time for safety
     const distance = this.calculateDistance(from, to);
     const estimatedDuration = this.estimateDuration(distance);
 

@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
-import { CloudDrivenFile } from '../types/driveSystem';
 
 interface ServicesHubProps {
   visible: boolean;
@@ -23,10 +22,12 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
   const { theme } = useTheme();
   const { user } = useAuth();
   const [showConverter, setShowConverter] = useState(false);
-  const [cdJson, setCdJson] = useState('');
+  const [fileData, setFileData] = useState('');
+  const [fileName, setFileName] = useState('');
   const [convertTarget, setConvertTarget] = useState<'type' | 'spread' | 'show'>('type');
   const [convertId, setConvertId] = useState('');
   const [convertDirection, setConvertDirection] = useState<'export' | 'import'>('export');
+  const [exportFormat, setExportFormat] = useState<'pdf' | 'docx' | 'xlsx' | 'pptx' | 'txt' | 'csv'>('pdf');
   const [isConverting, setIsConverting] = useState(false);
 
   const handleCloudDrivenConvert = async () => {
@@ -46,32 +47,44 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
           Alert.alert('Missing ID', 'Enter a document/spreadsheet/presentation ID to export.');
           return;
         }
-        const res = await drive.exportToCloudDriven(user.userId, convertId, convertTarget === 'show' ? 'presentation' : convertTarget === 'spread' ? 'spreadsheet' : 'document');
-        if (!res.success || !res.file) {
+        const type = convertTarget === 'show' ? 'presentation' : convertTarget === 'spread' ? 'spreadsheet' : 'document';
+        // Auto-select format based on type
+        let format: 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'txt' | 'csv' = 'pdf';
+        if (type === 'document') format = exportFormat === 'xlsx' || exportFormat === 'pptx' || exportFormat === 'csv' ? 'pdf' : exportFormat;
+        else if (type === 'spreadsheet') format = exportFormat === 'docx' || exportFormat === 'pptx' ? 'xlsx' : (exportFormat === 'csv' ? 'csv' : 'xlsx');
+        else if (type === 'presentation') format = exportFormat === 'docx' || exportFormat === 'xlsx' || exportFormat === 'csv' ? 'pptx' : (exportFormat === 'pptx' ? 'pptx' : 'pdf');
+        
+        const res = await drive.exportToStandardFormat(user.userId, convertId, type, format);
+        if (!res.success || !res.fileData) {
           Alert.alert('Export Failed', res.error || 'Unknown error');
           return;
         }
-        setCdJson(JSON.stringify(res.file, null, 2));
-        Alert.alert('Exported', '.cd JSON generated below. You can copy/save it.');
+        setFileData(res.fileData);
+        setFileName(res.fileName || `export.${format}`);
+        Alert.alert('Exported', `${res.fileName || `export.${format}`} generated. Copy or save to file.`);
       } else {
-        if (!cdJson.trim()) {
-          Alert.alert('Missing .cd JSON', 'Paste a valid Cloud Driven file JSON.');
+        if (!fileData.trim() || !fileName.trim()) {
+          Alert.alert('Missing File', 'Paste file data and provide a file name.');
           return;
         }
-        let parsed: CloudDrivenFile;
-        try {
-          parsed = JSON.parse(cdJson);
-        } catch {
-          Alert.alert('Invalid JSON', 'Please provide a valid .cd JSON.');
-          return;
-        }
-        const res = await drive.importFromCloudDriven(user.userId, parsed);
+        // Determine mime type from extension
+        const extension = fileName.split('.').pop()?.toLowerCase() || '';
+        let mimeType = 'application/octet-stream';
+        if (extension === 'pdf') mimeType = 'application/pdf';
+        else if (extension === 'docx' || extension === 'doc') mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        else if (extension === 'xlsx' || extension === 'xls') mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        else if (extension === 'pptx' || extension === 'ppt') mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+        else if (extension === 'txt') mimeType = 'text/plain';
+        else if (extension === 'csv') mimeType = 'text/csv';
+        
+        const res = await drive.importFromStandardFormat(user.userId, fileData, fileName, mimeType);
         if (!res.success) {
           Alert.alert('Import Failed', res.error || 'Unknown error');
           return;
         }
-        Alert.alert('Imported', `Created new item with id ${res.newId}`);
-        setCdJson('');
+        Alert.alert('Imported', `Created new ${res.type} with id ${res.newId}`);
+        setFileData('');
+        setFileName('');
         setConvertId('');
       }
     } catch (e) {
@@ -84,9 +97,9 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
 
   const services = [
     {
-      id: 'cloud-driven-converter',
-      title: 'Cloud Driven Converter',
-      description: 'Convert documents to/from .cd format',
+      id: 'file-converter',
+      title: 'File Converter',
+      description: 'Export/import using standard formats (PDF, DOCX, XLSX, PPTX)',
       icon: 'document-text',
       color: '#3154A5',
       onPress: () => setShowConverter(true),
@@ -335,12 +348,12 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
         </View>
       </Modal>
 
-      {/* Cloud Driven Converter Modal */}
+      {/* File Converter Modal */}
       <Modal visible={showConverter} transparent animationType="fade">
         <View style={styles.subModalOverlay}>
           <View style={styles.subModalContent}>
-            <Text style={styles.subModalTitle}>Cloud Driven Converter</Text>
-            <Text style={styles.modalSubtitle}>Export your items to .cd or import from .cd JSON.</Text>
+            <Text style={styles.subModalTitle}>File Converter</Text>
+            <Text style={styles.modalSubtitle}>Export/import documents using standard formats (PDF, DOCX, XLSX, PPTX) - frictionless file on/off ramps</Text>
 
             <View style={styles.row}>
               <TouchableOpacity style={[styles.toggle, convertDirection==='export' && styles.toggleActive]} onPress={() => setConvertDirection('export')}>
@@ -366,26 +379,58 @@ const ServicesHub: React.FC<ServicesHubProps> = ({ visible, onClose }) => {
                   value={convertId}
                   onChangeText={setConvertId}
                 />
+                <View style={styles.row}>
+                  {(['pdf','docx','xlsx','pptx','txt','csv'] as const).map(f => (
+                    <TouchableOpacity key={f} style={[styles.toggle, exportFormat===f && styles.toggleActive]} onPress={() => setExportFormat(f)}>
+                      <Text style={[styles.toggleText, exportFormat===f && styles.toggleTextActive]}>{f.toUpperCase()}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {fileData && (
+                  <ScrollView style={styles.textArea}>
+                    <TextInput
+                      style={styles.inputMultiline}
+                      placeholder="Exported file data will appear here"
+                      value={fileData}
+                      onChangeText={setFileData}
+                      multiline
+                      editable={false}
+                    />
+                  </ScrollView>
+                )}
               </>
             )}
 
             {convertDirection === 'import' && (
-              <ScrollView style={styles.textArea}>
+              <>
                 <TextInput
-                  style={styles.inputMultiline}
-                  placeholder="Paste .cd JSON here"
-                  value={cdJson}
-                  onChangeText={setCdJson}
-                  multiline
+                  style={styles.input}
+                  placeholder="File name (e.g., document.pdf)"
+                  value={fileName}
+                  onChangeText={setFileName}
                 />
-              </ScrollView>
+                <ScrollView style={styles.textArea}>
+                  <TextInput
+                    style={styles.inputMultiline}
+                    placeholder="Paste file data here (JSON/text/CSV)"
+                    value={fileData}
+                    onChangeText={setFileData}
+                    multiline
+                  />
+                </ScrollView>
+              </>
             )}
 
             <View style={styles.buttonRow}>
               <TouchableOpacity style={[styles.button, isConverting && { opacity: 0.6 }]} onPress={handleCloudDrivenConvert} disabled={isConverting}>
-                <Text style={styles.buttonText}>{isConverting ? 'Working...' : (convertDirection==='export' ? 'Export to .cd' : 'Import .cd')}</Text>
+                <Text style={styles.buttonText}>{isConverting ? 'Working...' : (convertDirection==='export' ? `Export to ${exportFormat.toUpperCase()}` : 'Import File')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={() => setShowConverter(false)}>
+              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={() => {
+                setShowConverter(false);
+                setFileData('');
+                setFileName('');
+                setConvertId('');
+              }}>
                 <Text style={styles.buttonText}>Close</Text>
               </TouchableOpacity>
             </View>

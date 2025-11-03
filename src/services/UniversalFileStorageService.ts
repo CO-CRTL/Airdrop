@@ -10,7 +10,7 @@ export interface UniversalFile {
   size: number;
   mimeType: string;
   type: 'file' | 'folder';
-  platform: 'google_drive' | 'onedrive' | 'dropbox' | 'box' | 'native';
+  platform: 'google_drive' | 'onedrive' | 'dropbox' | 'box' | 'iagon' | 'filecoin' | 'native';
   platformFileId: string;
   platformFolderId?: string;
   url: string;
@@ -276,6 +276,21 @@ class UniversalFileStorageService {
         supportedFileTypes: ['all'],
         maxFileSize: 10000000000000, // 10TB
         apiEndpoint: 'https://api.iagon.com'
+      },
+      {
+        id: 'filecoin',
+        name: 'Filecoin',
+        icon: '🗃️',
+        color: '#0090FF',
+        enabled: true,
+        rank: 'diamond',
+        trustScore: 95,
+        storageQuota: 10000000000000, // 10TB
+        storageUsed: 100000000000, // 100GB
+        features: ['Decentralized Storage', 'IPFS Integration', 'Blockchain-Based', 'Redundant Storage', 'Censorship Resistant', 'Global Network', 'Low Cost', 'Open Protocol'],
+        supportedFileTypes: ['all'],
+        maxFileSize: 100000000000000, // 100TB
+        apiEndpoint: 'https://api.filecoin.io'
       },
       {
         id: 'native',

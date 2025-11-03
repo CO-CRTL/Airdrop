@@ -92,8 +92,46 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
   };
 
   const loadCloudCourses = async () => {
-    // Placeholder curated cloud courses across AWS, Azure, GCP
+    // Placeholder curated cloud courses across AWS, Azure, GCP + Linux
     const curated: OAuthCourse[] = [
+      {
+        id: 'linux_fundamentals',
+        title: 'Linux Fundamentals',
+        description: 'Learn Linux command line, system administration, and shell scripting. Covers Ubuntu, Debian, CentOS, and RHEL.',
+        platform: 'linux' as EducationalPlatform,
+        provider: 'linux',
+        url: 'https://www.linux.org/',
+        duration: '40 hours',
+        level: 'beginner',
+        category: 'system-administration',
+        instructor: 'Linux Foundation',
+        imageUrl: 'https://via.placeholder.com/300x200?text=Linux',
+        price: 0,
+        currency: 'USD',
+        rating: 4.8,
+        students: 125000,
+        language: 'english',
+        certificate: true,
+      },
+      {
+        id: 'linux_advanced',
+        title: 'Advanced Linux System Administration',
+        description: 'Deep dive into Linux internals, kernel, networking, security, and performance tuning.',
+        platform: 'linux' as EducationalPlatform,
+        provider: 'linux',
+        url: 'https://www.linux.org/',
+        duration: '60 hours',
+        level: 'advanced',
+        category: 'system-administration',
+        instructor: 'Linux Foundation',
+        imageUrl: 'https://via.placeholder.com/300x200?text=Advanced+Linux',
+        price: 0,
+        currency: 'USD',
+        rating: 4.9,
+        students: 45000,
+        language: 'english',
+        certificate: true,
+      },
       {
         id: 'aws_cloud_practitioner',
         title: 'AWS Certified Cloud Practitioner (Foundational)',

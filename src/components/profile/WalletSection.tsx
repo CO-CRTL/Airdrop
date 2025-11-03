@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import WalletQRModal from '../WalletQRModal';
 
 interface WalletSectionProps {
   walletAddress: string | null;
@@ -25,6 +26,8 @@ const WalletSection: React.FC<WalletSectionProps> = ({
   onShareAddress,
   onConnect,
 }) => {
+  const [showQRModal, setShowQRModal] = useState(false);
+
   const formatWalletAddress = (address: string) => {
     if (address.length <= 20) return address;
     return `${address.slice(0, 8)}...${address.slice(-8)}`;
@@ -43,6 +46,12 @@ const WalletSection: React.FC<WalletSectionProps> = ({
             <Text style={styles.addressLabel}>Cardano Address</Text>
             <View style={styles.addressRow}>
               <Text style={styles.addressText}>{formatWalletAddress(walletAddress)}</Text>
+              <TouchableOpacity 
+                onPress={() => setShowQRModal(true)} 
+                style={styles.qrButton}
+              >
+                <Ionicons name="qr-code-outline" size={20} color="#3154A5" />
+              </TouchableOpacity>
               <TouchableOpacity onPress={onCopyAddress} style={styles.copyButton}>
                 <Ionicons name="copy-outline" size={16} color="#3154A5" />
               </TouchableOpacity>
@@ -82,6 +91,14 @@ const WalletSection: React.FC<WalletSectionProps> = ({
             <Text style={styles.generateButtonText}>Generate Wallet</Text>
           </TouchableOpacity>
         </View>
+      )}
+
+      {walletAddress && (
+        <WalletQRModal
+          visible={showQRModal}
+          onClose={() => setShowQRModal(false)}
+          walletAddress={walletAddress}
+        />
       )}
     </View>
   );
@@ -129,6 +146,10 @@ const styles = StyleSheet.create({
     color: '#333333',
     fontFamily: 'monospace',
     flex: 1,
+  },
+  qrButton: {
+    padding: 4,
+    marginLeft: 8,
   },
   copyButton: {
     padding: 4,

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useScreenCaptureProtection } from '../hooks/useScreenCaptureProtection';
 import {
   View,
   Text,
@@ -37,6 +38,10 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordType, setPasswordType] = useState<'pin' | 'password'>('pin');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Protect screen when seed phrase is displayed
+  const showSeedPhrase = step === 'complete' && selectedMethod === 'email';
+  useScreenCaptureProtection(showSeedPhrase);
 
   const recoveryMethods = [
     {

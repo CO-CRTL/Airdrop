@@ -7,9 +7,11 @@ export interface ReferralLink {
   icon: string;
   color: string;
   url: string;
-  category: 'exchange' | 'cloud' | 'shopping' | 'payment' | 'education' | 'gaming';
+  referralUrl?: string; // Optional separate referral URL
+  category: 'exchange' | 'cloud' | 'shopping' | 'payment' | 'education' | 'gaming' | 'travel';
   benefits: string[];
   disclaimer?: string;
+  affiliateCode?: string; // Default affiliate code (auto-filled, editable)
 }
 
 export interface ReferralCategory {
@@ -122,6 +124,18 @@ class ReferralRedirectService {
         category: 'cloud',
         benefits: ['$200 free credits', 'Enterprise tools', 'Hybrid cloud'],
         disclaimer: 'You\'ll be redirected to Microsoft Azure'
+      },
+      {
+        id: 'tencent',
+        name: 'Tencent Cloud',
+        description: 'Tencent\'s cloud computing platform (API Key)',
+        icon: '☁️',
+        color: '#EA4335',
+        url: 'https://cloud.tencent.com/',
+        category: 'cloud',
+        benefits: ['Global infrastructure', 'AI services', 'Gaming solutions'],
+        disclaimer: 'Tencent Cloud requires API key authentication',
+        affiliateCode: 'CARDANO_ONLINE',
       }
     ];
 
@@ -199,8 +213,74 @@ class ReferralRedirectService {
       }
     ];
 
+    // 🚂 TRAVEL & TRANSPORTATION
+    const travelServices: ReferralLink[] = [
+      {
+        id: 'omio',
+        name: 'Omio',
+        description: 'Train, bus, and flight booking across Europe',
+        icon: '🚂',
+        color: '#007AFF',
+        url: 'https://www.omio.com/',
+        referralUrl: 'https://www.omio.com/?ref=CARDANO_ONLINE',
+        category: 'travel',
+        benefits: ['Best prices', 'Multi-mode transport', 'Easy booking'],
+        disclaimer: 'Affiliate link - supports platform development',
+        affiliateCode: 'CARDANO_ONLINE',
+      },
+      {
+        id: 'trainline',
+        name: 'Trainline',
+        description: 'UK & European train tickets',
+        icon: '🚆',
+        color: '#00B4D8',
+        url: 'https://www.thetrainline.com/',
+        referralUrl: 'https://www.thetrainline.com/?ref=CARDANO_ONLINE',
+        category: 'travel',
+        benefits: ['Save up to 61%', 'Mobile tickets', 'Real-time updates'],
+        disclaimer: 'Affiliate link - supports platform development',
+        affiliateCode: 'CARDANO_ONLINE',
+      },
+      {
+        id: 'eurostar',
+        name: 'Eurostar',
+        description: 'High-speed train between UK and Europe',
+        icon: '⚡',
+        color: '#00559F',
+        url: 'https://www.eurostar.com/',
+        referralUrl: 'https://www.eurostar.com/?ref=CARDANO_ONLINE',
+        category: 'travel',
+        benefits: ['Fast connections', 'City center to city center', 'Flexible booking'],
+        affiliateCode: 'CARDANO_ONLINE',
+      },
+      {
+        id: 'national_rail',
+        name: 'National Rail',
+        description: 'UK train bookings',
+        icon: '🚄',
+        color: '#FF6B35',
+        url: 'https://www.nationalrail.co.uk/',
+        referralUrl: 'https://www.nationalrail.co.uk/?ref=CARDANO_ONLINE',
+        category: 'travel',
+        benefits: ['Official UK rail booking', 'All operators', 'Split tickets'],
+        affiliateCode: 'CARDANO_ONLINE',
+      },
+      {
+        id: 'lner',
+        name: 'LNER',
+        description: 'London North Eastern Railway',
+        icon: '🚋',
+        color: '#0066CC',
+        url: 'https://www.lner.co.uk/',
+        referralUrl: 'https://www.lner.co.uk/?ref=CARDANO_ONLINE',
+        category: 'travel',
+        benefits: ['East Coast routes', 'First class options', 'Advance booking discounts'],
+        affiliateCode: 'CARDANO_ONLINE',
+      },
+    ];
+
     // Store all links
-    [...exchanges, ...cloudServices, ...shoppingPlatforms, ...paymentProcessors].forEach(link => {
+    [...exchanges, ...cloudServices, ...shoppingPlatforms, ...paymentProcessors, ...travelServices].forEach(link => {
       this.referralLinks.set(link.id, link);
     });
 
@@ -235,6 +315,14 @@ class ReferralRedirectService {
       description: 'Online payment solutions',
       icon: '💳',
       links: paymentProcessors
+    });
+
+    this.categories.set('travel', {
+      id: 'travel',
+      name: 'Travel & Transportation',
+      description: 'Train, bus, and flight booking services',
+      icon: '🚂',
+      links: travelServices
     });
   }
 
@@ -350,6 +438,28 @@ All transactions are handled directly by the service providers.
       link.description.toLowerCase().includes(searchTerm) ||
       link.category.toLowerCase().includes(searchTerm)
     );
+  }
+
+  /**
+   * Get all referral links
+   */
+  public getAllReferralLinks(): ReferralLink[] {
+    return Array.from(this.referralLinks.values());
+  }
+
+  /**
+   * Get referral links by category
+   */
+  public getReferralLinksByCategory(category: ReferralLink['category']): ReferralLink[] {
+    return Array.from(this.referralLinks.values()).filter(link => link.category === category);
+  }
+
+  /**
+   * Get affiliate code for a provider (auto-filled, editable)
+   */
+  public getAffiliateCode(providerId: string): string | undefined {
+    const link = this.referralLinks.get(providerId);
+    return link?.affiliateCode || 'CARDANO_ONLINE'; // Default code
   }
 }
 

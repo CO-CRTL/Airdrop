@@ -18,6 +18,7 @@ import AgeVerificationService from '../services/AgeVerificationService';
 import RiskAssessmentModal from './RiskAssessmentModal';
 import AgeVerificationLoginModal from './AgeVerificationLoginModal';
 import AgeVerificationLoginService from '../services/AgeVerificationLoginService';
+import OnboarderService from '../services/OnboarderService';
 // Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
@@ -99,6 +100,26 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [pendingUser, setPendingUser] = useState<any>(null);
   const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
   const [isCheckingGeo, setIsCheckingGeo] = useState(false);
+  const [totalWalletsCount, setTotalWalletsCount] = useState(0);
+
+  // Load total wallet count
+  useEffect(() => {
+    const loadWalletCount = async () => {
+      try {
+        // Query total wallets from cloud storage or database
+        // This would count all wallets across all providers
+        // For now, use a placeholder - would need backend API
+        const count = 125000; // Placeholder - replace with actual query
+        setTotalWalletsCount(count);
+      } catch (error) {
+        console.error('Error loading wallet count:', error);
+      }
+    };
+    
+    if (visible) {
+      loadWalletCount();
+    }
+  }, [visible]);
 
   // OAuth providers that actually support OAuth login
   const oauthProviders = [
@@ -245,6 +266,12 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'zoom':
           result = await oauthService.signInWithZoom();
+          break;
+        case 'expo':
+          result = await oauthService.signInWithExpo();
+          break;
+        case 'twilio':
+          result = await oauthService.signInWithTwilio();
           break;
         default:
           Alert.alert('Coming Soon', `${providerId} integration coming soon!`);
@@ -446,6 +473,48 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
               </View>
             )}
 
+            {/* Top Navigation: Search - Create Wallet - Seedphrase */}
+            <View style={styles.topNavRow}>
+              <TouchableOpacity
+                style={styles.topNavButton}
+                onPress={() => {
+                  // Open Claude search/global search
+                  Alert.alert('Search', 'Search functionality - will link to Claude search');
+                }}
+              >
+                <Ionicons name="search" size={18} color={theme.colors.primary} />
+                <Text style={[styles.topNavText, { color: theme.colors.primary }]}>SEARCH</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavButton}
+                onPress={onCreateWallet}
+              >
+                <Ionicons name="add-circle" size={18} color={theme.colors.primary} />
+                <Text style={[styles.topNavText, { color: theme.colors.primary }]}>CREATE WALLET</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavButton}
+                onPress={onRecoveryPhrase}
+              >
+                <Ionicons name="key" size={18} color={theme.colors.primary} />
+                <Text style={[styles.topNavText, { color: theme.colors.primary }]}>SEEDPHRASE</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavButton}
+                onPress={() => {
+                  // Open Keys modal for API key input
+                  Alert.alert('Keys', 'Manage API keys for cloud services (Tencent, AWS, GCP, Azure, etc.)');
+                  // TODO: Open UnifiedKeysModal
+                }}
+              >
+                <Ionicons name="key" size={18} color={theme.colors.primary} />
+                <Text style={[styles.topNavText, { color: theme.colors.primary }]}>KEYS</Text>
+              </TouchableOpacity>
+            </View>
+
             {/* OAuth Providers Grid - Real OAuth Providers Only */}
             <View style={styles.providersContainer}>
               {oauthProviders.map(renderProviderRow)}
@@ -458,6 +527,16 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
             <View style={styles.everyoneMessageContainer}>
               <Text style={[styles.everyoneMessage, { color: theme.colors.textSecondary }]}>
                 Everyone can be added! Have fun on the platform and reach out.
+              </Text>
+            </View>
+
+            {/* All-Time Wallets Counter */}
+            <View style={styles.walletsCounter}>
+              <Text style={[styles.walletsLabel, { color: theme.colors.textSecondary }]}>
+                All-Time Wallets Created
+              </Text>
+              <Text style={[styles.walletsCount, { color: theme.colors.primary }]}>
+                {totalWalletsCount.toLocaleString()}
               </Text>
             </View>
 
@@ -1004,6 +1083,45 @@ const styles = StyleSheet.create({
     bottom: 20,
     right: 20,
     flexDirection: 'row',
+  },
+  topNavRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    marginBottom: 16,
+  },
+  topNavButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  topNavText: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  walletsCounter: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  walletsLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  walletsCount: {
+    fontSize: 24,
+    fontWeight: 'bold',
   },
 });
 

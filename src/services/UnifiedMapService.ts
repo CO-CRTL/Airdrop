@@ -6,6 +6,7 @@
 import NASAAPIService from './NASAAPIService';
 import OAuthService from './OAuthService';
 import MapProviderService, { MapProvider } from './MapProviderService';
+import HolidayService, { Holiday } from './HolidayService';
 
 export interface MapMode {
   id: 'universe' | 'world' | 'vicinity';
@@ -46,6 +47,10 @@ export interface WorldLocation {
   description?: string;
   imageUrl?: string;
   oauthSource: string;
+  countryCode?: string;
+  holidays?: Holiday[];
+  upcomingHolidays?: Holiday[];
+  todayHolidays?: Holiday[];
 }
 
 export interface VicinityLocation {
@@ -78,18 +83,40 @@ export interface MapFilters {
   timeRange?: { start: Date; end: Date };
 }
 
+interface CachedLocationData<T> {
+  data: T;
+  timestamp: number;
+  expiresAt: number;
+}
+
 class UnifiedMapService {
   private static instance: UnifiedMapService;
   private nasaService: NASAAPIService;
   private oauthService: OAuthService;
   private mapProviderService: MapProviderService;
+  private holidayService: HolidayService;
   private readonly PRIVACY_RADIUS = 1000; // 1km default radius
   private readonly ANONYMIZATION_LEVEL = 0.001; // ~100m grid
+  
+  // Cache for location searches - 15 minutes TTL for map data (NOT for traffic/navigation)
+  // IMPORTANT: Traffic and navigation APIs remain real-time (no caching) for safety
+  private readonly MAP_CACHE_TTL = 15 * 60 * 1000; // 15 minutes
+  private locationCache = new Map<string, CachedLocationData<WorldLocation[]>>();
+  private vicinityCache = new Map<string, CachedLocationData<VicinityLocation[]>>();
+  private searchCache = new Map<string, CachedLocationData<{
+    universe: SpaceObject[];
+    world: WorldLocation[];
+    vicinity: VicinityLocation[];
+  }>>();
 
   private constructor() {
     this.nasaService = NASAAPIService.getInstance();
     this.oauthService = OAuthService.getInstance();
     this.mapProviderService = MapProviderService.getInstance();
+    this.holidayService = HolidayService.getInstance();
+    
+    // Clean up expired cache entries every 5 minutes
+    setInterval(() => this.cleanExpiredCache(), 5 * 60 * 1000);
   }
 
   public static getInstance(): UnifiedMapService {
@@ -164,13 +191,26 @@ class UnifiedMapService {
   }
 
   /**
-   * Get world locations for world mode
+   * Get world locations for world mode (cached for 15 minutes)
    */
   public async getWorldLocations(
     viewport: MapViewport,
     filters?: MapFilters,
-    oauthProviders: string[] = ['google']
+    oauthProviders: string[] = ['google'],
+    forceRefresh: boolean = false
   ): Promise<WorldLocation[]> {
+    // Generate cache key
+    const cacheKey = this.generateWorldLocationCacheKey(viewport, filters, oauthProviders);
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.locationCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log('✅ World locations cache HIT');
+        return cached.data;
+      }
+    }
+
     const locations: WorldLocation[] = [];
 
     try {
@@ -191,7 +231,16 @@ class UnifiedMapService {
         locations.push(...providerLocations);
       }
 
-      return this.deduplicateLocations(locations);
+      const deduplicated = this.deduplicateLocations(locations);
+      
+      // Cache the results
+      this.locationCache.set(cacheKey, {
+        data: deduplicated,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.MAP_CACHE_TTL
+      });
+      
+      return deduplicated;
     } catch (error) {
       console.error('Error fetching world locations:', error);
       return [];
@@ -199,14 +248,27 @@ class UnifiedMapService {
   }
 
   /**
-   * Get vicinity locations with privacy-first approach
+   * Get vicinity locations with privacy-first approach (cached for 15 minutes)
    */
   public async getVicinityLocations(
     center: { lat: number; lng: number },
     radius: number = this.PRIVACY_RADIUS,
     filters?: MapFilters,
-    oauthProviders: string[] = ['google', 'foursquare', 'yelp']
+    oauthProviders: string[] = ['google', 'foursquare', 'yelp'],
+    forceRefresh: boolean = false
   ): Promise<VicinityLocation[]> {
+    // Generate cache key
+    const cacheKey = this.generateVicinityLocationCacheKey(center, radius, filters, oauthProviders);
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.vicinityCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log('✅ Vicinity locations cache HIT');
+        return cached.data;
+      }
+    }
+
     const locations: VicinityLocation[] = [];
 
     try {
@@ -233,8 +295,16 @@ class UnifiedMapService {
 
       // Apply additional privacy filters
       const filteredLocations = this.applyPrivacyFilters(locations, filters);
+      const deduplicated = this.deduplicateVicinityLocations(filteredLocations);
       
-      return this.deduplicateVicinityLocations(filteredLocations);
+      // Cache the results
+      this.vicinityCache.set(cacheKey, {
+        data: deduplicated,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.MAP_CACHE_TTL
+      });
+      
+      return deduplicated;
     } catch (error) {
       console.error('Error fetching vicinity locations:', error);
       return [];
@@ -242,17 +312,30 @@ class UnifiedMapService {
   }
 
   /**
-   * Search across all map modes
+   * Search across all map modes (cached for 15 minutes)
    */
   public async searchAllModes(
     query: string,
     location?: { lat: number; lng: number },
-    activeModes: ('universe' | 'world' | 'vicinity')[] = ['universe', 'world', 'vicinity']
+    activeModes: ('universe' | 'world' | 'vicinity')[] = ['universe', 'world', 'vicinity'],
+    forceRefresh: boolean = false
   ): Promise<{
     universe: SpaceObject[];
     world: WorldLocation[];
     vicinity: VicinityLocation[];
   }> {
+    // Generate cache key
+    const cacheKey = this.generateSearchCacheKey(query, location, activeModes);
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.searchCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log('✅ Search cache HIT');
+        return cached.data;
+      }
+    }
+
     const results = {
       universe: [] as SpaceObject[],
       world: [] as WorldLocation[],
@@ -274,7 +357,7 @@ class UnifiedMapService {
         const worldLocations = await this.getWorldLocations({
           center: location,
           zoom: 10
-        });
+        }, undefined, ['google'], forceRefresh);
         results.world = worldLocations.filter(loc => 
           loc.name.toLowerCase().includes(query.toLowerCase()) ||
           loc.address.toLowerCase().includes(query.toLowerCase())
@@ -283,11 +366,18 @@ class UnifiedMapService {
 
       // Search vicinity mode
       if (activeModes.includes('vicinity') && location) {
-        const vicinityLocations = await this.getVicinityLocations(location);
+        const vicinityLocations = await this.getVicinityLocations(location, undefined, undefined, ['google', 'foursquare', 'yelp'], forceRefresh);
         results.vicinity = vicinityLocations.filter(loc => 
           loc.name.toLowerCase().includes(query.toLowerCase())
         );
       }
+
+      // Cache the results
+      this.searchCache.set(cacheKey, {
+        data: results,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.MAP_CACHE_TTL
+      });
 
       return results;
     } catch (error) {
@@ -314,8 +404,8 @@ class UnifiedMapService {
     filters?: MapFilters
   ): Promise<WorldLocation[]> {
     // This would integrate with actual OAuth providers
-    // For now, return mock data
-    return [
+    // For now, return mock data with holiday information
+    const locations: WorldLocation[] = [
       {
         id: `world-${provider}-1`,
         name: `World Location from ${provider}`,
@@ -327,6 +417,91 @@ class UnifiedMapService {
         oauthSource: provider
       }
     ];
+
+    // If this is a country-type location, fetch holidays
+    const countryCode = this.getCountryCodeFromCoordinates(viewport.center);
+    if (countryCode) {
+      try {
+        const holidays = await this.holidayService.getHolidaysForCountry(countryCode);
+        const upcoming = await this.holidayService.getUpcomingHolidays(countryCode, 60);
+        const today = await this.holidayService.getTodayHolidays(countryCode);
+        
+        locations.forEach(loc => {
+          if (loc.type === 'country') {
+            loc.countryCode = countryCode;
+            loc.holidays = holidays;
+            loc.upcomingHolidays = upcoming;
+            loc.todayHolidays = today;
+          }
+        });
+      } catch (error) {
+        console.warn('Could not fetch holidays for location:', error);
+      }
+    }
+
+    return locations;
+  }
+
+  /**
+   * Get country code from coordinates (simplified reverse geocoding)
+   * In production, this would use a geocoding service
+   */
+  private getCountryCodeFromCoordinates(coords: { lat: number; lng: number }): string | null {
+    // Simplified country detection based on coordinates
+    // In production, use a proper reverse geocoding API
+    
+    // North America
+    if (coords.lat >= 24 && coords.lat <= 71 && coords.lng >= -179 && coords.lng <= -52) {
+      if (coords.lat >= 49 && coords.lng >= -141) return 'CA';
+      return 'US';
+    }
+    
+    // United Kingdom
+    if (coords.lat >= 50 && coords.lat <= 61 && coords.lng >= -8 && coords.lng <= 2) {
+      return 'GB';
+    }
+    
+    // Ireland
+    if (coords.lat >= 51 && coords.lat <= 55 && coords.lng >= -11 && coords.lng <= -5) {
+      return 'IE';
+    }
+    
+    // Australia
+    if (coords.lat >= -44 && coords.lat <= -10 && coords.lng >= 113 && coords.lng <= 154) {
+      return 'AU';
+    }
+    
+    // India
+    if (coords.lat >= 6 && coords.lat <= 36 && coords.lng >= 68 && coords.lng <= 97) {
+      return 'IN';
+    }
+    
+    // China
+    if (coords.lat >= 18 && coords.lat <= 54 && coords.lng >= 73 && coords.lng <= 135) {
+      return 'CN';
+    }
+    
+    // Japan
+    if (coords.lat >= 24 && coords.lat <= 46 && coords.lng >= 123 && coords.lng <= 146) {
+      return 'JP';
+    }
+    
+    // Germany
+    if (coords.lat >= 47 && coords.lat <= 55 && coords.lng >= 5 && coords.lng <= 15) {
+      return 'DE';
+    }
+    
+    // France
+    if (coords.lat >= 41 && coords.lat <= 51 && coords.lng >= -5 && coords.lng <= 10) {
+      return 'FR';
+    }
+    
+    // Brazil
+    if (coords.lat >= -34 && coords.lat <= 6 && coords.lng >= -74 && coords.lng <= -32) {
+      return 'BR';
+    }
+    
+    return null;
   }
 
   /**
@@ -464,6 +639,94 @@ class UnifiedMapService {
       defaultMapProvider: defaultProvider,
       availableMapProviders: availableProviders
     };
+  }
+
+  /**
+   * Generate cache key for world locations
+   */
+  private generateWorldLocationCacheKey(
+    viewport: MapViewport,
+    filters?: MapFilters,
+    providers?: string[]
+  ): string {
+    const centerKey = `${viewport.center.lat.toFixed(4)},${viewport.center.lng.toFixed(4)}`;
+    const zoomKey = viewport.zoom;
+    const filterKey = filters ? JSON.stringify(filters) : '';
+    const providerKey = providers?.sort().join(',') || '';
+    return `world:${centerKey}:${zoomKey}:${filterKey}:${providerKey}`;
+  }
+
+  /**
+   * Generate cache key for vicinity locations
+   */
+  private generateVicinityLocationCacheKey(
+    center: { lat: number; lng: number },
+    radius: number,
+    filters?: MapFilters,
+    providers?: string[]
+  ): string {
+    // Round to ~100m grid for better cache hits
+    const roundedLat = Math.round(center.lat / this.ANONYMIZATION_LEVEL) * this.ANONYMIZATION_LEVEL;
+    const roundedLng = Math.round(center.lng / this.ANONYMIZATION_LEVEL) * this.ANONYMIZATION_LEVEL;
+    const centerKey = `${roundedLat.toFixed(4)},${roundedLng.toFixed(4)}`;
+    const radiusKey = Math.round(radius / 100) * 100; // Round to nearest 100m
+    const filterKey = filters ? JSON.stringify(filters) : '';
+    const providerKey = providers?.sort().join(',') || '';
+    return `vicinity:${centerKey}:${radiusKey}:${filterKey}:${providerKey}`;
+  }
+
+  /**
+   * Generate cache key for search queries
+   */
+  private generateSearchCacheKey(
+    query: string,
+    location?: { lat: number; lng: number },
+    activeModes?: ('universe' | 'world' | 'vicinity')[]
+  ): string {
+    const queryKey = query.toLowerCase().trim();
+    const locationKey = location 
+      ? `${Math.round(location.lat / this.ANONYMIZATION_LEVEL) * this.ANONYMIZATION_LEVEL},${Math.round(location.lng / this.ANONYMIZATION_LEVEL) * this.ANONYMIZATION_LEVEL}`
+      : 'none';
+    const modesKey = activeModes?.sort().join(',') || '';
+    return `search:${queryKey}:${locationKey}:${modesKey}`;
+  }
+
+  /**
+   * Clean up expired cache entries
+   */
+  private cleanExpiredCache(): void {
+    const now = Date.now();
+    
+    // Clean location cache
+    for (const [key, value] of this.locationCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.locationCache.delete(key);
+      }
+    }
+    
+    // Clean vicinity cache
+    for (const [key, value] of this.vicinityCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.vicinityCache.delete(key);
+      }
+    }
+    
+    // Clean search cache
+    for (const [key, value] of this.searchCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.searchCache.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Clear all caches (useful for testing or force refresh all)
+   */
+  public clearCache(): void {
+    this.locationCache.clear();
+    this.vicinityCache.clear();
+    this.searchCache.clear();
+    console.log('🗑️ All location caches cleared');
   }
 }
 

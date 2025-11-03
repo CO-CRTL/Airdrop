@@ -514,13 +514,50 @@ class DevelopmentPlatformService {
   // Helper methods
   private detectFramework(name: string, description: string): string | undefined {
     const text = `${name} ${description}`.toLowerCase();
+    // Modern frameworks
+    if (text.includes('next.js') || text.includes('nextjs')) return 'Next.js';
+    if (text.includes('nuxt') || text.includes('nuxtjs')) return 'Nuxt';
+    if (text.includes('svelte')) return 'Svelte';
+    if (text.includes('solidjs') || text.includes('solid-js')) return 'SolidJS';
+    if (text.includes('alpinejs') || text.includes('alpine.js')) return 'AlpineJS';
+    if (text.includes('lit') || text.includes('lit-element')) return 'Lit';
+    if (text.includes('astro')) return 'Astro';
+    if (text.includes('preact')) return 'Preact';
+    // Classic frameworks
     if (text.includes('react')) return 'React';
     if (text.includes('vue')) return 'Vue';
     if (text.includes('angular')) return 'Angular';
     if (text.includes('express')) return 'Express';
-    if (text.includes('next')) return 'Next.js';
-    if (text.includes('nuxt')) return 'Nuxt.js';
-    if (text.includes('svelte')) return 'Svelte';
+    // Build tools
+    if (text.includes('grunt')) return 'Grunt';
+    return undefined;
+  }
+
+  /**
+   * Detect programming language from package/project
+   */
+  detectLanguage(name: string, description: string, packageJson?: any): string | undefined {
+    const text = `${name} ${description}`.toLowerCase();
+    
+    // Check package.json for language indicators
+    if (packageJson) {
+      if (packageJson.language) return packageJson.language;
+      if (packageJson.engines?.node) return 'JavaScript/Node.js';
+      if (packageJson.engines?.python) return 'Python';
+    }
+    
+    // Language-specific patterns
+    if (text.includes('python') || name.endsWith('.py')) return 'Python';
+    if (text.includes('go ') || text.includes('golang') || name.endsWith('.go')) return 'Go';
+    if (text.includes('rust') || name.endsWith('.rs')) return 'Rust';
+    if (text.includes('php') || name.endsWith('.php')) return 'PHP';
+    if (text.includes('ruby') || name.endsWith('.rb')) return 'Ruby';
+    if (text.includes('swift') || name.endsWith('.swift')) return 'Swift';
+    if (text.includes('html')) return 'HTML';
+    if (text.includes('javascript') || text.includes('typescript') || name.endsWith('.js') || name.endsWith('.ts')) {
+      return text.includes('typescript') ? 'TypeScript' : 'JavaScript';
+    }
+    
     return undefined;
   }
 

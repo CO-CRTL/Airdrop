@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import FileFormatService, { FileFormatInfo, ConversionResult } from '../services/FileFormatService';
+import OAuthFileConverterService from '../services/OAuthFileConverterService';
 
 interface FileConverterModalProps {
   visible: boolean;
@@ -28,17 +29,27 @@ const FileConverterModal: React.FC<FileConverterModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const [fileFormatService] = useState(() => FileFormatService.getInstance());
+  const [oauthConverterService] = useState(() => OAuthFileConverterService.getInstance());
   const [sourceFormat, setSourceFormat] = useState<FileFormatInfo | null>(null);
   const [conversionOptions, setConversionOptions] = useState<FileFormatInfo[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<FileFormatInfo | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<string>('google');
+  const [availableProviders, setAvailableProviders] = useState<any[]>([]);
+  const [useOAuth, setUseOAuth] = useState(false);
   const [isConverting, setIsConverting] = useState(false);
   const [conversionResult, setConversionResult] = useState<ConversionResult | null>(null);
 
   useEffect(() => {
     if (visible && filePath) {
       loadFileInfo();
+      loadOAuthProviders();
     }
   }, [visible, filePath]);
+
+  const loadOAuthProviders = () => {
+    const providers = oauthConverterService.getAvailableProviders();
+    setAvailableProviders(providers);
+  };
 
   const loadFileInfo = () => {
     if (!filePath) return;
@@ -58,8 +69,30 @@ const FileConverterModal: React.FC<FileConverterModalProps> = ({
 
     try {
       setIsConverting(true);
-      const result = await fileFormatService.convertFile(filePath, selectedTarget.extension);
-      setConversionResult(result);
+      
+      let result: ConversionResult;
+      
+      // Use OAuth converter if enabled and provider supports the format
+      if (useOAuth && selectedProvider) {
+        const userId = 'current-user-id'; // Would get from auth context
+        const supportedFormats = oauthConverterService.getSupportedFormats(selectedProvider);
+        
+        if (supportedFormats.includes(selectedTarget.extension)) {
+          // Use OAuth converter
+          // Note: This requires fileId from Drive, not local filePath
+          // For now, fall back to local conversion
+          result = await fileFormatService.convertFile(filePath, selectedTarget.extension);
+          setConversionResult(result);
+        } else {
+          Alert.alert('Format Not Supported', `Provider ${selectedProvider} does not support ${selectedTarget.extension} format. Using local conversion instead.`);
+          result = await fileFormatService.convertFile(filePath, selectedTarget.extension);
+          setConversionResult(result);
+        }
+      } else {
+        // Use local conversion
+        result = await fileFormatService.convertFile(filePath, selectedTarget.extension);
+        setConversionResult(result);
+      }
       
       if (result.success) {
         Alert.alert(
@@ -282,6 +315,73 @@ const FileConverterModal: React.FC<FileConverterModalProps> = ({
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
+    oauthSection: {
+      backgroundColor: theme.colors.background,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    oauthHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    oauthTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.text,
+    },
+    toggle: {
+      width: 44,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: theme.colors.textSecondary + '40',
+      padding: 2,
+      justifyContent: 'center',
+    },
+    toggleActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    toggleThumb: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: '#FFFFFF',
+    },
+    toggleThumbActive: {
+      alignSelf: 'flex-end',
+    },
+    providerList: {
+      gap: 8,
+      marginTop: 12,
+    },
+    providerOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 12,
+      backgroundColor: theme.colors.surface,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    providerOptionSelected: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primary + '10',
+    },
+    providerName: {
+      fontSize: 14,
+      fontWeight: '500',
+      color: theme.colors.text,
+      flex: 1,
+    },
+    providerFormats: {
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+      marginRight: 8,
+    },
   });
 
   if (isConverting) {
@@ -385,6 +485,43 @@ const FileConverterModal: React.FC<FileConverterModalProps> = ({
                 </View>
               </View>
             </View>
+
+            {/* OAuth Provider Selection */}
+            {availableProviders.length > 0 && (
+              <View style={styles.oauthSection}>
+                <View style={styles.oauthHeader}>
+                  <Text style={styles.oauthTitle}>Use OAuth Converter (Optional)</Text>
+                  <TouchableOpacity
+                    style={[styles.toggle, useOAuth && styles.toggleActive]}
+                    onPress={() => setUseOAuth(!useOAuth)}
+                  >
+                    <View style={[styles.toggleThumb, useOAuth && styles.toggleThumbActive]} />
+                  </TouchableOpacity>
+                </View>
+                {useOAuth && (
+                  <View style={styles.providerList}>
+                    {availableProviders.map((provider) => (
+                      <TouchableOpacity
+                        key={provider.id}
+                        style={[
+                          styles.providerOption,
+                          selectedProvider === provider.id && styles.providerOptionSelected,
+                        ]}
+                        onPress={() => setSelectedProvider(provider.id)}
+                      >
+                        <Text style={styles.providerName}>{provider.name}</Text>
+                        <Text style={styles.providerFormats}>
+                          {provider.supportedFormats.join(', ').toUpperCase()}
+                        </Text>
+                        {selectedProvider === provider.id && (
+                          <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+            )}
 
             <View style={styles.conversionOptionsSection}>
               <Text style={styles.conversionOptionsTitle}>Convert To</Text>

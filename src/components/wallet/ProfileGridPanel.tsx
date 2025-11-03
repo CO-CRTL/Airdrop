@@ -3,16 +3,20 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import { OAUTH_PROVIDERS } from '../../config/OAuthProviderConfig';
+import WalletProviderService, { ConnectedWallet } from '../../services/WalletProviderService';
 
 type AutoLockPreset = 'off' | '5m' | '15m' | '1h';
 
 interface ProfileGridPanelProps {
   onSelectProvider: (providerId: string) => void;
+  onAddWallet?: () => void;
+  refreshTrigger?: number; // Triggers refresh when changed
 }
 
-const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider }) => {
-  const { getAutoSignOutConfig, configureAutoSignOut } = useAuth();
+const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, onAddWallet, refreshTrigger }) => {
+  const { getAutoSignOutConfig, configureAutoSignOut, user } = useAuth();
   const [autoLock, setAutoLock] = useState<AutoLockPreset>('off');
+  const [connectedWallets, setConnectedWallets] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const cfg = getAutoSignOutConfig?.();
@@ -25,6 +29,20 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider })
       setAutoLock('off');
     }
   }, [getAutoSignOutConfig]);
+
+  // Load connected wallets
+  useEffect(() => {
+    const loadConnectedWallets = async () => {
+      try {
+        const wallets = await WalletProviderService.getConnectedWallets();
+        const activeWallets = wallets.filter(w => w.isActive).map(w => w.walletId);
+        setConnectedWallets(new Set(activeWallets));
+      } catch (error) {
+        console.error('Error loading connected wallets:', error);
+      }
+    };
+    loadConnectedWallets();
+  }, [refreshTrigger]);
 
   const cycleAutoLock = () => {
     const order: AutoLockPreset[] = ['off', '5m', '15m', '1h'];
@@ -40,8 +58,62 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider })
     configureAutoSignOut?.(mapping[next]);
   };
 
-  // 3x7 grid tiles: Profile, Watchlist, Bio, OAuth providers (subset), plus placeholders
-  const oauthTiles = useMemo(() => OAUTH_PROVIDERS.slice(0, 8), []); // fit grid with a few
+  // 3x7 grid layout:
+  // Row 1: Display, Watchlist, Bio (3 tiles)
+  // Row 2: Brave, + (2 tiles)
+  // Then: OAuth providers (only show if connected/signed up with OAuth)
+  const walletProviders = useMemo(() => WalletProviderService.getPrimaryProviders(), []);
+  const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<Set<string>>(new Set());
+  
+  // Load connected OAuth providers - only show if user signed up with OAuth
+  useEffect(() => {
+    const loadConnectedOAuth = async () => {
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        const connectedProviders: Set<string> = new Set();
+        
+        // Check each provider for stored tokens/connections
+        for (const provider of OAUTH_PROVIDERS) {
+          try {
+            // Check multiple possible storage keys
+            const tokenKey = `oauth_${provider.id}_token`;
+            const accessTokenKey = `oauth_${provider.id}_access_token`;
+            const connectedKey = `oauth_${provider.id}_connected`;
+            
+            const token = await AsyncStorage.getItem(tokenKey);
+            const accessToken = await AsyncStorage.getItem(accessTokenKey);
+            const connected = await AsyncStorage.getItem(connectedKey);
+            
+            if (token || accessToken || connected === 'true') {
+              connectedProviders.add(provider.id);
+            }
+          } catch (e) {
+            // Provider not connected
+          }
+        }
+        
+        setConnectedOAuthProviders(connectedProviders);
+      } catch (error) {
+        console.error('Error loading connected OAuth providers:', error);
+      }
+    };
+    
+    // Only load OAuth if user is authenticated
+    if (user) {
+      loadConnectedOAuth();
+    } else {
+      setConnectedOAuthProviders(new Set());
+    }
+  }, [refreshTrigger, user]);
+  
+  // Only show OAuth providers that are actually connected/signed up with
+  const oauthTiles = useMemo(() => {
+    return OAUTH_PROVIDERS.filter(p => connectedOAuthProviders.has(p.id));
+  }, [connectedOAuthProviders]);
+
+  // Calculate total items: 3 base tiles + wallet tiles + add button + OAuth tiles
+  const totalItems = 3 + walletProviders.length + (onAddWallet ? 1 : 0) + oauthTiles.length;
+  const remainingSlots = Math.max(0, 21 - totalItems);
 
   return (
     <View style={styles.container}>
@@ -84,7 +156,38 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider })
           <Text style={styles.tileSub}>Tell your story</Text>
         </View>
 
-        {/* OAuth Tiles */}
+        {/* Wallet Tiles - Row 2: Brave, + button */}
+        {walletProviders.map((wallet) => {
+          const isConnected = connectedWallets.has(wallet.id);
+          return (
+            <TouchableOpacity 
+              key={wallet.id} 
+              style={[
+                styles.tile,
+                isConnected && styles.connectedTile,
+                wallet.isHardware && styles.hardwareTile
+              ]} 
+              onPress={() => onSelectProvider(`wallet_${wallet.id}`)}
+            >
+              <Ionicons name={wallet.icon as any} size={20} color={wallet.color} />
+              <Text style={styles.tileTitle}>{wallet.name}</Text>
+              <Text style={styles.tileSub}>
+                {isConnected ? 'Connected' : wallet.isHardware ? 'Cold Storage' : 'Connect'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        {/* Add Wallet Button - completes 3x2 grid */}
+        {onAddWallet && (
+          <TouchableOpacity style={[styles.tile, styles.addTile]} onPress={onAddWallet}>
+            <Ionicons name="add-circle" size={24} color="#3154A5" />
+            <Text style={styles.tileTitle}>Add Wallet</Text>
+            <Text style={styles.tileSub}>More Options</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* OAuth Tiles - Ordered by when added */}
         {oauthTiles.map((p) => (
           <TouchableOpacity key={p.id} style={styles.tile} onPress={() => onSelectProvider(p.id)}>
             <Ionicons name={p.icon as any} size={20} color={p.color} />
@@ -94,7 +197,7 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider })
         ))}
 
         {/* Fill remaining to approach 3x7 look */}
-        {Array.from({ length: Math.max(0, 21 - (3 + oauthTiles.length)) }).map((_, idx) => (
+        {Array.from({ length: remainingSlots }).map((_, idx) => (
           <View key={`pad_${idx}`} style={styles.tile}>
             <Ionicons name="grid" size={20} color="#9CA3AF" />
             <Text style={styles.tileTitle}>Slot</Text>
@@ -165,6 +268,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     marginTop: 2,
+  },
+  connectedTile: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  addTile: {
+    borderStyle: 'dashed',
+    borderColor: '#3154A5',
+    backgroundColor: '#F0F9FF',
+  },
+  hardwareTile: {
+    borderColor: '#6366F1',
+    backgroundColor: '#EEF2FF',
   },
 });
 

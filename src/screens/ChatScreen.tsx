@@ -306,7 +306,7 @@ const ChatScreen = () => {
     }));
   };
 
-  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' = 'text', attachmentUrl?: string) => {
+  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' = 'text', attachmentUrl?: string, metadata?: any) => {
     const newMessage: Message = {
       id: Date.now().toString(),
       text,
@@ -322,6 +322,9 @@ const ChatScreen = () => {
         message: replyingTo.text
       } : undefined,
       attachmentUrl,
+      gameInvite: metadata?.gameInvite,
+      terminalCommand: metadata?.terminalCommand,
+      aiPrompt: metadata?.aiPrompt,
     };
 
     setMessages(prev => [...prev, newMessage]);
@@ -412,6 +415,22 @@ const ChatScreen = () => {
   const handleFileSelected = (fileUrl: string, fileName: string) => {
     sendMessage(`📎 ${fileName}`, 'file', fileUrl);
     setShowFileUpload(false);
+  };
+
+  const handleShareGame = () => {
+    // TODO: Open game selector modal
+    // For now, send a placeholder game invite
+    Alert.alert('Share Game', 'Game sharing coming soon! Select a game to share.');
+  };
+
+  const handleShareTerminal = () => {
+    // TODO: Open terminal command sharing interface
+    Alert.alert('Share Terminal', 'Terminal sharing coming soon! You can share terminal commands.');
+  };
+
+  const handleShareAIPrompt = () => {
+    // TODO: Open AI prompt sharing interface
+    Alert.alert('Share AI Prompt', 'AI prompt sharing coming soon! Share AI conversations.');
   };
 
   const handleMessageSearchSelect = (message: Message) => {
@@ -580,6 +599,9 @@ const ChatScreen = () => {
                 onSendMessage={sendMessage}
                 onShowAttachmentOptions={() => setShowAttachmentOptions(!showAttachmentOptions)}
                 onShowEmojiPicker={() => setShowEmojiPicker(!showEmojiPicker)}
+                onShareGame={handleShareGame}
+                onShareTerminal={handleShareTerminal}
+                onShareAIPrompt={handleShareAIPrompt}
                 disabled={selectedChat ? !RoleService.canSendMessages(currentUser.id, selectedChat) : false}
                 placeholder={selectedChat ? `Message ${selectedChat.name}...` : "Type a message..."}
                 replyTo={replyingTo ? {
@@ -1164,6 +1186,12 @@ export default ChatScreen;
                 onShowAttachmentOptions={() => setShowAttachmentOptions(!showAttachmentOptions)}
 
                 onShowEmojiPicker={() => setShowEmojiPicker(!showEmojiPicker)}
+
+                onShareGame={handleShareGame}
+
+                onShareTerminal={handleShareTerminal}
+
+                onShareAIPrompt={handleShareAIPrompt}
 
                 disabled={selectedChat ? !RoleService.canSendMessages(currentUser.id, selectedChat) : false}
 

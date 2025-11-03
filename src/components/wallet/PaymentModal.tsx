@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as RN from 'react-native';
+import { useScreenCaptureProtection } from '../../hooks/useScreenCaptureProtection';
 const Clipboard = (RN as any).Clipboard;
 
 interface PaymentModalProps {
@@ -29,6 +30,9 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   onPaymentComplete,
 }) => {
   const [timeLeft, setTimeLeft] = useState(timeRemaining);
+
+  // Protect payment screen from screen capture
+  useScreenCaptureProtection(visible);
 
   useEffect(() => {
     setTimeLeft(timeRemaining);

@@ -8,7 +8,7 @@ import PinService from './PinService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -2653,6 +2653,192 @@ export default class OAuthService {
    */
   async signInWithClaude(): Promise<OAuthResult> {
     return { success: false, error: 'Claude integration coming soon' };
+  }
+
+  /**
+   * Sign in with Expo
+   */
+  async signInWithExpo(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithExpoWeb();
+      } else {
+        return await this.signInWithExpoMobile();
+      }
+    } catch (error: any) {
+      console.error('Expo Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Expo sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Expo on Web
+   */
+  private async signInWithExpoWeb(): Promise<OAuthResult> {
+    try {
+      const authUrl = `https://expo.dev/oauth/authorize?client_id=${Constants.expoConfig?.extra?.EXPO_CLIENT_ID}&redirect_uri=${encodeURIComponent('co.mining.app://redirect')}&response_type=code&scope=openid profile email`;
+      
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, 'co.mining.app://redirect');
+      
+      if (result.type === 'success' && result.url) {
+        const urlParams = new URL(result.url).searchParams;
+        const code = urlParams.get('code');
+        
+        if (code) {
+          // Exchange code for token
+          const userInfo = await this.exchangeExpoCodeForUserInfo(code);
+          
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('expo', userInfo.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: userInfo.id,
+              provider: 'expo',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            return { success: true, user: oauthUser };
+          }
+        }
+      }
+      
+      return { success: false, error: 'Expo authentication cancelled or failed' };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Expo web sign in failed' };
+    }
+  }
+
+  /**
+   * Sign in with Expo on Mobile
+   */
+  private async signInWithExpoMobile(): Promise<OAuthResult> {
+    try {
+      const authUrl = `https://expo.dev/oauth/authorize?client_id=${Constants.expoConfig?.extra?.EXPO_CLIENT_ID}&redirect_uri=${encodeURIComponent('co.mining.app://redirect')}&response_type=code&scope=openid profile email`;
+      
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, 'co.mining.app://redirect');
+      
+      if (result.type === 'success' && result.url) {
+        const urlParams = new URL(result.url).searchParams;
+        const code = urlParams.get('code');
+        
+        if (code) {
+          const userInfo = await this.exchangeExpoCodeForUserInfo(code);
+          
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('expo', userInfo.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return { success: false, error: walletResult.error || 'Failed to create wallet' };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: userInfo.id,
+              provider: 'expo',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            return { success: true, user: oauthUser };
+          }
+        }
+      }
+      
+      return { success: false, error: 'Expo authentication cancelled' };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Expo mobile sign in failed' };
+    }
+  }
+
+  /**
+   * Exchange Expo OAuth code for user info
+   */
+  private async exchangeExpoCodeForUserInfo(code: string): Promise<any> {
+    try {
+      // TODO: Implement backend call to exchange code for token and user info
+      // For now, return mock user
+      return {
+        id: 'expo_' + Date.now(),
+        username: 'Expo User'
+      };
+    } catch (error) {
+      console.error('Error exchanging Expo code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Twilio
+   */
+  async signInWithTwilio(): Promise<OAuthResult> {
+    try {
+      // Twilio uses API keys, but we can use OAuth for Twilio Console access
+      const authUrl = `https://www.twilio.com/oauth/authorize?client_id=${Constants.expoConfig?.extra?.TWILIO_CLIENT_ID}&redirect_uri=${encodeURIComponent('co.mining.app://redirect')}&response_type=code&scope=read write`;
+      
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, 'co.mining.app://redirect');
+      
+      if (result.type === 'success' && result.url) {
+        const urlParams = new URL(result.url).searchParams;
+        const code = urlParams.get('code');
+        
+        if (code) {
+          const userInfo = await this.exchangeTwilioCodeForUserInfo(code);
+          
+          if (userInfo) {
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('twilio', userInfo.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return { success: false, error: walletResult.error || 'Failed to create wallet' };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: userInfo.id,
+              provider: 'twilio',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            return { success: true, user: oauthUser };
+          }
+        }
+      }
+      
+      return { success: false, error: 'Twilio authentication cancelled or failed' };
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Twilio sign in failed' };
+    }
+  }
+
+  /**
+   * Exchange Twilio OAuth code for user info
+   */
+  private async exchangeTwilioCodeForUserInfo(code: string): Promise<any> {
+    try {
+      // TODO: Implement backend call to exchange code for token
+      return {
+        id: 'twilio_' + Date.now(),
+        username: 'Twilio User'
+      };
+    } catch (error) {
+      console.error('Error exchanging Twilio code:', error);
+      throw error;
+    }
   }
 
   /**

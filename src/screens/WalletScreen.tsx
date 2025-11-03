@@ -52,8 +52,11 @@ import EnhancedDriveModal from '../components/EnhancedDriveModal';
 import DailyGuildEarning from '../components/wallet/DailyGuildEarning';
 import GuildLevelsGrid from '../components/wallet/GuildLevelsGrid';
 import OAuthConnectionsPage from '../components/OAuthConnectionsPage';
+import WalletConnectionsPage from '../components/WalletConnectionsPage';
+import ExtendedWalletSelectionModal from '../components/ExtendedWalletSelectionModal';
 import OAuthService from '../services/OAuthService';
 import ProfileGridPanel from '../components/wallet/ProfileGridPanel';
+import WalletProviderService, { WalletId } from '../services/WalletProviderService';
 import CrossScreenLivestreamService from '../services/CrossScreenLivestreamService';
 
 // Import new Py system components
@@ -149,6 +152,9 @@ const WalletScreen: React.FC = () => {
   
   // OAuth states
   const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
+  const [showWalletConnectionsModal, setShowWalletConnectionsModal] = useState(false);
+  const [showExtendedWalletModal, setShowExtendedWalletModal] = useState(false);
+  const [walletRefreshTrigger, setWalletRefreshTrigger] = useState(0);
   const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<string[]>([]);
   const [totalOAuthProviders] = useState(4); // Google, Discord, Twitter, GitHub
   
@@ -583,8 +589,21 @@ const WalletScreen: React.FC = () => {
 
   const renderPortfolioTab = () => (
     <View style={styles.tabContent}>
-      {/* 3x7 Profile Panel with +, Gift, Auto-Lock and OAuth tiles */}
-      <ProfileGridPanel onSelectProvider={(pid) => setSelectedProviderForPane(pid)} />
+      {/* 3x7 Profile Panel with +, Gift, Auto-Lock, OAuth and Wallet tiles */}
+      <ProfileGridPanel 
+        onSelectProvider={(pid) => {
+          // Handle wallet provider selection
+          if (pid.startsWith('wallet_')) {
+            const walletId = pid.replace('wallet_', '');
+            setSelectedProviderForPane(`Wallet: ${walletId}`);
+          } else {
+            // OAuth provider
+            setSelectedProviderForPane(pid);
+          }
+        }}
+        onAddWallet={() => setShowExtendedWalletModal(true)}
+        refreshTrigger={walletRefreshTrigger}
+      />
 
       <PortfolioToggle
         activeToggle={portfolioToggle}
@@ -1466,6 +1485,25 @@ const WalletScreen: React.FC = () => {
       <OAuthConnectionsPage
         visible={showOAuthConnectionsModal}
         onClose={() => setShowOAuthConnectionsModal(false)}
+      />
+
+      {/* Wallet Connections Modal */}
+      <WalletConnectionsPage
+        visible={showWalletConnectionsModal}
+        onClose={() => setShowWalletConnectionsModal(false)}
+        onWalletChanged={() => setWalletRefreshTrigger(prev => prev + 1)}
+      />
+
+      {/* Extended Wallet Selection Modal */}
+      <ExtendedWalletSelectionModal
+        visible={showExtendedWalletModal}
+        onClose={() => setShowExtendedWalletModal(false)}
+        onWalletSelected={(walletId: WalletId) => {
+          // Open wallet connection page for selected wallet
+          setShowExtendedWalletModal(false);
+          setShowWalletConnectionsModal(true);
+          // TODO: Pre-select the wallet in WalletConnectionsPage
+        }}
       />
 
       {/* Py System Modals */}

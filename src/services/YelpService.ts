@@ -40,14 +40,29 @@ export interface YelpSearchParams {
   sort_by?: 'best_match' | 'rating' | 'review_count' | 'distance';
 }
 
+interface CachedYelpData {
+  data: YelpBusiness[];
+  timestamp: number;
+  expiresAt: number;
+}
+
 class YelpService {
   private static instance: YelpService;
   private apiKey?: string;
   private baseUrl = 'https://api.yelp.com/v3';
+  
+  // Cache for location searches - 15 minutes TTL (NOT for traffic/navigation)
+  // IMPORTANT: Traffic and navigation APIs remain real-time (no caching) for safety
+  private readonly CACHE_TTL = 15 * 60 * 1000; // 15 minutes
+  private businessCache = new Map<string, CachedYelpData>();
+  private detailsCache = new Map<string, CachedYelpData>();
 
   private constructor() {
     const config = getMapConfig();
     this.apiKey = config.yelp.apiKey;
+    
+    // Clean up expired cache entries every 5 minutes
+    setInterval(() => this.cleanExpiredCache(), 5 * 60 * 1000);
   }
 
   public static getInstance(): YelpService {
@@ -65,12 +80,24 @@ class YelpService {
   }
 
   /**
-   * Search businesses
+   * Search businesses (cached for 15 minutes)
    */
-  public async searchBusinesses(params: YelpSearchParams): Promise<YelpBusiness[]> {
+  public async searchBusinesses(params: YelpSearchParams, forceRefresh: boolean = false): Promise<YelpBusiness[]> {
     if (!this.apiKey) {
       console.warn('Yelp API key not configured');
       return this.getMockBusinesses();
+    }
+
+    // Generate cache key
+    const cacheKey = this.generateSearchCacheKey(params);
+    
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.businessCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log('✅ Yelp search cache HIT');
+        return cached.data;
+      }
     }
 
     try {
@@ -101,7 +128,16 @@ class YelpService {
       }
 
       const data = await response.json();
-      return data.businesses || [];
+      const businesses = data.businesses || [];
+      
+      // Cache the results
+      this.businessCache.set(cacheKey, {
+        data: businesses,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.CACHE_TTL
+      });
+      
+      return businesses;
     } catch (error) {
       console.error('Error searching Yelp businesses:', error);
       return this.getMockBusinesses();
@@ -109,12 +145,21 @@ class YelpService {
   }
 
   /**
-   * Get business details
+   * Get business details (cached for 15 minutes)
    */
-  public async getBusinessDetails(id: string): Promise<YelpBusiness | null> {
+  public async getBusinessDetails(id: string, forceRefresh: boolean = false): Promise<YelpBusiness | null> {
     if (!this.apiKey) {
       console.warn('Yelp API key not configured');
       return null;
+    }
+
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+      const cached = this.detailsCache.get(id);
+      if (cached && cached.expiresAt > Date.now() && cached.data.length > 0) {
+        console.log('✅ Yelp details cache HIT');
+        return cached.data[0];
+      }
     }
 
     try {
@@ -131,7 +176,16 @@ class YelpService {
         throw new Error(`Yelp API error: ${response.status}`);
       }
 
-      return await response.json();
+      const business = await response.json();
+      
+      // Cache the result
+      this.detailsCache.set(id, {
+        data: [business],
+        timestamp: Date.now(),
+        expiresAt: Date.now() + this.CACHE_TTL
+      });
+      
+      return business;
     } catch (error) {
       console.error('Error getting Yelp business details:', error);
       return null;
@@ -139,13 +193,14 @@ class YelpService {
   }
 
   /**
-   * Search nearby businesses
+   * Search nearby businesses (cached for 15 minutes)
    */
   public async searchNearby(
     lat: number,
     lng: number,
     radius: number = 1600,
-    categories?: string[]
+    categories?: string[],
+    forceRefresh: boolean = false
   ): Promise<YelpBusiness[]> {
     const location = `${lat},${lng}`;
     
@@ -156,7 +211,7 @@ class YelpService {
       radius,
       categories: categories?.join(','),
       sort_by: 'distance'
-    });
+    }, forceRefresh);
   }
 
   /**
@@ -209,6 +264,50 @@ class YelpService {
         ]
       }
     ];
+  }
+
+  /**
+   * Generate cache key for search queries
+   */
+  private generateSearchCacheKey(params: YelpSearchParams): string {
+    // Round coordinates to ~100m for better cache hits
+    const latKey = params.latitude ? Math.round(params.latitude / 0.001) * 0.001 : '';
+    const lngKey = params.longitude ? Math.round(params.longitude / 0.001) * 0.001 : '';
+    const radiusKey = params.radius ? Math.round(params.radius / 100) * 100 : '';
+    const termKey = params.term?.toLowerCase().trim() || '';
+    const categoriesKey = params.categories || '';
+    const sortKey = params.sort_by || '';
+    const limitKey = params.limit || '';
+    
+    return `search:${latKey}:${lngKey}:${radiusKey}:${termKey}:${categoriesKey}:${sortKey}:${limitKey}`;
+  }
+
+  /**
+   * Clean up expired cache entries
+   */
+  private cleanExpiredCache(): void {
+    const now = Date.now();
+    
+    for (const [key, value] of this.businessCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.businessCache.delete(key);
+      }
+    }
+    
+    for (const [key, value] of this.detailsCache.entries()) {
+      if (value.expiresAt <= now) {
+        this.detailsCache.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Clear all caches
+   */
+  public clearCache(): void {
+    this.businessCache.clear();
+    this.detailsCache.clear();
+    console.log('🗑️ Yelp caches cleared');
   }
 
   /**

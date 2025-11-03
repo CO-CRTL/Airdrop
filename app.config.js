@@ -127,6 +127,20 @@ export default {
         {
           ios: {
             buildReactNativeFromSource: true
+          },
+          android: {
+            permissions: [
+              "android.permission.RECORD_AUDIO",
+              "android.permission.CAMERA",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.INTERNET",
+              "android.permission.WAKE_LOCK",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.READ_EXTERNAL_STORAGE",
+              "android.permission.WRITE_EXTERNAL_STORAGE"
+            ]
           }
         }
       ],
@@ -136,7 +150,9 @@ export default {
           iosUrlScheme: "com.googleusercontent.apps.co.mining.app"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-screen-capture",
+      "expo-barcode-scanner"
     ],
     owner: "cnftharvey",
     platforms: ["ios", "android", "web"]

@@ -9,7 +9,7 @@ export interface OnboarderCredentials {
   privateKey: string; // Encrypted private key
   publicKey: string;
   address: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'medium' | 'pinterest';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'medium' | 'pinterest' | 'expo' | 'twilio';
   providerId: string;
   createdAt: string;
   lastAccessed: string;
