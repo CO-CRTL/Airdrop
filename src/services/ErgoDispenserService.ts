@@ -35,6 +35,24 @@ export interface ErgoQueueStatus {
   ergCoBalance: number;
 }
 
+export interface TrophyMintParams {
+  userId: string;
+  trophyId: string;
+  walletAddress: string;
+  qpUsed: number;
+  coBurned: number;
+  trophyName: string;
+  trophyDescription: string;
+  trophyIcon: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+}
+
+export interface TrophyMintResult {
+  success: boolean;
+  txHash?: string;
+  error?: string;
+}
+
 class ErgoDispenserService {
   private static instance: ErgoDispenserService;
   private readonly ERG_PY_MINT_AMOUNT = 1;
@@ -368,6 +386,63 @@ class ErgoDispenserService {
       };
     }
   }
+
+  /**
+   * Mint Trophy NFT via Dispenser (Check-out)
+   * Mints trophy NFT on ERGO blockchain, burns CO tokens
+   */
+  async mintTrophyNFT(params: TrophyMintParams): Promise<TrophyMintResult> {
+    try {
+      // Create NFT metadata for trophy
+      const nftMetadata = {
+        name: params.trophyName,
+        description: params.trophyDescription,
+        image: params.trophyIcon,
+        attributes: {
+          rarity: params.rarity,
+          qpUsed: params.qpUsed,
+          coBurned: params.coBurned,
+          trophyId: params.trophyId,
+          mintedAt: new Date().toISOString(),
+        },
+      };
+
+      // Mint NFT via ErgoScript contract
+      const response = await fetch('https://api.ergoplatform.com/api/v1/nfts/mint', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          recipientAddress: params.walletAddress,
+          metadata: nftMetadata,
+          policyId: 'TROPHY_POLICY_ID', // Trophy policy ID
+          burnCoAmount: params.coBurned, // Burn CO tokens
+          coTokenId: 'ERG_CO_TOKEN_ID',
+        }),
+      });
+
+      if (!response.ok) {
+        return {
+          success: false,
+          error: `Failed to mint trophy: ${response.statusText}`,
+        };
+      }
+
+      const result = await response.json();
+
+      return {
+        success: true,
+        txHash: result.txId,
+      };
+    } catch (error) {
+      console.error('Error minting trophy NFT:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to mint trophy NFT',
+      };
+    }
+  }
 }
 
-export default ErgoDispenserService.getInstance();
+export default ErgoDispenserService;

@@ -64,11 +64,13 @@ const MessageInput: React.FC<MessageInputProps> = ({
 
   const handleSend = async () => {
     if (inputText.trim() && !disabled) {
+      const messageText = inputText.trim();
+      
       // Check if it's a command
-      if (commandService.isCommand(inputText.trim()) && userId) {
+      if (commandService.isCommand(messageText) && userId) {
         // Execute command
         const result = await commandService.executeCommand(
-          inputText.trim(),
+          messageText,
           {
             userId,
             chatId,
@@ -77,13 +79,36 @@ const MessageInput: React.FC<MessageInputProps> = ({
         );
         
         // Notify parent
-        onCommandExecuted?.(inputText.trim(), result);
+        onCommandExecuted?.(messageText, result);
         
         // Send command result as message
         onSendMessage(result.output || result.error || 'Command executed');
       } else {
-        // Regular message
-        onSendMessage(inputText.trim());
+        // Regular message - check for AI todo detection
+        if (userId) {
+          try {
+            const AITodoService = (await import('../../services/AITodoService')).default;
+            const todoResult = await AITodoService.processMessage(userId, messageText);
+            
+            if (todoResult?.success && todoResult.reminder) {
+              // Todo was created automatically - send notification only
+              const notification = `✅ I've created a todo: "${todoResult.reminder.title}"${todoResult.reminder.dueAt ? ` (due: ${new Date(todoResult.reminder.dueAt).toLocaleDateString()})` : ''}`;
+              onSendMessage(notification);
+              // Optionally send the original message as well for context
+              // onSendMessage(messageText);
+            } else {
+              // No todo detected, send regular message
+              onSendMessage(messageText);
+            }
+          } catch (error) {
+            // If AI todo service fails, just send the message normally
+            console.error('Error processing AI todo:', error);
+            onSendMessage(messageText);
+          }
+        } else {
+          // No userId, send regular message
+          onSendMessage(messageText);
+        }
       }
       setInputText('');
       setShowCommandSuggestions(false);

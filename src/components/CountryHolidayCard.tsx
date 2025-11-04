@@ -3,25 +3,66 @@
  * Displays country information with holidays and special days
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { WorldLocation } from '../services/UnifiedMapService';
 import { Holiday } from '../services/HolidayService';
+import ClaudeAIService from '../services/ClaudeAIService';
+import CO2EmissionsService from '../services/CO2EmissionsService';
 
 interface CountryHolidayCardProps {
   location: WorldLocation;
   onSelect?: () => void;
+  researchSeed?: string; // user predefined research from header/search bar
 }
 
 const CountryHolidayCard: React.FC<CountryHolidayCardProps> = ({
   location,
-  onSelect
+  onSelect,
+  researchSeed
 }) => {
   const [showInfoModal, setShowInfoModal] = useState(false);
   
   const holidays = location.upcomingHolidays || location.holidays || [];
   const todayHolidays = location.todayHolidays || [];
   const upcomingHolidays = holidays.filter(h => h.isUpcoming).slice(0, 3);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+
+  const countryContext = useMemo(() => {
+    const items = (location.upcomingHolidays || location.holidays || []).slice(0, 10).map(h => ({
+      name: h.name,
+      date: h.date,
+      type: h.type
+    }));
+    const base = `Country: ${location.name} (${location.countryCode || 'N/A'})\nUpcoming holidays: ${items.map(i => `${i.name} (${i.type}) on ${new Date(i.date).toDateString()}`).join('; ')}`;
+    const seed = researchSeed?.trim() ? `\nUser research preference: ${researchSeed}` : '';
+    return `${base}${seed}`;
+  }, [location, researchSeed]);
+
+  const handleAskAI = async () => {
+    if (!aiInput.trim()) return;
+    setAiLoading(true);
+    setAiMessages(prev => [...prev, { role: 'user', content: aiInput }]);
+    try {
+      const claude = ClaudeAIService.getInstance();
+      const request = {
+        message: `${countryContext}\n\nUser question: ${aiInput}`,
+        userId: 'country-card',
+        context: countryContext
+      } as any;
+      const resp = await claude.processQuery(request);
+      const answer = resp?.content || 'Sorry, no answer available.';
+      setAiMessages(prev => [...prev, { role: 'assistant', content: answer }]);
+      setAiInput('');
+    } catch (err) {
+      setAiMessages(prev => [...prev, { role: 'assistant', content: 'Error fetching AI response.' }]);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const getHolidayIcon = (type: Holiday['type']) => {
     switch (type) {
@@ -42,6 +83,10 @@ const CountryHolidayCard: React.FC<CountryHolidayCardProps> = ({
        holiday.type === 'observance' ? '#10B981' :
        '#6B7280');
   };
+
+  // CO2 Emissions data
+  const co2Service = CO2EmissionsService.getInstance();
+  const co2Data = location.countryCode ? co2Service.getCountryData(location.countryCode) : null;
 
   if (location.type !== 'country' || (!holidays.length && !todayHolidays.length)) {
     return null;
@@ -146,6 +191,92 @@ const CountryHolidayCard: React.FC<CountryHolidayCardProps> = ({
                 </span>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Inline AI Panel Toggle */}
+        <div className="mt-3">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setAiOpen(!aiOpen);
+            }}
+            className="w-full text-center text-sm text-purple-600 hover:text-purple-700 font-medium"
+          >
+            {aiOpen ? 'Hide AI assistant' : 'Ask about this country →'}
+          </button>
+        </div>
+
+        {aiOpen && (
+          <div className="mt-2 border rounded-lg p-2 bg-gray-50">
+            <div className="max-h-40 overflow-y-auto space-y-2 mb-2">
+              {aiMessages.length === 0 && (
+                <div className="text-xs text-gray-500">
+                  Ask about holidays, traditions, or travel tips for {location.name}.
+                </div>
+              )}
+              {aiMessages.map((m, idx) => (
+                <div key={idx} className={m.role === 'user' ? 'text-sm text-gray-800' : 'text-sm text-blue-800'}>
+                  {m.role === 'user' ? 'You: ' : 'AI: '}{m.content}
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                value={aiInput}
+                onChange={(e) => setAiInput((e.target as any).value)}
+                placeholder={`Ask ${location.name}'s AI...`}
+                className="flex-1 bg-white border border-gray-300 rounded px-2 py-1 text-sm outline-none focus:border-purple-400"
+              />
+              <button
+                onClick={handleAskAI}
+                disabled={aiLoading}
+                className="px-3 py-1 bg-purple-600 text-white rounded text-sm disabled:opacity-50"
+              >
+                {aiLoading ? '...' : 'Ask'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CO2 Emissions Display */}
+        {co2Data && (
+          <div className="mt-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-200">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-2">
+                <Ionicons name="leaf" size={16} color="#10B981" />
+                <span className="text-xs font-semibold text-gray-700">CO₂ Emissions</span>
+              </div>
+              <span 
+                className="text-xs font-bold px-2 py-1 rounded"
+                style={{ 
+                  backgroundColor: co2Service.getEmissionsColor(co2Data.totalEmissionsMt) + '20',
+                  color: co2Service.getEmissionsColor(co2Data.totalEmissionsMt)
+                }}
+              >
+                {co2Service.getTrendIcon(co2Data.trend)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span className="text-gray-600">Total:</span>
+                <span className="ml-1 font-semibold" style={{ color: co2Service.getEmissionsColor(co2Data.totalEmissionsMt) }}>
+                  {co2Data.totalEmissionsMt.toLocaleString()} Mt/year
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-600">Per Capita:</span>
+                <span className="ml-1 font-semibold" style={{ color: co2Service.getPerCapitaColor(co2Data.perCapitaTons) }}>
+                  {co2Data.perCapitaTons.toFixed(1)} tons
+                </span>
+              </div>
+            </div>
+            {co2Data.renewablePercentage > 0 && (
+              <div className="mt-2 text-xs text-gray-600">
+                <span>Renewable: </span>
+                <span className="font-semibold text-green-700">{co2Data.renewablePercentage}%</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -322,4 +453,5 @@ const CountryHolidayCard: React.FC<CountryHolidayCardProps> = ({
 };
 
 export default CountryHolidayCard;
+
 

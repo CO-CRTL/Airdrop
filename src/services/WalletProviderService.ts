@@ -4,8 +4,9 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import WalletStatsService from './WalletStatsService';
 
-export type WalletId = 'metamask' | 'brave' | 'ledger' | 'phantom' | 'trezor' | 'nautilus' | 'eternl' | 'vespr' | 'yoroi' | 'typhon' | 'begin';
+export type WalletId = 'metamask' | 'brave' | 'ledger' | 'phantom' | 'trezor' | 'nautilus' | 'eternl' | 'vespr' | 'yoroi' | 'typhon' | 'begin' | 'tokeo';
 
 export interface WalletProvider {
   id: WalletId;
@@ -41,7 +42,7 @@ export interface WalletProviderConfig {
   isHotWallet?: boolean;
 }
 
-// Primary wallets: Brave only (web via CIP-30)
+// Primary wallets: Brave (web via CIP-30) and Ledger (hardware wallet)
 export const PRIMARY_WALLET_PROVIDERS: WalletProviderConfig[] = [
   {
     id: 'brave',
@@ -52,9 +53,18 @@ export const PRIMARY_WALLET_PROVIDERS: WalletProviderConfig[] = [
     supportedChains: ['cardano'],
     isHotWallet: true,
   },
+  {
+    id: 'ledger',
+    name: 'Ledger',
+    icon: 'hardware-chip',
+    color: '#000000',
+    description: 'Hardware wallet - Cold storage',
+    supportedChains: ['ethereum', 'cardano'],
+    isHardware: true,
+  },
 ];
 
-// Extended wallets available via + button (MetaMask, Phantom, hardware wallets, Cardano wallets)
+// Extended wallets available via + button (MetaMask, Phantom, Trezor, Cardano wallets)
 export const EXTENDED_WALLET_PROVIDERS: WalletProviderConfig[] = [
   {
     id: 'metamask',
@@ -73,15 +83,6 @@ export const EXTENDED_WALLET_PROVIDERS: WalletProviderConfig[] = [
     description: 'Solana & Ethereum wallet',
     supportedChains: ['solana', 'ethereum'],
     isHotWallet: true,
-  },
-  {
-    id: 'ledger',
-    name: 'Ledger',
-    icon: 'hardware-chip',
-    color: '#000000',
-    description: 'Hardware wallet - Cold storage',
-    supportedChains: ['ethereum', 'cardano'],
-    isHardware: true,
   },
   {
     id: 'trezor',
@@ -142,6 +143,15 @@ export const EXTENDED_WALLET_PROVIDERS: WalletProviderConfig[] = [
     name: 'Begin',
     icon: 'wallet',
     color: '#00BCD4',
+    description: 'Cardano wallet',
+    supportedChains: ['cardano'],
+    isHotWallet: true,
+  },
+  {
+    id: 'tokeo',
+    name: 'Tokeo',
+    icon: 'wallet',
+    color: '#EAB308',
     description: 'Cardano wallet',
     supportedChains: ['cardano'],
     isHotWallet: true,
@@ -253,6 +263,16 @@ class WalletProviderService {
       
       // Also update the main wallet_addresses storage for backward compatibility
       await this.updateWalletAddressesStorage(walletId, addresses);
+
+      // Log wallet connection for stats tracking
+      // Use primary address (prefer Cardano, then Ethereum, then Solana)
+      const primaryAddress = addresses.cardano || addresses.ethereum || addresses.solana;
+      if (primaryAddress && primaryAddress !== 'pending_connection') {
+        const chain = addresses.cardano ? 'cardano' : addresses.ethereum ? 'ethereum' : addresses.solana ? 'solana' : 'multi';
+        WalletStatsService.getInstance().logWalletConnection(primaryAddress, chain).catch(() => {
+          // Silently fail - stats logging shouldn't break wallet connection
+        });
+      }
 
       return { success: true };
     } catch (error: any) {

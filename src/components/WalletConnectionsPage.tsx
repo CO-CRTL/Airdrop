@@ -7,14 +7,15 @@ import {
   ScrollView,
   Alert,
   Modal,
-  Linking,
   Platform,
 } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import WalletProviderService, { ConnectedWallet, WalletProviderConfig, WalletId } from '../services/WalletProviderService';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
 import MetaMaskService from '../services/MetaMaskService';
+import GGFriendsTotalsWindow from './GGFriendsTotalsWindow';
 
 interface WalletConnectionsPageProps {
   visible: boolean;
@@ -30,10 +31,14 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
   const { theme } = useTheme();
   const [connectedWallets, setConnectedWallets] = useState<ConnectedWallet[]>([]);
   const [isConnecting, setIsConnecting] = useState<string | null>(null);
+  const [showGGFriends, setShowGGFriends] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
 
   useEffect(() => {
     if (visible) {
       loadWalletStatus();
+      // Get current user ID (would come from auth context in production)
+      setCurrentUserId('current-user-id');
     }
   }, [visible]);
 
@@ -78,7 +83,7 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
         }
       } else if (walletId === 'brave') {
         // Connect Brave Wallet
-        const connected = await CardanoBlockchainService.getInstance().connectWallet('brave');
+        const connected = await CardanoBlockchainService.connectWallet('brave');
         
         if (connected?.address) {
           addresses.cardano = connected.address;
@@ -179,9 +184,9 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
         setIsConnecting(null);
         return;
       } else {
-        // Other Cardano wallets (Nautilus, Eternl, etc.)
+        // Other Cardano wallets (Nautilus, Eternl, Tokeo, etc.)
         try {
-          const connected = await CardanoBlockchainService.getInstance().connectWallet(walletId);
+          const connected = await CardanoBlockchainService.connectWallet(walletId);
           if (connected?.address) {
             addresses.cardano = connected.address;
           } else {
@@ -198,7 +203,21 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
       if (result.success) {
         await loadWalletStatus();
         onWalletChanged?.();
-        const walletName = walletId === 'metamask' ? 'MetaMask' : walletId === 'brave' ? 'Brave Wallet' : walletId === 'phantom' ? 'Phantom' : walletId === 'ledger' ? 'Ledger' : walletId === 'trezor' ? 'Trezor' : walletId;
+        const walletNameMap: Record<string, string> = {
+          metamask: 'MetaMask',
+          brave: 'Brave Wallet',
+          phantom: 'Phantom',
+          ledger: 'Ledger',
+          trezor: 'Trezor',
+          eternl: 'Eternl',
+          tokeo: 'Tokeo',
+          nautilus: 'Nautilus',
+          vespr: 'Vespr',
+          yoroi: 'Yoroi',
+          typhon: 'Typhon',
+          begin: 'Begin',
+        };
+        const walletName = walletNameMap[walletId] || walletId;
         Alert.alert('Success', `${walletName} connected successfully!`);
       } else {
         Alert.alert('Error', result.error || `Failed to connect ${walletId}`);
@@ -350,9 +369,20 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
             <Text style={[styles.title, { color: theme.colors.text }]}>
               Wallet Connections
             </Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={theme.colors.text} />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={() => setShowGGFriends(true)}
+                style={styles.ggFriendsButton}
+              >
+                <Ionicons name="people" size={20} color={theme.colors.primary} />
+                <Text style={[styles.ggFriendsButtonText, { color: theme.colors.primary }]}>
+                  GG Friends
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ScrollView style={styles.content}>
@@ -414,6 +444,13 @@ const WalletConnectionsPage: React.FC<WalletConnectionsPageProps> = ({
           </ScrollView>
         </View>
       </View>
+
+      {/* GG Friends Totals Window */}
+      <GGFriendsTotalsWindow
+        visible={showGGFriends}
+        onClose={() => setShowGGFriends(false)}
+        currentUserId={currentUserId}
+      />
     </Modal>
   );
 };
@@ -439,6 +476,24 @@ const styles = StyleSheet.create({
     padding: 20,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  ggFriendsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#EEF2FF',
+    gap: 6,
+  },
+  ggFriendsButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   title: {
     fontSize: 20,

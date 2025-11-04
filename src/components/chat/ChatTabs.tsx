@@ -14,6 +14,7 @@ interface ChatTabsProps {
   unreadCounts: {
     direct: number;
     announcements: number;
+    ai_chat?: number;
   };
 }
 
@@ -28,6 +29,12 @@ const ChatTabs: React.FC<ChatTabsProps> = ({
       icon: 'chatbubble-outline' as keyof typeof Ionicons.glyphMap,
       label: 'Direct',
       unreadCount: unreadCounts.direct,
+    },
+    {
+      type: 'ai_chat' as ChatType,
+      icon: 'sparkles-outline' as keyof typeof Ionicons.glyphMap,
+      label: 'AI Chats',
+      unreadCount: unreadCounts.ai_chat || 0,
     },
     {
       type: 'announcements' as ChatType,

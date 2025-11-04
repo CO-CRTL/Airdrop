@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import RiskAssessmentModal from './RiskAssessmentModal';
 import AgeVerificationLoginModal from './AgeVerificationLoginModal';
 import AgeVerificationLoginService from '../services/AgeVerificationLoginService';
 import OnboarderService from '../services/OnboarderService';
+import WalletStatsService from '../services/WalletStatsService';
 // Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
@@ -45,11 +46,9 @@ const COUNTRIES = [
   { code: 'NL', name: 'Netherlands', flag: '🇳🇱', currency: 'EUR' },
   { code: 'JP', name: 'Japan', flag: '🇯🇵', currency: 'JPY' },
   { code: 'KR', name: 'South Korea', flag: '🇰🇷', currency: 'KRW' },
-  { code: 'CN', name: 'China', flag: '🇨🇳', currency: 'CNY' },
   { code: 'IN', name: 'India', flag: '🇮🇳', currency: 'INR' },
   { code: 'BR', name: 'Brazil', flag: '🇧🇷', currency: 'BRL' },
   { code: 'MX', name: 'Mexico', flag: '🇲🇽', currency: 'MXN' },
-  { code: 'RU', name: 'Russia', flag: '🇷🇺', currency: 'RUB' },
   { code: 'SG', name: 'Singapore', flag: '🇸🇬', currency: 'SGD' },
   { code: 'HK', name: 'Hong Kong', flag: '🇭🇰', currency: 'HKD' },
   { code: 'CH', name: 'Switzerland', flag: '🇨🇭', currency: 'CHF' },
@@ -64,12 +63,10 @@ const CURRENCIES = [
   { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
   { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
   { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
-  { code: 'CNY', name: 'Chinese Yuan', symbol: '¥' },
   { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
   { code: 'BRL', name: 'Brazilian Real', symbol: 'R$' },
   { code: 'KRW', name: 'South Korean Won', symbol: '₩' },
   { code: 'MXN', name: 'Mexican Peso', symbol: '$' },
-  { code: 'RUB', name: 'Russian Ruble', symbol: '₽' },
   { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
   { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$' },
   { code: 'SEK', name: 'Swedish Krona', symbol: 'kr' },
@@ -86,6 +83,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const { t, currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
+  const [loginCycleIndex, setLoginCycleIndex] = useState(0);
+  const [geoLang, setGeoLang] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [ageVerified, setAgeVerified] = useState(false);
@@ -94,6 +93,55 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [selectedCurrency, setSelectedCurrency] = useState('USD');
   const [showCountrySelector, setShowCountrySelector] = useState(false);
   const [showCurrencySelector, setShowCurrencySelector] = useState(false);
+  // Determine geolocated language (from browser) and set currency default based on region if possible
+  useEffect(() => {
+    try {
+      const navLang = (navigator as any)?.language || (navigator as any)?.languages?.[0] || null;
+      if (navLang) setGeoLang(navLang);
+      const region = /-([A-Z]{2})$/.exec(String(navLang || ''))?.[1];
+      if (region) {
+        const countryMatch = COUNTRIES.find(c => c.code === region);
+        if (countryMatch) {
+          setSelectedCurrency(countryMatch.currency);
+          setSelectedCountry(countryMatch.code);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Build cycling language list: start with geolocated, then en-US, then all others
+  const cyclingLanguages = useMemo(() => {
+    const all = getAvailableLanguages().map(l => l.code);
+    const set = new Set<string>();
+    const result: string[] = [];
+    if (geoLang) {
+      const base = geoLang.split('-')[0];
+      const full = all.find(c => c.toLowerCase() === String(geoLang).toLowerCase()) || all.find(c => c.startsWith(base)) || null;
+      if (full && !set.has(full)) { set.add(full); result.push(full); }
+    }
+    if (!set.has('en-US') && all.includes('en-US')) { set.add('en-US'); result.push('en-US'); }
+    for (const code of all) { if (!set.has(code)) { result.push(code); set.add(code); } }
+    return result;
+  }, [geoLang, getAvailableLanguages]);
+
+  // Cycle the small language badge next to the Login title
+  useEffect(() => {
+    const id = setInterval(() => {
+      setLoginCycleIndex(prev => (prev + 1) % Math.max(1, cyclingLanguages.length));
+    }, 2000);
+    return () => clearInterval(id);
+  }, [cyclingLanguages.length]);
+
+  const cycleLabel = useMemo(() => {
+    const code = cyclingLanguages[loginCycleIndex] || 'en-US';
+    try {
+      const dn = (Intl as any)?.DisplayNames ? new (Intl as any).DisplayNames([code], { type: 'language' }) : null;
+      const native = dn ? dn.of(String(code).split('-')[0]) : code;
+      return native;
+    } catch {
+      return code;
+    }
+  }, [cyclingLanguages, loginCycleIndex]);
   const [showRiskAssessment, setShowRiskAssessment] = useState(false);
   const [userAge, setUserAge] = useState<number | null>(null);
   const [showAgeVerification, setShowAgeVerification] = useState(false);
@@ -101,23 +149,33 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
   const [isCheckingGeo, setIsCheckingGeo] = useState(false);
   const [totalWalletsCount, setTotalWalletsCount] = useState(0);
+  const [walletStats, setWalletStats] = useState<{
+    allTime: number;
+    last24h: number;
+  } | null>(null);
 
-  // Load total wallet count
+  // Load wallet statistics
   useEffect(() => {
-    const loadWalletCount = async () => {
+    const loadWalletStats = async () => {
       try {
-        // Query total wallets from cloud storage or database
-        // This would count all wallets across all providers
-        // For now, use a placeholder - would need backend API
-        const count = 125000; // Placeholder - replace with actual query
-        setTotalWalletsCount(count);
+        const stats = await WalletStatsService.getInstance().getWalletStats();
+        setWalletStats({
+          allTime: stats.allTimeWalletsCreated,
+          last24h: stats.walletsConnectedLast24h,
+        });
+        setTotalWalletsCount(stats.allTimeWalletsCreated);
       } catch (error) {
-        console.error('Error loading wallet count:', error);
+        console.error('Error loading wallet stats:', error);
+        // Fallback to placeholder
+        setTotalWalletsCount(125000);
       }
     };
     
     if (visible) {
-      loadWalletCount();
+      loadWalletStats();
+      // Refresh every 15 seconds while modal is open
+      const interval = setInterval(loadWalletStats, 15000);
+      return () => clearInterval(interval);
     }
   }, [visible]);
 
@@ -128,7 +186,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     // Secondary OAuth Providers  
     ['twitch', 'github', 'itch', 'facebook'],
     // Social Media Platforms
-    ['snapchat', 'instagram', 'twitter', 'tiktok'],
+    ['snapchat', 'instagram', 'twitter'],
     // Additional OAuth Providers
     ['shopify', 'slack', 'reddit', 'stripe'],
   ];
@@ -435,8 +493,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 </Text>
               </TouchableOpacity>
               
-              <Text style={[styles.title, { color: theme.colors.text }]}>
+              <Text style={[styles.title, { color: theme.colors.text }]}> 
                 {t('login.title')}
+                <Text style={{ color: theme.colors.primary }}> · {cycleLabel}</Text>
               </Text>
               
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -506,7 +565,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 style={styles.topNavButton}
                 onPress={() => {
                   // Open Keys modal for API key input
-                  Alert.alert('Keys', 'Manage API keys for cloud services (Tencent, AWS, GCP, Azure, etc.)');
+                  Alert.alert('Keys', 'Manage API keys for cloud services (AWS, GCP, Azure, Tencent Cloud, etc.)');
                   // TODO: Open UnifiedKeysModal
                 }}
               >
@@ -1123,6 +1182,68 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
   },
+  queueSection: {
+    marginVertical: 16,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  queueTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  queueStats: {
+    gap: 16,
+  },
+  queueStatItem: {
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  queueStatValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  last24hValue: {
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  queueStatLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  last24hRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  liveIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#22c55e20',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#22c55e',
+    marginRight: 4,
+  },
+  liveText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#22c55e',
+    letterSpacing: 0.5,
+  },
 });
 
   return (
@@ -1189,6 +1310,37 @@ const styles = StyleSheet.create({
               {/* OAuth Providers Grid - Real OAuth Providers Only */}
               <View style={styles.providersContainer}>
                 {oauthProviders.map(renderProviderRow)}
+              </View>
+
+              {/* Queue Section - Wallet Statistics */}
+              <View style={[styles.queueSection, { backgroundColor: theme.colors.surface }]}>
+                <Text style={[styles.queueTitle, { color: theme.colors.text }]}>QUEUE</Text>
+                
+                <View style={styles.queueStats}>
+                  <View style={styles.queueStatItem}>
+                    <Text style={[styles.queueStatValue, { color: theme.colors.primary }]}>
+                      {walletStats?.allTime?.toLocaleString() || totalWalletsCount.toLocaleString()}
+                    </Text>
+                    <Text style={[styles.queueStatLabel, { color: theme.colors.textSecondary }]}>
+                      All-time Wallets Created
+                    </Text>
+                  </View>
+
+                  <View style={styles.queueStatItem}>
+                    <View style={styles.last24hRow}>
+                      <Text style={[styles.queueStatValue, styles.last24hValue, { color: '#f59e0b' }]}>
+                        {walletStats?.last24h?.toLocaleString() || '--'}
+                      </Text>
+                      <View style={styles.liveIndicator}>
+                        <View style={styles.liveDot} />
+                        <Text style={styles.liveText}>LIVE</Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.queueStatLabel, { color: theme.colors.textSecondary }]}>
+                      Wallets connected in the last 24 hours:
+                    </Text>
+                  </View>
+                </View>
               </View>
 
               {/* Additional Options */}

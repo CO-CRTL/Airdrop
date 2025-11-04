@@ -18,13 +18,12 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import SnapchatService from '../services/SnapchatService';
 import FriendsService from '../services/FriendsService';
 import MetaGlassesService, { MetaGlassesDevice, MetaGlassesLens } from '../services/MetaGlassesService';
-import SecurityCameraService, { SecurityCamera, SecurityEvent } from '../services/SecurityCameraService';
 import AppHeader from '../components/AppHeader';
 import DriveService from '../services/DriveService';
 
 type CameraMode = 'photo' | 'video' | 'live';
 type ShareDestination = 'snapchat' | 'instagram' | 'facebook' | 'twitter' | 'all' | 'drive' | 'message' | 'profile';
-type CameraTab = 'camera' | 'security';
+type CameraTab = 'camera';
 type CameraDevice = 'phone' | 'meta_glasses' | 'gopro';
 
 interface CameraDeviceOption {
@@ -52,23 +51,13 @@ const CameraScreen: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
   const [snapchatConnected, setSnapchatConnected] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
-  
-  // Security cameras state
-  const [securityCameras, setSecurityCameras] = useState<SecurityCamera[]>([]);
-  const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([]);
-  const [selectedCamera, setSelectedCamera] = useState<SecurityCamera | null>(null);
-  const [showAddCameraModal, setShowAddCameraModal] = useState(false);
-
   const snapchatService = SnapchatService.getInstance();
   const metaGlassesService = MetaGlassesService.getInstance();
-  const securityCameraService = SecurityCameraService.getInstance();
 
   useEffect(() => {
     checkSnapchatConnection();
     requestCameraPermission();
     loadMetaGlasses();
-    loadSecurityCameras();
-    loadSecurityEvents();
   }, []);
 
   const requestCameraPermission = async () => {
@@ -87,16 +76,6 @@ const CameraScreen: React.FC = () => {
       setSelectedGlasses(devices[0]);
       setSelectedDevice('meta_glasses');
     }
-  };
-
-  const loadSecurityCameras = async () => {
-    const cameras = await securityCameraService.getCameras();
-    setSecurityCameras(cameras);
-  };
-
-  const loadSecurityEvents = async () => {
-    const events = await securityCameraService.getEvents();
-    setSecurityEvents(events);
   };
 
   const handleCapturePhoto = async () => {
@@ -356,22 +335,6 @@ const CameraScreen: React.FC = () => {
     setShowDeviceSelector(false);
   };
 
-  const handleAddSecurityCamera = async () => {
-    const newCamera: Omit<SecurityCamera, 'id' | 'connectedAt' | 'isOnline' | 'isRecording'> = {
-      name: 'New Camera',
-      type: 'outdoor',
-      manufacturer: 'Generic',
-      hasMotionDetection: true,
-      hasNightVision: true,
-    };
-
-    const result = await securityCameraService.addCamera(newCamera);
-    if (result.success) {
-      await loadSecurityCameras();
-      setShowAddCameraModal(false);
-      Alert.alert('Success', 'Camera added!');
-    }
-  };
 
   if (!permission) {
     return (
@@ -623,178 +586,12 @@ const CameraScreen: React.FC = () => {
     </>
   );
 
-  const renderSecurityTab = () => (
-    <ScrollView style={styles.securityContainer}>
-      {/* Statistics */}
-      <View style={[styles.statCard, { backgroundColor: theme.colors.surface }]}>
-        <Text style={[styles.statCardTitle, { color: theme.colors.text }]}>Security Overview</Text>
-        <View style={styles.statGrid}>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-              {securityCameras.length}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Cameras</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: '#10B981' }]}>
-              {securityCameras.filter(c => c.isOnline).length}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Online</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: '#EF4444' }]}>
-              {securityEvents.filter(e => !e.isReviewed).length}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Alerts</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Add Camera Button */}
-      <TouchableOpacity
-        style={[styles.addCameraButton, { backgroundColor: theme.colors.primary }]}
-        onPress={() => setShowAddCameraModal(true)}
-      >
-        <Ionicons name="add-circle" size={24} color="#fff" />
-        <Text style={styles.addCameraButtonText}>Add Security Camera</Text>
-      </TouchableOpacity>
-
-      {/* Cameras List */}
-      <View style={styles.camerasList}>
-        {securityCameras.map((camera) => (
-          <TouchableOpacity
-            key={camera.id}
-            style={[styles.cameraCard, { backgroundColor: theme.colors.surface }]}
-            onPress={() => setSelectedCamera(camera)}
-          >
-            <View style={styles.cameraCardHeader}>
-              <View style={styles.cameraCardInfo}>
-                <Ionicons
-                  name={camera.type === 'doorbell' ? 'home' : 'videocam'}
-                  size={24}
-                  color={camera.isOnline ? '#10B981' : '#EF4444'}
-                />
-                <View style={styles.cameraCardDetails}>
-                  <Text style={[styles.cameraCardName, { color: theme.colors.text }]}>
-                    {camera.name}
-                  </Text>
-                  <Text style={[styles.cameraCardLocation, { color: theme.colors.textSecondary }]}>
-                    {camera.location?.room || camera.location?.area || 'Unknown location'}
-                  </Text>
-                </View>
-              </View>
-              <View style={[
-                styles.statusIndicator,
-                { backgroundColor: camera.isOnline ? '#10B981' : '#EF4444' }
-              ]} />
-            </View>
-            {camera.isRecording && (
-              <View style={styles.recordingBadge}>
-                <View style={styles.recordingDot} />
-                <Text style={styles.recordingText}>Recording</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
-
-        {securityCameras.length === 0 && (
-          <View style={styles.emptyState}>
-            <Ionicons name="videocam-outline" size={64} color={theme.colors.textSecondary} />
-            <Text style={[styles.emptyStateText, { color: theme.colors.textSecondary }]}>
-              No security cameras connected
-            </Text>
-            <Text style={[styles.emptyStateSubtext, { color: theme.colors.textSecondary }]}>
-              Add cameras to monitor your space
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Recent Events */}
-      {securityEvents.length > 0 && (
-        <View style={[styles.eventsSection, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.eventsSectionTitle, { color: theme.colors.text }]}>
-            Recent Events
-          </Text>
-          {securityEvents.slice(0, 10).map((event) => (
-            <View key={event.id} style={styles.eventItem}>
-              <Ionicons
-                name={
-                  event.type === 'motion' ? 'eye' :
-                  event.type === 'doorbell' ? 'notifications' :
-                  event.type === 'person' ? 'person' : 'alert-circle'
-                }
-                size={20}
-                color={theme.colors.primary}
-              />
-              <View style={styles.eventDetails}>
-                <Text style={[styles.eventType, { color: theme.colors.text }]}>
-                  {event.type.charAt(0).toUpperCase() + event.type.slice(1)} detected
-                </Text>
-                <Text style={[styles.eventTime, { color: theme.colors.textSecondary }]}>
-                  {event.timestamp.toLocaleString()}
-                </Text>
-              </View>
-              {!event.isReviewed && (
-                <View style={styles.unreadBadge} />
-              )}
-            </View>
-          ))}
-        </View>
-      )}
-    </ScrollView>
-  );
 
   return (
-    <View style={[styles.container, { backgroundColor: activeTab === 'camera' ? '#000' : theme.colors.background }]}>
+    <View style={[styles.container, { backgroundColor: '#000' }]}>
       <AppHeader title="Camera" userPYBalance={0} />
       
-      {/* Tabs */}
-      <View style={[styles.tabContainer, { backgroundColor: theme.colors.surface }]}>
-        <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'camera' && styles.tabActive,
-            activeTab === 'camera' && { borderBottomColor: theme.colors.primary },
-          ]}
-          onPress={() => setActiveTab('camera')}
-        >
-          <Ionicons
-            name="camera"
-            size={20}
-            color={activeTab === 'camera' ? theme.colors.primary : theme.colors.textSecondary}
-          />
-          <Text style={[
-            styles.tabText,
-            { color: activeTab === 'camera' ? theme.colors.primary : theme.colors.textSecondary }
-          ]}>
-            Camera
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.tab,
-            activeTab === 'security' && styles.tabActive,
-            activeTab === 'security' && { borderBottomColor: theme.colors.primary },
-          ]}
-          onPress={() => setActiveTab('security')}
-        >
-          <Ionicons
-            name="shield-checkmark"
-            size={20}
-            color={activeTab === 'security' ? theme.colors.primary : theme.colors.textSecondary}
-          />
-          <Text style={[
-            styles.tabText,
-            { color: activeTab === 'security' ? theme.colors.primary : theme.colors.textSecondary }
-          ]}>
-            Security
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {activeTab === 'camera' ? renderCameraTab() : renderSecurityTab()}
+      {renderCameraTab()}
 
       {/* Device Selector Modal */}
       <Modal
@@ -947,38 +744,6 @@ const CameraScreen: React.FC = () => {
         </View>
       </Modal>
 
-      {/* Add Camera Modal */}
-      <Modal
-        visible={showAddCameraModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowAddCameraModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.colors.background }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
-                Add Security Camera
-              </Text>
-              <TouchableOpacity onPress={() => setShowAddCameraModal(false)}>
-                <Ionicons name="close" size={24} color={theme.colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.addCameraForm}>
-              <TouchableOpacity
-                style={[styles.addCameraSubmitButton, { backgroundColor: theme.colors.primary }]}
-                onPress={handleAddSecurityCamera}
-              >
-                <Text style={styles.addCameraSubmitButtonText}>Add Camera</Text>
-              </TouchableOpacity>
-              <Text style={[styles.addCameraNote, { color: theme.colors.textSecondary }]}>
-                Camera configuration coming soon
-              </Text>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };

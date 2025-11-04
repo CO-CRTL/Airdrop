@@ -24,6 +24,7 @@ import HealthService, {
   type HealthSourceConfig,
   type AggregatedHealthData
 } from '../services/HealthService';
+import BetterHelpService, { type BetterHelpRSSItem } from '../services/BetterHelpService';
 
 const { width } = Dimensions.get('window');
 
@@ -42,14 +43,18 @@ const HealthScreen: React.FC = () => {
   const [costResources, setCostResources] = useState<HealthCostResource[]>([]);
   const [sourceConfigs, setSourceConfigs] = useState<HealthSourceConfig[]>([]);
   const [showSourceConfig, setShowSourceConfig] = useState(false);
+  const [betterHelpItems, setBetterHelpItems] = useState<BetterHelpRSSItem[]>([]);
+  const [betterHelpLoading, setBetterHelpLoading] = useState(false);
 
   const healthService = HealthService.getInstance();
+  const betterHelpService = BetterHelpService.getInstance();
 
   useEffect(() => {
     loadGoals();
     loadInsights();
     loadCostResources();
     checkProviderConnections();
+    loadBetterHelpRSS();
   }, []);
 
   useEffect(() => {
@@ -180,6 +185,47 @@ const HealthScreen: React.FC = () => {
       setConnectedProviders(connected);
     } catch (error) {
       console.error('Error checking provider connections:', error);
+    }
+  };
+
+  const loadBetterHelpRSS = async () => {
+    try {
+      setBetterHelpLoading(true);
+      const items = await betterHelpService.fetchRSSFeed();
+      setBetterHelpItems(items);
+    } catch (error) {
+      console.error('Error loading BetterHelp RSS:', error);
+    } finally {
+      setBetterHelpLoading(false);
+    }
+  };
+
+  const handleBetterHelpRedirect = async () => {
+    try {
+      const url = betterHelpService.getRedirectUrl();
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Error', 'Cannot open BetterHelp website');
+      }
+    } catch (error) {
+      console.error('Error opening BetterHelp:', error);
+      Alert.alert('Error', 'Failed to open BetterHelp website');
+    }
+  };
+
+  const handleBetterHelpItemClick = async (item: BetterHelpRSSItem) => {
+    try {
+      const canOpen = await Linking.canOpenURL(item.link);
+      if (canOpen) {
+        await Linking.openURL(item.link);
+      } else {
+        Alert.alert('Error', 'Cannot open this link');
+      }
+    } catch (error) {
+      console.error('Error opening BetterHelp item:', error);
+      Alert.alert('Error', 'Failed to open link');
     }
   };
 
@@ -483,6 +529,78 @@ const HealthScreen: React.FC = () => {
             <Text style={styles.emptyStateSubtext}>Connect providers for personalized insights</Text>
           </View>
         )}
+      </View>
+
+      {/* BetterHelp Section */}
+      <View style={styles.sectionContainer}>
+        <View style={styles.betterHelpHeader}>
+          <View style={styles.betterHelpHeaderLeft}>
+            <View style={[styles.betterHelpIcon, { backgroundColor: betterHelpService.getInfo().color }]}>
+              <Ionicons name={betterHelpService.getInfo().icon as any} size={24} color="#FFFFFF" />
+            </View>
+            <View style={styles.betterHelpHeaderText}>
+              <Text style={styles.sectionTitle}>BetterHelp</Text>
+              <Text style={styles.betterHelpSubtitle}>Online Therapy & Counseling</Text>
+            </View>
+          </View>
+        </View>
+        
+        <View style={styles.betterHelpCard}>
+          <Text style={styles.betterHelpDescription}>
+            {betterHelpService.getServiceDescription()}
+          </Text>
+          
+          <View style={styles.betterHelpFeatures}>
+            {betterHelpService.getKeyFeatures().map((feature, index) => (
+              <View key={index} style={styles.betterHelpFeatureItem}>
+                <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                <Text style={styles.betterHelpFeatureText}>{feature}</Text>
+              </View>
+            ))}
+          </View>
+
+          <TouchableOpacity 
+            style={styles.betterHelpButton}
+            onPress={handleBetterHelpRedirect}
+          >
+            <Text style={styles.betterHelpButtonText}>Visit BetterHelp</Text>
+            <Ionicons name="open-outline" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+
+        {/* BetterHelp RSS Feed Items */}
+        {betterHelpLoading ? (
+          <View style={styles.betterHelpLoadingContainer}>
+            <ActivityIndicator size="small" color="#4A90E2" />
+            <Text style={styles.betterHelpLoadingText}>Loading resources...</Text>
+          </View>
+        ) : betterHelpItems.length > 0 ? (
+          <>
+            <Text style={styles.betterHelpRSSTitle}>Resources & Articles</Text>
+            {betterHelpItems.slice(0, 5).map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.betterHelpRSSItem}
+                onPress={() => handleBetterHelpItemClick(item)}
+              >
+                <View style={styles.betterHelpRSSItemContent}>
+                  <Text style={styles.betterHelpRSSItemTitle}>{item.title}</Text>
+                  {item.description && (
+                    <Text style={styles.betterHelpRSSItemDescription} numberOfLines={2}>
+                      {item.description}
+                    </Text>
+                  )}
+                  <View style={styles.betterHelpRSSItemFooter}>
+                    <Text style={styles.betterHelpRSSItemDate}>
+                      {new Date(item.publishedAt).toLocaleDateString()}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={16} color="#4A90E2" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </>
+        ) : null}
       </View>
 
       {/* Quick Actions */}
@@ -1857,6 +1975,133 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#9CA3AF',
     marginLeft: 8,
+  },
+  betterHelpHeader: {
+    marginBottom: 12,
+  },
+  betterHelpHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  betterHelpIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  betterHelpHeaderText: {
+    flex: 1,
+  },
+  betterHelpSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  betterHelpCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  betterHelpDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  betterHelpFeatures: {
+    marginBottom: 16,
+  },
+  betterHelpFeatureItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  betterHelpFeatureText: {
+    fontSize: 13,
+    color: '#374151',
+    marginLeft: 8,
+    flex: 1,
+    lineHeight: 18,
+  },
+  betterHelpButton: {
+    backgroundColor: '#4A90E2',
+    borderRadius: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  betterHelpButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    marginRight: 8,
+  },
+  betterHelpLoadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  betterHelpLoadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginLeft: 8,
+  },
+  betterHelpRSSTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 12,
+    marginTop: 8,
+  },
+  betterHelpRSSItem: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  betterHelpRSSItemContent: {
+    flex: 1,
+  },
+  betterHelpRSSItemTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+    lineHeight: 20,
+  },
+  betterHelpRSSItemDescription: {
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  betterHelpRSSItemFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  betterHelpRSSItemDate: {
+    fontSize: 12,
+    color: '#9CA3AF',
   },
 });
 

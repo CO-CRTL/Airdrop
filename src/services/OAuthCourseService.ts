@@ -3,6 +3,7 @@ import NotionMessagingService from './NotionMessagingService';
 import TrophyService from './TrophyService';
 import { EducationalPlatform } from '../types/educationSystem';
 import OlympusInsightsService from './OlympusInsightsService';
+import LinuxFoundationService from './LinuxFoundationService';
 const OLYMPUS_REFERRAL_URL = 'https://t.co/eM2i6iyaHP';
 
 export interface OAuthCourse {
@@ -422,6 +423,13 @@ export default class OAuthCourseService {
         courses.push(...olympusCourses);
       }
 
+      if (!platform || platform === 'linux-foundation') {
+        const lf = LinuxFoundationService.getInstance();
+        const items = await lf.fetchAll();
+        const lfCourses = items.map(item => this.convertLinuxFoundationItemToCourse(item));
+        courses.push(...lfCourses);
+      }
+
       // For other educational platforms, you would integrate with their APIs here
       // This is where you'd add Udemy, Coursera, Khan Academy, etc. integrations
 
@@ -521,6 +529,44 @@ export default class OAuthCourseService {
       platformData: {
         link: OLYMPUS_REFERRAL_URL || item.link,
         originalLink: item.link,
+        imageUrl: item.imageUrl,
+        categories: item.categories
+      }
+    };
+  }
+
+  private convertLinuxFoundationItemToCourse(item: any): OAuthCourse {
+    const id = `linux-foundation_${item.id}`;
+    return {
+      id,
+      title: item.title || 'Linux Foundation Training',
+      description: item.description || '',
+      creatorId: 'linux-foundation',
+      creatorName: item.author || 'Linux Foundation',
+      tier: 2,
+      category: 'Certification',
+      difficulty: 'College',
+      lessons: [
+        {
+          id: `${id}_lesson_1`,
+          title: 'Open course page',
+          content: item.link,
+          order: 1,
+          questions: []
+        }
+      ],
+      finalTest: {
+        id: `${id}_quiz`,
+        title: 'Quick check',
+        questions: [],
+        timeLimit: 0
+      },
+      edPoints: 0,
+      createdAt: item.publishedAt ? new Date(item.publishedAt) : new Date(),
+      isApproved: true,
+      platform: 'linux-foundation',
+      platformData: {
+        link: item.link,
         imageUrl: item.imageUrl,
         categories: item.categories
       }

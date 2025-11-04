@@ -146,6 +146,14 @@ const ChatList: React.FC<ChatListProps> = ({
           actionText: 'Refresh',
         };
         break;
+      case 'ai_chat':
+        emptyConfig = {
+          icon: 'sparkles-outline',
+          title: 'No AI Chats Yet',
+          description: 'Create your first AI chat to start a conversation with AI. Use the AI prompt button to create a new chat.',
+          actionText: 'Create AI Chat',
+        };
+        break;
     }
 
     return (

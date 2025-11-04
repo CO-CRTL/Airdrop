@@ -243,6 +243,35 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.owner()]),
 
+  // Wallet connection log for tracking all connections (24h retention stats)
+  WalletConnectionLog: a
+    .model({
+      walletAddress: a.string().required(),
+      connectedAt: a.datetime().required(),
+      userId: a.string(),
+      chain: a.string(), // 'cardano' | 'ethereum' | 'solana' | 'multi'
+    })
+    .secondaryIndexes((index) => [
+      index('walletAddress'),
+      index('connectedAt'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read', 'create']),
+      allow.owner(),
+    ]),
+
+  // Wallet statistics cache for fast retrieval
+  WalletStats: a
+    .model({
+      id: a.string().required(),
+      allTimeWalletsCreated: a.integer().required(),
+      walletsConnectedLast24h: a.integer().required(),
+      lastUpdated: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+    ]),
+
   DailyStreak: a
     .model({
       owner: a.string(),

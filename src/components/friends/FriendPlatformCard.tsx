@@ -35,7 +35,6 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
       facebook: 'logo-facebook',
       twitch: 'logo-twitch',
       youtube: 'logo-youtube',
-      tiktok: 'musical-notes',
       telegram: 'send',
       whatsapp: 'logo-whatsapp',
     };
@@ -51,7 +50,6 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
       facebook: '#1877F2',
       twitch: '#9146FF',
       youtube: '#FF0000',
-      tiktok: '#000000',
       telegram: '#0088CC',
       whatsapp: '#25D366',
     };

@@ -59,7 +59,6 @@ class RailwayService {
     
     // Asian Operators
     { id: 'jr', name: 'JR Group', country: 'Japan', bookingUrl: 'https://www.jrpass.com/', supported: true },
-    { id: 'china_railway', name: 'China Railway', country: 'China', bookingUrl: 'https://www.12306.cn/', supported: true },
   ];
 
   private constructor() {

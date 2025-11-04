@@ -82,7 +82,7 @@ export interface GroupMember {
   isOnline: boolean;
 }
 
-export type ChatType = 'direct' | 'announcements';
+export type ChatType = 'direct' | 'announcements' | 'ai_chat';
 
 export interface ChatPermissions {
   canPost: boolean;

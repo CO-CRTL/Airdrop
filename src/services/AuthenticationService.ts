@@ -2,6 +2,7 @@ import { getCurrentUser, signUp, signOut } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
+import WalletStatsService from './WalletStatsService';
 
 const client = generateClient<Schema>();
 
@@ -55,6 +56,12 @@ export default class AuthenticationService {
           hasWallet: true,
           authMethod: 'wallet'
         };
+        
+        // Log wallet connection for stats
+        WalletStatsService.getInstance().logWalletConnection(walletAddress, 'cardano').catch(() => {
+          // Silently fail - stats logging shouldn't break auth flow
+        });
+        
         return {
           success: true,
           message: 'Wallet connected',
@@ -75,6 +82,12 @@ export default class AuthenticationService {
           hasWallet: true,
           authMethod: 'wallet'
         };
+        
+        // Log wallet connection for stats (new wallet)
+        WalletStatsService.getInstance().logWalletConnection(walletAddress, 'cardano').catch(() => {
+          // Silently fail - stats logging shouldn't break auth flow
+        });
+        
         return {
           success: true,
           message: 'Account created and wallet connected',

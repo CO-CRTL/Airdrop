@@ -136,7 +136,6 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
       facebook: 'logo-facebook',
       twitch: 'logo-twitch',
       youtube: 'logo-youtube',
-      tiktok: 'musical-notes',
       telegram: 'send',
       whatsapp: 'logo-whatsapp',
     };

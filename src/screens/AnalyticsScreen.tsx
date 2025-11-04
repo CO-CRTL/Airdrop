@@ -25,6 +25,7 @@ import type { MainTabScreenProps } from '../navigation/types';
 import AnalyticsService, { DataSource, UserCustomization, BlockchainAnalytics, CrossPlatformStats } from '../services/AnalyticsService';
 import AdvertsDirectoryService from '../services/AdvertsDirectoryService';
 import PrivacySettingsService from '../services/PrivacySettingsService';
+import WorldBankService, { WorldBankCountryData, WorldBankTimeSeries } from '../services/WorldBankService';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -34,6 +35,11 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
   const navigation = useNavigation();
   const [analyticsService] = useState(() => AnalyticsService.getInstance());
   const [privacyService] = useState(() => PrivacySettingsService.getInstance());
+  const [worldBankService] = useState(() => WorldBankService.getInstance());
+  
+  const [worldBankData, setWorldBankData] = useState<WorldBankCountryData[]>([]);
+  const [selectedCountry, setSelectedCountry] = useState<string>('US');
+  const [worldBankLoading, setWorldBankLoading] = useState(false);
   
   const [selectedTimeframe, setSelectedTimeframe] = useState('7D');
   const [activeTab, setActiveTab] = useState('overview');
@@ -55,6 +61,7 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
   const tabs = [
     { key: 'adverts', label: 'Adverts', icon: 'megaphone', color: '#3154A5' },
     { key: 'overview', label: 'Overview', icon: 'analytics', color: '#3154A5' },
+    { key: 'worldbank', label: 'World Bank', icon: 'globe', color: '#14B8A6' },
     { key: 'blockchain', label: 'Blockchain', icon: 'diamond', color: '#FF6B35' },
     { key: 'social', label: 'Social', icon: 'people', color: '#1DA1F2' },
     { key: 'gaming', label: 'Gaming', icon: 'game-controller', color: '#7C3AED' },
@@ -137,7 +144,22 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
   useEffect(() => {
     loadData();
     analyticsService.initialize();
+    loadWorldBankData();
   }, [loadData, analyticsService]);
+
+  const loadWorldBankData = async () => {
+    try {
+      setWorldBankLoading(true);
+      // Load data for major countries
+      const countries = ['US', 'GB', 'CN', 'IN', 'DE', 'JP', 'FR', 'CA', 'AU', 'BR'];
+      const data = await worldBankService.getMultipleCountriesData(countries);
+      setWorldBankData(data);
+    } catch (error) {
+      console.error('Error loading World Bank data:', error);
+    } finally {
+      setWorldBankLoading(false);
+    }
+  };
 
   const toggleDataSource = async (sourceId: string, enabled: boolean) => {
     await analyticsService.toggleDataSource(sourceId, enabled);
@@ -259,6 +281,134 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
             <Text style={styles.uptimeValue}>100%</Text>
           </View>
         </View>
+      </View>
+    </ScrollView>
+  );
+
+  const renderWorldBankTab = () => (
+    <ScrollView style={styles.tabContent} refreshControl={<RefreshControl refreshing={worldBankLoading} onRefresh={loadWorldBankData} />}>
+      <View style={styles.statsGrid}>
+        <View style={styles.statCard}>
+          <Ionicons name="globe" size={24} color="#14B8A6" />
+          <Text style={styles.statValue}>{worldBankData.length}</Text>
+          <Text style={styles.statLabel}>Countries</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Ionicons name="leaf" size={24} color="#10B981" />
+          <Text style={styles.statValue}>
+            {worldBankData.reduce((sum, d) => sum + (d.co2EmissionsTotal || 0), 0).toFixed(0)}
+          </Text>
+          <Text style={styles.statLabel}>Total CO₂ (Mt)</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Ionicons name="trending-up" size={24} color="#F59E0B" />
+          <Text style={styles.statValue}>
+            {worldBankData.length > 0 
+              ? (worldBankData.reduce((sum, d) => sum + (d.gdpPerCapita || 0), 0) / worldBankData.length).toFixed(0)
+              : '0'}
+          </Text>
+          <Text style={styles.statLabel}>Avg GDP/Capita</Text>
+        </View>
+      </View>
+
+      {/* Country Selector */}
+      <View style={styles.countrySelector}>
+        <Text style={styles.sectionTitle}>Select Country</Text>
+        <View style={styles.countryChips}>
+          {['US', 'GB', 'CN', 'IN', 'DE', 'JP', 'FR', 'CA', 'AU', 'BR'].map(country => (
+            <TouchableOpacity
+              key={country}
+              style={[
+                styles.countryChip,
+                selectedCountry === country && styles.countryChipActive
+              ]}
+              onPress={() => setSelectedCountry(country)}
+            >
+              <Text style={[
+                styles.countryChipText,
+                selectedCountry === country && styles.countryChipTextActive
+              ]}>
+                {country}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      {/* Country Data Cards */}
+      {worldBankData
+        .filter(d => d.countryCode === selectedCountry)
+        .map(data => (
+          <View key={data.countryCode} style={styles.blockchainCard}>
+            <View style={styles.blockchainHeader}>
+              <Ionicons name="flag" size={24} color="#14B8A6" />
+              <Text style={styles.blockchainTitle}>{data.countryName}</Text>
+              <Text style={styles.statLabel}>{data.year}</Text>
+            </View>
+
+            <View style={styles.metricRow}>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>
+                  {data.co2Emissions?.toFixed(2) || 'N/A'}
+                </Text>
+                <Text style={styles.metricLabel}>CO₂ per Capita (t)</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>
+                  {data.co2EmissionsTotal ? (data.co2EmissionsTotal / 1000).toFixed(1) : 'N/A'}
+                </Text>
+                <Text style={styles.metricLabel}>Total CO₂ (Mt)</Text>
+              </View>
+            </View>
+
+            <View style={styles.metricRow}>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>
+                  {data.gdpPerCapita ? `$${data.gdpPerCapita.toLocaleString()}` : 'N/A'}
+                </Text>
+                <Text style={styles.metricLabel}>GDP per Capita</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricValue}>
+                  {data.renewableEnergy ? `${data.renewableEnergy.toFixed(1)}%` : 'N/A'}
+                </Text>
+                <Text style={styles.metricLabel}>Renewable Energy</Text>
+              </View>
+            </View>
+          </View>
+        ))}
+
+      {/* All Countries Comparison */}
+      <View style={styles.blockchainCard}>
+        <Text style={styles.blockchainTitle}>All Countries Comparison</Text>
+        {worldBankData.map(data => (
+          <View key={data.countryCode} style={styles.metricRow}>
+            <View style={styles.metricItem}>
+              <Text style={styles.metricLabel}>{data.countryName}</Text>
+            </View>
+            <View style={styles.metricItem}>
+              <Text style={styles.metricValue}>
+                {data.co2Emissions?.toFixed(2) || 'N/A'} t/capita
+              </Text>
+            </View>
+            <View style={styles.metricItem}>
+              <Text style={styles.metricValue}>
+                {data.renewableEnergy ? `${data.renewableEnergy.toFixed(1)}%` : 'N/A'}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.privacyCard}>
+        <View style={styles.privacyHeader}>
+          <Ionicons name="information-circle" size={24} color="#14B8A6" />
+          <Text style={styles.privacyTitle}>World Bank Data</Text>
+        </View>
+        <Text style={styles.privacyNotice}>
+          Data sourced from World Bank Open Data API (data.worldbank.org). 
+          CO₂ emissions, GDP, and renewable energy statistics are updated annually.
+        </Text>
       </View>
     </ScrollView>
   );
@@ -1011,6 +1161,7 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
     switch (activeTab) {
       case 'adverts': return renderAdvertsTab();
       case 'overview': return renderOverviewTab();
+      case 'worldbank': return renderWorldBankTab();
       case 'blockchain': return renderBlockchainTab();
       case 'social': return renderSocialTab();
       case 'gaming': return renderGamingTab();

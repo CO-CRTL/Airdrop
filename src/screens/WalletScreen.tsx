@@ -58,6 +58,7 @@ import OAuthService from '../services/OAuthService';
 import ProfileGridPanel from '../components/wallet/ProfileGridPanel';
 import WalletProviderService, { WalletId } from '../services/WalletProviderService';
 import CrossScreenLivestreamService from '../services/CrossScreenLivestreamService';
+import CheckTab from '../components/wallet/CheckTab';
 
 // Import new Py system components
 import PyBalanceDisplay from '../components/PyBalanceDisplay';
@@ -69,7 +70,7 @@ import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
 import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
 import SnekBurnStats from '../components/credits/SnekBurnStats';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'utilities' | 'check';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -856,6 +857,30 @@ const WalletScreen: React.FC = () => {
         );
       case 'display':
         return renderDisplayTab();
+      case 'utilities':
+        return (
+          <View style={styles.tabContent}>
+            {React.createElement(require('../components/wallet/UtilitiesTab').default)}
+          </View>
+        );
+      case 'check':
+        return (
+          <View style={styles.tabContent}>
+            <CheckTab
+              userId={currentUserId || ''}
+              walletAddress={claimingAddress || ''}
+              coBalance={coBalance}
+              onCheckIn={() => {
+                // Refresh balances after check-in
+                loadBalances();
+              }}
+              onCheckOut={() => {
+                // Refresh balances after check-out
+                loadBalances();
+              }}
+            />
+          </View>
+        );
       
       default:
         return renderPortfolioTab();

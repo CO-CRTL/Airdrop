@@ -5,7 +5,8 @@ export interface AcademicPaper {
   title: string;
   authors?: string[];
   abstract?: string;
-  source: 'arxiv' | 'mit' | 'stanford' | 'harvard' | 'cambridge' | 'oxford' | 'springer' | 'ieee' | 'acm' | 'pubmed' | 'biorxiv';
+  source: 'arxiv' | 'mit' | 'stanford' | 'harvard' | 'cambridge' | 'oxford' | 'springer' | 'ieee' | 'acm' | 'pubmed' | 'biorxiv' 
+    | 'bbc_interactive' | 'fatf' | 'bis' | 'guardian' | 'financial_times' | 'wsj' | 'reuters' | 'ap_news';
   publishedAt?: string;
   externalUrl: string;
   pdfUrl?: string;
@@ -20,7 +21,7 @@ export interface AcademicPaper {
   citations?: number;
   isOpenAccess?: boolean;
   language?: string;
-  category?: 'computer-science' | 'physics' | 'mathematics' | 'biology' | 'medicine' | 'economics' | 'psychology' | 'engineering' | 'other';
+  category?: 'computer-science' | 'physics' | 'mathematics' | 'biology' | 'medicine' | 'economics' | 'psychology' | 'engineering' | 'finance' | 'regulation' | 'news' | 'other';
 }
 
 export interface PapersSearchResult {
@@ -138,6 +139,78 @@ class PapersService {
       enabled: true,
       rateLimit: 30,
       baseUrl: 'https://dash.harvard.edu'
+    });
+
+    // BBC Interactive Magazines
+    this.providers.set('bbc_interactive', {
+      id: 'bbc_interactive',
+      name: 'BBC Interactive Magazines',
+      enabled: true,
+      rateLimit: 60,
+      baseUrl: 'https://www.bbc.co.uk/news/interactive'
+    });
+
+    // FATF Reports
+    this.providers.set('fatf', {
+      id: 'fatf',
+      name: 'FATF Reports',
+      enabled: true,
+      rateLimit: 30,
+      baseUrl: 'https://www.fatf-gafi.org'
+    });
+
+    // BIS Publications
+    this.providers.set('bis', {
+      id: 'bis',
+      name: 'BIS Publications',
+      enabled: true,
+      rateLimit: 30,
+      baseUrl: 'https://www.bis.org'
+    });
+
+    // Guardian
+    this.providers.set('guardian', {
+      id: 'guardian',
+      name: 'The Guardian',
+      enabled: true,
+      rateLimit: 60,
+      baseUrl: 'https://content.guardianapis.com'
+    });
+
+    // Financial Times
+    this.providers.set('financial_times', {
+      id: 'financial_times',
+      name: 'Financial Times',
+      enabled: true,
+      rateLimit: 30,
+      baseUrl: 'https://api.ft.com'
+    });
+
+    // Wall Street Journal (RSS/API)
+    this.providers.set('wsj', {
+      id: 'wsj',
+      name: 'Wall Street Journal',
+      enabled: true,
+      rateLimit: 30,
+      baseUrl: 'https://www.wsj.com'
+    });
+
+    // Reuters
+    this.providers.set('reuters', {
+      id: 'reuters',
+      name: 'Reuters',
+      enabled: true,
+      rateLimit: 60,
+      baseUrl: 'https://www.reuters.com'
+    });
+
+    // Associated Press
+    this.providers.set('ap_news', {
+      id: 'ap_news',
+      name: 'Associated Press',
+      enabled: true,
+      rateLimit: 60,
+      baseUrl: 'https://apnews.com'
     });
   }
 

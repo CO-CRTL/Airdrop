@@ -1,6 +1,6 @@
 /**
  * Holiday Service - Fetches public holidays, religious holidays, and special days by country
- * Uses multiple calendar APIs for comprehensive coverage
+ * Uses Calendarific API for holiday data
  */
 
 export interface Holiday {
@@ -218,7 +218,7 @@ class HolidayService {
         }
       });
 
-      // Try to fetch from API (AbstractAPI Holidays or similar)
+      // Try to fetch from API (Calendarific)
       try {
         const apiHolidays = await this.fetchHolidaysFromAPI(countryCode, currentYear);
         holidays.push(...apiHolidays);
@@ -277,24 +277,20 @@ class HolidayService {
   }
 
   /**
-   * Fetch holidays from external API (AbstractAPI, Calendarific, etc.)
+   * Fetch holidays from external API (Calendarific)
    */
   private async fetchHolidaysFromAPI(
     countryCode: string,
     year: number
   ): Promise<Holiday[]> {
-    // Try AbstractAPI Holidays (free tier available)
-    const apiKey = process.env.ABSTRACT_API_KEY || process.env.HOLIDAY_API_KEY;
-    
-    if (!apiKey) {
-      // Fallback: return empty array, special days will still be included
+    const calendarificKey = process.env.CALENDARIFIC_API_KEY;
+    if (!calendarificKey) {
       return [];
     }
 
     try {
-      // AbstractAPI Holidays endpoint
       const response = await fetch(
-        `https://holidays.abstractapi.com/v1/?api_key=${apiKey}&country=${countryCode}&year=${year}`
+        `https://calendarific.com/api/v2/holidays?api_key=${calendarificKey}&country=${countryCode}&year=${year}`
       );
 
       if (!response.ok) {
@@ -302,50 +298,20 @@ class HolidayService {
       }
 
       const data = await response.json();
-      
-      return (data || []).map((holiday: any) => ({
-        id: `api-${holiday.name}-${countryCode}-${year}-${holiday.date}`,
+      return (data.response?.holidays || []).map((holiday: any) => ({
+        id: `cal-${holiday.name}-${countryCode}-${year}-${holiday.date.iso}`,
         name: holiday.name,
-        nameLocal: holiday.name_localized || holiday.name,
-        date: new Date(holiday.date),
-        type: this.mapHolidayType(holiday.type),
+        nameLocal: holiday.name,
+        date: new Date(holiday.date.iso),
+        type: this.mapHolidayType(holiday.type?.[0] || 'public'),
         country: this.getCountryName(countryCode),
         countryCode,
         description: holiday.description || undefined,
-        isUpcoming: new Date(holiday.date) >= new Date(),
-        daysUntil: this.calculateDaysUntil(new Date(holiday.date))
+        isUpcoming: new Date(holiday.date.iso) >= new Date(),
+        daysUntil: this.calculateDaysUntil(new Date(holiday.date.iso))
       }));
     } catch (error) {
-      console.warn('Could not fetch from AbstractAPI, trying Calendarific:', error);
-      
-      // Fallback to Calendarific
-      const calendarificKey = process.env.CALENDARIFIC_API_KEY;
-      if (calendarificKey) {
-        try {
-          const response = await fetch(
-            `https://calendarific.com/api/v2/holidays?api_key=${calendarificKey}&country=${countryCode}&year=${year}`
-          );
-
-          if (response.ok) {
-            const data = await response.json();
-            return (data.response?.holidays || []).map((holiday: any) => ({
-              id: `cal-${holiday.name}-${countryCode}-${year}-${holiday.date.iso}`,
-              name: holiday.name,
-              nameLocal: holiday.name,
-              date: new Date(holiday.date.iso),
-              type: this.mapHolidayType(holiday.type?.[0] || 'public'),
-              country: this.getCountryName(countryCode),
-              countryCode,
-              description: holiday.description || undefined,
-              isUpcoming: new Date(holiday.date.iso) >= new Date(),
-              daysUntil: this.calculateDaysUntil(new Date(holiday.date.iso))
-            }));
-          }
-        } catch (error) {
-          console.warn('Could not fetch from Calendarific:', error);
-        }
-      }
-      
+      console.warn('Could not fetch from Calendarific:', error);
       return [];
     }
   }
@@ -465,4 +431,5 @@ class HolidayService {
 }
 
 export default HolidayService;
+
 

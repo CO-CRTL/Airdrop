@@ -71,6 +71,14 @@ class NewsAggregationService {
       rateLimit: 100
     });
 
+    // Y Combinator - Hacker News (official Firebase API, no key required)
+    this.providers.set('hackernews', {
+      id: 'hackernews',
+      name: 'Hacker News',
+      enabled: true,
+      rateLimit: 60
+    });
+
     // Crypto News APIs
     this.providers.set('coingecko', {
       id: 'coingecko',
@@ -184,6 +192,8 @@ class NewsAggregationService {
         return await this.fetchFromGuardian(query, limit);
       case 'newsapi':
         return await this.fetchFromNewsAPI(query, limit);
+      case 'hackernews':
+        return await this.fetchFromHackerNews(limit);
       case 'coingecko':
         return await this.fetchFromCoinGecko(limit);
       default:
@@ -341,6 +351,56 @@ class NewsAggregationService {
         category: 'DeFi'
       },
     ].slice(0, limit);
+  }
+
+  /**
+   * Fetch from Y Combinator Hacker News (official Firebase API)
+   */
+  private async fetchFromHackerNews(limit: number = 20): Promise<NewsArticle[]> {
+    try {
+      const topIdsResponse = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
+      if (!topIdsResponse.ok) {
+        throw new Error(`Hacker News API error: ${topIdsResponse.status}`);
+      }
+      const ids: number[] = await topIdsResponse.json();
+      const take = ids.slice(0, limit);
+
+      const itemPromises = take.map(async (id) => {
+        const itemResponse = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
+        if (!itemResponse.ok) {
+          throw new Error(`Hacker News item error: ${itemResponse.status}`);
+        }
+        return itemResponse.json();
+      });
+
+      const items = await Promise.allSettled(itemPromises);
+
+      const articles: NewsArticle[] = items
+        .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+        .map((r) => r.value)
+        .filter((item) => item && (item.url || item.title))
+        .map((item) => {
+          const url = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
+          const publishedAt = item.time ? new Date(item.time * 1000).toISOString() : new Date().toISOString();
+          return {
+            id: String(item.id),
+            title: item.title || 'Hacker News Item',
+            description: '',
+            url,
+            source: 'Hacker News',
+            author: item.by,
+            publishedAt,
+            imageUrl: undefined,
+            category: 'Technology',
+            isCrypto: false,
+          } as NewsArticle;
+        });
+
+      return articles;
+    } catch (error) {
+      console.error('Error fetching Hacker News articles:', error);
+      return [];
+    }
   }
 
   /**

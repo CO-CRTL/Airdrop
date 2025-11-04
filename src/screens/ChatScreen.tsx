@@ -103,7 +103,9 @@ const ChatScreen = () => {
   
   const [announcements, setAnnouncements] = useState<ChatGroup[]>([]);
   const [directChats, setDirectChats] = useState<ChatGroup[]>([]);
+  const [aiChats, setAiChats] = useState<ChatGroup[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('EN');
+  const [isAIChatLoading, setIsAIChatLoading] = useState(false);
   
   // Modal states
   const [activeModal, setActiveModal] = useState<'profile' | 'settings' | null>(null);
@@ -120,8 +122,12 @@ const ChatScreen = () => {
     // Set initial unread counts
     setUnreadCounts({
       direct: 0,
-      announcements: 1 // Only Snek announcements have unread messages (CO announcements removed)
+      announcements: 1, // Only Snek announcements have unread messages (CO announcements removed)
+      ai_chat: 0,
     });
+
+    // Load AI chats
+    loadAIChats();
     
     // Start pulse animation for online indicator
     const pulseAnimationLoop = Animated.loop(
@@ -159,6 +165,11 @@ const ChatScreen = () => {
 
     // Load sample messages based on chat type and selection
     loadSampleMessages();
+
+    // Reload AI chats when switching to ai_chat tab
+    if (chatType === 'ai_chat') {
+      loadAIChats();
+    }
 
     // Keyboard event listeners
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
@@ -245,8 +256,49 @@ const ChatScreen = () => {
     }
   };
 
-  const loadSampleMessages = () => {
+  const loadSampleMessages = async () => {
     // Load messages based on selected chat
+    if (chatType === 'ai_chat' && selectedChat && currentUser.id) {
+      try {
+        const AIChatService = (await import('../services/AIChatService')).default;
+        const session = await AIChatService.getSessionByChatId(currentUser.id, selectedChat.id);
+        
+        if (session) {
+          const aiMessages = await AIChatService.getMessages(session.id);
+          
+          // Convert AI messages to chat messages
+          const chatMessages: Message[] = aiMessages.map(msg => {
+            const sender: User = msg.role === 'user' 
+              ? currentUser
+              : {
+                  id: 'ai_assistant',
+                  username: 'AI Assistant',
+                  avatar: undefined,
+                  role: 'user',
+                  isOnline: true,
+                };
+
+            return {
+              id: msg.id,
+              text: msg.content,
+              timestamp: msg.timestamp,
+              sender,
+              messageType: 'text' as const,
+              reactions: [],
+              isDelivered: true,
+              isRead: false,
+            };
+          });
+
+          setMessages(chatMessages);
+          return;
+        }
+      } catch (error) {
+        console.error('Error loading AI chat messages:', error);
+      }
+    }
+
+    // Default: empty messages for other chat types
     const sampleMessages: Message[] = [];
     setMessages(sampleMessages);
   };
@@ -307,6 +359,74 @@ const ChatScreen = () => {
   };
 
   const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' = 'text', attachmentUrl?: string, metadata?: any) => {
+    // Handle AI chat messages
+    if (chatType === 'ai_chat' && selectedChat && currentUser.id) {
+      try {
+        const AIChatService = (await import('../services/AIChatService')).default;
+        const session = await AIChatService.getSessionByChatId(currentUser.id, selectedChat.id);
+        
+        if (session) {
+          // Add user message to UI immediately
+          const userMessage: Message = {
+            id: Date.now().toString(),
+            text,
+            timestamp: new Date(),
+            sender: currentUser,
+            messageType: 'text',
+            reactions: [],
+            isDelivered: true,
+            isRead: false,
+          };
+          setMessages(prev => [...prev, userMessage]);
+          setReplyingTo(null);
+
+          // Show typing indicator
+          setIsTyping(true);
+
+          // Send to AI and get response
+          const result = await AIChatService.sendMessage(currentUser.id, session.id, text);
+          
+          setIsTyping(false);
+
+          if (result.success && result.response) {
+            // Add AI response
+            const aiUser: User = {
+              id: 'ai_assistant',
+              username: 'AI Assistant',
+              avatar: undefined,
+              role: 'user',
+              isOnline: true,
+            };
+
+            const aiMessage: Message = {
+              id: `ai_${Date.now()}`,
+              text: result.response,
+              timestamp: new Date(),
+              sender: aiUser,
+              messageType: 'text',
+              reactions: [],
+              isDelivered: true,
+              isRead: false,
+            };
+
+            setMessages(prev => [...prev, aiMessage]);
+            
+            // Reload AI chats to update last message
+            await loadAIChats();
+          } else {
+            Alert.alert('Error', result.error || 'Failed to get AI response');
+          }
+          return;
+        }
+      } catch (error) {
+        console.error('Error sending AI chat message:', error);
+        setIsTyping(false);
+        Alert.alert('Error', 'Failed to send message to AI');
+        return;
+      }
+    }
+
+    // Regular message handling
     const newMessage: Message = {
       id: Date.now().toString(),
       text,
@@ -388,9 +508,9 @@ const ChatScreen = () => {
     }, 1000);
   };
 
-  const handleChatSelect = (chat: ChatGroup) => {
+  const handleChatSelect = async (chat: ChatGroup) => {
     setSelectedChat(chat);
-    loadSampleMessages();
+    await loadSampleMessages();
   };
 
   const handleBackToList = () => {
@@ -428,9 +548,49 @@ const ChatScreen = () => {
     Alert.alert('Share Terminal', 'Terminal sharing coming soon! You can share terminal commands.');
   };
 
-  const handleShareAIPrompt = () => {
-    // TODO: Open AI prompt sharing interface
-    Alert.alert('Share AI Prompt', 'AI prompt sharing coming soon! Share AI conversations.');
+  const handleShareAIPrompt = async () => {
+    if (!currentUser.id) return;
+    
+    try {
+      const AIChatService = (await import('../services/AIChatService')).default;
+      const result = await AIChatService.createSession(currentUser.id, {
+        name: undefined, // Will auto-generate
+        provider: 'auto',
+      });
+
+      if (result.success && result.session) {
+        const chatGroup = await AIChatService.toChatGroup(result.session);
+        setAiChats(prev => [chatGroup, ...prev]);
+        setChatType('ai_chat');
+        setSelectedChat(chatGroup);
+        Alert.alert('New AI Chat', `Created "${chatGroup.name}"`);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to create AI chat');
+      }
+    } catch (error) {
+      console.error('Error creating AI chat:', error);
+      Alert.alert('Error', 'Failed to create AI chat');
+    }
+  };
+
+  const loadAIChats = async () => {
+    if (!currentUser.id) return;
+    
+    try {
+      setIsAIChatLoading(true);
+      const AIChatService = (await import('../services/AIChatService')).default;
+      const sessions = await AIChatService.getSessions(currentUser.id);
+      
+      const chatGroups = await Promise.all(
+        sessions.map(session => AIChatService.toChatGroup(session))
+      );
+      
+      setAiChats(chatGroups);
+    } catch (error) {
+      console.error('Error loading AI chats:', error);
+    } finally {
+      setIsAIChatLoading(false);
+    }
   };
 
   const handleMessageSearchSelect = (message: Message) => {
@@ -444,6 +604,8 @@ const ChatScreen = () => {
     switch (chatType) {
       case 'direct':
         return directChats;
+      case 'ai_chat':
+        return aiChats;
       case 'announcements':
         return announcements;
       default:
@@ -482,6 +644,10 @@ const ChatScreen = () => {
             <View style={styles.featureItem}>
               <Ionicons name="chatbubbles" size={20} color="#10B981" />
               <Text style={styles.featureText}>Coin-specific group chats</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="sparkles" size={20} color="#10B981" />
+              <Text style={styles.featureText}>AI-powered conversations</Text>
             </View>
           </View>
         </View>

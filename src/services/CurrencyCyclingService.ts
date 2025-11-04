@@ -40,7 +40,6 @@ class CurrencyCyclingService {
     { currency: 'BGN', symbol: 'лв', name: 'Bulgarian Lev', type: 'fiat', language: 'bg' },
     { currency: 'RON', symbol: 'lei', name: 'Romanian Leu', type: 'fiat', language: 'ro' },
     { currency: 'HRK', symbol: 'kn', name: 'Croatian Kuna', type: 'fiat', language: 'hr' },
-    { currency: 'RUB', symbol: '₽', name: 'Russian Ruble', type: 'fiat', language: 'ru' },
     { currency: 'TRY', symbol: '₺', name: 'Turkish Lira', type: 'fiat', language: 'tr' },
     { currency: 'BRL', symbol: 'R$', name: 'Brazilian Real', type: 'fiat', language: 'pt' },
     { currency: 'MXN', symbol: '$', name: 'Mexican Peso', type: 'fiat', language: 'es' },

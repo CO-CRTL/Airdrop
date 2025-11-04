@@ -13,6 +13,7 @@ import GlobalStatsService from '../../services/GlobalStatsService';
 import WidgetProfitSharingService from '../../services/WidgetProfitSharingService';
 import ProfileDataService from '../../services/ProfileDataService';
 import SnekBurnStatsCard from '../SnekBurnStatsCard';
+import WalletStatsDisplay from '../WalletStatsDisplay';
 
 interface AppStatisticsDisplayProps {
   isAuthenticated: boolean;
@@ -193,6 +194,11 @@ const AppStatisticsDisplay: React.FC<AppStatisticsDisplayProps> = ({ isAuthentic
         showDetails={true}
       />
 
+      {/* Wallet Statistics - All-time and 24h retention */}
+      <View style={styles.walletStatsContainer}>
+        <WalletStatsDisplay refreshInterval={15000} />
+      </View>
+
       <View style={styles.statsGrid}>
         {/* Revenue Economics */}
         <View style={styles.statCard}>
@@ -359,6 +365,10 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e0e0e0',
   },
   snekBurnCard: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+  },
+  walletStatsContainer: {
     marginHorizontal: 20,
     marginBottom: 16,
   },

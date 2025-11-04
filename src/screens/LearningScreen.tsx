@@ -25,7 +25,7 @@ import { EducationalPlatform } from '../types/educationSystem';
 
 interface LearningScreenProps {}
 
-type LearningTab = 'all' | 'notion' | 'olympus' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'cloud' | 'certificates' | 'my-courses' | 'progress' | 'missions' | 'achievements';
+type LearningTab = 'all' | 'notion' | 'olympus' | 'linux-foundation' | 'udemy' | 'coursera' | 'khan' | 'edx' | 'skillshare' | 'masterclass' | 'codecademy' | 'pluralsight' | 'duolingo' | 'mit-ocw' | 'stanford-online' | 'harvard-online' | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout' | 'lastfm' | 'discogs' | 'rateyourmusic' | 'cloud' | 'certificates' | 'my-courses' | 'progress' | 'missions' | 'achievements';
 
 const LearningScreen: React.FC<LearningScreenProps> = () => {
   const { theme } = useTheme();
@@ -587,6 +587,7 @@ const LearningScreen: React.FC<LearningScreenProps> = () => {
         {renderTabButton('all', 'All', 'library')}
         {renderTabButton('notion', 'Notion', 'document-text')}
         {renderTabButton('olympus', 'Olympus', 'book')}
+        {renderTabButton('linux-foundation', 'Linux Foundation', 'medal')}
         {renderTabButton('udemy', 'Udemy', 'school')}
         {renderTabButton('coursera', 'Coursera', 'library')}
         {renderTabButton('khan', 'Khan', 'calculator')}

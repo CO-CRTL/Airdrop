@@ -51,6 +51,7 @@ export type MainTabParamList = {
   Camera: undefined;
   Marketing: undefined;
   Analytics: undefined;
+  Property: undefined;
   Settings: undefined;
   News: undefined;
   Health: undefined;

@@ -44,6 +44,7 @@ import NewsScreen from '../screens/NewsScreen';
 import CameraScreen from '../screens/CameraScreen';
 import MarketingScreen from '../screens/MarketingScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
+import PropertyScreen from '../screens/PropertyScreen';
 import HealthScreen from '../screens/HealthScreen';
 import TravelScreen from '../screens/TravelScreen';
 import CustomScreen from '../screens/CustomScreen';
@@ -124,6 +125,7 @@ const MainNavigator = () => {
       { name: 'Camera', component: CameraScreen, options: { title: 'Camera' } },
       { name: 'Marketing', component: MarketingScreen, options: { title: 'Marketing' } },
       { name: 'Analytics', component: AnalyticsScreen, options: { title: 'Analytics' } },
+      { name: 'Property', component: PropertyScreen, options: { title: 'Property' } },
     ];
 
     // Add web-only screens for connected users

@@ -8,7 +8,6 @@ export type PlatformProvider =
   | 'facebook' 
   | 'twitch' 
   | 'youtube' 
-  | 'tiktok' 
   | 'telegram' 
   | 'whatsapp'
   | 'other';

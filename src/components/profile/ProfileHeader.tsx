@@ -9,6 +9,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NftIndicator from '../NftIndicator';
+import BadgeStrip from '../badges/BadgeStrip';
+import BadgeManagerModal from '../badges/BadgeManagerModal';
+import BadgeMintModal from '../badges/BadgeMintModal';
+import BadgesService, { Badge } from '../../services/BadgesService';
+import BadgeMintRedirectService from '../../services/BadgeMintRedirectService';
+import ActionSheet from '../ui/ActionSheet';
+import ProfileViewerModal from './ProfileViewerModal';
+import { Platform } from 'react-native';
 
 interface ProfileHeaderProps {
   user: {
@@ -45,6 +53,34 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const [showDonTooltip, setShowDonTooltip] = React.useState(false);
   const [isEditingName, setIsEditingName] = React.useState(false);
   const [draftName, setDraftName] = React.useState(user.nickname || '');
+  const [showBadgeManager, setShowBadgeManager] = React.useState(false);
+  const [metaBadge, setMetaBadge] = React.useState<Badge | null>(null);
+  const [hovering, setHovering] = React.useState(false);
+  const [cycleIndex, setCycleIndex] = React.useState(0);
+  const [showActionSheet, setShowActionSheet] = React.useState(false);
+  const [showProfileViewer, setShowProfileViewer] = React.useState(false);
+
+  // Build rotating sources from equipped NFT badges
+  const nftImageSources = React.useMemo(() => {
+    const svc = BadgesService.getInstance();
+    const ids = svc.getEquippedIds();
+    const badges = ids.map(id => svc.getBadge(id)).filter(Boolean) as Badge[];
+    const nfts = badges.filter(b => b.kind === 'nft');
+    const imgs = nfts.map(b => b.meta?.imageUrl).filter(Boolean) as string[];
+    return imgs;
+  }, [user.walletAddress]);
+
+  // Auto cycle every 10s; if hovering (web), cycle every 3s
+  // Pause cycling when metadata modal is open
+  React.useEffect(() => {
+    if (metaBadge) return; // Pause when viewing metadata
+    const intervalMs = hovering ? 3000 : 10000;
+    if (!nftImageSources.length) return;
+    const t = setInterval(() => {
+      setCycleIndex(prev => (prev + 1) % nftImageSources.length);
+    }, intervalMs);
+    return () => clearInterval(t);
+  }, [hovering, nftImageSources, metaBadge]);
 
   const startEdit = () => {
     setDraftName(user.nickname || '');
@@ -65,10 +101,23 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.avatarContainer}>
-        <TouchableOpacity onPress={onChangeAvatar} style={styles.avatarButton}>
+        <TouchableOpacity
+          onPress={onChangeAvatar}
+          style={styles.avatarButton}
+          onMouseEnter={() => setHovering(true)}
+          onMouseLeave={() => setHovering(false)}
+          onLongPress={() => {
+            if (Platform.OS !== 'web') {
+              setShowActionSheet(true);
+            }
+          }}
+        >
           {user.profileImage ? (
             <View style={styles.avatarWrapper}>
-              <Image source={{ uri: user.profileImage }} style={styles.avatar} />
+              <Image
+                source={{ uri: (nftImageSources[cycleIndex] || user.profileImage) as string }}
+                style={styles.avatar}
+              />
               {user.avatarType === 'nft' && showNftIndicator && (
                 <View style={styles.nftIndicatorContainer}>
                   <NftIndicator
@@ -113,6 +162,14 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           ) : (
             <Text style={styles.nickname}>{user.adaHandle ? `$${user.adaHandle}` : user.nickname}</Text>
           )}
+          {/* Badges strip: 7 visible + overflow */}
+          <BadgeStrip
+            maxVisible={7}
+            onOpenManager={() => setShowBadgeManager(true)}
+            onBadgePress={(b) => setMetaBadge(b)}
+            // Provide Ikigai image URI here if available
+            overflowImageUri={undefined}
+          />
           {user.subscription?.isActive && (
             <View
               style={styles.subscriptionBadge}
@@ -137,6 +194,20 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         )}
       </View>
 
+      {/* Badge Manager */}
+      <BadgeManagerModal
+        visible={showBadgeManager}
+        onClose={() => setShowBadgeManager(false)}
+        onShowMetadata={(b) => setMetaBadge(b)}
+      />
+
+      {/* Badge minting modal - replaces simple metadata modal */}
+      <BadgeMintModal
+        visible={!!metaBadge}
+        onClose={() => setMetaBadge(null)}
+        badge={metaBadge}
+      />
+
       <View style={styles.actionsRow}>
         {!!onFriendPress && (
           <TouchableOpacity style={[styles.actionButton, styles.friendButton]} onPress={onFriendPress}>
@@ -155,6 +226,37 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <Text style={styles.editButtonText}>{isEditingName ? 'Save' : 'Edit'}</Text>
       </TouchableOpacity>
       </View>
+
+      {/* Long press action sheet */}
+      <ActionSheet
+        visible={showActionSheet}
+        onClose={() => setShowActionSheet(false)}
+        actions={[
+          {
+            id: 'view_profile',
+            title: 'View profile',
+            icon: 'person-outline',
+            onPress: () => setShowProfileViewer(true),
+          },
+          {
+            id: 'stories',
+            title: 'Stories',
+            icon: 'albums-outline',
+            onPress: () => {
+              // TODO: Implement stories viewer
+              console.log('Stories coming soon');
+            },
+          },
+        ]}
+      />
+
+      {/* Profile viewer modal */}
+      <ProfileViewerModal
+        visible={showProfileViewer}
+        onClose={() => setShowProfileViewer(false)}
+        currentProfileImage={user.profileImage}
+        walletAddress={user.walletAddress}
+      />
     </View>
   );
 };

@@ -60,7 +60,7 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
 
   // 3x7 grid layout:
   // Row 1: Display, Watchlist, Bio (3 tiles)
-  // Row 2: Brave, + (2 tiles)
+  // Row 2: Brave, Ledger, + (3 tiles)
   // Then: OAuth providers (only show if connected/signed up with OAuth)
   const walletProviders = useMemo(() => WalletProviderService.getPrimaryProviders(), []);
   const [connectedOAuthProviders, setConnectedOAuthProviders] = useState<Set<string>>(new Set());
@@ -156,7 +156,7 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
           <Text style={styles.tileSub}>Tell your story</Text>
         </View>
 
-        {/* Wallet Tiles - Row 2: Brave, + button */}
+        {/* Wallet Tiles - Row 2: Brave, Ledger, + button */}
         {walletProviders.map((wallet) => {
           const isConnected = connectedWallets.has(wallet.id);
           return (

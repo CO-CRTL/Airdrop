@@ -17,6 +17,7 @@ import PinInputModal from './PinInputModal';
 import { useAuth } from '../context/UnifiedAuthContext';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
 import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
+import WalletProviderService from '../services/WalletProviderService';
 
 interface WalletConnectionModalProps {
   visible: boolean;
@@ -121,7 +122,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     setOauthUser(null);
   };
 
-  // Wallet Options - OAuth Only (Custom CIP-30 Implementation)
+  // Wallet Options - OAuth + Cardano Wallets
   const allWallets: Wallet[] = [
     { 
       id: 'google', 
@@ -142,7 +143,20 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       description: 'Sign in with Discord (OAuth + Military Grade CIP-30)',
       url: 'https://discord.com',
       isOAuth: true
-    }
+    },
+    // Add all Cardano wallets from WalletProviderService
+    ...WalletProviderService.getAvailableProviders()
+      .filter(w => w.supportedChains.includes('cardano'))
+      .map(w => ({
+        id: w.id,
+        name: w.name,
+        icon: w.id,
+        isAvailable: Platform.OS === 'web', // Web wallets available on web platform
+        platform: 'web' as const,
+        description: w.description,
+        url: `https://cardano.org/wallets`,
+        isOAuth: false
+      }))
   ];
 
   useEffect(() => {
@@ -192,11 +206,19 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       case 'begin':
         return <Ionicons name="leaf-outline" size={size} color="#10B981" />;
       case 'eternl':
-        return <Ionicons name="diamond-outline" size={size} color="#F59E0B" />;
+        return <Ionicons name="diamond-outline" size={size} color="#F7931A" />;
       case 'tokeo':
         return <Ionicons name="cube-outline" size={size} color="#EAB308" />;
       case 'yoroi':
-        return <Ionicons name="shield-outline" size={size} color="#F97316" />;
+        return <Ionicons name="shield-outline" size={size} color="#00C853" />;
+      case 'brave':
+        return <Ionicons name="logo-firefox" size={size} color="#FF9500" />;
+      case 'nautilus':
+        return <Ionicons name="wallet-outline" size={size} color="#1E88E5" />;
+      case 'typhon':
+        return <Ionicons name="wallet-outline" size={size} color="#FF6B35" />;
+      case 'begin':
+        return <Ionicons name="leaf-outline" size={size} color="#00BCD4" />;
       default:
         return <Ionicons name="wallet-outline" size={size} color="#6B7280" />;
     }
@@ -256,8 +278,9 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           throw new Error(result.error || 'Failed to connect MetaMask');
         }
       } else {
-        // Handle Brave Wallet connections with Sign Message (Connect = Login)
-        const connected = await CardanoBlockchainService.connectWallet('brave');
+        // Handle Cardano wallet connections (Brave, Eternl, Tokeo, etc.)
+        const walletId = selectedWallet as any;
+        const connected = await CardanoBlockchainService.connectWallet(walletId);
         
         if (connected?.address) {
           // Sign message for proof of ownership (free login)

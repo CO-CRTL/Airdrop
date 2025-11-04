@@ -128,7 +128,7 @@ class ReferralRedirectService {
       {
         id: 'tencent',
         name: 'Tencent Cloud',
-        description: 'Tencent\'s cloud computing platform (API Key)',
+        description: 'Global cloud computing platform (API Key)',
         icon: '☁️',
         color: '#EA4335',
         url: 'https://cloud.tencent.com/',

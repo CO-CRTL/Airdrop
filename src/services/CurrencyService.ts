@@ -48,7 +48,6 @@ class CurrencyService {
     'BGN': { symbol: 'лв', name: 'Bulgarian Lev', type: 'fiat' },
     'RON': { symbol: 'lei', name: 'Romanian Leu', type: 'fiat' },
     'HRK': { symbol: 'kn', name: 'Croatian Kuna', type: 'fiat' },
-    'RUB': { symbol: '₽', name: 'Russian Ruble', type: 'fiat' },
     'TRY': { symbol: '₺', name: 'Turkish Lira', type: 'fiat' },
     'BRL': { symbol: 'R$', name: 'Brazilian Real', type: 'fiat' },
     'MXN': { symbol: '$', name: 'Mexican Peso', type: 'fiat' },

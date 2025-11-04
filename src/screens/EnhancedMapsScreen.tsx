@@ -14,6 +14,7 @@ import MapProviderService, { MapProvider } from '../services/MapProviderService'
 import RideBookingService, { RideEstimate, RideProvider } from '../services/RideBookingService';
 import SocialLocationService from '../services/SocialLocationService';
 import CountryHolidayCard from '../components/CountryHolidayCard';
+import ESGService, { ESGScore } from '../services/ESGService';
 
 // Utility functions for debouncing and throttling
 const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
@@ -69,7 +70,11 @@ const EnhancedMapsScreen: React.FC = () => {
   const mapProviderService = MapProviderService.getInstance();
   const rideBookingService = RideBookingService.getInstance();
   const socialLocationService = SocialLocationService.getInstance();
+  const esgService = ESGService.getInstance();
   const mapRef = useRef<HTMLDivElement>(null);
+  
+  // ESG state
+  const [esgScores, setEsgScores] = useState<ESGScore[]>([]);
 
   // Map provider state
   const [currentMapProvider, setCurrentMapProvider] = useState<MapProvider>('waze');
@@ -98,10 +103,26 @@ const EnhancedMapsScreen: React.FC = () => {
       loadSpaceObjects();
     } else if (currentMapMode === 'world') {
       loadWorldMap();
+      loadESGScores();
     } else if (currentMapMode === 'vicinity') {
       loadVicinityData();
+      if (currentLocation) {
+        loadESGScores();
+      }
     }
-  }, [currentMapMode]);
+  }, [currentMapMode, currentLocation]);
+
+  // Load ESG scores for companies in view
+  const loadESGScores = async () => {
+    try {
+      if (currentLocation) {
+        const scores = await esgService.getCompaniesByLocation(currentLocation, 50);
+        setEsgScores(scores);
+      }
+    } catch (error) {
+      console.error('Error loading ESG scores:', error);
+    }
+  };
 
   // Get user location and set default provider
   useEffect(() => {
@@ -427,6 +448,58 @@ const EnhancedMapsScreen: React.FC = () => {
               <span>{new Date(item.metadata.eventDate).toLocaleDateString()}</span>
             )}
           </div>
+          {/* ESG Score Display */}
+          {esgScores.find(s => 
+            s.companyName.toLowerCase().includes(item.name.toLowerCase()) ||
+            item.name.toLowerCase().includes(s.companyName.toLowerCase())
+          ) && (() => {
+            const esg = esgScores.find(s => 
+              s.companyName.toLowerCase().includes(item.name.toLowerCase()) ||
+              item.name.toLowerCase().includes(s.companyName.toLowerCase())
+            );
+            if (!esg) return null;
+            return (
+              <div className="mt-2 p-2 bg-gradient-to-r from-green-50 to-blue-50 rounded border border-green-200">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-gray-700">ESG Score:</span>
+                  <span 
+                    className="text-xs font-bold px-2 py-1 rounded"
+                    style={{ 
+                      backgroundColor: esgService.getESGColor(esg.overall) + '20',
+                      color: esgService.getESGColor(esg.overall)
+                    }}
+                  >
+                    {esg.overall}/100 - {esgService.getESGRating(esg.overall)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-1 text-xs">
+                  <div>
+                    <span className="text-gray-600">E: </span>
+                    <span style={{ color: esgService.getESGColor(esg.environmental) }}>
+                      {esg.environmental}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">S: </span>
+                    <span style={{ color: esgService.getESGColor(esg.social) }}>
+                      {esg.social}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">G: </span>
+                    <span style={{ color: esgService.getESGColor(esg.governance) }}>
+                      {esg.governance}
+                    </span>
+                  </div>
+                </div>
+                {esg.co2Emissions !== undefined && (
+                  <div className="mt-1 text-xs text-gray-600">
+                    CO₂: {esg.co2Emissions.toLocaleString()} tonnes/year
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {item.type === 'ride' && (
             <button
               onClick={(e) => {
@@ -671,6 +744,7 @@ const EnhancedMapsScreen: React.FC = () => {
                             key={location.id}
                             location={location}
                             onSelect={() => setSelectedCountryLocation(location)}
+                            researchSeed={searchQuery}
                           />
                         ))}
                     </div>

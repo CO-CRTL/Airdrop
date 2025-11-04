@@ -112,7 +112,6 @@ const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({
       twitter: 'logo-twitter',
       youtube: 'logo-youtube',
       instagram: 'logo-instagram',
-      tiktok: 'musical-notes',
       twitch: 'logo-twitch',
       discord: 'logo-discord',
       facebook: 'logo-facebook',
@@ -126,7 +125,6 @@ const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({
       twitter: '#1DA1F2',
       youtube: '#FF0000',
       instagram: '#E4405F',
-      tiktok: '#000000',
       twitch: '#9146FF',
       discord: '#5865F2',
       facebook: '#1877F2',
@@ -520,4 +518,5 @@ const styles = StyleSheet.create({
 });
 
 export default MentionAutocomplete;
+
 

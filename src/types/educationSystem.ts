@@ -7,7 +7,7 @@ export type EducationalPlatform =
   | 'spotify' | 'amazon-music' | 'pandora' | 'tidal' | 'deezer' | 'bandcamp' | 'soundcloud' 
   | 'mixcloud' | 'audiomack' | 'reverbnation' | 'vimeo' | 'anchor' | 'podbean' | 'buzzsprout'
   | 'lastfm' | 'discogs' | 'rateyourmusic'
-  | 'notion' | 'olympus';
+  | 'notion' | 'olympus' | 'linux-foundation';
 
 export interface EducationalMission {
   id: string;

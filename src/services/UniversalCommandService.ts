@@ -228,6 +228,115 @@ class UniversalCommandService {
         },
       };
     });
+
+    // Todo command - create reminders/todos
+    this.registerCommand('todo', async (parsed, context) => {
+      const RemindersService = (await import('./RemindersService')).default;
+      const remindersService = RemindersService.getInstance();
+      
+      if (!context.userId) {
+        return {
+          success: false,
+          output: 'You must be logged in to create todos.',
+          error: 'User not authenticated',
+        };
+      }
+
+      const title = parsed.args.join(' ') || parsed.flags.title as string;
+      const notes = parsed.flags.notes as string;
+      const dueAt = parsed.flags.due as string;
+
+      if (!title) {
+        return {
+          success: false,
+          output: 'Usage: /todo <title> [--notes "notes"] [--due "date"]\nExample: /todo Buy groceries --due tomorrow --notes "Milk, eggs, bread"',
+          error: 'Missing title',
+        };
+      }
+
+      try {
+        const reminder = await remindersService.create(context.userId, {
+          title,
+          notes,
+          dueAt,
+        });
+
+        return {
+          success: true,
+          output: `✅ Todo created: "${title}"${dueAt ? ` (due: ${dueAt})` : ''}`,
+          data: reminder,
+          terminalOutput: {
+            type: 'stdout',
+            content: `Todo created: ${title}`,
+            timestamp: new Date(),
+          },
+        };
+      } catch (error) {
+        return {
+          success: false,
+          output: `Failed to create todo: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          terminalOutput: {
+            type: 'stderr',
+            content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            timestamp: new Date(),
+          },
+        };
+      }
+    });
+
+    // List todos command
+    this.registerCommand('todos', async (parsed, context) => {
+      const RemindersService = (await import('./RemindersService')).default;
+      const remindersService = RemindersService.getInstance();
+      
+      if (!context.userId) {
+        return {
+          success: false,
+          output: 'You must be logged in to view todos.',
+          error: 'User not authenticated',
+        };
+      }
+
+      try {
+        const reminders = await remindersService.list(context.userId);
+        const pending = reminders.filter(r => r.status === 'pending');
+        
+        if (pending.length === 0) {
+          return {
+            success: true,
+            output: 'No pending todos. Great job! 🎉',
+            terminalOutput: {
+              type: 'stdout',
+              content: 'No pending todos.',
+              timestamp: new Date(),
+            },
+          };
+        }
+
+        const output = pending.map((r, i) => {
+          const due = r.dueAt ? ` (due: ${new Date(r.dueAt).toLocaleDateString()})` : '';
+          return `${i + 1}. ${r.title}${due}`;
+        }).join('\n');
+
+        return {
+          success: true,
+          output: `📋 Pending Todos (${pending.length}):\n${output}`,
+          data: pending,
+          terminalOutput: {
+            type: 'stdout',
+            content: `Pending todos: ${pending.length}`,
+            timestamp: new Date(),
+          },
+        };
+      } catch (error) {
+        return {
+          success: false,
+          output: `Failed to list todos: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        };
+      }
+    });
   }
 
   /**
