@@ -125,11 +125,18 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
       const customization = analyticsService.getUserCustomization();
       const blockchain = await analyticsService.getBlockchainAnalytics();
       const crossPlatform = await analyticsService.getPrivacyCompliantCrossPlatformStats();
+      const platformAnalytics = await analyticsService.getPlatformAnalytics();
 
       setDataSources(sources);
       setUserCustomization(customization);
       setBlockchainData(blockchain);
       setCrossPlatformStats(crossPlatform);
+      
+      // Store platform analytics for use in UI
+      if (platformAnalytics) {
+        // You can add state for platform analytics if needed
+        console.log('Platform Analytics loaded:', platformAnalytics);
+      }
     } catch (error) {
       console.error('Error loading analytics data:', error);
     }

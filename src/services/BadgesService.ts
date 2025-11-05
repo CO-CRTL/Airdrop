@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import DonationMedalService, { TransactionMedal } from './DonationMedalService';
 
 export type Chain = 'ada' | 'erg';
 
@@ -10,7 +11,8 @@ export type BadgeKind =
   | 'erg_miner'      // Ergo miner
   | 'discord'        // Discord role/badge
   | 'x'              // X/Twitter badge
-  | 'subscription';  // Off-chain subscription indicator (non-mintable)
+  | 'subscription'   // Off-chain subscription indicator (non-mintable)
+  | 'medal';         // Transaction medal (shape + color based on recipients/volume)
 
 export interface BadgeMeta {
   title?: string;
@@ -23,6 +25,12 @@ export interface BadgeMeta {
   referralUrl?: string; // For subscriptions with referral
   referralCode?: string; // User-provided referral code
   platform?: string; // For social badges (discord/x)
+  // Medal-specific metadata
+  medalShape?: 'triangle' | 'square' | 'pentagon' | 'hexagon' | 'heptagon' | 'octagon';
+  medalColor?: 'outline' | 'purple' | 'indigo' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'gold' | 'diamond' | 'royal';
+  medalRecipients?: number;
+  medalVolumeUSD?: number;
+  isMaxDecentralization?: boolean;
 }
 
 export interface Badge {
@@ -157,6 +165,70 @@ class BadgesService {
     const visible = all.slice(0, maxVisible);
     const overflow = all.slice(maxVisible);
     return { visible, overflow };
+  }
+
+  /**
+   * Sync medal badge from DonationMedalService (all connected wallets)
+   */
+  public async syncMedalBadge(userId: string): Promise<Badge | null> {
+    try {
+      const medalService = DonationMedalService;
+      const medal = await medalService.getCurrentMedal(userId);
+      
+      if (!medal || medal.shape === 'none') {
+        // Remove medal badge if it exists
+        const existingId = `medal_${userId}`;
+        if (this.availableBadges.has(existingId)) {
+          this.availableBadges.delete(existingId);
+        }
+        return null;
+      }
+
+      const iconName = medalService.getShapeIconName(medal.shape);
+      const colorHex = medalService.getColorHex(medal.color, false);
+
+      const badge: Badge = {
+        id: `medal_${userId}`,
+        kind: 'medal',
+        chain: 'ada', // Multi-chain support
+        icon: iconName,
+        meta: {
+          title: medal.isMaxDecentralization 
+            ? 'MAX Decentralization' 
+            : `${medal.recipientCount.toLocaleString()} Recipients`,
+          description: `Volume: $${medal.totalVolumeUSD.toLocaleString(undefined, { 
+            minimumFractionDigits: 2, 
+            maximumFractionDigits: 2 
+          })} • ${medal.transactionCount.toLocaleString()} transactions`,
+          medalShape: medal.shape,
+          medalColor: medal.color,
+          medalRecipients: medal.recipientCount,
+          medalVolumeUSD: medal.totalVolumeUSD,
+          isMaxDecentralization: medal.isMaxDecentralization,
+        },
+      };
+
+      // Register the badge
+      this.availableBadges.set(badge.id, badge);
+
+      // Auto-equip medal if not already equipped
+      const equippedIds = this.getEquippedIds();
+      if (!equippedIds.includes(badge.id)) {
+        await this.equip(badge.id);
+      }
+
+      return badge;
+    } catch (error) {
+      console.error('Error syncing medal badge:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Get medal badge for user
+   */
+  public getMedalBadge(userId: string): Badge | undefined {
+    return this.availableBadges.get(`medal_${userId}`);
   }
 }
 

@@ -1,0 +1,543 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import ComprehensiveSettingsService from '../../services/ComprehensiveSettingsService';
+import EnhancedAuthService from '../../services/EnhancedAuthService';
+import TOTPSetup from '../TOTPSetup';
+
+interface DangerZoneSectionProps {
+  settings: any;
+  onUpdate: () => void;
+}
+
+const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdate }) => {
+  const { theme } = useTheme();
+  const { user } = useAuth();
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showSeedPhrase, setShowSeedPhrase] = useState(false);
+  const [seedWords, setSeedWords] = useState<string[]>([]);
+  const [revealedWordIndex, setRevealedWordIndex] = useState<number | null>(null);
+  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | null>(null);
+  const [showTOTPSetup, setShowTOTPSetup] = useState(false);
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [checkingTOTP, setCheckingTOTP] = useState(true);
+  const settingsService = ComprehensiveSettingsService.getInstance();
+
+  useEffect(() => {
+    checkTOTPStatus();
+  }, []);
+
+  const checkTOTPStatus = async () => {
+    try {
+      setCheckingTOTP(true);
+      const result = await EnhancedAuthService.checkTOTPStatus();
+      setTotpEnabled(result.enabled);
+    } catch (error) {
+      console.error('Error checking TOTP status:', error);
+      setTotpEnabled(false);
+    } finally {
+      setCheckingTOTP(false);
+    }
+  };
+
+  const handleExportSeed = async () => {
+    Alert.alert(
+      'Export Seed Phrase',
+      '⚠️ WARNING\n\n"Not your keys, not your crypto."\n\nDon\'t share your seed phrase and store it in a safe place. Anyone with access to your seed phrase can control your wallet.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          onPress: () => {
+            setPasswordPurpose('seed');
+            setShowPasswordModal(true);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDangerZoneAction = (action: 'ai' | 'compute' | 'keys' | 'authenticator') => {
+    setPasswordPurpose(action);
+    setShowPasswordModal(true);
+  };
+
+  const handleAuthenticatorAction = () => {
+    if (totpEnabled) {
+      Alert.alert(
+        'Disable Authenticator',
+        'Are you sure you want to disable two-factor authentication? This will make your account less secure.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Disable',
+            style: 'destructive',
+            onPress: async () => {
+              setPasswordPurpose('authenticator');
+              setShowPasswordModal(true);
+            },
+          },
+        ]
+      );
+    } else {
+      handleDangerZoneAction('authenticator');
+    }
+  };
+
+  const handlePasswordSubmit = async () => {
+    if (!user?.userId) return;
+    
+    const isValid = await settingsService.verifyPassword(user.userId, password);
+    if (!isValid) {
+      Alert.alert('Error', 'Invalid password');
+      setPassword('');
+      return;
+    }
+
+    if (passwordPurpose === 'seed') {
+      const seedPhrase = await settingsService.getSeedPhrase(user.userId, password);
+      if (seedPhrase) {
+        setSeedWords(seedPhrase.split(' '));
+        setShowPasswordModal(false);
+        setShowSeedPhrase(true);
+        setPassword('');
+      } else {
+        Alert.alert('Error', 'Failed to retrieve seed phrase');
+        setPassword('');
+      }
+    } else if (passwordPurpose === 'authenticator') {
+      // Authenticator action - either setup or disable
+      setShowPasswordModal(false);
+      setPassword('');
+      if (totpEnabled) {
+        // Disable TOTP
+        const result = await EnhancedAuthService.disableTOTP();
+        if (result.success) {
+          Alert.alert('Success', 'Two-factor authentication has been disabled');
+          await checkTOTPStatus();
+        } else {
+          Alert.alert('Error', result.error || 'Failed to disable authenticator');
+        }
+      } else {
+        // Setup TOTP
+        setShowTOTPSetup(true);
+      }
+      setPasswordPurpose(null);
+    } else {
+      // For other actions, just unlock the section
+      Alert.alert('Success', 'Access granted');
+      setShowPasswordModal(false);
+      setPassword('');
+      setPasswordPurpose(null);
+      // Navigate to the specific settings section
+    }
+  };
+
+  const handleWordReveal = (index: number) => {
+    if (revealedWordIndex === index) {
+      setRevealedWordIndex(null);
+    } else {
+      setRevealedWordIndex(index);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.surface, borderColor: '#EF4444' }]}>
+      <View style={styles.dangerHeader}>
+        <Ionicons name="warning" size={24} color="#EF4444" />
+        <Text style={[styles.dangerTitle, { color: '#EF4444' }]}>Danger Zone</Text>
+      </View>
+
+      <Text style={[styles.dangerDescription, { color: theme.colors.textSecondary }]}>
+        These settings are protected and require password verification
+      </Text>
+
+      {/* AI Power Toggles */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => handleDangerZoneAction('ai')}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="flash" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              AI Power Toggles
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Configure AI power levels and advanced settings
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Seed Reveal */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={handleExportSeed}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="key" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Export Seed Phrase
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              View your wallet recovery phrase
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Compute Solutions */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => handleDangerZoneAction('compute')}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="server" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Compute Solutions
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Configure cloud compute and backup providers
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Keys (ENV/AI) */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => handleDangerZoneAction('keys')}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="keypad" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Keys (ENV/AI)
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Manage API keys and environment variables
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Authenticator / 2FA */}
+      <TouchableOpacity
+        style={styles.dangerItem}
+        onPress={handleAuthenticatorAction}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="shield-checkmark" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Authenticator / 2FA
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              {totpEnabled 
+                ? 'Two-factor authentication is enabled' 
+                : 'Enable two-factor authentication for extra security'}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.dangerItemRight}>
+          {checkingTOTP ? (
+            <Ionicons name="hourglass" size={16} color={theme.colors.textSecondary} />
+          ) : totpEnabled ? (
+            <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+          ) : (
+            <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+          )}
+        </View>
+      </TouchableOpacity>
+
+      {/* Password Modal */}
+      <Modal visible={showPasswordModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.background }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+              Enter Password
+            </Text>
+            <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+              This action requires password verification
+            </Text>
+            <TextInput
+              style={[styles.passwordInput, { backgroundColor: theme.colors.surface, color: theme.colors.text }]}
+              secureTextEntry
+              placeholder="Password"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={password}
+              onChangeText={setPassword}
+              autoFocus
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: theme.colors.surface }]}
+                onPress={() => {
+                  setShowPasswordModal(false);
+                  setPassword('');
+                  setPasswordPurpose(null);
+                }}
+              >
+                <Text style={{ color: theme.colors.text }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#EF4444' }]}
+                onPress={handlePasswordSubmit}
+              >
+                <Text style={{ color: '#fff' }}>Continue</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Seed Phrase Reveal Modal */}
+      <Modal visible={showSeedPhrase} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.background }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+              Your Seed Phrase
+            </Text>
+            <View style={[styles.seedWarningBox, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+              <Ionicons name="warning" size={20} color="#EF4444" />
+              <Text style={[styles.seedWarning, { color: '#EF4444' }]}>
+                ⚠️ Not your keys, not your crypto. Don't share your seed phrase and store it in a safe place.
+              </Text>
+            </View>
+            <View style={styles.seedWordsContainer}>
+              {seedWords.map((word, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.seedWord,
+                    {
+                      backgroundColor:
+                        revealedWordIndex === index
+                          ? theme.colors.primary
+                          : theme.colors.surface,
+                      borderColor: revealedWordIndex === index ? theme.colors.primary : theme.colors.border,
+                    },
+                  ]}
+                  onPress={() => handleWordReveal(index)}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.seedWordText,
+                      {
+                        color:
+                          revealedWordIndex === index ? '#fff' : theme.colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    {revealedWordIndex === index ? word : '•••'}
+                  </Text>
+                  <Text style={[styles.seedWordIndex, { color: theme.colors.textSecondary }]}>
+                    {index + 1}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={[styles.seedHint, { color: theme.colors.textSecondary }]}>
+              Tap each word to reveal it one at a time
+            </Text>
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: '#EF4444', marginTop: 16 }]}
+              onPress={() => {
+                setShowSeedPhrase(false);
+                setRevealedWordIndex(null);
+                setSeedWords([]);
+              }}
+            >
+              <Text style={{ color: '#fff' }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* TOTP Setup Modal */}
+      <Modal
+        visible={showTOTPSetup}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => {
+          setShowTOTPSetup(false);
+          checkTOTPStatus();
+        }}
+      >
+        <TOTPSetup
+          onSuccess={() => {
+            setShowTOTPSetup(false);
+            checkTOTPStatus();
+            Alert.alert('Success', 'Two-factor authentication has been enabled');
+          }}
+          onCancel={() => {
+            setShowTOTPSetup(false);
+          }}
+        />
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    marginTop: 24,
+    marginBottom: 24,
+  },
+  dangerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  dangerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  dangerDescription: {
+    fontSize: 14,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  dangerItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+  },
+  dangerItemInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  dangerItemRight: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerItemTextContainer: {
+    flex: 1,
+  },
+  dangerItemText: {
+    fontSize: 16,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  dangerItemSubtext: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 400,
+    padding: 24,
+    borderRadius: 12,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  modalDescription: {
+    fontSize: 14,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  passwordInput: {
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.1)',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  seedWarningBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 16,
+    gap: 8,
+  },
+  seedWarning: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  seedWordsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+    justifyContent: 'center',
+  },
+  seedWord: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    minWidth: 90,
+    alignItems: 'center',
+    borderWidth: 1,
+    position: 'relative',
+  },
+  seedWordText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  seedWordIndex: {
+    fontSize: 10,
+    opacity: 0.7,
+  },
+  seedHint: {
+    fontSize: 12,
+    textAlign: 'center',
+    fontStyle: 'italic',
+    marginBottom: 8,
+  },
+});
+
+export default DangerZoneSection;
+

@@ -2,7 +2,8 @@ import { defineAuth, secret } from '@aws-amplify/backend';
 
 export const auth = defineAuth({
   loginWith: {
-    email: true,
+    email: false, // Disabled for security - OAuth only
+    phone: false, // Disabled for security - OAuth only
     externalProviders: {
       callbackUrls: [
         // Web dev (Expo web)

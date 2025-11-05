@@ -59,6 +59,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const navigation = (navigationDefault as any).useNavigation?.() ?? { navigate: () => {}, goBack: () => {} };
   const { isAuthenticated, user } = useAuth();
+  const { theme, themeMode, setTheme } = useTheme();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
@@ -78,6 +79,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showContentPreferencesModal, setShowContentPreferencesModal] = useState(false);
   const [showBackgroundPlaybackSettings, setShowBackgroundPlaybackSettings] = useState(false);
   const [showCommandModal, setShowCommandModal] = useState(false);
+  const [showLanguageSelector, setShowLanguageSelector] = useState(false);
+  const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
   const [epochProgress, setEpochProgress] = useState(0);
@@ -1154,15 +1157,38 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Display Mode</Text>
                 <View style={styles.settingsOptions}>
-                  <TouchableOpacity style={styles.settingOption}>
-                    <Ionicons name="sunny" size={24} color="#3154A5" />
-                    <Text style={styles.settingOptionText}>Light</Text>
-                    <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                  <TouchableOpacity 
+                    style={[styles.settingOption, themeMode === 'light' && styles.settingOptionActive]}
+                    onPress={() => {
+                      setTheme('light');
+                      setShowSettingsModal(false);
+                    }}
+                  >
+                    <Ionicons name="sunny" size={24} color={themeMode === 'light' ? "#3B82F6" : "#6B7280"} />
+                    <Text style={[styles.settingOptionText, themeMode !== 'light' && styles.settingOptionTextInactive]}>Light</Text>
+                    {themeMode === 'light' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
-                    <Ionicons name="moon" size={24} color="#6B7280" />
-                    <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>Dark</Text>
-                    <Text style={styles.comingSoonBadge}>Soon</Text>
+                  <TouchableOpacity 
+                    style={[styles.settingOption, themeMode === 'dark' && styles.settingOptionActive]}
+                    onPress={() => {
+                      setTheme('dark');
+                      setShowSettingsModal(false);
+                    }}
+                  >
+                    <Ionicons name="moon" size={24} color={themeMode === 'dark' ? "#8B5CF6" : "#6B7280"} />
+                    <Text style={[styles.settingOptionText, themeMode !== 'dark' && styles.settingOptionTextInactive]}>Dark</Text>
+                    {themeMode === 'dark' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.settingOption, themeMode === 'pro' && styles.settingOptionActive]}
+                    onPress={() => {
+                      setTheme('pro');
+                      setShowSettingsModal(false);
+                    }}
+                  >
+                    <Ionicons name="star" size={24} color={themeMode === 'pro' ? "#10B981" : "#6B7280"} />
+                    <Text style={[styles.settingOptionText, themeMode !== 'pro' && styles.settingOptionTextInactive]}>Pro</Text>
+                    {themeMode === 'pro' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1171,16 +1197,22 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>Language</Text>
                 <View style={styles.settingsOptions}>
-                  <TouchableOpacity style={styles.settingOption}>
-                    <Text style={styles.settingOptionText}>🇺🇸 English</Text>
-                    <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.settingOption, styles.settingOptionInactive]}>
-                    <Text style={[styles.settingOptionText, styles.settingOptionTextInactive]}>
-                      🌍 More languages
-                    </Text>
-                    <Text style={styles.comingSoonBadge}>Soon</Text>
-                  </TouchableOpacity>
+                  {(() => {
+                    const languages = getAvailableLanguages();
+                    const currentLang = languages.find(l => l.code === currentLanguage) || languages[0];
+                    
+                    return (
+                      <TouchableOpacity 
+                        style={styles.settingOption}
+                        onPress={() => setShowLanguageSelector(true)}
+                      >
+                        <Text style={styles.settingOptionText}>
+                          {currentLang.flag} {currentLang.nativeName}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                      </TouchableOpacity>
+                    );
+                  })()}
                 </View>
               </View>
 
@@ -1676,6 +1708,62 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         visible={showBackgroundPlaybackSettings}
         onClose={() => setShowBackgroundPlaybackSettings(false)}
       />
+
+      {/* Language Selector Modal */}
+      <Modal
+        visible={showLanguageSelector}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowLanguageSelector(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.background, maxHeight: '80%' }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.colors.border }]}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Select Language</Text>
+              <TouchableOpacity onPress={() => setShowLanguageSelector(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.languageList}>
+              {getAvailableLanguages().map((lang) => (
+                <TouchableOpacity
+                  key={lang.code}
+                  style={[
+                    styles.languageOption,
+                    {
+                      backgroundColor: currentLanguage === lang.code ? theme.colors.primary : theme.colors.surface,
+                      borderColor: theme.colors.border
+                    }
+                  ]}
+                  onPress={() => {
+                    setLanguage(lang.code);
+                    setShowLanguageSelector(false);
+                  }}
+                >
+                  <Text style={styles.languageFlag}>{lang.flag}</Text>
+                  <View style={styles.languageInfo}>
+                    <Text style={[
+                      styles.languageName,
+                      { color: currentLanguage === lang.code ? '#FFFFFF' : theme.colors.text }
+                    ]}>
+                      {lang.nativeName}
+                    </Text>
+                    <Text style={[
+                      styles.languageCode,
+                      { color: currentLanguage === lang.code ? '#FFFFFF' : theme.colors.textSecondary }
+                    ]}>
+                      {lang.name}
+                    </Text>
+                  </View>
+                  {currentLanguage === lang.code && (
+                    <Ionicons name="checkmark-circle" size={24} color="#FFFFFF" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -2710,6 +2798,33 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+  languageList: {
+    maxHeight: 400,
+    padding: 16,
+  },
+  languageOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+  },
+  languageFlag: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  languageInfo: {
+    flex: 1,
+  },
+  languageName: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  languageCode: {
+    fontSize: 12,
   },
   latencyIndicator: {
     flexDirection: 'row',

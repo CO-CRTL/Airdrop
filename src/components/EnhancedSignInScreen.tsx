@@ -20,8 +20,15 @@ interface EnhancedSignInScreenProps {
   onSignUp: () => void;
 }
 
+/**
+ * @deprecated Email authentication is disabled for security. Use OAuthLoginModal or ComprehensiveLoginScreen instead.
+ */
 type SignInMethod = 'email_password' | 'email_otp' | 'totp_setup';
 
+/**
+ * @deprecated This component uses email authentication which is disabled for security.
+ * Use OAuthLoginModal or ComprehensiveLoginScreen instead which only support OAuth.
+ */
 const EnhancedSignInScreen: React.FC<EnhancedSignInScreenProps> = ({
   onSuccess,
   onSignUp,

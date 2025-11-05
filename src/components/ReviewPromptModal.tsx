@@ -43,17 +43,15 @@ const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
   };
 
   const handleMaybeLater = async () => {
-    const trackingService = AppOpenTrackingService.getInstance();
-    await trackingService.markPromptDismissed(userId, false);
-    // Schedule reminder in 3 days
+    // Removed tracking - no user data collection
+    // Schedule reminder in 3 days (local notification only)
     await reviewService.scheduleReviewReminder(userId, 3);
     onDismiss(false);
     onClose();
   };
 
   const handleNoThanks = async () => {
-    const trackingService = AppOpenTrackingService.getInstance();
-    await trackingService.markPromptDismissed(userId, true);
+    // Removed tracking - no user data collection
     await reviewService.cancelReviewReminder(userId);
     onDismiss(true);
     onClose();

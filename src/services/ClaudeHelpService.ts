@@ -144,16 +144,7 @@ class ClaudeHelpService {
         creditsRequired: 0,
         tags: ['ai_credits', 'ai_services'],
       },
-      {
-        id: 'q9',
-        question: 'How do I complete the Investor Test?',
-        answer: 'The Investor Test is a prerequisite for claiming tokens and using the Zap system. You can take it at any age, but withdrawals require 18+ (21+ with parental guidance).',
-        category: 'game_mechanics',
-        difficulty: 'easy',
-        isFree: true,
-        creditsRequired: 0,
-        tags: ['investor_test', 'claiming', 'age_requirements'],
-      },
+      // Investor Test question removed - no longer required
       {
         id: 'q10',
         question: 'What are KOTL coins?',

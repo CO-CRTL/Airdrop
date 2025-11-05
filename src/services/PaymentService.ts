@@ -23,6 +23,7 @@ export interface PaymentRequest {
   currency?: string;
   amount?: number;
   snekBurnAmount?: number;
+  walletAddress?: string; // Required for Apple Pay with secret signing
 }
 
 export interface PaymentResult {
@@ -124,6 +125,17 @@ class PaymentService {
       symbol: 'USD',
       icon: '💳',
       color: '#635BFF',
+      enabled: true,
+      localCurrency: 'USD',
+      localPrice: 1.0
+    },
+    {
+      id: 'applepay',
+      name: 'Apple Pay',
+      type: 'card',
+      symbol: 'USD',
+      icon: '🍎',
+      color: '#000000',
       enabled: true,
       localCurrency: 'USD',
       localPrice: 1.0
@@ -391,7 +403,12 @@ class PaymentService {
         };
       }
 
-      // Process card payment through Stripe/PayPal
+      // Handle Apple Pay separately (requires signature)
+      if (paymentInfo.method.id === 'applepay') {
+        return await this.processApplePayWithSigning(request, paymentInfo);
+      }
+
+      // Process other card payments through Stripe/PayPal
       const cardPayment = await this.processCardTransaction(
         request.userId,
         paymentInfo.method.id,
@@ -415,6 +432,69 @@ class PaymentService {
     } catch (error) {
       console.error('Card payment error:', error);
       return { success: false, error: 'Card payment failed' };
+    }
+  }
+
+  /**
+   * Process Apple Pay payment with secret signing
+   */
+  private async processApplePayWithSigning(
+    request: PaymentRequest,
+    paymentInfo: any
+  ): Promise<PaymentResult> {
+    try {
+      // Dynamically import ApplePayService to avoid circular dependencies
+      const ApplePayService = (await import('./ApplePayService')).default;
+      const applePayService = ApplePayService.getInstance();
+
+      // Check if Apple Pay is available
+      const isAvailable = await applePayService.isApplePayAvailable();
+      if (!isAvailable) {
+        return { 
+          success: false, 
+          error: 'Apple Pay is not available on this device. Please use Safari on iOS/macOS or ensure Apple Pay is set up.' 
+        };
+      }
+
+      // Get wallet address from request (user needs to connect wallet first)
+      const walletAddress = request.walletAddress;
+      
+      if (!walletAddress) {
+        return {
+          success: false,
+          error: 'Wallet address required for Apple Pay with secret signing. Please connect your wallet first.'
+        };
+      }
+
+      // Process Apple Pay payment with secret signing
+      const result = await applePayService.processApplePayPayment({
+        userId: request.userId,
+        walletAddress,
+        amount: paymentInfo.paymentAmount,
+        currency: paymentInfo.currency,
+        description: `${request.creditAmount} Credits Purchase`,
+        creditAmount: request.creditAmount
+      });
+
+      if (!result.success) {
+        return { success: false, error: result.error };
+      }
+
+      // Add credits to user account
+      await this.addCreditsToUser(request.userId, request.creditAmount);
+
+      return {
+        success: true,
+        transactionId: result.transactionId,
+        creditsAdded: request.creditAmount
+      };
+
+    } catch (error) {
+      console.error('Apple Pay payment error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Apple Pay payment failed' 
+      };
     }
   }
 

@@ -300,15 +300,65 @@ class CurrencyService {
 
   /**
    * Load user preference from localStorage
+   * Priority: userPref || geoCurrency || 'USD'
    */
   public loadUserPreference(): void {
     try {
-      const saved = localStorage.getItem('currency_preference');
-      if (saved) {
-        this.userPreference = JSON.parse(saved);
+      // Priority: userPref || geoCurrency || 'USD'
+      const userPref = localStorage.getItem('currency_preference');
+      let geoCurrency: string | null = null;
+      
+      // Try to get geo currency from navigator
+      try {
+        if (typeof navigator !== 'undefined') {
+          const navLang = (navigator as any).language || (navigator as any).languages?.[0];
+          if (navLang) {
+            // Extract region from language code (e.g., 'en-US' -> 'US')
+            const region = /-([A-Z]{2})$/.exec(String(navLang))?.[1];
+            if (region) {
+              // Map common regions to currencies (simplified)
+              const regionToCurrency: { [key: string]: string } = {
+                'US': 'USD', 'GB': 'GBP', 'CA': 'CAD', 'AU': 'AUD',
+                'JP': 'JPY', 'CH': 'CHF', 'SE': 'SEK', 'NO': 'NOK',
+                'DK': 'DKK', 'PL': 'PLN', 'CZ': 'CZK', 'HU': 'HUF',
+                'EU': 'EUR', 'DE': 'EUR', 'FR': 'EUR', 'IT': 'EUR',
+                'ES': 'EUR', 'NL': 'EUR', 'BE': 'EUR', 'AT': 'EUR',
+                'PT': 'EUR', 'IE': 'EUR', 'FI': 'EUR', 'GR': 'EUR',
+              };
+              geoCurrency = regionToCurrency[region] || null;
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore geo detection errors
+      }
+      
+      if (userPref) {
+        const parsed = JSON.parse(userPref);
+        this.userPreference = parsed;
+      } else if (geoCurrency && this.SUPPORTED_CURRENCIES[geoCurrency]) {
+        // Use geo currency if available
+        this.userPreference = {
+          displayCurrency: geoCurrency,
+          conversionCurrency: 'ADA',
+          isDefault: false
+        };
+      } else {
+        // Default to USD
+        this.userPreference = {
+          displayCurrency: 'USD',
+          conversionCurrency: 'ADA',
+          isDefault: true
+        };
       }
     } catch (error) {
       console.error('Error loading currency preference:', error);
+      // Fallback to USD
+      this.userPreference = {
+        displayCurrency: 'USD',
+        conversionCurrency: 'ADA',
+        isDefault: true
+      };
     }
   }
 }

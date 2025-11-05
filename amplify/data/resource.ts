@@ -249,11 +249,13 @@ const schema = a.schema({
       walletAddress: a.string().required(),
       connectedAt: a.datetime().required(),
       userId: a.string(),
-      chain: a.string(), // 'cardano' | 'ethereum' | 'solana' | 'multi'
+      chain: a.string(), // 'cardano' | 'ethereum' | 'solana' | 'multi' | 'ergo'
+      walletType: a.string(), // 'metamask' | 'phantom' | 'nautilus' | 'eternl' | 'brave' | 'ledger' | 'trezor' | etc.
     })
     .secondaryIndexes((index) => [
       index('walletAddress'),
       index('connectedAt'),
+      index('walletType'),
     ])
     .authorization((allow) => [
       allow.publicApiKey().to(['read', 'create']),
@@ -782,6 +784,83 @@ const schema = a.schema({
     ])
     .authorization((allow) => [
       allow.publicApiKey() // No auth needed - shared cache for all users!
+    ]),
+
+  // Multi-Provider Configuration
+  UserProviderSetup: a
+    .model({
+      userId: a.string().required(),
+      primaryProvider: a.string().required(),
+      backupProviders: a.string().array(),
+      activeProviders: a.json().required(),
+      oauthConnections: a.string().array(),
+      manualProviders: a.string().array(),
+      lastSync: a.datetime().required(),
+      syncStrategy: a.string(),
+      supabasePaymentStatus: a.json(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+    ])
+    .authorization((allow) => [
+      allow.owner().identityClaim('userId'),
+    ]),
+
+  // User Data (synced across providers)
+  UserData: a
+    .model({
+      userId: a.string().required(),
+      widgets: a.json(),
+      settings: a.json(),
+      pages: a.json(),
+      oauthConnections: a.string().array(),
+      version: a.integer(),
+      lastUpdated: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+    ])
+    .authorization((allow) => [
+      allow.owner().identityClaim('userId'),
+    ]),
+
+  // Provider Referral Tracking
+  ProviderReferral: a
+    .model({
+      userId: a.string().required(),
+      providerId: a.string().required(),
+      referralCode: a.string(),
+      signedUpAt: a.datetime().required(),
+      subscriptionTier: a.string(),
+      monthlySpend: a.float(),
+      commissionEarned: a.float(),
+      commissionRate: a.float(),
+      lastUpdated: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('providerId'),
+    ])
+    .authorization((allow) => [
+      allow.owner().identityClaim('userId'),
+    ]),
+
+  // Provider Usage Tracking
+  ProviderUsage: a
+    .model({
+      userId: a.string().required(),
+      providerId: a.string().required(),
+      storage: a.float(), // GB
+      requests: a.integer(), // per month
+      bandwidth: a.float(), // GB per month
+      lastUpdated: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('providerId'),
+    ])
+    .authorization((allow) => [
+      allow.owner().identityClaim('userId'),
     ]),
 });
 

@@ -13,11 +13,7 @@ import OAuthService from '../services/OAuthService';
 import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
-import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
-import AgeVerificationService from '../services/AgeVerificationService';
-import RiskAssessmentModal from './RiskAssessmentModal';
-import AgeVerificationLoginModal from './AgeVerificationLoginModal';
-import AgeVerificationLoginService from '../services/AgeVerificationLoginService';
+import CryptoRiskWarning from './CryptoRiskWarning';
 import OnboarderService from '../services/OnboarderService';
 import WalletStatsService from '../services/WalletStatsService';
 // Removed compliance and geo-blocking for decentralized operation
@@ -87,8 +83,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [geoLang, setGeoLang] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
-  const [ageVerified, setAgeVerified] = useState(false);
-  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [showRiskWarning, setShowRiskWarning] = useState(false);
+  const [riskAcknowledged, setRiskAcknowledged] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState('US');
   const [selectedCurrency, setSelectedCurrency] = useState('USD');
   const [showCountrySelector, setShowCountrySelector] = useState(false);
@@ -142,10 +138,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       return code;
     }
   }, [cyclingLanguages, loginCycleIndex]);
-  const [showRiskAssessment, setShowRiskAssessment] = useState(false);
-  const [userAge, setUserAge] = useState<number | null>(null);
-  const [showAgeVerification, setShowAgeVerification] = useState(false);
-  const [pendingUser, setPendingUser] = useState<any>(null);
   const [geoDecision, setGeoDecision] = useState<GeoDecision | null>(null);
   const [isCheckingGeo, setIsCheckingGeo] = useState(false);
   const [totalWalletsCount, setTotalWalletsCount] = useState(0);
@@ -202,12 +194,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const handleOAuthSignIn = async (providerId: string) => {
     if (isLoading) return;
     
-    // Check if all required agreements are accepted
-    if (!ageVerified || !legalAccepted) {
-      Alert.alert(
-        'Agreement Required',
-        'Please confirm you are 18+ and accept our legal terms and conditions to continue.'
-      );
+    // Show risk warning if not acknowledged
+    if (!riskAcknowledged) {
+      setShowRiskWarning(true);
       return;
     }
     
@@ -337,23 +326,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       }
 
       if (result.success && result.user) {
-        // Check if age verification is required
-        const ageVerificationResult = await AgeVerificationLoginService.getInstance().checkLoginAgeVerification(
-          result.user.userId || result.user.id
-        );
-
-        if (ageVerificationResult.success) {
-          // Age verification passed, proceed with login
-          onOAuthSuccess(result.user);
-          onClose();
-        } else if (ageVerificationResult.requiresVerification) {
-          // Age verification required, show modal
-          setPendingUser(result.user);
-          setShowAgeVerification(true);
-        } else {
-          // Age verification failed
-          Alert.alert('Age Verification Required', ageVerificationResult.error || 'Please complete age verification');
-        }
+        // Proceed with login - risk warning already checked
+        onOAuthSuccess(result.user);
+        onClose();
       } else {
         Alert.alert('Error', result.error || 'Authentication failed');
       }
@@ -427,18 +402,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     </View>
   );
 
-  const handleAgeVerificationSuccess = (verificationData: any) => {
-    setShowAgeVerification(false);
-    if (pendingUser) {
-      onOAuthSuccess(pendingUser);
-      onClose();
-    }
-  };
-
-  const handleAgeVerificationClose = () => {
-    setShowAgeVerification(false);
-    setPendingUser(null);
-  };
 
   // Show geo-blocked screen if access is not allowed
   if (geoDecision && !geoDecision.allowed) {
@@ -666,46 +629,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
               </TouchableOpacity>
 
-              {/* Age Verification */}
-              <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => {
-                  if (!ageVerified) {
-                    // Show age input modal or date picker
-                    Alert.alert(
-                      'Age Verification',
-                      'Please confirm your age to continue. You must be 18 or older to use this platform.',
-                      [
-                        { text: 'Cancel', style: 'cancel' },
-                        { 
-                          text: 'I am 18+', 
-                          onPress: () => {
-                            setAgeVerified(true);
-                            setUserAge(18); // Default to 18 for now
-                          }
-                        }
-                      ]
-                    );
-                  } else {
-                    setAgeVerified(false);
-                    setUserAge(null);
-                  }
-                }}
-              >
-                <View style={[
-                  styles.checkbox,
-                  { borderColor: theme.colors.border },
-                  ageVerified && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                ]}>
-                  {ageVerified && (
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                  )}
-                </View>
-                <Text style={[styles.checkboxText, { color: theme.colors.text }]}>
-                  I am 18 years or older
-                </Text>
-              </TouchableOpacity>
-
               {/* Currency Selection */}
               <TouchableOpacity
                 style={styles.selectionRow}
@@ -724,13 +647,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
               </TouchableOpacity>
-
-              {/* Legal Acceptance */}
-              <LegalAcceptanceCheckbox
-                onAcceptanceChange={setLegalAccepted}
-                showLicensingAgreement={true}
-                style={styles.legalSection}
-              />
             </View>
 
             {/* Info Text */}
@@ -1244,6 +1160,21 @@ const styles = StyleSheet.create({
     color: '#22c55e',
     letterSpacing: 0.5,
   },
+  riskWarningButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    marginTop: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  riskWarningText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
 
   return (
@@ -1430,59 +1361,32 @@ const styles = StyleSheet.create({
                 </TouchableOpacity>
               </View>
 
-              {/* Legal Acceptance */}
-              <View style={styles.legalContainer}>
-                <LegalAcceptanceCheckbox
-                  checked={legalAccepted}
-                  onToggle={setLegalAccepted}
-                  theme={theme}
-                />
-              </View>
-
-              {/* Age Verification Info */}
-              {!ageVerified && (
-                <View style={styles.infoContainer}>
-                  <Ionicons name="information-circle" size={20} color={theme.colors.primary} />
-                  <Text style={[styles.infoText, { color: theme.colors.text }]}>
-                    Age verification may be required for certain features
-                  </Text>
-                </View>
-              )}
-
-              {/* Risk Assessment Button for 18+ */}
-              {userAge && userAge >= 18 && !ageVerified && (
+              {/* Crypto Risk Warning Button */}
+              {!riskAcknowledged && (
                 <TouchableOpacity
-                  style={[styles.riskAssessmentButton, { backgroundColor: theme.colors.primary }]}
-                  onPress={() => setShowRiskAssessment(true)}
+                  style={[styles.riskWarningButton, { backgroundColor: theme.colors.surface, borderColor: '#FF6B6B' }]}
+                  onPress={() => setShowRiskWarning(true)}
                 >
-                  <Ionicons name="shield-checkmark" size={20} color="#FFFFFF" />
-                  <Text style={styles.riskAssessmentText}>Complete Risk Assessment</Text>
+                  <Ionicons name="warning" size={20} color="#FF6B6B" />
+                  <Text style={[styles.riskWarningText, { color: '#FF6B6B' }]}>
+                    Acknowledge Cryptocurrency Risks
+                  </Text>
                 </TouchableOpacity>
               )}
             </ScrollView>
           </View>
         </View>
 
-        {/* Risk Assessment Modal */}
-        <RiskAssessmentModal
-          visible={showRiskAssessment}
-          onClose={() => setShowRiskAssessment(false)}
-          onComplete={(result) => {
-            setShowRiskAssessment(false);
-            if (result.passed) {
-              setAgeVerified(true);
-            }
+        {/* Crypto Risk Warning Modal */}
+        <CryptoRiskWarning
+          visible={showRiskWarning}
+          onAcknowledge={() => {
+            setRiskAcknowledged(true);
+            setShowRiskWarning(false);
           }}
+          required={true}
         />
       </Modal>
-
-      {/* Age Verification Modal */}
-      <AgeVerificationLoginModal
-        visible={showAgeVerification}
-        onClose={handleAgeVerificationClose}
-        onSuccess={handleAgeVerificationSuccess}
-        userId={pendingUser?.userId || pendingUser?.id || ''}
-      />
     </>
   );
 };

@@ -12,7 +12,7 @@ import ClaudeAIService from './ClaudeAIService';
 export interface AdvancedFeatureRequest {
   query: string;
   userId: string;
-  feature: 'keyword_relevance' | 'document_scanning' | 'deep_analysis' | 'coding_help' | 'mathematics' | 'homework_assistance';
+  feature: 'keyword_relevance' | 'document_scanning' | 'deep_analysis' | 'coding_help' | 'mathematics';
   context?: string;
 }
 
@@ -120,20 +120,6 @@ class AdvancedAIFeatures {
     return prompt;
   }
 
-  /**
-   * Homework Assistance (from old Professor mode)
-   */
-  public buildHomeworkPrompt(query: string, subject?: string, grade?: string): string {
-    let prompt = `You are an expert tutor helping with homework. Provide educational guidance that helps students learn.\n\n`;
-    
-    if (subject) prompt += `Subject: ${subject}\n`;
-    if (grade) prompt += `Grade level: ${grade}\n`;
-    
-    prompt += `\nQuestion: ${query}\n\n`;
-    prompt += `Please provide:\n1. Understanding the question\n2. Step-by-step guidance\n3. Explanation of concepts\n4. Practice suggestions`;
-
-    return prompt;
-  }
 
   /**
    * Process feature request
@@ -163,10 +149,6 @@ class AdvancedAIFeatures {
 
         case 'mathematics':
           prompt = this.buildMathPrompt(request.query);
-          break;
-
-        case 'homework_assistance':
-          prompt = this.buildHomeworkPrompt(request.query, request.context);
           break;
 
         default:

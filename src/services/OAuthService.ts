@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-// Apple authentication removed - using Google, Discord, Outlook, Twitch, Reddit only
+import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import OnboarderService, { OnboarderCredentials } from './OnboarderService';
@@ -3706,15 +3706,70 @@ export default class OAuthService {
   }
 
   /**
-   * Sign in with Apple on Mobile
+   * Sign in with Apple on Mobile using expo-apple-authentication
    */
   private async signInWithAppleMobile(): Promise<OAuthResult> {
     try {
-      // This would use expo-apple-authentication
-      // For now, return a placeholder
-      throw new Error('Apple mobile authentication not fully implemented');
+      // Check if Apple Authentication is available on this device
+      const isAvailable = await AppleAuthentication.isAvailableAsync();
+      if (!isAvailable) {
+        throw new Error('Apple Authentication is not available on this device');
+      }
+
+      // Request Apple authentication credentials
+      const credential = await AppleAuthentication.AppleAuthenticationRequestAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      if (!credential) {
+        throw new Error('Apple authentication was cancelled');
+      }
+
+      // Extract user information
+      const userInfo = {
+        id: credential.user,
+        email: credential.email || undefined,
+        name: credential.fullName
+          ? `${credential.fullName.givenName || ''} ${credential.fullName.familyName || ''}`.trim()
+          : undefined,
+        identityToken: credential.identityToken,
+        authorizationCode: credential.authorizationCode,
+      };
+
+      // Create or get onboarder wallet for Apple user
+      const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+        userInfo.id,
+        'apple',
+        userInfo.email || userInfo.id
+      );
+
+      if (!walletResult.success) {
+        throw new Error('Failed to create wallet for Apple user');
+      }
+
+      return {
+        success: true,
+        user: {
+          id: userInfo.id,
+          provider: 'apple',
+          walletAddress: walletResult.walletAddress!,
+          walletManaged: true,
+          requiresPin: !walletResult.hasPin,
+          onboarderCredentials: walletResult.credentials
+        }
+      };
     } catch (error) {
       console.error('Apple mobile sign in error:', error);
+      // Handle user cancellation gracefully
+      if (error instanceof Error && error.message.includes('cancelled')) {
+        return {
+          success: false,
+          error: 'Apple authentication was cancelled'
+        };
+      }
       throw error;
     }
   }

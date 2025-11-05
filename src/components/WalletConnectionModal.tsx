@@ -16,7 +16,7 @@ import MetaMaskService from '../services/MetaMaskService';
 import PinInputModal from './PinInputModal';
 import { useAuth } from '../context/UnifiedAuthContext';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
-import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
+import CryptoRiskWarning from './CryptoRiskWarning';
 import WalletProviderService from '../services/WalletProviderService';
 
 interface WalletConnectionModalProps {
@@ -45,7 +45,8 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   const [availableWallets, setAvailableWallets] = useState<Wallet[]>([]);
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [showRiskWarning, setShowRiskWarning] = useState(false);
+  const [riskAcknowledged, setRiskAcknowledged] = useState(false);
   
   // OAuth Magic Wallet state
   const [showPinModal, setShowPinModal] = useState(false);
@@ -246,10 +247,10 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       return;
     }
     
-    // For Cardano wallets, require legal acceptance
+    // Show risk warning if not acknowledged
     const wallet = availableWallets.find(w => w.id === selectedWallet);
-    if (!wallet?.isOAuth && !legalAccepted) {
-      Alert.alert('Error', 'Please accept the legal terms and conditions.');
+    if (!wallet?.isOAuth && !riskAcknowledged) {
+      setShowRiskWarning(true);
       return;
     }
 
@@ -492,6 +493,16 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           subtitle="Create a 4-digit PIN to secure your OAuth wallet transactions"
         />
       )}
+
+      {/* Crypto Risk Warning Modal */}
+      <CryptoRiskWarning
+        visible={showRiskWarning}
+        onAcknowledge={() => {
+          setRiskAcknowledged(true);
+          setShowRiskWarning(false);
+        }}
+        required={true}
+      />
     </>
   );
 };

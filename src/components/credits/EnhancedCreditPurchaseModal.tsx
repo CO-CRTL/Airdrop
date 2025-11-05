@@ -14,6 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import CALLERSCreditService from '../../services/CALLERSCreditService';
 import PaymentService from '../../services/PaymentService';
+import { useAuth } from '../../context/UnifiedAuthContext';
+import ApplePayService from '../../services/ApplePayService';
 
 interface EnhancedCreditPurchaseModalProps {
   visible: boolean;
@@ -42,12 +44,38 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
     localPricing: null as any
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [applePayAvailable, setApplePayAvailable] = useState(false);
+  const [checkingApplePay, setCheckingApplePay] = useState(false);
 
+  const { user } = useAuth();
   const creditService = CALLERSCreditService.getInstance();
   const paymentService = PaymentService.getInstance();
+  const applePayService = ApplePayService.getInstance();
 
   const paymentMethods = paymentService.getPaymentMethods();
   const supportedCurrencies = paymentService.getSupportedCurrencies();
+
+  // Check Apple Pay availability
+  useEffect(() => {
+    const checkApplePay = async () => {
+      if (selectedPaymentMethod === 'applepay') {
+        setCheckingApplePay(true);
+        try {
+          const available = await applePayService.isApplePayAvailable();
+          setApplePayAvailable(available);
+        } catch (error) {
+          console.error('Error checking Apple Pay:', error);
+          setApplePayAvailable(false);
+        } finally {
+          setCheckingApplePay(false);
+        }
+      } else {
+        setApplePayAvailable(false);
+      }
+    };
+
+    checkApplePay();
+  }, [selectedPaymentMethod]);
 
   // Calculate pricing when inputs change
   useEffect(() => {
@@ -79,19 +107,51 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
     }
 
     // Check minimum for card payments
-    if ((selectedPaymentMethod === 'paypal' || selectedPaymentMethod === 'stripe') && amount < 10000) {
+    if ((selectedPaymentMethod === 'paypal' || selectedPaymentMethod === 'stripe' || selectedPaymentMethod === 'applepay') && amount < 10000) {
       Alert.alert('Minimum Card Payment', 'Minimum card payment is $10.00 (10,000 CALLERS credits)');
       return;
+    }
+
+    // Check wallet requirement for Apple Pay
+    if (selectedPaymentMethod === 'applepay') {
+      if (!user?.walletAddress) {
+        Alert.alert(
+          'Wallet Required',
+          'Apple Pay requires a connected wallet for secret signing. Please connect your wallet first.',
+          [
+            {
+              text: 'OK',
+              style: 'default'
+            }
+          ]
+        );
+        return;
+      }
+
+      if (!applePayAvailable && !checkingApplePay) {
+        Alert.alert(
+          'Apple Pay Not Available',
+          'Apple Pay is not available on this device. Please use Safari on iOS/macOS or ensure Apple Pay is set up in your device settings.',
+          [
+            {
+              text: 'OK',
+              style: 'default'
+            }
+          ]
+        );
+        return;
+      }
     }
 
     setIsLoading(true);
     try {
       const result = await paymentService.processPayment({
-        userId: 'current-user',
+        userId: user?.userId || 'current-user',
         creditAmount: amount,
         paymentMethod: selectedPaymentMethod,
         currency: selectedCurrency,
-        amount: pricing.paymentAmount
+        amount: pricing.paymentAmount,
+        walletAddress: user?.walletAddress // Pass wallet address for Apple Pay
       });
 
       if (result.success) {
@@ -218,29 +278,91 @@ const EnhancedCreditPurchaseModal: React.FC<EnhancedCreditPurchaseModalProps> = 
               <Text style={styles.paymentMethodLabel}>Payment Method</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={styles.paymentMethodsContainer}>
-                  {paymentMethods.map(method => (
-                    <TouchableOpacity
-                      key={method.id}
-                      style={[
-                        styles.paymentMethodCard,
-                        selectedPaymentMethod === method.id && styles.paymentMethodCardActive,
-                        { borderColor: method.color }
-                      ]}
-                      onPress={() => setSelectedPaymentMethod(method.id)}
-                    >
-                      <Text style={styles.paymentMethodIcon}>{method.icon}</Text>
-                      <Text style={styles.paymentMethodName}>{method.name}</Text>
-                      <Text style={styles.paymentMethodSymbol}>{method.symbol}</Text>
-                      {method.requiresBridge && (
-                        <View style={styles.bridgeIndicator}>
-                          <Text style={styles.bridgeText}>Bridge</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  ))}
+                  {paymentMethods.map(method => {
+                    const isApplePay = method.id === 'applepay';
+                    const needsWallet = isApplePay && !user?.walletAddress;
+                    const isChecking = isApplePay && checkingApplePay;
+                    const isUnavailable = isApplePay && !applePayAvailable && !checkingApplePay;
+                    
+                    return (
+                      <TouchableOpacity
+                        key={method.id}
+                        style={[
+                          styles.paymentMethodCard,
+                          selectedPaymentMethod === method.id && styles.paymentMethodCardActive,
+                          (needsWallet || isUnavailable) && styles.paymentMethodCardDisabled,
+                          { borderColor: method.color }
+                        ]}
+                        onPress={() => {
+                          if (needsWallet) {
+                            Alert.alert(
+                              'Wallet Required',
+                              'Apple Pay requires a connected wallet for secret signing. Please connect your wallet first.'
+                            );
+                            return;
+                          }
+                          if (isUnavailable) {
+                            Alert.alert(
+                              'Apple Pay Not Available',
+                              'Apple Pay is not available on this device.'
+                            );
+                            return;
+                          }
+                          setSelectedPaymentMethod(method.id);
+                        }}
+                        disabled={isChecking}
+                      >
+                        {isChecking ? (
+                          <ActivityIndicator size="small" color={method.color} />
+                        ) : (
+                          <>
+                            <Text style={styles.paymentMethodIcon}>{method.icon}</Text>
+                            <Text style={styles.paymentMethodName}>{method.name}</Text>
+                            <Text style={styles.paymentMethodSymbol}>{method.symbol}</Text>
+                            {method.requiresBridge && (
+                              <View style={styles.bridgeIndicator}>
+                                <Text style={styles.bridgeText}>Bridge</Text>
+                              </View>
+                            )}
+                            {isApplePay && needsWallet && (
+                              <View style={styles.walletRequiredIndicator}>
+                                <Text style={styles.walletRequiredText}>Wallet Required</Text>
+                              </View>
+                            )}
+                            {isApplePay && isUnavailable && (
+                              <View style={styles.unavailableIndicator}>
+                                <Text style={styles.unavailableText}>Not Available</Text>
+                              </View>
+                            )}
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </ScrollView>
             </View>
+
+            {/* Apple Pay Info */}
+            {selectedPaymentMethod === 'applepay' && (
+              <View style={styles.applePayInfo}>
+                <View style={styles.applePayHeader}>
+                  <Ionicons name="lock-closed" size={16} color="#000000" />
+                  <Text style={styles.applePayTitle}>Apple Pay with Secret Signing</Text>
+                </View>
+                <Text style={styles.applePayDescription}>
+                  Your payment is secured with cryptographic wallet signing. Connect your Cardano wallet to enable Apple Pay with on-chain verification.
+                </Text>
+                {!user?.walletAddress && (
+                  <View style={styles.walletWarning}>
+                    <Ionicons name="warning" size={16} color="#DC2626" />
+                    <Text style={styles.walletWarningText}>
+                      Please connect your wallet to use Apple Pay
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
 
             {/* Currency Selection (for card payments) */}
             {pricing.method?.type === 'card' && (
@@ -739,6 +861,74 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     textAlign: 'center',
+  },
+  paymentMethodCardDisabled: {
+    opacity: 0.5,
+    backgroundColor: '#F3F4F6',
+  },
+  walletRequiredIndicator: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginTop: 4,
+  },
+  walletRequiredText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#92400E',
+  },
+  unavailableIndicator: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginTop: 4,
+  },
+  unavailableText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  applePayInfo: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#000000',
+  },
+  applePayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  applePayTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginLeft: 8,
+  },
+  applePayDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  walletWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    padding: 12,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#DC2626',
+  },
+  walletWarningText: {
+    fontSize: 14,
+    color: '#DC2626',
+    marginLeft: 8,
+    fontWeight: '500',
   },
 });
 

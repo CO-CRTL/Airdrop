@@ -41,12 +41,13 @@ export interface Theme {
   };
 }
 
+// Light Theme: White and Baby Blue
 const lightTheme: Theme = {
   colors: {
-    primary: '#6366F1',
-    secondary: '#8B5CF6',
-    background: '#FFFFFF',
-    surface: '#F8FAFC',
+    primary: '#3B82F6', // Baby Blue
+    secondary: '#60A5FA', // Lighter Blue
+    background: '#FFFFFF', // White
+    surface: '#F8FAFC', // Off-white
     text: '#1E293B',
     textSecondary: '#64748B',
     border: '#E2E8F0',
@@ -55,7 +56,7 @@ const lightTheme: Theme = {
     error: '#EF4444',
     overlay: 'rgba(0, 0, 0, 0.5)',
     card: '#FFFFFF',
-    button: '#6366F1',
+    button: '#3B82F6', // Baby Blue
     buttonText: '#FFFFFF',
     input: '#F1F5F9',
     inputText: '#1E293B',
@@ -99,11 +100,12 @@ const lightTheme: Theme = {
   },
 };
 
+// Dark Theme: Purple
 const darkTheme: Theme = {
   colors: {
-    primary: '#818CF8',
-    secondary: '#A78BFA',
-    background: '#0F172A',
+    primary: '#8B5CF6', // Purple
+    secondary: '#A78BFA', // Light Purple
+    background: '#0F172A', // Dark background
     surface: '#1E293B',
     text: '#F8FAFC',
     textSecondary: '#CBD5E1',
@@ -113,7 +115,66 @@ const darkTheme: Theme = {
     error: '#F87171',
     overlay: 'rgba(0, 0, 0, 0.7)',
     card: '#1E293B',
-    button: '#818CF8',
+    button: '#8B5CF6', // Purple
+    buttonText: '#FFFFFF',
+    input: '#334155',
+    inputText: '#F8FAFC',
+    placeholder: '#64748B',
+  },
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  borderRadius: {
+    sm: 4,
+    md: 8,
+    lg: 12,
+    xl: 16,
+  },
+  shadows: {
+    sm: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.3,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    md: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.4,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    lg: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.5,
+      shadowRadius: 8,
+      elevation: 8,
+    },
+  },
+};
+
+// Pro Theme: Dark and Green
+const proTheme: Theme = {
+  colors: {
+    primary: '#10B981', // Green
+    secondary: '#34D399', // Light Green
+    background: '#0F172A', // Dark background
+    surface: '#1E293B',
+    text: '#F8FAFC',
+    textSecondary: '#CBD5E1',
+    border: '#334155',
+    success: '#10B981', // Green
+    warning: '#FBBF24',
+    error: '#F87171',
+    overlay: 'rgba(0, 0, 0, 0.7)',
+    card: '#1E293B',
+    button: '#10B981', // Green
     buttonText: '#FFFFFF',
     input: '#334155',
     inputText: '#F8FAFC',
@@ -160,8 +221,9 @@ const darkTheme: Theme = {
 interface ThemeContextType {
   theme: Theme;
   isDark: boolean;
+  themeMode: 'light' | 'dark' | 'pro';
   toggleTheme: () => void;
-  setTheme: (theme: 'light' | 'dark') => void;
+  setTheme: (theme: 'light' | 'dark' | 'pro') => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -179,7 +241,7 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [isDark, setIsDark] = useState(false);
+  const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'pro'>('light');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -189,11 +251,11 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const loadTheme = async () => {
     try {
       const savedTheme = await AsyncStorage.getItem('theme');
-      if (savedTheme) {
-        setIsDark(savedTheme === 'dark');
+      if (savedTheme && (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'pro')) {
+        setThemeMode(savedTheme);
       } else {
-        // Default to system preference
-        setIsDark(false);
+        // Default to light
+        setThemeMode('light');
       }
     } catch (error) {
       console.error('Error loading theme:', error);
@@ -202,7 +264,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     }
   };
 
-  const saveTheme = async (theme: 'light' | 'dark') => {
+  const saveTheme = async (theme: 'light' | 'dark' | 'pro') => {
     try {
       await AsyncStorage.setItem('theme', theme);
     } catch (error) {
@@ -211,24 +273,30 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   };
 
   const toggleTheme = () => {
-    const newTheme = !isDark ? 'dark' : 'light';
-    setIsDark(!isDark);
+    const newTheme = themeMode === 'light' ? 'dark' : themeMode === 'dark' ? 'pro' : 'light';
+    setThemeMode(newTheme);
     saveTheme(newTheme);
   };
 
-  const setTheme = (theme: 'light' | 'dark') => {
-    setIsDark(theme === 'dark');
+  const setTheme = (theme: 'light' | 'dark' | 'pro') => {
+    setThemeMode(theme);
     saveTheme(theme);
   };
 
-  const theme = isDark ? darkTheme : lightTheme;
+  const isDark = themeMode === 'dark' || themeMode === 'pro';
+  
+  const theme = themeMode === 'light' 
+    ? lightTheme 
+    : themeMode === 'dark' 
+    ? darkTheme 
+    : proTheme;
 
   if (isLoading) {
     return null; // or a loading spinner
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, isDark, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, isDark, themeMode, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

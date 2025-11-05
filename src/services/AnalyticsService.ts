@@ -813,6 +813,20 @@ class AnalyticsService {
   }
 
   /**
+   * Get comprehensive platform analytics including on-chain data, providers, energy, and platform metrics
+   */
+  public async getPlatformAnalytics(): Promise<any> {
+    try {
+      const { default: PlatformAnalyticsService } = await import('./PlatformAnalyticsService');
+      const platformService = PlatformAnalyticsService.getInstance();
+      return await platformService.getPlatformAnalytics();
+    } catch (error) {
+      console.error('Error getting platform analytics:', error);
+      return null;
+    }
+  }
+
+  /**
    * Get cross-platform statistics
    */
   public async getCrossPlatformStats(): Promise<CrossPlatformStats> {

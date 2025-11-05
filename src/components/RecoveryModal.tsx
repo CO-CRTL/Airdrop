@@ -21,7 +21,7 @@ interface RecoveryModalProps {
   onRecoverySuccess?: (method: string, data: any) => void;
 }
 
-type RecoveryMethod = 'email' | 'number' | 'seed' | 'create' | 'google' | 'discord';
+type RecoveryMethod = 'seed' | 'create' | 'google' | 'discord';
 
 const RecoveryModal: React.FC<RecoveryModalProps> = ({
   visible,
@@ -30,7 +30,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const [selectedMethod, setSelectedMethod] = useState<RecoveryMethod | null>(null);
-  const [step, setStep] = useState<'method' | 'input' | 'verification' | 'password' | 'complete'>('method');
+  const [step, setStep] = useState<'method' | 'input' | 'password' | 'complete'>('method');
   
   // Form states
   const [seedPhrase, setSeedPhrase] = useState('');
@@ -40,7 +40,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
 
   // Protect screen when seed phrase is displayed
-  const showSeedPhrase = step === 'complete' && selectedMethod === 'email';
+  const showSeedPhrase = step === 'complete' && selectedMethod === 'seed';
   useScreenCaptureProtection(showSeedPhrase);
 
   const recoveryMethods = [
@@ -117,69 +117,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
     }
   };
 
-  const handleEmailRecovery = async () => {
-    if (!email) {
-      Alert.alert('Error', 'Please enter your email address');
-      return;
-    }
 
-    setIsLoading(true);
-    try {
-      // Simulate sending verification code
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      setStep('verification');
-      Alert.alert('Code Sent', 'A 6-digit verification code has been sent to your email');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to send verification code');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleNumberRecovery = async () => {
-    if (!phoneNumber) {
-      Alert.alert('Error', 'Please enter your phone number');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      // Simulate sending SMS code
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      setStep('verification');
-      Alert.alert('Code Sent', 'A 6-digit verification code has been sent to your phone');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to send verification code');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleVerificationCode = async () => {
-    if (!verificationCode || verificationCode.length !== 6) {
-      Alert.alert('Error', 'Please enter a valid 6-digit code');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      // Simulate verification
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      if (selectedMethod === 'email') {
-        // Email recovery shows seed phrase directly
-        setStep('complete');
-        Alert.alert('Recovery Complete', 'Your seed phrase has been retrieved successfully!');
-      } else {
-        // Number recovery requires password setup
-        setStep('password');
-      }
-    } catch (error) {
-      Alert.alert('Error', 'Invalid verification code');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handlePasswordSetup = async () => {
     if (!spendingPassword) {
@@ -264,7 +202,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
       </Text>
 
       <ScrollView style={styles.methodsList}>
-        {['OAuth', 'Traditional', 'Crypto'].map((category) => (
+        {['OAuth', 'Crypto'].map((category) => (
           <View key={category} style={styles.categorySection}>
             <Text style={[styles.categoryTitle, { color: theme.colors.text }]}>
               {category}
@@ -311,45 +249,6 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
           <View style={styles.headerRight} />
         </View>
 
-        {selectedMethod === 'email' && (
-          <View style={styles.inputSection}>
-            <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
-              Email Address
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.surface, color: theme.colors.text }]}
-              placeholder="Enter your email address"
-              placeholderTextColor={theme.colors.textSecondary}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <Text style={[styles.inputDescription, { color: theme.colors.textSecondary }]}>
-              We'll send a 6-digit code to verify your identity and retrieve your seed phrase
-            </Text>
-          </View>
-        )}
-
-        {selectedMethod === 'number' && (
-          <View style={styles.inputSection}>
-            <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
-              Phone Number
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.surface, color: theme.colors.text }]}
-              placeholder="Enter your phone number"
-              placeholderTextColor={theme.colors.textSecondary}
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              keyboardType="phone-pad"
-            />
-            <Text style={[styles.inputDescription, { color: theme.colors.textSecondary }]}>
-              We'll send a 6-digit code via SMS to verify your identity
-            </Text>
-          </View>
-        )}
-
         {selectedMethod === 'seed' && (
           <View style={styles.inputSection}>
             <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
@@ -385,9 +284,7 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
         <TouchableOpacity
           style={[styles.continueButton, isLoading && styles.disabledButton]}
           onPress={() => {
-            if (selectedMethod === 'email') handleEmailRecovery();
-            else if (selectedMethod === 'number') handleNumberRecovery();
-            else if (selectedMethod === 'seed') handleSeedImport();
+            if (selectedMethod === 'seed') handleSeedImport();
             else if (selectedMethod === 'create') handleCreateWallet();
           }}
           disabled={isLoading}
@@ -400,52 +297,11 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
     );
   };
 
-  const renderVerificationStep = () => (
-    <View style={styles.content}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => setStep('input')} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.colors.text }]}>
-          Verification Code
-        </Text>
-        <View style={styles.headerRight} />
-      </View>
-
-      <View style={styles.inputSection}>
-        <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
-          Enter 6-Digit Code
-        </Text>
-        <TextInput
-          style={[styles.codeInput, { backgroundColor: theme.colors.surface, color: theme.colors.text }]}
-          placeholder="000000"
-          placeholderTextColor={theme.colors.textSecondary}
-          value={verificationCode}
-          onChangeText={setVerificationCode}
-          keyboardType="number-pad"
-          maxLength={6}
-        />
-        <Text style={[styles.inputDescription, { color: theme.colors.textSecondary }]}>
-          Enter the 6-digit code sent to your {selectedMethod === 'email' ? 'email' : 'phone'}
-        </Text>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.continueButton, isLoading && styles.disabledButton]}
-        onPress={handleVerificationCode}
-        disabled={isLoading}
-      >
-        <Text style={styles.continueButtonText}>
-          {isLoading ? 'Verifying...' : 'Verify Code'}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  );
 
   const renderPasswordStep = () => (
     <View style={styles.content}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => setStep('verification')} style={styles.backButton}>
+        <TouchableOpacity onPress={() => setStep('input')} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: theme.colors.text }]}>
@@ -533,19 +389,6 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
           Your account has been successfully recovered using {selectedMethod} method.
         </Text>
         
-        {selectedMethod === 'email' && (
-          <View style={[styles.seedPhraseDisplay, { backgroundColor: theme.colors.surface }]}>
-            <Text style={[styles.seedPhraseTitle, { color: theme.colors.text }]}>
-              Your Seed Phrase
-            </Text>
-            <Text style={[styles.seedPhraseText, { color: theme.colors.text }]}>
-              abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
-            </Text>
-            <Text style={[styles.seedPhraseWarning, { color: '#EF4444' }]}>
-              ⚠️ Save this seed phrase securely! Anyone with access to it can control your wallet.
-            </Text>
-          </View>
-        )}
       </View>
 
       <TouchableOpacity
@@ -566,7 +409,6 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({
         >
           {step === 'method' && renderMethodSelection()}
           {step === 'input' && renderInputStep()}
-          {step === 'verification' && renderVerificationStep()}
           {step === 'password' && renderPasswordStep()}
           {step === 'complete' && renderCompleteStep()}
         </KeyboardAvoidingView>

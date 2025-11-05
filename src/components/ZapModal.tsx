@@ -29,7 +29,7 @@ const ZapModal: React.FC<ZapModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const [hasPassedInvestorTest, setHasPassedInvestorTest] = useState(false);
+  // Investor test removed - no longer required
   const [isLoading, setIsLoading] = useState(true);
   const [selectedToken, setSelectedToken] = useState('ADA');
   const [zapAmount, setZapAmount] = useState(10);
@@ -54,9 +54,7 @@ const ZapModal: React.FC<ZapModalProps> = ({
   const loadData = async () => {
     try {
       setIsLoading(true);
-      // Check if user has passed investor test
-      // In production, this would check actual test completion
-      setHasPassedInvestorTest(true); // For demo purposes
+      // Investor test removed - not required for launch
       
       // Load balances
       const aiTokenService = AITokenService.getInstance();
@@ -84,17 +82,7 @@ const ZapModal: React.FC<ZapModalProps> = ({
       return;
     }
 
-    if (!hasPassedInvestorTest) {
-      Alert.alert(
-        'Investor Test Required',
-        'You must complete the Investor Test before using Zap features. This test covers important financial concepts and risk management.',
-        [
-          { text: 'Take Test', onPress: () => {/* Navigate to investor test */} },
-          { text: 'Cancel', style: 'cancel' }
-        ]
-      );
-      return;
-    }
+    // Investor test check removed - no longer required
 
     if (!hasWallet) {
       Alert.alert(
@@ -343,14 +331,6 @@ const ZapModal: React.FC<ZapModalProps> = ({
             </View>
           )}
 
-          {!hasPassedInvestorTest && Platform.OS === 'web' && (
-            <View style={styles.testWarning}>
-              <Text style={styles.testWarningText}>
-                ⚠️ You must complete the Investor Test before using Zap features. 
-                This ensures you understand the risks and mechanics of liquidity provision.
-              </Text>
-            </View>
-          )}
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.tokenSelector}>
@@ -417,21 +397,19 @@ const ZapModal: React.FC<ZapModalProps> = ({
           </ScrollView>
 
           <TouchableOpacity
-            style={[
-              styles.enchantButton,
-              (!hasPassedInvestorTest || Platform.OS !== 'web') && styles.enchantButtonDisabled,
-            ]}
-            onPress={handleEnchant}
-            disabled={!hasPassedInvestorTest || Platform.OS !== 'web'}
-          >
-            <Text style={styles.enchantButtonText}>
-              {Platform.OS !== 'web' 
-                ? 'Web Only Feature' 
-                : hasPassedInvestorTest 
-                  ? 'Enchant Liquidity' 
-                  : 'Complete Investor Test First'
-              }
-            </Text>
+              style={[
+                styles.enchantButton,
+                Platform.OS !== 'web' && styles.enchantButtonDisabled,
+              ]}
+              onPress={handleEnchant}
+              disabled={Platform.OS !== 'web'}
+            >
+              <Text style={styles.enchantButtonText}>
+                {Platform.OS !== 'web' 
+                  ? 'Web Only Feature' 
+                  : 'Enchant Liquidity'
+                }
+              </Text>
           </TouchableOpacity>
         </View>
       </View>

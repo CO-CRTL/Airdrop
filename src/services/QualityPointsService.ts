@@ -446,6 +446,17 @@ class QualityPointsService {
         await this.saveSession(session);
       }
       
+      // Validate appliance logs via this on-chain transaction (CONTRIBUTING)
+      if (mintResult.txHash) {
+        try {
+          const { onChainTransactionHook } = await import('./OnChainTransactionHook');
+          await onChainTransactionHook(userId, mintResult.txHash, 'mint');
+        } catch (error) {
+          console.error('Error validating appliances on-chain:', error);
+          // Don't fail check-out if validation fails
+        }
+      }
+      
       const trophyRequest: TrophyMintRequest = {
         trophyId,
         qpRequired: trophy.points,

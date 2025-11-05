@@ -403,13 +403,22 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
   const loadLanguage = async () => {
     try {
-      const savedLanguage = await AsyncStorage.getItem('selected_language');
-      if (savedLanguage) {
-        // Map legacy 'en' to 'en-US' for backward compatibility
-        setCurrentLanguage(savedLanguage === 'en' ? 'en-US' : savedLanguage);
-      }
+      // Priority: userPref || navigator.language || geoLanguage || 'en-US'
+      const userPref = await AsyncStorage.getItem('selected_language');
+      const navigatorLang = (typeof navigator !== 'undefined' && (navigator as any).language) 
+        ? (navigator as any).language 
+        : null;
+      const geoLanguage = navigatorLang || null;
+      
+      // Get user preference first, then navigator/geo, then default
+      const language = userPref || geoLanguage || 'en-US';
+      
+      // Map legacy 'en' to 'en-US' for backward compatibility
+      const normalizedLang = language === 'en' ? 'en-US' : language;
+      setCurrentLanguage(normalizedLang);
     } catch (error) {
       console.error('Error loading language:', error);
+      setCurrentLanguage('en-US');
     }
   };
 
@@ -442,10 +451,11 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   };
 
   const getAvailableLanguages = () => {
+    // Return all languages that have translations in TRANSLATIONS
+    // Using the same order and codes as in TRANSLATIONS
     return [
       { code: 'en-US', name: 'English (US)', nativeName: 'English (US)', flag: '🇺🇸' },
       { code: 'en-GB', name: 'English (UK)', nativeName: 'English (UK)', flag: '🇬🇧' },
-      { code: 'ko-KR', name: 'Korean', nativeName: '한국어', flag: '🇰🇷' },
       { code: 'zh', name: 'Chinese', nativeName: '中文', flag: '🇨🇳' },
       { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
       { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸' },
@@ -457,6 +467,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵' },
       { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪' },
       { code: 'ko', name: 'Korean', nativeName: '한국어', flag: '🇰🇷' },
+      { code: 'ko-KR', name: 'Korean (KR)', nativeName: '한국어', flag: '🇰🇷' },
       { code: 'it', name: 'Italian', nativeName: 'Italiano', flag: '🇮🇹' },
       { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', flag: '🇹🇷' },
       { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt', flag: '🇻🇳' },

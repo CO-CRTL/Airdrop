@@ -84,11 +84,31 @@ const CheckTab: React.FC<CheckTabProps> = ({
   const handleCheckIn = async () => {
     try {
       setLoading(true);
-      const result = await qpService.checkIn(userId);
+      
+      // Check-in QP (existing)
+      const qpResult = await qpService.checkIn(userId);
+      
+      // Check-in appliances (NEW - pull from providers)
+      const applianceService = HouseholdApplianceService.getInstance();
+      const applianceResult = await applianceService.checkInAppliances(userId);
+      
+      const totalQP = qpResult.totalQP + applianceResult.totalQPEarned;
+      
+      let message = `Added ${qpResult.qpAdded} QP from ${qpResult.interactionsProcessed} interactions`;
+      
+      if (applianceResult.appliancesChecked > 0) {
+        message += `\nAdded ${applianceResult.totalQPEarned} QP from ${applianceResult.appliancesChecked} appliances`;
+      }
+      
+      if (applianceResult.errors && applianceResult.errors.length > 0) {
+        message += `\n\nWarnings: ${applianceResult.errors.length} appliance(s) had issues`;
+      }
+      
+      message += `\n\nTotal QP: ${totalQP}`;
       
       Alert.alert(
         'Check-in Complete!',
-        `Added ${result.qpAdded} QP from ${result.interactionsProcessed} interactions\n\nTotal QP: ${result.totalQP}`,
+        message,
         [{ text: 'OK', onPress: () => {
           loadData();
           onCheckIn?.();
@@ -370,54 +390,61 @@ const CheckTab: React.FC<CheckTabProps> = ({
                       { backgroundColor: appliance.isConnected ? '#10B981' : '#EF4444' }
                     ]} />
                   </View>
-                  <View style={styles.applianceStats}>
-                    <View style={styles.statItem}>
-                      <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                        Total QP:
-                      </Text>
-                      <Text style={[styles.statValue, { color: theme.colors.primary }]}>
-                        {appliance.totalQPEarned || 0}
-                      </Text>
-                    </View>
-                    <View style={styles.statItem}>
-                      <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                        Energy Saved:
-                      </Text>
-                      <Text style={[styles.statValue, { color: theme.colors.secondary }]}>
-                        {(appliance.totalEnergySaved || 0).toFixed(2)} kWh
-                      </Text>
-                    </View>
-                    {earnings && earnings.qpEarned > 0 && (
+                    <View style={styles.applianceStats}>
                       <View style={styles.statItem}>
                         <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                          Today's QP:
+                          QP Rate:
                         </Text>
-                        <Text style={[styles.statValue, { color: '#10B981' }]}>
-                          +{earnings.qpEarned}
+                        <Text style={[styles.statValue, { color: theme.colors.primary }]}>
+                          {appliance.currentQPRate?.toFixed(1) || '0.0'}/min
+                        </Text>
+                      </View>
+                      <View style={styles.statItem}>
+                        <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                          Total QP:
+                        </Text>
+                        <Text style={[styles.statValue, { color: theme.colors.primary }]}>
+                          {appliance.totalQPEarned || 0}
+                        </Text>
+                      </View>
+                      {earnings && earnings.qpEarned > 0 && (
+                        <View style={styles.statItem}>
+                          <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                            Today's QP:
+                          </Text>
+                          <Text style={[styles.statValue, { color: '#10B981' }]}>
+                            +{earnings.qpEarned}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.appliancePowerInfo}>
+                      <Text style={[styles.powerInfoText, { color: theme.colors.textSecondary }]}>
+                        {appliance.powerWatts}W • {appliance.voltage}V • {appliance.amperage?.toFixed(2) || '0.00'}A
+                        {appliance.isGreenSource && (
+                          <Text style={{ color: '#10B981', fontWeight: 'bold' }}> • 🌱 Green</Text>
+                        )}
+                      </Text>
+                    </View>
+                  <View style={styles.applianceStatusRow}>
+                    <View style={styles.statusBadge}>
+                      <View style={[
+                        styles.statusDot,
+                        { backgroundColor: appliance.currentState?.isActive ? '#10B981' : '#EF4444' }
+                      ]} />
+                      <Text style={[styles.statusText, { color: theme.colors.textSecondary }]}>
+                        {appliance.currentState?.isActive ? 'Active' : 'Idle'}
+                      </Text>
+                    </View>
+                    {appliance.lastValidatedAt && (
+                      <View style={styles.validationBadge}>
+                        <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                        <Text style={[styles.validationText, { color: '#10B981' }]}>
+                          Validated
                         </Text>
                       </View>
                     )}
                   </View>
-                  <TouchableOpacity
-                    style={[styles.syncButton, { backgroundColor: theme.colors.primary + '20' }]}
-                    onPress={async () => {
-                      setLoading(true);
-                      const applianceService = HouseholdApplianceService.getInstance();
-                      const result = await applianceService.syncApplianceData(appliance.id);
-                      if (result.success && result.qpEarned) {
-                        Alert.alert('Synced!', `Earned ${result.qpEarned} QP from ${appliance.name}`);
-                        loadData();
-                      } else {
-                        Alert.alert('Error', 'Failed to sync appliance data');
-                      }
-                      setLoading(false);
-                    }}
-                  >
-                    <Ionicons name="sync" size={16} color={theme.colors.primary} />
-                    <Text style={[styles.syncButtonText, { color: theme.colors.primary }]}>
-                      Sync Now
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               );
             })}
@@ -690,6 +717,44 @@ const styles = StyleSheet.create({
   },
   addApplianceButton: {
     marginTop: 8,
+  },
+  appliancePowerInfo: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E0E0E0',
+  },
+  powerInfoText: {
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  applianceStatusRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  statusText: {
+    fontSize: 12,
+  },
+  validationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  validationText: {
+    fontSize: 11,
+    marginLeft: 4,
+    fontWeight: '600',
   },
 });
 

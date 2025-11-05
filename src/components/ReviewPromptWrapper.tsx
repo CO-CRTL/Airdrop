@@ -34,27 +34,27 @@ const ReviewPromptWrapper: React.FC = () => {
   useEffect(() => {
     // Listen for notifications received while app is foregrounded
     notificationListener.current = Notifications.addNotificationReceivedListener(async (notification) => {
-      if (notification.request.content.data?.type === 'review_reminder') {
-        const userId = notification.request.content.data.userId;
-        if (userId === user?.userId) {
-          // Show review prompt when notification is received
-          setShowReviewPrompt(true);
-          await trackingService.markPromptShown(userId);
+        if (notification.request.content.data?.type === 'review_reminder') {
+          const userId = notification.request.content.data.userId;
+          if (userId === user?.userId) {
+            // Show review prompt when notification is received
+            setShowReviewPrompt(true);
+            // Removed tracking - no user data collection
+          }
         }
-      }
     });
 
     // Listen for notification taps (when user taps notification)
     responseListener.current = Notifications.addNotificationResponseReceivedListener(async (response) => {
       const data = response.notification.request.content.data;
-      if (data?.type === 'review_reminder') {
-        const userId = data.userId;
-        if (userId === user?.userId) {
-          // Show review prompt when notification is tapped
-          setShowReviewPrompt(true);
-          await trackingService.markPromptShown(userId);
+        if (data?.type === 'review_reminder') {
+          const userId = data.userId;
+          if (userId === user?.userId) {
+            // Show review prompt when notification is tapped
+            setShowReviewPrompt(true);
+            // Removed tracking - no user data collection
+          }
         }
-      }
     });
 
     return () => {
@@ -74,15 +74,10 @@ const ReviewPromptWrapper: React.FC = () => {
       // Wait a bit after app loads to not interrupt initial experience
       const timeoutId = setTimeout(async () => {
         try {
-          // Track app open
-          await trackingService.trackAppOpen(user.userId);
-          
-          // Check if should show review prompt
-          const shouldShow = await trackingService.shouldShowReviewPrompt(user.userId);
-          if (shouldShow) {
-            setShowReviewPrompt(true);
-            await trackingService.markPromptShown(user.userId);
-          }
+          // Removed app open tracking - no user data collection
+          // Review prompt can still function without tracking
+          // Show review prompt (user can dismiss)
+          setShowReviewPrompt(true);
         } catch (error) {
           console.error('Error checking review prompt:', error);
         }

@@ -269,7 +269,13 @@ class WalletProviderService {
       const primaryAddress = addresses.cardano || addresses.ethereum || addresses.solana;
       if (primaryAddress && primaryAddress !== 'pending_connection') {
         const chain = addresses.cardano ? 'cardano' : addresses.ethereum ? 'ethereum' : addresses.solana ? 'solana' : 'multi';
-        WalletStatsService.getInstance().logWalletConnection(primaryAddress, chain).catch(() => {
+        
+        // Pass wallet type for tracking (walletId is the wallet type)
+        WalletStatsService.getInstance().logWalletConnection(
+          primaryAddress, 
+          chain,
+          walletId // walletId is the wallet type (metamask, phantom, etc.)
+        ).catch(() => {
           // Silently fail - stats logging shouldn't break wallet connection
         });
       }

@@ -58,11 +58,6 @@ interface ContentControls {
   canAddFriends: boolean;
   canReceiveMessages: boolean;
   
-  // Learning Controls
-  canAccessEducation: boolean;
-  canTakeQuests: boolean;
-  canEarnRewards: boolean;
-  canViewLeaderboards: boolean;
 }
 
 const ContentControlsModal: React.FC<ContentControlsModalProps> = ({
@@ -111,11 +106,6 @@ const ContentControlsModal: React.FC<ContentControlsModalProps> = ({
     canAddFriends: true,
     canReceiveMessages: true,
     
-    // Learning Controls
-    canAccessEducation: true,
-    canTakeQuests: true,
-    canEarnRewards: true,
-    canViewLeaderboards: true,
   });
 
   const handleToggle = (key: keyof ContentControls) => {
@@ -306,12 +296,6 @@ const ContentControlsModal: React.FC<ContentControlsModalProps> = ({
             { key: 'canReceiveMessages', label: 'Receive Messages', description: 'Can receive messages from others', type: 'toggle' },
           ])}
 
-          {renderControlSection('Learning Controls', 'school', [
-            { key: 'canAccessEducation', label: 'Education Content', description: 'Can access educational materials', type: 'toggle' },
-            { key: 'canTakeQuests', label: 'Take Quests', description: 'Can participate in learning quests', type: 'toggle' },
-            { key: 'canEarnRewards', label: 'Earn Rewards', description: 'Can earn tokens through activities', type: 'toggle' },
-            { key: 'canViewLeaderboards', label: 'Leaderboards', description: 'Can view rankings and achievements', type: 'toggle' },
-          ])}
         </ScrollView>
       </SafeAreaView>
     </Modal>

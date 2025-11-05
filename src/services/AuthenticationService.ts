@@ -108,6 +108,7 @@ export default class AuthenticationService {
 
   /**
    * Create account with wallet address
+   * Also initializes default cloud providers (AWS + Supabase)
    */
   private async createAccountWithWallet(walletAddress: string): Promise<void> {
     try {
@@ -124,6 +125,28 @@ export default class AuthenticationService {
           autoSignIn: true
         }
       });
+
+      // Initialize default cloud providers after account creation
+      try {
+        const { getCurrentUser } = require('aws-amplify/auth');
+        const currentUser = await getCurrentUser();
+        
+        if (currentUser?.userId) {
+          const MultiProviderService = require('./MultiProviderService').default;
+          const providerService = MultiProviderService.getInstance();
+          
+          // Initialize AWS (Primary) + Supabase (Backup)
+          await providerService.initializeUserProviders(currentUser.userId);
+          
+          // Sync empty data structure to prevent corruption
+          const MultiProviderSyncService = require('./MultiProviderSyncService').default;
+          const syncService = MultiProviderSyncService.getInstance();
+          await syncService.syncUserData(currentUser.userId);
+        }
+      } catch (providerError) {
+        // Non-critical - log but don't fail wallet creation
+        console.error('Error initializing providers:', providerError);
+      }
     } catch (error) {
       console.error('Error creating account with wallet:', error);
       throw error;

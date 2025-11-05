@@ -1,5 +1,6 @@
 import Blockfrost from './BlockfrostService';
 import ErgoBlockchainService from './ErgoBlockchainService';
+import { TransactionContextCapture } from '../utils/TransactionContextCapture';
 
 export interface BuildTxParams {
   fromAddress: string;
@@ -44,14 +45,43 @@ class PlutsTxBuilder {
   }
 
   /**
+   * Enrich metadata with transaction context (wallet type, source domain)
+   * Privacy-first: Only captures referrer at transaction time, no cookies
+   */
+  private enrichMetadataWithContext(
+    existingMetadata: any,
+    walletType?: string,
+    chain: string = 'cardano'
+  ): any {
+    // Capture context at transaction time (no cookies)
+    const context = TransactionContextCapture.captureContext(
+      walletType || 'unknown',
+      chain
+    );
+
+    // Merge with existing metadata
+    return {
+      ...existingMetadata,
+      ...TransactionContextCapture.formatForOnChainMetadata(context),
+    };
+  }
+
+  /**
    * Build a self-send transaction (1 ADA + fees) with optional metadata.
    * Returns unsigned tx body CBOR hex.
    */
-  async buildSelfSendTxCbor(params: BuildTxParams): Promise<string> {
-    const { fromAddress, amountAda } = params;
+  async buildSelfSendTxCbor(
+    params: BuildTxParams & { walletType?: string; chain?: string }
+  ): Promise<string> {
+    const { fromAddress, amountAda, metadataJson, walletType, chain } = params;
     try {
       // Fetch UTxOs using Blockfrost to prepare inputs (placeholder for now)
       await Blockfrost.getAddressUtxos(fromAddress);
+
+      // Enrich metadata with transaction context if metadata exists
+      const enrichedMetadata = metadataJson
+        ? this.enrichMetadataWithContext(metadataJson, walletType, chain || 'cardano')
+        : undefined;
 
       // TODO: Implement real construction with @harmoniclabs/plu-ts
       // For now, return a small placeholder CBOR that wallets will reject
@@ -69,10 +99,17 @@ class PlutsTxBuilder {
   /**
    * Build transaction for Cardano using Plu-ts
    */
-  async buildCardanoTx(params: MultiChainTxParams): Promise<string> {
-    const { fromAddress, recipients } = params;
+  async buildCardanoTx(
+    params: MultiChainTxParams & { walletType?: string }
+  ): Promise<string> {
+    const { fromAddress, recipients, metadata, walletType } = params;
     
     try {
+      // Enrich metadata with transaction context if metadata exists
+      const enrichedMetadata = metadata
+        ? this.enrichMetadataWithContext(metadata, walletType, 'cardano')
+        : undefined;
+
       // Use existing Plu-ts for Cardano
       // TODO: Implement real Plu-ts transaction building
       console.log('Building Cardano transaction for', recipients.length, 'recipients');

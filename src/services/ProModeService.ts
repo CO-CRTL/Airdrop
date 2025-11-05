@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import EducationService from './EducationService';
 
 export interface ProModeStatus {
   isPro: boolean;
@@ -21,7 +20,7 @@ export interface ProModeFeature {
 class ProModeService {
   private static instance: ProModeService;
   private readonly PRO_MODE_KEY = 'pro_mode_status';
-  private readonly REQUIRED_EDUCATION_RANK = 10;
+  private readonly REQUIRED_EDUCATION_RANK = 0; // Deprecated - no longer required
 
   public static getInstance(): ProModeService {
     if (!ProModeService.instance) {
@@ -35,18 +34,22 @@ class ProModeService {
    */
   public async checkProModeStatus(userId: string): Promise<ProModeStatus> {
     try {
-      const educationService = EducationService.getInstance();
-      const educationRank = await educationService.getEducationRank(userId);
+      // Removed education rank requirement - Pro mode now available to all
+      // Check if user has manually enabled Pro mode
+      const stored = await AsyncStorage.getItem(`${this.PRO_MODE_KEY}_${userId}`);
+      if (stored) {
+        const status: ProModeStatus = JSON.parse(stored);
+        return status;
+      }
       
-      const isPro = educationRank >= this.REQUIRED_EDUCATION_RANK;
-      
-      const features = this.getProModeFeatures(isPro);
+      // Default: Pro mode available (no education requirement)
+      const features = this.getProModeFeatures(true);
       
       const status: ProModeStatus = {
-        isPro,
-        educationRank,
-        requiredRank: this.REQUIRED_EDUCATION_RANK,
-        unlockedAt: isPro ? await this.getUnlockedDate(userId) : undefined,
+        isPro: true,
+        educationRank: 0, // Deprecated - kept for compatibility
+        requiredRank: 0, // Deprecated - no longer required
+        unlockedAt: new Date(),
         features,
       };
 
@@ -60,10 +63,10 @@ class ProModeService {
     } catch (error) {
       console.error('Error checking Pro mode status:', error);
       return {
-        isPro: false,
+        isPro: true, // Default to enabled
         educationRank: 0,
-        requiredRank: this.REQUIRED_EDUCATION_RANK,
-        features: this.getProModeFeatures(false),
+        requiredRank: 0,
+        features: this.getProModeFeatures(true),
       };
     }
   }
@@ -96,14 +99,6 @@ class ProModeService {
         icon: 'trending-up',
         isUnlocked,
         category: 'trading',
-      },
-      {
-        id: 'premium_courses',
-        name: 'Premium Courses',
-        description: 'Access to exclusive educational content',
-        icon: 'school',
-        isUnlocked,
-        category: 'education',
       },
       {
         id: 'social_features',
@@ -166,13 +161,12 @@ class ProModeService {
     benefits: string[];
   } {
     return {
-      requiredRank: this.REQUIRED_EDUCATION_RANK,
-      description: 'Reach Education Rank 10 to unlock Pro mode features',
+      requiredRank: 0, // No longer required
+      description: 'Pro mode is available to all users',
       benefits: [
         'Advanced portfolio analytics',
         'Priority customer support',
         'Enhanced trading tools',
-        'Premium educational content',
         'Social trading features',
         'Custom themes and customization',
         'Developer API access',
@@ -196,7 +190,7 @@ class ProModeService {
   }
 
   /**
-   * Get progress towards Pro mode
+   * Get progress towards Pro mode (deprecated - Pro mode now available to all)
    */
   public async getProModeProgress(userId: string): Promise<{
     currentRank: number;
@@ -205,32 +199,14 @@ class ProModeService {
     pointsNeeded: number;
     nextRankPoints: number;
   }> {
-    try {
-      const educationService = EducationService.getInstance();
-      const currentRank = await educationService.getEducationRank(userId);
-      const requiredRank = this.REQUIRED_EDUCATION_RANK;
-      
-      const progress = Math.min((currentRank / requiredRank) * 100, 100);
-      const pointsNeeded = Math.max(0, requiredRank - currentRank);
-      const nextRankPoints = requiredRank;
-    
+    // Pro mode is now available to all - return 100% progress
     return {
-        currentRank,
-        requiredRank,
-        progress,
-        pointsNeeded,
-        nextRankPoints,
-      };
-    } catch (error) {
-      console.error('Error getting Pro mode progress:', error);
-      return {
-        currentRank: 0,
-        requiredRank: this.REQUIRED_EDUCATION_RANK,
-        progress: 0,
-        pointsNeeded: this.REQUIRED_EDUCATION_RANK,
-        nextRankPoints: this.REQUIRED_EDUCATION_RANK,
-      };
-    }
+      currentRank: 0,
+      requiredRank: 0,
+      progress: 100,
+      pointsNeeded: 0,
+      nextRankPoints: 0,
+    };
   }
 }
 

@@ -115,6 +115,7 @@ export default class EnhancedAuthService {
 
   /**
    * Sign up with email and password
+   * @deprecated Email authentication is disabled for security. Use OAuth instead.
    */
   async signUp(email: string, username: string, password: string): Promise<AuthResult> {
     try {
@@ -138,16 +139,8 @@ export default class EnhancedAuthService {
         },
       });
 
-      // Track signup for review prompt system
-      // Privacy-first: Only stores locally via AsyncStorage, no cookies
-      try {
-        const AppOpenTrackingService = (await import('./AppOpenTrackingService')).default;
-        const trackingService = AppOpenTrackingService.getInstance();
-        await trackingService.trackSignup(result.userId);
-      } catch (error) {
-        console.error('Error tracking signup for review prompt:', error);
-        // Non-critical, continue with signup flow
-      }
+      // Removed data tracking - no user data collection
+      // All data processing occurs with partner providers
 
       return {
         success: true,
@@ -171,6 +164,7 @@ export default class EnhancedAuthService {
 
   /**
    * Sign in with email and password
+   * @deprecated Email authentication is disabled for security. Use OAuth instead.
    */
   async signInWithPassword(email: string, password: string): Promise<AuthResult> {
     try {
@@ -215,6 +209,7 @@ export default class EnhancedAuthService {
 
   /**
    * Sign in with email OTP only
+   * @deprecated Email authentication is disabled for security. Use OAuth instead.
    */
   async signInWithEmailOTP(email: string): Promise<AuthResult> {
     try {
@@ -360,6 +355,12 @@ export default class EnhancedAuthService {
         mfaMethod: 'TOTP',
       });
 
+      // Store TOTP enabled status locally
+      const user = await cognitoGetCurrentUser();
+      if (user) {
+        await AsyncStorage.setItem(`totp_enabled_${user.userId}`, 'true');
+      }
+
       return { success: true };
     } catch (error: any) {
       console.error('Enhanced Auth: TOTP verification failed:', error);
@@ -438,6 +439,61 @@ export default class EnhancedAuthService {
       return { success: true };
     } catch (error: any) {
       console.error('Enhanced Auth: Password update failed:', error);
+      return {
+        success: false,
+        error: this.getErrorMessage(error),
+      };
+    }
+  }
+
+  /**
+   * Check if TOTP/MFA is currently enabled for the user
+   */
+  async checkTOTPStatus(): Promise<{ enabled: boolean; error?: string }> {
+    try {
+      const user = await cognitoGetCurrentUser();
+      if (!user) {
+        return { enabled: false, error: 'No user signed in' };
+      }
+
+      // Check local storage for TOTP status
+      const totpEnabled = await AsyncStorage.getItem(`totp_enabled_${user.userId}`);
+      if (totpEnabled === 'true') {
+        return { enabled: true };
+      }
+
+      // Note: AWS Amplify v6 doesn't have a direct getMFAPreference method
+      // We rely on local storage which is set when TOTP is verified
+      // In production, you might want to check user attributes or use a custom backend endpoint
+      
+      return { enabled: false };
+    } catch (error: any) {
+      console.error('Enhanced Auth: Error checking TOTP status:', error);
+      return { enabled: false, error: this.getErrorMessage(error) };
+    }
+  }
+
+  /**
+   * Disable TOTP/MFA for the current user
+   */
+  async disableTOTP(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const user = await cognitoGetCurrentUser();
+      if (!user) {
+        return { success: false, error: 'No user signed in' };
+      }
+
+      // Set MFA to NONE to disable TOTP
+      await cognitoSetPreferredMFA({
+        mfaMethod: 'NONE',
+      });
+
+      // Remove TOTP enabled status from local storage
+      await AsyncStorage.removeItem(`totp_enabled_${user.userId}`);
+
+      return { success: true };
+    } catch (error: any) {
+      console.error('Enhanced Auth: TOTP disable failed:', error);
       return {
         success: false,
         error: this.getErrorMessage(error),

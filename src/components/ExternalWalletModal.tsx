@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
-import LegalAcceptanceCheckbox from './LegalAcceptanceCheckbox';
+import CryptoRiskWarning from './CryptoRiskWarning';
 
 interface ExternalWalletModalProps {
   visible: boolean;
@@ -30,7 +30,8 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
 }) => {
   const [walletAddress, setWalletAddress] = useState('');
   const [isValidating, setIsValidating] = useState(false);
-  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [showRiskWarning, setShowRiskWarning] = useState(false);
+  const [riskAcknowledged, setRiskAcknowledged] = useState(false);
 
   const validateCardanoAddress = (address: string): boolean => {
     // Basic Cardano address validation
@@ -49,8 +50,8 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
       return;
     }
 
-    if (!legalAccepted) {
-      Alert.alert('Legal Agreement Required', 'You must accept our Terms of Service, Privacy Policy, and Licensing Agreement to continue.');
+    if (!riskAcknowledged) {
+      setShowRiskWarning(true);
       return;
     }
 
@@ -132,12 +133,18 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
             </Text>
           </View>
 
-          {/* Legal Acceptance */}
-          <LegalAcceptanceCheckbox
-            onAcceptanceChange={setLegalAccepted}
-            showLicensingAgreement={true}
-            style={styles.legalSection}
-          />
+          {/* Crypto Risk Warning Button */}
+          {!riskAcknowledged && (
+            <TouchableOpacity
+              style={styles.riskWarningButton}
+              onPress={() => setShowRiskWarning(true)}
+            >
+              <Ionicons name="warning" size={20} color="#FF6B6B" />
+              <Text style={styles.riskWarningText}>
+                Acknowledge Cryptocurrency Risks
+              </Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -151,12 +158,23 @@ const ExternalWalletModal: React.FC<ExternalWalletModalProps> = ({
             title={isValidating ? 'Validating...' : 'Confirm'}
             onPress={handleConfirm}
             loading={isValidating}
-            disabled={!walletAddress.trim() || !legalAccepted}
+            disabled={!walletAddress.trim() || !riskAcknowledged}
             style={styles.confirmButton}
           />
         </View>
       </View>
     </Modal>
+
+      {/* Crypto Risk Warning Modal */}
+      <CryptoRiskWarning
+        visible={showRiskWarning}
+        onAcknowledge={() => {
+          setRiskAcknowledged(true);
+          setShowRiskWarning(false);
+        }}
+        required={true}
+      />
+    </>
   );
 };
 
@@ -289,10 +307,24 @@ const styles = StyleSheet.create({
   confirmButton: {
     flex: 1
   },
-  legalSection: {
-    marginTop: 20,
-    marginBottom: 10
-  }
+  riskWarningButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#FF6B6B',
+    backgroundColor: '#FFF5F5',
+    marginTop: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  riskWarningText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FF6B6B',
+  },
 });
 
 export default ExternalWalletModal;

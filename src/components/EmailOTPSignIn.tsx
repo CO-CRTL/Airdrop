@@ -12,11 +12,17 @@ import {
 } from 'react-native';
 import EnhancedAuthService from '../services/EnhancedAuthService';
 
+/**
+ * @deprecated Email authentication is disabled for security. Use OAuth instead.
+ */
 interface EmailOTPSignInProps {
   onSuccess: (user: any) => void;
   onBack: () => void;
 }
 
+/**
+ * @deprecated Email authentication is disabled for security. Use OAuth instead.
+ */
 const EmailOTPSignIn: React.FC<EmailOTPSignInProps> = ({ onSuccess, onBack }) => {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
