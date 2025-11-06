@@ -68,6 +68,20 @@ const WorkScreen: React.FC = () => {
     recurring: { enabled: false, payments: [] as any[] }
   });
 
+  // Cursor Integration for Work Screen
+  const handleCursorConnect = async () => {
+    try {
+      const OAuthService = require('../services/OAuthService').default;
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithCursor();
+      if (result.success) {
+        Alert.alert('Success', 'Cursor connected! You can now code with AI assistance.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to connect Cursor');
+    }
+  };
+
   const platforms: JobPlatform[] = [
     { id: 'indeed', name: 'Indeed', icon: 'briefcase', enabled: true, requiresAuth: false },
     { id: 'linkedin', name: 'LinkedIn', icon: 'logo-linkedin', enabled: true, requiresAuth: true, authUrl: 'https://www.linkedin.com/oauth/v2/authorization' },

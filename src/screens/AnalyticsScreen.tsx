@@ -627,6 +627,29 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
   const renderGamingTab = () => (
     <ScrollView style={styles.tabContent}>
+      {/* Cursor Integration - Prominent */}
+      <View style={[styles.cursorCard, { backgroundColor: theme.colors.surface }]}>
+        <View style={styles.cursorHeader}>
+          <Ionicons name="code-slash" size={32} color="#00D4AA" />
+          <View style={styles.cursorInfo}>
+            <Text style={[styles.cursorTitle, { color: theme.colors.text }]}>Cursor AI</Text>
+            <Text style={[styles.cursorSubtitle, { color: theme.colors.textSecondary }]}>
+              AI-powered code editor - Build games with AI assistance
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={[styles.cursorButton, { backgroundColor: '#00D4AA' }]}
+          onPress={() => {
+            const OAuthService = require('../services/OAuthService').default;
+            const oauthService = OAuthService.getInstance();
+            oauthService.signInWithCursor();
+          }}
+        >
+          <Text style={styles.cursorButtonText}>Connect Cursor</Text>
+        </TouchableOpacity>
+      </View>
+
       <Text style={styles.sectionTitle}>Gaming & Live Streaming</Text>
       
       {/* Platform Stats */}

@@ -67,7 +67,7 @@ const DonationAdFreePanel: React.FC<DonationAdFreePanelProps> = ({
         donorId: userId,
         donorName: `User ${userId}`,
         serverId: 'app',
-        serverName: 'Coins Online App',
+        serverName: 'CO INDEX App',
         contentCreatorIds: creators.slice(0, 10).map(c => c.id),
         currency: 'USD'
       });
@@ -100,7 +100,7 @@ const DonationAdFreePanel: React.FC<DonationAdFreePanelProps> = ({
         creatorId,
         creatorName: creator?.name || 'Unknown Creator',
         serverId: 'app',
-        serverName: 'Coins Online App',
+        serverName: 'CO INDEX App',
         currency: 'USD'
       });
 
@@ -130,7 +130,7 @@ const DonationAdFreePanel: React.FC<DonationAdFreePanelProps> = ({
         donorId: userId,
         donorName: `User ${userId}`,
         serverId: 'app',
-        serverName: 'Coins Online App',
+        serverName: 'CO INDEX App',
         contentCreatorIds: selectedCreators,
         currency: 'USD'
       });

@@ -14,6 +14,7 @@ import PasswordPolicySettings from './PasswordPolicySettings';
 import TOTPSetup from './TOTPSetup';
 import OAuthService from '../services/OAuthService';
 import { OAuthUser } from '../services/OAuthService';
+import AutoSignOutService, { TimeoutMinutesOption } from '../services/AutoSignOutService';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -25,6 +26,16 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
   const [showPinReset, setShowPinReset] = useState(false);
   const [showPasswordPolicy, setShowPasswordPolicy] = useState(false);
   const [showTOTPSetup, setShowTOTPSetup] = useState(false);
+  const [timeoutMinutes, setTimeoutMinutes] = useState<TimeoutMinutesOption>(7);
+  
+  useEffect(() => {
+    if (visible && user) {
+      // Load current timeout setting
+      const autoSignOutService = AutoSignOutService;
+      const config = autoSignOutService.getConfig();
+      setTimeoutMinutes(config.timeoutMinutes as TimeoutMinutesOption);
+    }
+  }, [visible, user]);
   
 
   const handlePinReset = () => {
@@ -36,8 +47,6 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
     setShowPinReset(false);
     Alert.alert('Success', 'Your PIN has been updated successfully!');
   };
-
-  // Robinhood integration deprecated
 
   const handleCopyWalletAddress = () => {
     if (!user?.walletAddress) {
@@ -153,6 +162,13 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
     );
   };
 
+  const handleTimeoutChange = (minutes: TimeoutMinutesOption) => {
+    const autoSignOutService = AutoSignOutService;
+    autoSignOutService.setTimeoutMinutes(minutes);
+    setTimeoutMinutes(minutes);
+    Alert.alert('Success', `Timeout set to ${minutes} minute${minutes !== 1 ? 's' : ''}.`);
+  };
+
   if (!user) {
     return null; // Don't show settings if user is not logged in
   }
@@ -236,6 +252,52 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                   </View>
                   <Ionicons name="chevron-forward" size={20} color="#ccc" />
                 </TouchableOpacity>
+              </View>
+
+              {/* Session Settings */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Session</Text>
+                
+                <View style={styles.timeoutContainer}>
+                  <View style={styles.settingLeft}>
+                    <Ionicons name="time-outline" size={20} color="#666" />
+                    <Text style={styles.settingText}>Auto Sign-Out Timeout</Text>
+                  </View>
+                  <Text style={styles.currentTimeoutText}>{timeoutMinutes} min</Text>
+                </View>
+                
+                <View style={styles.timeoutOptions}>
+                  {([1, 3, 7, 15] as TimeoutMinutesOption[]).map((minutes) => (
+                    <TouchableOpacity
+                      key={minutes}
+                      style={[
+                        styles.timeoutOption,
+                        timeoutMinutes === minutes && styles.timeoutOptionActive,
+                      ]}
+                      onPress={() => handleTimeoutChange(minutes)}
+                    >
+                      <Text
+                        style={[
+                          styles.timeoutOptionText,
+                          timeoutMinutes === minutes && styles.timeoutOptionTextActive,
+                        ]}
+                      >
+                        {minutes}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.timeoutOptionLabel,
+                          timeoutMinutes === minutes && styles.timeoutOptionLabelActive,
+                        ]}
+                      >
+                        min
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={styles.timeoutDescription}>
+                  Session will automatically sign out after inactivity. Timeout is paused when content is playing.
+                </Text>
               </View>
 
               {/* Crypto Services */}
@@ -383,6 +445,61 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     marginLeft: 12,
+  },
+  timeoutContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    paddingHorizontal: 4,
+  },
+  currentTimeoutText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#4ECDC4',
+  },
+  timeoutOptions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  timeoutOption: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  timeoutOptionActive: {
+    backgroundColor: '#4ECDC4',
+    borderColor: '#4ECDC4',
+  },
+  timeoutOptionText: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#666',
+  },
+  timeoutOptionTextActive: {
+    color: '#FFF',
+  },
+  timeoutOptionLabel: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 2,
+  },
+  timeoutOptionLabelActive: {
+    color: '#FFF',
+  },
+  timeoutDescription: {
+    fontSize: 12,
+    color: '#999',
+    lineHeight: 16,
+    marginTop: 8,
   },
 });
 

@@ -5,10 +5,11 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import OnboarderService, { OnboarderCredentials } from './OnboarderService';
 import PinService from './PinService';
+import QualityPointsService from './QualityPointsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -26,11 +27,31 @@ export default class OAuthService {
   private static instance: OAuthService;
   private onboarderService: OnboarderService;
   private pinService: typeof PinService;
+  private qpService: QualityPointsService;
 
   private constructor() {
     this.initializeGoogleSignin();
     this.onboarderService = OnboarderService.getInstance();
     this.pinService = PinService;
+    this.qpService = QualityPointsService.getInstance();
+  }
+
+  /**
+   * Award Quality Points for OAuth provider connection
+   */
+  private async awardQPForOAuthConnection(userId: string, provider: OAuthUser['provider']): Promise<void> {
+    try {
+      const action = `oauth_connected_${provider}`;
+      await this.qpService.recordManualInteraction({
+        userId,
+        action,
+        words: 0, // OAuth connections don't have word counts
+        qualityTier: 'I', // Will be determined by determineQualityTier
+      });
+    } catch (error) {
+      // Silently fail - QP tracking shouldn't break OAuth flow
+      console.error('Error awarding QP for OAuth connection:', error);
+    }
   }
 
   public static getInstance(): OAuthService {
@@ -228,6 +249,14 @@ export default class OAuthService {
                 onboarderCredentials: walletResult.credentials
         };
 
+        // Track referral for OAuth login (if new wallet was created)
+        try {
+          await this.trackOAuthReferral('google', userInfo.data.user.id);
+        } catch (error) {
+          // Non-critical - don't fail OAuth flow
+          console.error('Error tracking OAuth referral:', error);
+        }
+
         return {
           success: true,
           user: oauthUser
@@ -404,6 +433,9 @@ export default class OAuthService {
                 onboarderCredentials: walletResult.credentials
               };
 
+              // Award Quality Points for OAuth connection
+              await this.awardQPForOAuthConnection(userInfo.id, 'microsoft');
+
               resolve({
                 success: true,
                 user: oauthUser
@@ -511,8 +543,11 @@ export default class OAuthService {
             walletAddress: walletResult.credentials.address,
             walletManaged: true,
             requiresPin: true,
-                onboarderCredentials: walletResult.credentials
+            onboarderCredentials: walletResult.credentials
           };
+
+          // Award Quality Points for OAuth connection
+          await this.awardQPForOAuthConnection(userInfo.id, 'microsoft');
 
           return {
             success: true,
@@ -2630,6 +2665,9 @@ export default class OAuthService {
               onboarderCredentials: walletResult.credentials
             };
 
+            // Award Quality Points for OAuth connection
+            await this.awardQPForOAuthConnection(profile.external_id || profile.id, 'snapchat');
+
             return {
               success: true,
               user: oauthUser
@@ -3233,9 +3271,9 @@ export default class OAuthService {
         throw new Error('Airtable authentication was cancelled');
       }
 
-      const userInfo = await this.exchangeAirtableCodeForUserInfo(authCode);
-      if (userInfo) {
-        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('google', userInfo.id, '0000');
+        const userInfo = await this.exchangeAirtableCodeForUserInfo(authCode);
+        if (userInfo) {
+          const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('airtable', userInfo.id, '0000');
         
         if (!walletResult.success || !walletResult.credentials) {
           return {
@@ -4654,6 +4692,540 @@ export default class OAuthService {
     } catch (error) {
       console.error('Error exchanging Pinterest code:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Meta Ecosystem - All use Facebook OAuth with different scopes
+   */
+  
+  /**
+   * Sign in with Instagram (via Facebook OAuth)
+   */
+  async signInWithInstagram(): Promise<OAuthResult> {
+    try {
+      // Instagram uses Facebook OAuth with Instagram-specific scopes
+      const facebookConfig = {
+        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
+        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        scopes: [
+          'email',
+          'public_profile',
+          'instagram_basic',
+          'instagram_manage_comments',
+          'instagram_manage_insights',
+          'instagram_content_publish',
+          'pages_show_list',
+        ]
+      };
+
+      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${facebookConfig.clientId}&` +
+        `redirect_uri=${encodeURIComponent(facebookConfig.redirectUri)}&` +
+        `scope=${facebookConfig.scopes.join(',')}&` +
+        `response_type=code&` +
+        `state=${Date.now()}_instagram`;
+
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        facebookConfig.redirectUri
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (code) {
+          const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: facebookConfig.clientId,
+              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              redirect_uri: facebookConfig.redirectUri,
+              code: code
+            })
+          });
+
+          const tokenData = await tokenResponse.json();
+          
+          if (tokenData.access_token) {
+            const profileResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email,picture&access_token=${tokenData.access_token}`);
+            const profile = await profileResponse.json();
+
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('instagram', profile.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: profile.id,
+              provider: 'instagram',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            // Award Quality Points for OAuth connection
+            await this.awardQPForOAuthConnection(profile.id, 'instagram');
+
+            return {
+              success: true,
+              user: oauthUser
+            };
+          }
+        }
+      }
+
+      return { success: false, error: 'Instagram authentication failed' };
+    } catch (error) {
+      console.error('Instagram OAuth error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Instagram authentication failed' 
+      };
+    }
+  }
+
+  /**
+   * Sign in with Threads (via Facebook OAuth)
+   */
+  async signInWithThreads(): Promise<OAuthResult> {
+    // Threads uses same Facebook OAuth as Instagram
+    return await this.signInWithInstagram();
+  }
+
+  /**
+   * Sign in with Messenger (via Facebook OAuth)
+   */
+  async signInWithMessenger(): Promise<OAuthResult> {
+    try {
+      const facebookConfig = {
+        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
+        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        scopes: [
+          'email',
+          'public_profile',
+          'pages_messaging',
+          'pages_messaging_subscriptions',
+          'pages_show_list',
+        ]
+      };
+
+      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${facebookConfig.clientId}&` +
+        `redirect_uri=${encodeURIComponent(facebookConfig.redirectUri)}&` +
+        `scope=${facebookConfig.scopes.join(',')}&` +
+        `response_type=code&` +
+        `state=${Date.now()}_messenger`;
+
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        facebookConfig.redirectUri
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (code) {
+          const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: facebookConfig.clientId,
+              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              redirect_uri: facebookConfig.redirectUri,
+              code: code
+            })
+          });
+
+          const tokenData = await tokenResponse.json();
+          
+          if (tokenData.access_token) {
+            const profileResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email,picture&access_token=${tokenData.access_token}`);
+            const profile = await profileResponse.json();
+
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('messenger', profile.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: profile.id,
+              provider: 'messenger',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            // Award Quality Points for OAuth connection
+            await this.awardQPForOAuthConnection(profile.id, 'messenger');
+
+            return {
+              success: true,
+              user: oauthUser
+            };
+          }
+        }
+      }
+
+      return { success: false, error: 'Messenger authentication failed' };
+    } catch (error) {
+      console.error('Messenger OAuth error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Messenger authentication failed' 
+      };
+    }
+  }
+
+  /**
+   * Sign in with WhatsApp (via Facebook OAuth + Business API)
+   */
+  async signInWithWhatsApp(): Promise<OAuthResult> {
+    try {
+      // WhatsApp uses Facebook OAuth for account linking, but Business API for messaging
+      const facebookConfig = {
+        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
+        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        scopes: [
+          'email',
+          'public_profile',
+          'whatsapp_business_management',
+          'whatsapp_business_messaging',
+          'business_management',
+        ]
+      };
+
+      const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${facebookConfig.clientId}&` +
+        `redirect_uri=${encodeURIComponent(facebookConfig.redirectUri)}&` +
+        `scope=${facebookConfig.scopes.join(',')}&` +
+        `response_type=code&` +
+        `state=${Date.now()}_whatsapp`;
+
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        facebookConfig.redirectUri
+      );
+
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (code) {
+          const tokenResponse = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: facebookConfig.clientId,
+              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              redirect_uri: facebookConfig.redirectUri,
+              code: code
+            })
+          });
+
+          const tokenData = await tokenResponse.json();
+          
+          if (tokenData.access_token) {
+            const profileResponse = await fetch(`https://graph.facebook.com/v18.0/me?fields=id,name,email,picture&access_token=${tokenData.access_token}`);
+            const profile = await profileResponse.json();
+
+            const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('whatsapp', profile.id, '0000');
+            
+            if (!walletResult.success || !walletResult.credentials) {
+              return {
+                success: false,
+                error: walletResult.error || 'Failed to create wallet'
+              };
+            }
+
+            const oauthUser: OAuthUser = {
+              id: profile.id,
+              provider: 'whatsapp',
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: true,
+              onboarderCredentials: walletResult.credentials
+            };
+
+            // Award Quality Points for OAuth connection
+            await this.awardQPForOAuthConnection(profile.id, 'whatsapp');
+
+            return {
+              success: true,
+              user: oauthUser
+            };
+          }
+        }
+      }
+
+      return { success: false, error: 'WhatsApp authentication failed' };
+    } catch (error) {
+      console.error('WhatsApp OAuth error:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'WhatsApp authentication failed' 
+      };
+    }
+  }
+
+  /**
+   * Browser OAuth Methods - Route to parent providers
+   */
+  
+  /**
+   * Sign in with Bing (uses Microsoft OAuth)
+   */
+  async signInWithBing(): Promise<OAuthResult> {
+    // Bing uses Microsoft OAuth
+    return await this.signInWithMicrosoft();
+  }
+
+  /**
+   * Sign in with Edge (uses Microsoft OAuth)
+   */
+  async signInWithEdge(): Promise<OAuthResult> {
+    // Edge uses Microsoft OAuth
+    return await this.signInWithMicrosoft();
+  }
+
+  /**
+   * Sign in with Chrome (uses Google OAuth)
+   */
+  async signInWithChrome(): Promise<OAuthResult> {
+    // Chrome uses Google OAuth
+    return await this.signInWithGoogle();
+  }
+
+  /**
+   * Sign in with Safari (uses Apple OAuth, Apple devices only)
+   */
+  async signInWithSafari(): Promise<OAuthResult> {
+    // Safari uses Apple OAuth (or create wallet if no Apple OAuth available)
+    try {
+      if (Platform.OS === 'ios' || Platform.OS === 'macos') {
+        // Use Apple Sign In if available
+        return await this.signInWithApple();
+      } else {
+        // On non-Apple devices, just create wallet (Safari not available)
+        return await this.signInWithCreateWallet();
+      }
+    } catch (error) {
+      // Fallback to create wallet
+      return await this.signInWithCreateWallet();
+    }
+  }
+
+  /**
+   * Sign in with Firefox (preference-only, no OAuth needed)
+   */
+  async signInWithFirefox(): Promise<OAuthResult> {
+    // Firefox doesn't require OAuth - just create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Sign in with Brave (preference-only, no OAuth needed)
+   */
+  async signInWithBrave(): Promise<OAuthResult> {
+    // Brave doesn't require OAuth - just create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Sign in with Opera (preference-only, no OAuth needed)
+   */
+  async signInWithOpera(): Promise<OAuthResult> {
+    // Opera doesn't require OAuth - just create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Sign in with Vivaldi (preference-only, no OAuth needed)
+   */
+  async signInWithVivaldi(): Promise<OAuthResult> {
+    // Vivaldi doesn't require OAuth - just create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Google Ecosystem Brands - Route to Google OAuth
+   */
+  
+  async signInWithGmail(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithGoogleDrive(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithYouTube(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithGoogleMaps(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithGoogleHome(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithGoogleCalendar(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  async signInWithGemini(): Promise<OAuthResult> {
+    return await this.signInWithGoogle();
+  }
+
+  /**
+   * Microsoft Ecosystem Brands - Route to Microsoft OAuth
+   */
+  
+  async signInWithOutlook(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  async signInWithOneDrive(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  async signInWithCopilot(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  async signInWithAzureOpenAI(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  async signInWithBingAI(): Promise<OAuthResult> {
+    return await this.signInWithMicrosoft();
+  }
+
+  /**
+   * Apple Ecosystem Brands - Route to Apple OAuth
+   */
+  
+  async signInWithAppleMail(): Promise<OAuthResult> {
+    return await this.signInWithApple();
+  }
+
+  async signInWithiCloud(): Promise<OAuthResult> {
+    return await this.signInWithApple();
+  }
+
+  async signInWithAppleMaps(): Promise<OAuthResult> {
+    return await this.signInWithApple();
+  }
+
+  async signInWithAppleCalendar(): Promise<OAuthResult> {
+    return await this.signInWithApple();
+  }
+
+  async signInWithHomeKit(): Promise<OAuthResult> {
+    return await this.signInWithApple();
+  }
+
+  /**
+   * Trading Platforms - Most use API keys, but some support OAuth
+   */
+  
+  async signInWithEToro(): Promise<OAuthResult> {
+    // eToro uses API keys, but can create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithPlus500(): Promise<OAuthResult> {
+    // Plus500 uses API keys
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithIG(): Promise<OAuthResult> {
+    // IG uses API keys
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithInteractiveBrokers(): Promise<OAuthResult> {
+    // Interactive Brokers uses API keys
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithTDAmeritrade(): Promise<OAuthResult> {
+    // TD Ameritrade (now Charles Schwab) - can use OAuth if available
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithCharlesSchwab(): Promise<OAuthResult> {
+    // Charles Schwab - can use OAuth if available
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithFidelity(): Promise<OAuthResult> {
+    // Fidelity - can use OAuth if available
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithETrade(): Promise<OAuthResult> {
+    // E*TRADE - can use OAuth if available
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Sign in with Cursor (AI-powered code editor - routes to Google OAuth)
+   */
+  async signInWithCursor(): Promise<OAuthResult> {
+    // Cursor uses Google OAuth for authentication
+    return await this.signInWithGoogle();
+  }
+
+  /**
+   * Track referral for OAuth login/signup
+   */
+  private async trackOAuthReferral(provider: string, userId: string): Promise<void> {
+    try {
+      const ReferralRedirectService = require('./ReferralRedirectService').default;
+      const referralService = ReferralRedirectService.getInstance();
+      const referralLink = referralService.getReferralLink(provider);
+      
+      if (referralLink && referralLink.affiliateCode) {
+        // Track referral in database
+        try {
+          const { generateClient } = require('aws-amplify/data');
+          const type = require('../../amplify/data/resource').type;
+          const client = generateClient({ data: type });
+          
+          await client.models.ProviderReferral.create({
+            userId,
+            providerId: provider,
+            referralCode: referralLink.affiliateCode,
+            signedUpAt: new Date().toISOString(),
+          });
+        } catch (dbError) {
+          // ProviderReferral model might not exist yet - log but don't fail
+          console.log('Referral tracking (OAuth login):', {
+            provider,
+            userId,
+            referralCode: referralLink.affiliateCode
+          });
+        }
+      }
+    } catch (error) {
+      // Non-critical - referral tracking shouldn't break OAuth flow
+      console.error('Error in trackOAuthReferral:', error);
     }
   }
 }

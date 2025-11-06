@@ -21,12 +21,5 @@ export const auth = defineAuth({
     totp: true,
     sms: false,
   },
-  passwordPolicy: {
-    minLength: 8,
-    requireLowercase: true,
-    requireUppercase: true,
-    requireNumbers: true,
-    requireSymbols: true,
-  },
-  accountRecovery: ['email'],
+  accountRecovery: 'EMAIL_ONLY',
 });

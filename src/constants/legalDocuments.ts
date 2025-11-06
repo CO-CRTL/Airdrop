@@ -1,10 +1,10 @@
 // Legal document content for Cardano Online app
 
-export const PRIVACY_POLICY = `Privacy Policy - Coins Online
+export const PRIVACY_POLICY = `Privacy Policy - CO INDEX
 
-Last Updated: January 2025
+Last Updated: November 5,2025
 
-Coins Online ("CO", "we", "our", or "us") is a fully decentralized, privacy-first platform that operates with ZERO data collection and NO COOKIES. This Privacy Policy describes our minimal data practices in our decentralized Coins Online platform.
+CO INDEX ("CO", "we", "our", or "us") is a fully decentralized, privacy-first platform that operates with ZERO data collection and NO COOKIES. This Privacy Policy describes our minimal data practices in our decentralized CO INDEX platform.
 
 1. NO COOKIES - ZERO TRACKING
 
@@ -87,16 +87,15 @@ We may update this Privacy Policy periodically. We will notify you of material c
 
 For questions about this Privacy Policy, contact us at:
 
-Email: privacy@coinsoinline.app
-Support: support@coinsoinline.app
+Support: $cnftharvey (via Cardano network)
 
-This Privacy Policy is effective as of January 2025 and governs your use of the Coins Online platform and services.`;
+This Privacy Policy is effective as of November 5,2025 and governs your use of the CO INDEX platform and services.`;
 
-export const TERMS_OF_SERVICE = `Terms of Service - Coins Online
+export const TERMS_OF_SERVICE = `Terms of Service - CO INDEX
 
-Last Updated: January 2025
+Last Updated: November 5, 2025
 
-These Terms of Service ("Terms") govern your use of the Coins Online platform ("CO", "Platform", "Service") operated by Coins Online ("we", "our", or "us"). By accessing or using our Platform, you agree to be bound by these Terms.
+These Terms of Service ("Terms") govern your use of the CO INDEX platform ("CO", "Platform", "Service") operated by CO INDEX ("we", "our", or "us"). By accessing or using our Platform, you agree to be bound by these Terms.
 
 1. ACCEPTANCE OF TERMS
 
@@ -104,7 +103,7 @@ By creating an account, connecting a wallet, or using any part of our Platform, 
 
 2. SERVICE DESCRIPTION
 
-Coins Online is a reward-based platform that enables users to:
+CO INDEX is a reward-based platform that enables users to:
 • Earn PY/CO coins through daily verification activities
 • Connect Cardano and Ergo wallets to claim and manage CO/PY coin rewards
 • Participate in social features including chat, groups, and announcements
@@ -192,7 +191,7 @@ Prohibited Activities (Awareness of Ill-Intent):
 6. INTELLECTUAL PROPERTY
 
 Our Rights:
-• The Coins Online platform, including all content, features, and functionality, is owned by us
+• The CO INDEX platform, including all content, features, and functionality, is owned by us
 • Our trademarks, logos, and service marks are our exclusive property
 • You may not use our intellectual property without express written permission
 
@@ -317,17 +316,16 @@ Updates to Terms:
 
 Contact Information:
 • We reserve the right to communicate with you electronically regarding these Terms
-• Legal notices should be sent to: legal@coinsoinline.app
+• Legal notices should be sent to: cnftharvey@outlook.com
 
 14. CONTACT US
 
 For questions about these Terms or our Platform, contact us at:
 
-General Support: support@coinsoinline.app
-Legal Matters: legal@coinsoinline.app
-Security Issues: security@coinsoinline.app
+Legal Contact: cnftharvey@outlook.com
+Support Contact: $cnftharvey (via Cardano network)
 
-By using Coins Online, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. These Terms are effective as of January 2025.`;
+By using CO INDEX, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. These Terms are effective as of January 2025.`;
 
 // Document titles for easy reference
 export const DOCUMENT_TITLES = {

@@ -41,7 +41,7 @@ const ClaudeHelpChatModal: React.FC<ClaudeHelpChatModalProps> = ({
   const preloadedMessages = [
     {
       id: 'welcome',
-      content: `🤖 **Welcome to Coins Online Help!**
+      content: `🤖 **Welcome to CO INDEX Help!**
 
 I'm Claude, your AI assistant for navigating the platform. I can help you with:
 

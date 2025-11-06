@@ -3,6 +3,8 @@
  * Handles YouTube video integration into Watch, Listen, Feed
  */
 
+import Constants from 'expo-constants';
+
 export interface YouTubeVideo {
   id: string;
   title: string;
@@ -71,7 +73,10 @@ class YouTubeService {
   private baseUrl = 'https://www.googleapis.com/youtube/v3';
 
   private constructor() {
-    this.apiKey = process.env.EXPO_PUBLIC_YOUTUBE_API_KEY || '';
+    this.apiKey = process.env.GOOGLE_API_KEY || 
+                  process.env.EXPO_PUBLIC_GOOGLE_API_KEY ||
+                  Constants.expoConfig?.extra?.GOOGLE_API_KEY ||
+                  process.env.EXPO_PUBLIC_YOUTUBE_API_KEY || '';
     this.oauthConfig = {
       clientId: process.env.EXPO_PUBLIC_YOUTUBE_CLIENT_ID || '',
       clientSecret: process.env.EXPO_PUBLIC_YOUTUBE_CLIENT_SECRET || '',

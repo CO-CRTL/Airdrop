@@ -63,11 +63,29 @@ export interface PlatformAnalytics {
     oauth: {
       totalProviders: number;
       activeConnections: number;
+      allTimeConnections: number;
       byProvider: Record<string, {
         name: string;
         connections: number;
         last24hConnections: number;
+        popularityRank: number;
+        percentageOfTotal: number;
       }>;
+      top5: Array<{
+        providerId: string;
+        name: string;
+        connections: number;
+        percentage: number;
+      }>;
+      realTimeStats: {
+        connectionsLastHour: number;
+        trendingProviders: string[];
+      };
+      epochStats?: {
+        currentEpoch: number;
+        epochConnections: number;
+        byProvider: Record<string, number>;
+      };
     };
     health: {
       totalProviders: number;
@@ -327,7 +345,7 @@ class PlatformAnalyticsService {
   }
 
   /**
-   * Get OAuth provider connections
+   * Get OAuth provider connections with popularity tracking
    */
   private async getOAuthConnections(): Promise<PlatformAnalytics['providers']['oauth']> {
     try {
@@ -339,10 +357,17 @@ class PlatformAnalyticsService {
         name: string;
         connections: number;
         last24hConnections: number;
+        popularityRank: number;
+        percentageOfTotal: number;
       }> = {};
 
       const now = Date.now();
       const last24h = now - 24 * 60 * 60 * 1000;
+      const lastHour = now - 60 * 60 * 1000;
+
+      let allTimeConnections = 0;
+      let connectionsLastHour = 0;
+      const hourlyConnections: Record<string, number> = {};
 
       connections.data?.forEach((conn) => {
         const provider = conn.provider || 'unknown';
@@ -351,13 +376,74 @@ class PlatformAnalyticsService {
             name: provider,
             connections: 0,
             last24hConnections: 0,
+            popularityRank: 0,
+            percentageOfTotal: 0,
           };
+          hourlyConnections[provider] = 0;
         }
+        
         byProvider[provider].connections += 1;
+        allTimeConnections += 1;
         
         const connectedAt = new Date(conn.connectedAt).getTime();
         if (connectedAt >= last24h) {
           byProvider[provider].last24hConnections += 1;
+        }
+        if (connectedAt >= lastHour) {
+          connectionsLastHour += 1;
+          hourlyConnections[provider] = (hourlyConnections[provider] || 0) + 1;
+        }
+      });
+
+      // Calculate percentages and rank
+      const providerArray = Object.entries(byProvider).map(([id, data]) => ({
+        id,
+        ...data,
+      }));
+
+      // Sort by connections (descending) and assign rank
+      providerArray.sort((a, b) => b.connections - a.connections);
+      
+      providerArray.forEach((provider, index) => {
+        byProvider[provider.id] = {
+          ...provider,
+          popularityRank: index + 1,
+          percentageOfTotal: allTimeConnections > 0 ? (provider.connections / allTimeConnections) * 100 : 0,
+        };
+      });
+
+      // Get top 5
+      const top5 = providerArray.slice(0, 5).map(p => ({
+        providerId: p.id,
+        name: p.name,
+        connections: p.connections,
+        percentage: p.percentageOfTotal,
+      }));
+
+      // Get trending providers (most connections in last hour)
+      const trendingProviders = Object.entries(hourlyConnections)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([id]) => id);
+
+      // Get current epoch stats
+      const epochService = await import('./RealTimeEpochService');
+      const epochData = epochService.default.getInstance().getEpochData();
+      const currentEpoch = epochData?.currentEpoch || 0;
+
+      // Count connections in current epoch (5-day window)
+      const epochStart = epochData?.epochStartTime || (now - 5 * 24 * 60 * 60 * 1000);
+      const epochConnections = connections.data?.filter(conn => {
+        const connectedAt = new Date(conn.connectedAt).getTime();
+        return connectedAt >= epochStart;
+      }).length || 0;
+
+      const epochByProvider: Record<string, number> = {};
+      connections.data?.forEach((conn) => {
+        const connectedAt = new Date(conn.connectedAt).getTime();
+        if (connectedAt >= epochStart) {
+          const provider = conn.provider || 'unknown';
+          epochByProvider[provider] = (epochByProvider[provider] || 0) + 1;
         }
       });
 
@@ -367,14 +453,31 @@ class PlatformAnalyticsService {
       return {
         totalProviders,
         activeConnections,
+        allTimeConnections,
         byProvider,
+        top5,
+        realTimeStats: {
+          connectionsLastHour,
+          trendingProviders,
+        },
+        epochStats: {
+          currentEpoch,
+          epochConnections,
+          byProvider: epochByProvider,
+        },
       };
     } catch (error) {
       console.error('Error getting OAuth connections:', error);
       return {
         totalProviders: 0,
         activeConnections: 0,
+        allTimeConnections: 0,
         byProvider: {},
+        top5: [],
+        realTimeStats: {
+          connectionsLastHour: 0,
+          trendingProviders: [],
+        },
       };
     }
   }
@@ -1044,7 +1147,18 @@ class PlatformAnalyticsService {
       oauth: {
         totalProviders: 0,
         activeConnections: 0,
+        allTimeConnections: 0,
         byProvider: {},
+        top5: [],
+        realTimeStats: {
+          connectionsLastHour: 0,
+          trendingProviders: [],
+        },
+        epochStats: {
+          currentEpoch: 0,
+          epochConnections: 0,
+          byProvider: {},
+        },
       },
       health: {
         totalProviders: 0,

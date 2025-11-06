@@ -10,7 +10,7 @@ import {
   RefreshControl
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import DynamicPricingService from '../services/DynamicPricingService';
 import SpecializedAIService, { AISpecialization } from '../services/SpecializedAIService';
 import DailyAdvertService from '../services/DailyAdvertService';

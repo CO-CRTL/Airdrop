@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
 import { useScreenCaptureProtection } from '../hooks/useScreenCaptureProtection';
 import WalletProviderService from '../services/WalletProviderService';
+import OnChainMessagingService, { OnChainMessage, WalletBalance } from '../services/OnChainMessagingService';
 
 interface WalletCreateModalProps {
   visible: boolean;
@@ -29,11 +30,20 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
   loading = false
 }) => {
   const [displayName, setDisplayName] = useState('');
-  const [step, setStep] = useState<'form' | 'warning' | 'confirm'>('form');
+  const [step, setStep] = useState<'form' | 'warning' | 'confirm' | 'messaging'>('form');
   const [mnemonic, setMnemonic] = useState('');
   const [showMnemonic, setShowMnemonic] = useState(false);
   const [coldStorageEducated, setColdStorageEducated] = useState(false);
   const [createAllWallets, setCreateAllWallets] = useState(false);
+  
+  // Messaging state
+  const [chatMessages, setChatMessages] = useState<OnChainMessage[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string>('');
+  const [walletBalance, setWalletBalance] = useState<WalletBalance | null>(null);
+  const [checkingBalance, setCheckingBalance] = useState(false);
+  const messagingService = OnChainMessagingService.getInstance();
 
   // Protect screen when seed phrase is visible
   useScreenCaptureProtection(showMnemonic);
@@ -50,9 +60,19 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
     setStep('confirm');
     // In a real implementation, you'd generate the mnemonic here
     setMnemonic('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art');
+    
+    // Generate or get wallet address (this would come from actual wallet creation)
+    // For now, using a placeholder
+    const generatedAddress = 'addr_' + Math.random().toString(36).substr(2, 40);
+    setWalletAddress(generatedAddress);
   };
 
   const handleBackupComplete = () => {
+    // Show messaging step instead of completing immediately
+    setStep('messaging');
+  };
+
+  const handleMessagingComplete = () => {
     onCreateWallet(displayName.trim(), createAllWallets);
   };
 
@@ -63,7 +83,73 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
     setShowMnemonic(false);
     setColdStorageEducated(false);
     setCreateAllWallets(false);
+    setChatMessages([]);
+    setNewMessage('');
+    setWalletAddress('');
+    setWalletBalance(null);
     onClose();
+  };
+
+  // Load messages when messaging step is shown
+  useEffect(() => {
+    if (step === 'messaging' && walletAddress) {
+      loadMessages();
+      checkBalance();
+    }
+  }, [step, walletAddress]);
+
+  const loadMessages = async () => {
+    await messagingService.loadChatLog();
+    const messages = await messagingService.getMessages();
+    setChatMessages(messages);
+  };
+
+  const checkBalance = async () => {
+    if (!walletAddress) return;
+    setCheckingBalance(true);
+    try {
+      const balance = await messagingService.checkWalletBalance(walletAddress);
+      setWalletBalance(balance);
+    } catch (error) {
+      console.error('Error checking balance:', error);
+    } finally {
+      setCheckingBalance(false);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!newMessage.trim() || !walletAddress) return;
+    
+    setSendingMessage(true);
+    try {
+      const result = await messagingService.sendMessage(
+        walletAddress,
+        newMessage.trim()
+      );
+      
+      if (result.success) {
+        setNewMessage('');
+        await loadMessages(); // Reload to show new message
+        await checkBalance(); // Refresh balance
+      } else {
+        if (result.requiresTopUp) {
+          Alert.alert(
+            'Top Up Required',
+            `${result.error}\n\nYou need to add FIL tokens to your wallet to send on-chain messages.`,
+            [
+              { text: 'OK', style: 'default' },
+              { text: 'Check Balance', onPress: checkBalance }
+            ]
+          );
+        } else {
+          Alert.alert('Error', result.error || 'Failed to send message');
+        }
+      }
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to send message');
+    } finally {
+      setSendingMessage(false);
+    }
   };
 
   const renderForm = () => (
@@ -258,6 +344,133 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
     </View>
   );
 
+  const renderMessaging = () => (
+    <View style={styles.stepContainer}>
+      <View style={styles.messagingHeader}>
+        <Ionicons name="chatbubbles" size={32} color="#6366F1" />
+        <Text style={styles.stepTitle}>On-Chain Community Chat</Text>
+      </View>
+      
+      <View style={styles.messagingInfoBox}>
+        <Text style={styles.messagingInfoText}>
+          <Text style={styles.messagingBold}>Get on it</Text> - We can support Filecoin on-chain messages here.{'\n\n'}
+          Chat anonymously using your wallet address (like early Bitcoin days). 
+          All messages are logged permanently on-chain, creating a historical archive.
+        </Text>
+      </View>
+
+      {/* On-Chain Immutability Warning */}
+      <View style={styles.immutabilityWarning}>
+        <Ionicons name="lock-closed" size={24} color="#ff9500" />
+        <View style={styles.immutabilityContent}>
+          <Text style={styles.immutabilityTitle}>On-Chain Immutability Warning</Text>
+          <Text style={styles.immutabilityText}>
+            All messages sent here are permanently stored on-chain and cannot be deleted or modified. 
+            This creates an immutable, permanent record similar to early Bitcoin forum archives. 
+            Think carefully before sending - your messages will be visible forever.
+          </Text>
+        </View>
+      </View>
+
+      {/* Wallet Balance Status */}
+      {walletBalance && (
+        <View style={styles.balanceContainer}>
+          <Text style={styles.balanceTitle}>Wallet Balance Status</Text>
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceItem}>
+              <Ionicons 
+                name={walletBalance.hasFilecoin ? "checkmark-circle" : "close-circle"} 
+                size={20} 
+                color={walletBalance.hasFilecoin ? "#34c759" : "#ff3b30"} 
+              />
+              <Text style={styles.balanceLabel}>Filecoin (FIL):</Text>
+              <Text style={styles.balanceAmount}>{walletBalance.fil.toFixed(4)} FIL</Text>
+            </View>
+          </View>
+          {!walletBalance.hasFilecoin && (
+            <View style={styles.topUpWarning}>
+              <Ionicons name="alert-circle" size={16} color="#ff9500" />
+              <Text style={styles.topUpText}>
+                You need to top up your wallet with FIL tokens to send messages.
+                Minimum required: 0.001 FIL
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+
+      <ScrollView 
+        style={styles.messagesContainer}
+        contentContainerStyle={styles.messagesContent}
+      >
+        {chatMessages.length === 0 ? (
+          <View style={styles.emptyMessages}>
+            <Ionicons name="chatbubbles-outline" size={48} color="#ccc" />
+            <Text style={styles.emptyMessagesText}>
+              No messages yet. Be the first to chat!
+            </Text>
+          </View>
+        ) : (
+          chatMessages.map((msg) => (
+            <View key={msg.id} style={styles.messageBubble}>
+              <View style={styles.messageHeader}>
+                <Text style={styles.messageAddress}>
+                  {msg.walletAddress.slice(0, 8)}...{msg.walletAddress.slice(-6)}
+                </Text>
+                <Text style={styles.messageTime}>
+                  {msg.timestamp.toLocaleTimeString()}
+                </Text>
+              </View>
+              <Text style={styles.messageText}>{msg.message}</Text>
+              {msg.isLogged && (
+                <View style={styles.onChainBadge}>
+                  <Ionicons name="checkmark-circle" size={12} color="#34c759" />
+                  <Text style={styles.onChainBadgeText}>
+                    Logged on {msg.platform} (immutable)
+                  </Text>
+                </View>
+              )}
+            </View>
+          ))
+        )}
+      </ScrollView>
+
+      <View style={styles.messageInputContainer}>
+        <TextInput
+          style={styles.messageInput}
+          value={newMessage}
+          onChangeText={setNewMessage}
+          placeholder="Type your message... (permanent on-chain)"
+          placeholderTextColor="#999"
+          multiline
+          maxLength={500}
+        />
+        <TouchableOpacity
+          style={[
+            styles.sendButton, 
+            (sendingMessage || !newMessage.trim() || (walletBalance && !walletBalance.hasFilecoin)) && styles.sendButtonDisabled
+          ]}
+          onPress={sendMessage}
+          disabled={sendingMessage || !newMessage.trim() || (walletBalance && !walletBalance.hasFilecoin)}
+        >
+          {sendingMessage ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons name="send" size={20} color="#fff" />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <Button
+        title="Continue"
+        onPress={handleMessagingComplete}
+        loading={loading}
+        style={styles.continueButton}
+      />
+    </View>
+  );
+
   return (
     <Modal
       visible={visible}
@@ -278,6 +491,7 @@ const WalletCreateModal: React.FC<WalletCreateModalProps> = ({
           {step === 'form' && renderForm()}
           {step === 'warning' && renderWarning()}
           {step === 'confirm' && renderConfirm()}
+          {step === 'messaging' && renderMessaging()}
         </ScrollView>
       </View>
     </Modal>
@@ -558,6 +772,193 @@ const styles = StyleSheet.create({
   },
   createButtonDisabled: {
     opacity: 0.5
+  },
+  messagingHeader: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  messagingInfoBox: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#C7D2FE'
+  },
+  messagingInfoText: {
+    fontSize: 14,
+    color: '#4B5563',
+    lineHeight: 20
+  },
+  messagingBold: {
+    fontWeight: '700',
+    color: '#4F46E5'
+  },
+  immutabilityWarning: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF3CD',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#FFEAA7'
+  },
+  immutabilityContent: {
+    flex: 1,
+    marginLeft: 12
+  },
+  immutabilityTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#856404',
+    marginBottom: 8
+  },
+  immutabilityText: {
+    fontSize: 14,
+    color: '#856404',
+    lineHeight: 20
+  },
+  balanceContainer: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E9ECEF'
+  },
+  balanceTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 12
+  },
+  balanceRow: {
+    gap: 12
+  },
+  balanceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  balanceLabel: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500'
+  },
+  balanceAmount: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '600',
+    fontFamily: 'monospace'
+  },
+  topUpWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#FFF3CD',
+    borderRadius: 8,
+    gap: 8
+  },
+  topUpText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#856404',
+    lineHeight: 16
+  },
+  messagesContainer: {
+    flex: 1,
+    maxHeight: 300,
+    marginBottom: 16,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e9ecef'
+  },
+  messagesContent: {
+    padding: 12
+  },
+  emptyMessages: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32
+  },
+  emptyMessagesText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center'
+  },
+  messageBubble: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e9ecef'
+  },
+  messageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  messageAddress: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6366F1',
+    fontFamily: 'monospace'
+  },
+  messageTime: {
+    fontSize: 11,
+    color: '#999'
+  },
+  messageText: {
+    fontSize: 14,
+    color: '#333',
+    lineHeight: 20
+  },
+  onChainBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 4
+  },
+  onChainBadgeText: {
+    fontSize: 10,
+    color: '#34c759',
+    fontWeight: '500'
+  },
+  messageInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#e9ecef',
+    borderRadius: 12,
+    padding: 8,
+    backgroundColor: '#fff'
+  },
+  messageInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#333',
+    maxHeight: 100,
+    paddingHorizontal: 8
+  },
+  sendButton: {
+    backgroundColor: '#6366F1',
+    borderRadius: 8,
+    padding: 10,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  sendButtonDisabled: {
+    opacity: 0.5
+  },
+  continueButton: {
+    marginTop: 8
   }
 });
 

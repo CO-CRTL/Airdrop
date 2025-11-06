@@ -1,9 +1,9 @@
-// DrivenService - Aggregates content from Write and Iagon RSS into a unified stream
+// DrivenService - Aggregates content from Write into a unified stream
+// Note: Iagon RSS removed - they can reach out for integration
 
 import DriveService from './DriveService';
-import IagonIngestService, { IagonRssConfig, RssItem } from './IagonIngestService';
 
-export type DrivenProviderId = 'write' | 'iagon_rss';
+export type DrivenProviderId = 'write';
 
 export interface DrivenItem {
   id: string;
@@ -25,7 +25,6 @@ export interface WriteSettings {
 
 export interface DrivenConfig {
   write: WriteSettings;
-  iagon: IagonRssConfig;
 }
 
 export default class DrivenService {
@@ -41,12 +40,9 @@ export default class DrivenService {
   }
 
   public async getItems(userId: string, config: DrivenConfig): Promise<DrivenItem[]> {
-    const [writeItems, iagonItems] = await Promise.all([
-      this.getWriteItems(userId, config.write),
-      this.getIagonItems(config.iagon),
-    ]);
+    const writeItems = await this.getWriteItems(userId, config.write);
 
-    return [...writeItems, ...iagonItems].sort(
+    return writeItems.sort(
       (a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()
     );
   }
@@ -95,20 +91,4 @@ export default class DrivenService {
     ];
   }
 
-  private async getIagonItems(config: IagonRssConfig): Promise<DrivenItem[]> {
-    const rss = IagonIngestService.getInstance();
-    const items: RssItem[] = await rss.fetchAll(config);
-    return items.map((i) => ({
-      id: `iagon-${i.id}`,
-      provider: 'iagon_rss',
-      title: i.title,
-      subtitle: i.description,
-      content: undefined,
-      mediaUrl: i.imageUrl,
-      permalink: i.link,
-      timestamp: i.publishedAt,
-      author: i.author,
-      tags: i.categories,
-    }));
-  }
 }

@@ -750,6 +750,414 @@ class BankOAuthService {
       description: 'Identity and access management',
       region: ['Global']
     });
+
+    // Additional UK Banks
+    this.addProvider({
+      id: 'lloyds',
+      name: 'Lloyds Bank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.lloydsbank.com/open-banking/v3.1/authorize',
+      apiEndpoint: 'https://api.lloydsbank.com/open-banking/v3.1',
+      scopes: ['accounts', 'payments'],
+      description: 'Lloyds Bank Open Banking',
+      region: ['GB']
+    });
+
+    this.addProvider({
+      id: 'nationwide',
+      name: 'Nationwide',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.nationwide.co.uk/open-banking/v3.1/authorize',
+      apiEndpoint: 'https://api.nationwide.co.uk/open-banking/v3.1',
+      scopes: ['accounts', 'payments'],
+      description: 'Nationwide Building Society',
+      region: ['GB']
+    });
+
+    this.addProvider({
+      id: 'standard-chartered',
+      name: 'Standard Chartered',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.sc.com/open-banking/v3.1/authorize',
+      apiEndpoint: 'https://api.sc.com/open-banking/v3.1',
+      scopes: ['accounts', 'payments'],
+      description: 'Standard Chartered Bank',
+      region: ['GB', 'HK', 'SG']
+    });
+
+    // European Banks
+    this.addProvider({
+      id: 'banco-sabadell',
+      name: 'Banco Sabadell',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.sabadell.com/oauth2/authorize',
+      apiEndpoint: 'https://api.sabadell.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Banco Sabadell',
+      region: ['ES']
+    });
+
+    this.addProvider({
+      id: 'deutsche-bank',
+      name: 'Deutsche Bank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.deutsche-bank.de/oauth2/authorize',
+      apiEndpoint: 'https://api.deutsche-bank.de/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Deutsche Bank',
+      region: ['DE', 'EU']
+    });
+
+    this.addProvider({
+      id: 'abanca',
+      name: 'Abanca',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.abanca.com/oauth2/authorize',
+      apiEndpoint: 'https://api.abanca.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Abanca Bank',
+      region: ['ES']
+    });
+
+    this.addProvider({
+      id: 'societe-generale',
+      name: 'Societe Generale',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.societegenerale.com/oauth2/authorize',
+      apiEndpoint: 'https://api.societegenerale.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Societe Generale',
+      region: ['FR', 'EU']
+    });
+
+    this.addProvider({
+      id: 'caixabank',
+      name: 'CaixaBank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.caixabank.com/oauth2/authorize',
+      apiEndpoint: 'https://api.caixabank.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'CaixaBank',
+      region: ['ES']
+    });
+
+    this.addProvider({
+      id: 'unicredit',
+      name: 'UniCredit Bank AG',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.unicredit.eu/oauth2/authorize',
+      apiEndpoint: 'https://api.unicredit.eu/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'UniCredit Bank',
+      region: ['IT', 'DE', 'EU']
+    });
+
+    this.addProvider({
+      id: 'dz-bank',
+      name: 'DZ Bank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.dzbank.de/oauth2/authorize',
+      apiEndpoint: 'https://api.dzbank.de/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'DZ Bank',
+      region: ['DE']
+    });
+
+    this.addProvider({
+      id: 'ubs',
+      name: 'UBS',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.ubs.com/oauth2/authorize',
+      apiEndpoint: 'https://api.ubs.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'UBS Group',
+      region: ['CH', 'US', 'Global']
+    });
+
+    this.addProvider({
+      id: 'kfw',
+      name: 'KfW',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.kfw.de/oauth2/authorize',
+      apiEndpoint: 'https://api.kfw.de/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'KfW Bank',
+      region: ['DE']
+    });
+
+    this.addProvider({
+      id: 'commerzbank',
+      name: 'Commerzbank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.commerzbank.de/oauth2/authorize',
+      apiEndpoint: 'https://api.commerzbank.de/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Commerzbank',
+      region: ['DE']
+    });
+
+    this.addProvider({
+      id: 'bnp-paribas',
+      name: 'BNP Paribas',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.bnpparibas.com/oauth2/authorize',
+      apiEndpoint: 'https://api.bnpparibas.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'BNP Paribas',
+      region: ['FR', 'EU', 'Global']
+    });
+
+    this.addProvider({
+      id: 'credit-agricole',
+      name: 'Credit Agricole',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.credit-agricole.com/oauth2/authorize',
+      apiEndpoint: 'https://api.credit-agricole.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Credit Agricole',
+      region: ['FR', 'EU']
+    });
+
+    this.addProvider({
+      id: 'ing',
+      name: 'ING',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.ing.com/oauth2/authorize',
+      apiEndpoint: 'https://api.ing.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'ING Bank',
+      region: ['NL', 'EU', 'Global']
+    });
+
+    // US Banks
+    this.addProvider({
+      id: 'bank-of-america',
+      name: 'Bank of America',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.bankofamerica.com/oauth2/authorize',
+      apiEndpoint: 'https://api.bankofamerica.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Bank of America',
+      region: ['US']
+    });
+
+    this.addProvider({
+      id: 'jp-morgan',
+      name: 'J.P. Morgan',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.jpmorgan.com/oauth2/authorize',
+      apiEndpoint: 'https://api.jpmorgan.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'J.P. Morgan Chase',
+      region: ['US', 'Global']
+    });
+
+    this.addProvider({
+      id: 'bbva',
+      name: 'BBVA',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.bbva.com/oauth2/authorize',
+      apiEndpoint: 'https://api.bbva.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'BBVA',
+      region: ['ES', 'MX', 'US', 'Global']
+    });
+
+    this.addProvider({
+      id: 'goldman-sachs',
+      name: 'Goldman Sachs',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.goldmansachs.com/oauth2/authorize',
+      apiEndpoint: 'https://api.goldmansachs.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Goldman Sachs',
+      region: ['US', 'Global']
+    });
+
+    this.addProvider({
+      id: 'wells-fargo',
+      name: 'Wells Fargo',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.wellsfargo.com/oauth2/authorize',
+      apiEndpoint: 'https://api.wellsfargo.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Wells Fargo',
+      region: ['US']
+    });
+
+    this.addProvider({
+      id: 'santander',
+      name: 'Santander',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.santander.com/oauth2/authorize',
+      apiEndpoint: 'https://api.santander.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Banco Santander',
+      region: ['ES', 'GB', 'US', 'BR', 'Global']
+    });
+
+    this.addProvider({
+      id: 'morgan-stanley',
+      name: 'Morgan Stanley',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.morganstanley.com/oauth2/authorize',
+      apiEndpoint: 'https://api.morganstanley.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Morgan Stanley',
+      region: ['US', 'Global']
+    });
+
+    this.addProvider({
+      id: 'royal-bank-canada',
+      name: 'Royal Bank of Canada',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.rbc.com/oauth2/authorize',
+      apiEndpoint: 'https://api.rbc.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Royal Bank of Canada',
+      region: ['CA']
+    });
+
+    // Additional FinTech
+    this.addProvider({
+      id: 'revolut',
+      name: 'Revolut',
+      type: 'fintech',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: true,
+      referralUrl: 'https://revolut.com/referral',
+      oauthUrl: 'https://api.revolut.com/oauth2/authorize',
+      apiEndpoint: 'https://api.revolut.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Revolut Digital Banking',
+      region: ['GB', 'EU', 'US']
+    });
+
+    this.addProvider({
+      id: 'sofi',
+      name: 'SoFi',
+      type: 'fintech',
+      oauthSupported: false,
+      apiSupported: false,
+      referralSupported: true,
+      referralUrl: 'https://sofi.com/referral',
+      description: 'SoFi Financial Services',
+      region: ['US']
+    });
+
+    this.addProvider({
+      id: 'chime',
+      name: 'Chime',
+      type: 'fintech',
+      oauthSupported: false,
+      apiSupported: false,
+      referralSupported: true,
+      referralUrl: 'https://chime.com/referral',
+      description: 'Chime Banking',
+      region: ['US']
+    });
+
+    this.addProvider({
+      id: 'n26',
+      name: 'N26',
+      type: 'fintech',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: true,
+      referralUrl: 'https://n26.com/referral',
+      oauthUrl: 'https://api.n26.com/oauth2/authorize',
+      apiEndpoint: 'https://api.n26.com/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'N26 Digital Bank',
+      region: ['EU', 'US']
+    });
+
+    this.addProvider({
+      id: 'open-bank',
+      name: 'Open Bank',
+      type: 'bank',
+      oauthSupported: true,
+      apiSupported: true,
+      referralSupported: false,
+      oauthUrl: 'https://api.openbank.es/oauth2/authorize',
+      apiEndpoint: 'https://api.openbank.es/v1',
+      scopes: ['accounts', 'payments'],
+      description: 'Open Bank',
+      region: ['ES']
+    });
   }
 
   private addProvider(provider: BankProvider): void {

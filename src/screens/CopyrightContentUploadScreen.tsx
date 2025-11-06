@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import CopyrightExpiredContentService, { ContentUpload } from '../services/CopyrightExpiredContentService';
 
 const CopyrightContentUploadScreen: React.FC = () => {

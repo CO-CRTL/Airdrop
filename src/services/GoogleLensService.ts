@@ -21,8 +21,9 @@ export default class GoogleLensService {
   private apiKey: string | null = null;
 
   private constructor() {
-    this.apiKey = process.env.EXPO_PUBLIC_GOOGLE_VISION_API_KEY || 
-                  Constants.expoConfig?.extra?.GOOGLE_VISION_API_KEY || 
+    this.apiKey = process.env.GOOGLE_API_KEY || 
+                  process.env.EXPO_PUBLIC_GOOGLE_API_KEY ||
+                  Constants.expoConfig?.extra?.GOOGLE_API_KEY || 
                   null;
   }
 

@@ -108,6 +108,22 @@ class StocksService {
       category: 'stocks'
     });
 
+    this.providers.set('ergo_minter', {
+      id: 'ergo_minter',
+      name: 'ERGO Minter',
+      description: 'ERGO chain token and NFT minting (0% to platform)',
+      icon: 'flash',
+      type: 'redirect',
+      url: 'https://ergoplatform.com',
+      available: true,
+      fees: '0%',
+      defaultToken: 'ERG',
+      rating: 4.7,
+      features: ['Token minting', 'NFT minting', 'ERGO native', 'Free minting'],
+      supportedTokens: ['ERG', 'PY'],
+      category: 'stocks'
+    });
+
     // Stock Trading Platforms
     this.providers.set('robinhood', {
       id: 'robinhood',
@@ -153,6 +169,135 @@ class StocksService {
       defaultToken: 'USD',
       rating: 4.5,
       features: ['Free API', 'Real-time quotes', 'Financial news', 'Portfolio tracking', 'Market data'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
+
+    // Trading Platforms
+    this.providers.set('etoro', {
+      id: 'etoro',
+      name: 'eToro',
+      description: 'Social trading and investment platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.etoro.com',
+      available: true,
+      fees: 'Variable spreads',
+      defaultToken: 'USD',
+      rating: 4.3,
+      features: ['Social trading', 'Copy trading', 'Stocks', 'Crypto', 'CFDs', 'Commodities'],
+      supportedTokens: ['USD', 'EUR', 'GBP', 'BTC', 'ETH'],
+      category: 'stocks'
+    });
+
+    this.providers.set('plus500', {
+      id: 'plus500',
+      name: 'Plus500',
+      description: 'CFD trading platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.plus500.com',
+      available: true,
+      fees: 'Variable spreads',
+      defaultToken: 'USD',
+      rating: 4.2,
+      features: ['CFD trading', 'Stocks', 'Forex', 'Commodities', 'Indices', 'Crypto'],
+      supportedTokens: ['USD', 'EUR', 'GBP'],
+      category: 'stocks'
+    });
+
+    this.providers.set('ig', {
+      id: 'ig',
+      name: 'IG',
+      description: 'IG Markets trading platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.ig.com',
+      available: true,
+      fees: 'Variable',
+      defaultToken: 'USD',
+      rating: 4.6,
+      features: ['CFD trading', 'Spread betting', 'Stocks', 'Forex', 'Indices', 'Commodities'],
+      supportedTokens: ['USD', 'EUR', 'GBP'],
+      category: 'stocks'
+    });
+
+    this.providers.set('interactive-brokers', {
+      id: 'interactive-brokers',
+      name: 'Interactive Brokers',
+      description: 'Professional trading platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.interactivebrokers.com',
+      available: true,
+      fees: 'Low commission',
+      defaultToken: 'USD',
+      rating: 4.7,
+      features: ['Global markets', 'Stocks', 'Options', 'Futures', 'Forex', 'Bonds', 'ETFs'],
+      supportedTokens: ['USD', 'EUR', 'GBP', 'JPY', 'CNY'],
+      category: 'stocks'
+    });
+
+    this.providers.set('td-ameritrade', {
+      id: 'td-ameritrade',
+      name: 'TD Ameritrade',
+      description: 'TD Ameritrade trading (now Charles Schwab)',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.tdameritrade.com',
+      available: true,
+      fees: 'Commission-free stocks',
+      defaultToken: 'USD',
+      rating: 4.5,
+      features: ['Commission-free stocks', 'Options', 'ETFs', 'Mutual funds', 'Research'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
+
+    this.providers.set('charles-schwab', {
+      id: 'charles-schwab',
+      name: 'Charles Schwab',
+      description: 'Charles Schwab investment platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.schwab.com',
+      available: true,
+      fees: 'Commission-free',
+      defaultToken: 'USD',
+      rating: 4.6,
+      features: ['Commission-free trading', 'ETFs', 'Mutual funds', 'Options', 'Research tools'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
+
+    this.providers.set('fidelity', {
+      id: 'fidelity',
+      name: 'Fidelity',
+      description: 'Fidelity Investments platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://www.fidelity.com',
+      available: true,
+      fees: 'Commission-free',
+      defaultToken: 'USD',
+      rating: 4.7,
+      features: ['Commission-free trading', 'ETFs', 'Mutual funds', 'Retirement accounts', 'Research'],
+      supportedTokens: ['USD'],
+      category: 'stocks'
+    });
+
+    this.providers.set('etrade', {
+      id: 'etrade',
+      name: 'E*TRADE',
+      description: 'E*TRADE online trading platform',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://us.etrade.com',
+      available: true,
+      fees: 'Commission-free',
+      defaultToken: 'USD',
+      rating: 4.5,
+      features: ['Commission-free trading', 'Stocks', 'Options', 'ETFs', 'Mutual funds', 'Research'],
       supportedTokens: ['USD'],
       category: 'stocks'
     });

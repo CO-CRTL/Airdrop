@@ -1,4 +1,8 @@
-// IagonIngestService - RSS ingestion for Iagon content
+// DEPRECATED: IagonIngestService - Removed from platform
+// Iagon removed from all services. If Iagon wants to integrate, they can reach out.
+// This file is kept for reference only and is no longer used.
+//
+// Original purpose: RSS ingestion for Iagon content
 // Provides simple RSS pull + normalization for Driven feed
 
 import { parseStringPromise } from 'xml2js';

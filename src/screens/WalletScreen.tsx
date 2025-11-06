@@ -1343,7 +1343,7 @@ const WalletScreen: React.FC = () => {
       <SafeAreaView style={styles.container}>
       <AppHeader userPYBalance={userPYBalance} title="Wallet" />
         <View style={styles.welcomePrompt}>
-          <Text style={styles.welcomeTitle}>Copy (Play): Airdrop Coins Online Wallet</Text>
+          <Text style={styles.welcomeTitle}>Copy (Play): Airdrop CO INDEX Wallet</Text>
           <Text style={styles.welcomeText}>
             Sign in to access your wallet, manage your Py tokens, and track your mining rewards.
           </Text>

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
+import ComprehensiveSettingsService from './ComprehensiveSettingsService';
 
 export type PasswordType = 'pin' | 'password';
 
@@ -38,9 +39,12 @@ class SpendingPasswordService {
     return SpendingPasswordService.instance;
   }
 
+  private settingsService: ComprehensiveSettingsService;
+
   private constructor() {
     this.config = this.getDefaultConfig();
     this.loadConfig();
+    this.settingsService = ComprehensiveSettingsService.getInstance();
   }
 
   private getDefaultConfig(): SpendingPasswordConfig {
@@ -161,7 +165,11 @@ class SpendingPasswordService {
       // Update config
       this.config.type = type;
       this.config.isSet = true;
+      this.config.lastUpdated = new Date().toISOString();
       await this.saveConfig();
+
+      // Track password change in settings
+      await this.trackPasswordChange('initial_setup');
 
       console.log(`Spending password set successfully (${type})`);
       return { isValid: true, errors: [] };
@@ -233,7 +241,11 @@ class SpendingPasswordService {
       // Update config
       this.config.type = newType;
       this.config.isSet = true;
+      this.config.lastUpdated = new Date().toISOString();
       await this.saveConfig();
+
+      // Track password change in settings
+      await this.trackPasswordChange('password');
 
       console.log(`Spending password changed successfully (${newType})`);
       return { isValid: true, errors: [] };
@@ -347,6 +359,80 @@ class SpendingPasswordService {
       console.log('Spending password configuration reset');
     } catch (error) {
       console.error('Error resetting spending password configuration:', error);
+    }
+  }
+
+  /**
+   * Track password changes in settings
+   */
+  private async trackPasswordChange(method: string): Promise<void> {
+    try {
+      // Get current user ID (you'll need to pass this or get from auth)
+      // For now, using a placeholder - integrate with your auth system
+      const userId = 'current_user'; // Replace with actual user ID
+
+      const settings = await this.settingsService.getUserSettings(userId);
+      
+      if (!settings.security.passwordChangeTracking) {
+        settings.security.passwordChangeTracking = {
+          changeHistory: []
+        };
+      }
+
+      // Update last changed timestamp
+      settings.security.passwordChangeTracking.lastChanged = new Date().toISOString();
+
+      // Add to history
+      if (!settings.security.passwordChangeTracking.changeHistory) {
+        settings.security.passwordChangeTracking.changeHistory = [];
+      }
+
+      settings.security.passwordChangeTracking.changeHistory.push({
+        changedAt: new Date().toISOString(),
+        method: method
+      });
+
+      // Keep only last 10 changes
+      if (settings.security.passwordChangeTracking.changeHistory.length > 10) {
+        settings.security.passwordChangeTracking.changeHistory = 
+          settings.security.passwordChangeTracking.changeHistory.slice(-10);
+      }
+
+      await this.settingsService.updateSettings(userId, {
+        security: settings.security
+      });
+    } catch (error) {
+      console.error('Error tracking password change:', error);
+      // Don't throw - password change still succeeded
+    }
+  }
+
+  /**
+   * Get password change history
+   */
+  async getPasswordChangeHistory(userId: string): Promise<Array<{
+    changedAt: string;
+    method: string;
+  }>> {
+    try {
+      const settings = await this.settingsService.getUserSettings(userId);
+      return settings.security.passwordChangeTracking?.changeHistory || [];
+    } catch (error) {
+      console.error('Error getting password change history:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get last password change timestamp
+   */
+  async getLastPasswordChange(userId: string): Promise<string | null> {
+    try {
+      const settings = await this.settingsService.getUserSettings(userId);
+      return settings.security.passwordChangeTracking?.lastChanged || null;
+    } catch (error) {
+      console.error('Error getting last password change:', error);
+      return null;
     }
   }
 }

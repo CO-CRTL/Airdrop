@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { uploadData, downloadData, remove } from 'aws-amplify/storage';
+import KeyEncryptionService from './KeyEncryptionService';
 
 export interface OnboarderCredentials {
   mnemonic: string; // Encrypted seed phrase
@@ -29,8 +30,11 @@ export default class OnboarderService {
   private static instance: OnboarderService;
   private static readonly STORAGE_KEY = 'onboarder_credentials';
   private static readonly CLOUD_STORAGE_PREFIX = 'onboarder-wallets/';
+  private keyEncryption: KeyEncryptionService;
 
-  private constructor() {}
+  private constructor() {
+    this.keyEncryption = KeyEncryptionService.getInstance();
+  }
 
   public static getInstance(): OnboarderService {
     if (!OnboarderService.instance) {
@@ -43,7 +47,7 @@ export default class OnboarderService {
    * Create or retrieve Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'airtable',
     providerId: string,
     pin: string
   ): Promise<OnboarderResult> {
@@ -94,11 +98,15 @@ export default class OnboarderService {
     pin: string
   ): Promise<OnboarderResult> {
     try {
-      // Generate entropy
+      // Generate entropy for 24-word mnemonic (256 bits)
       const entropy = await Crypto.getRandomBytesAsync(32);
       
-      // Generate mnemonic
+      // Generate mnemonic (should be 24 words)
       const mnemonic = entropyToMnemonic(entropy, wordlist);
+      const wordCount = mnemonic.split(' ').length;
+      if (wordCount !== 24) {
+        throw new Error(`Invalid mnemonic length: expected 24 words, got ${wordCount}`);
+      }
       
       // Validate mnemonic
       if (!validateMnemonic(mnemonic, wordlist)) {
@@ -115,9 +123,9 @@ export default class OnboarderService {
       // Generate address (simplified - in production use proper address generation)
       const address = 'addr_' + publicKey.slice(0, 40);
 
-      // Encrypt sensitive data
-      const encryptedMnemonic = await this.encryptData(mnemonic, pin);
-      const encryptedPrivateKey = await this.encryptData(privateKey, pin);
+      // Encrypt sensitive data with AES-GCM (replacing weak XOR encryption)
+      const encryptedMnemonic = await this.encryptDataSecure(mnemonic, pin);
+      const encryptedPrivateKey = await this.encryptDataSecure(privateKey, pin);
 
       // Create credentials
       const credentials: OnboarderCredentials = {
@@ -138,10 +146,58 @@ export default class OnboarderService {
       // Store in cloud
       await this.storeCloudWallet(credentials);
 
+      // Track referral for wallet creation (if provider supports referrals)
+      try {
+        await this.trackWalletCreationReferral(provider, providerId);
+      } catch (error) {
+        // Non-critical - don't fail wallet creation
+        console.error('Error tracking wallet creation referral:', error);
+      }
+
       return { success: true, credentials };
     } catch (error: any) {
       console.error('Create Onboarder Wallet error:', error);
       return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Track referral for wallet creation
+   */
+  private async trackWalletCreationReferral(provider: string, providerId: string): Promise<void> {
+    try {
+      const ReferralRedirectService = require('./ReferralRedirectService').default;
+      const referralService = ReferralRedirectService.getInstance();
+      const referralLink = referralService.getReferralLink(provider);
+      
+      if (referralLink && referralLink.affiliateCode) {
+        // Get user ID from providerId (if available)
+        const userId = providerId || `wallet_${Date.now()}`;
+        
+        // Track referral in database (if ProviderReferral model exists)
+        try {
+          const { generateClient } = require('aws-amplify/data');
+          const type = require('../../amplify/data/resource').type;
+          const client = generateClient({ data: type });
+          
+          await client.models.ProviderReferral.create({
+            userId,
+            providerId: provider,
+            referralCode: referralLink.affiliateCode,
+            signedUpAt: new Date().toISOString(),
+          });
+        } catch (dbError) {
+          // ProviderReferral model might not exist yet - log but don't fail
+          console.log('Referral tracking (wallet creation):', {
+            provider,
+            providerId,
+            referralCode: referralLink.affiliateCode
+          });
+        }
+      }
+    } catch (error) {
+      // Non-critical - referral tracking shouldn't break wallet creation
+      console.error('Error in trackWalletCreationReferral:', error);
     }
   }
 
@@ -251,23 +307,24 @@ export default class OnboarderService {
   }
 
   /**
-   * Encrypt data with PIN
+   * Encrypt data with PIN using AES-GCM (secure replacement for XOR)
    */
-  private async encryptData(data: string, pin: string): Promise<string> {
+  private async encryptDataSecure(data: string, pin: string): Promise<string> {
     try {
-      const key = await Crypto.digestStringAsync(
-        Crypto.CryptoDigestAlgorithm.SHA256,
-        pin,
-        { encoding: Crypto.CryptoEncoding.BASE64 }
-      );
+      // Use KeyEncryptionService for proper AES-GCM encryption
+      // Create a wallet credentials object for encryption
+      const credentials = {
+        mnemonic: data,
+        privateKey: '', // Not used for mnemonic encryption
+        publicKey: '',
+        address: ''
+      };
       
-      // Simple XOR encryption (in production use proper encryption)
-      let encrypted = '';
-      for (let i = 0; i < data.length; i++) {
-        encrypted += String.fromCharCode(data.charCodeAt(i) ^ key.charCodeAt(i % key.length));
-      }
+      // Encrypt using passphrase (PIN)
+      const encrypted = await this.keyEncryption.encryptWallet(credentials, pin);
       
-      return Buffer.from(encrypted).toString('base64');
+      // Return as JSON string for storage
+      return JSON.stringify(encrypted);
     } catch (error) {
       console.error('Encrypt data error:', error);
       throw error;
@@ -275,26 +332,22 @@ export default class OnboarderService {
   }
 
   /**
-   * Decrypt data with PIN
+   * Decrypt data with PIN using AES-GCM (XOR legacy removed)
    */
   private async decryptData(encryptedData: string, pin: string): Promise<string> {
     try {
-      const key = await Crypto.digestStringAsync(
-        Crypto.CryptoDigestAlgorithm.SHA256,
-        pin,
-        { encoding: Crypto.CryptoEncoding.BASE64 }
-      );
+      const encrypted: any = JSON.parse(encryptedData);
       
-      const data = Buffer.from(encryptedData, 'base64').toString();
-      let decrypted = '';
-      for (let i = 0; i < data.length; i++) {
-        decrypted += String.fromCharCode(data.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+      // Require AES-GCM format
+      if (!(encrypted && encrypted.algorithm && encrypted.salt && encrypted.iv)) {
+        throw new Error('Legacy encryption is no longer supported. Please migrate your wallet.');
       }
       
-      return decrypted;
+      const decrypted = await this.keyEncryption.decryptWallet(encrypted, pin);
+      return decrypted.mnemonic;
     } catch (error) {
       console.error('Decrypt data error:', error);
-      throw error;
+      throw new Error('Failed to decrypt. Legacy XOR encryption is no longer supported.');
     }
   }
 

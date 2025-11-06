@@ -69,6 +69,19 @@ const GamingTabScreen: React.FC = () => {
     }
   }, [user?.userId]);
 
+  const handleCursorConnect = async () => {
+    try {
+      const OAuthService = require('../services/OAuthService').default;
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithCursor();
+      if (result.success) {
+        Alert.alert('Success', 'Cursor connected! Build games with AI assistance.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to connect Cursor');
+    }
+  };
+
   const loadGamingData = async () => {
     try {
       setIsLoading(true);

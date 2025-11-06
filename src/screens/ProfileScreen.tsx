@@ -571,7 +571,7 @@ const ProfileScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.welcomePrompt}>
-          <Text style={styles.welcomeTitle}>Your Copy (Play): Airdrop Coins Online Display</Text>
+          <Text style={styles.welcomeTitle}>Your Copy (Play): Airdrop CO INDEX Display</Text>
           <Text style={styles.welcomeText}>
             Sign in to access your display, manage your account settings, and view your mining statistics.
           </Text>

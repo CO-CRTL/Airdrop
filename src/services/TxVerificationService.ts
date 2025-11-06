@@ -183,7 +183,7 @@ class TxVerificationService {
           }
         ],
         footer: {
-          text: 'Coins Online - Discord Bot'
+          text: 'CO INDEX - Discord Bot'
         },
         timestamp: payload.timestamp
       };

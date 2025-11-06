@@ -1,14 +1,18 @@
 import { AppState, AppStateStatus } from 'react-native';
 import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import SmartPlaybackControlService from './SmartPlaybackControlService';
+import VideoStreamingService from './VideoStreamingService';
 
 export interface AutoSignOutConfig {
   enabled: boolean;
-  timeoutMinutes: number;
+  timeoutMinutes: number; // 1, 3, 7, or 15 minutes
   backgroundTimeoutMinutes: number;
   showWarning: boolean;
-  warningMinutes: number;
+  warningSeconds: number; // 20 seconds warning countdown
 }
+
+export type TimeoutMinutesOption = 1 | 3 | 7 | 15;
 
 class AutoSignOutService {
   private static instance: AutoSignOutService;
@@ -19,14 +23,16 @@ class AutoSignOutService {
   private signOutTimer: NodeJS.Timeout | null = null;
   private isBackgrounded: boolean = false;
   private onSignOutCallback: (() => void) | null = null;
+  private onWarningCallback: (() => void) | null = null;
+  private currentUserId: string | null = null;
 
   private constructor() {
     this.config = {
       enabled: true,
-      timeoutMinutes: 30, // 30 minutes of inactivity
+      timeoutMinutes: 7, // 7 minutes of inactivity (default for new users)
       backgroundTimeoutMinutes: 5, // 5 minutes in background
       showWarning: true,
-      warningMinutes: 5, // Show warning 5 minutes before sign out
+      warningSeconds: 20, // Show warning 20 seconds before sign out
     };
 
     this.setupAppStateListener();
@@ -56,12 +62,53 @@ class AutoSignOutService {
   }
 
   /**
+   * Set callback for when warning should be shown
+   */
+  public setWarningCallback(callback: () => void): void {
+    this.onWarningCallback = callback;
+  }
+
+  /**
+   * Set current user ID for content playing checks
+   */
+  public setCurrentUserId(userId: string | null): void {
+    this.currentUserId = userId;
+  }
+
+  /**
+   * Check if content is currently playing
+   */
+  private async isContentPlaying(): Promise<boolean> {
+    try {
+      // Check VideoStreamingService for any playing videos
+      const videoService = VideoStreamingService.getInstance();
+      const playerState = videoService.getPlayerState('default');
+      if (playerState.isPlaying) {
+        return true;
+      }
+
+      // Check all player states (in case there are multiple players)
+      // VideoStreamingService uses a Map, but we can check the default player
+      // For now, checking default player is sufficient
+      
+      // Note: SmartPlaybackControlService doesn't expose active sessions yet
+      // but this covers the main video playback use case
+      return false;
+    } catch (error) {
+      console.error('Error checking if content is playing:', error);
+      return false;
+    }
+  }
+
+  /**
    * Start tracking user activity
    */
   public startActivityTracking(): void {
     this.lastActivity = Date.now();
     this.clearTimers();
-    this.startTimers();
+    this.startTimers().catch(error => {
+      console.error('Error starting timers:', error);
+    });
   }
 
   /**
@@ -70,7 +117,9 @@ class AutoSignOutService {
   public updateActivity(): void {
     this.lastActivity = Date.now();
     this.clearTimers();
-    this.startTimers();
+    this.startTimers().catch(error => {
+      console.error('Error starting timers:', error);
+    });
   }
 
   /**
@@ -84,7 +133,9 @@ class AutoSignOutService {
    * Resume auto sign-out
    */
   public resume(): void {
-    this.startTimers();
+    this.startTimers().catch(error => {
+      console.error('Error starting timers:', error);
+    });
   }
 
   /**
@@ -101,7 +152,9 @@ class AutoSignOutService {
    */
   public enable(): void {
     this.config.enabled = true;
-    this.startTimers();
+    this.startTimers().catch(error => {
+      console.error('Error starting timers:', error);
+    });
     this.saveConfig();
   }
 
@@ -141,7 +194,7 @@ class AutoSignOutService {
    */
   public isSignOutImminent(): boolean {
     const timeRemaining = this.getTimeUntilSignOut();
-    return timeRemaining > 0 && timeRemaining <= (this.config.warningMinutes * 60 * 1000);
+    return timeRemaining > 0 && timeRemaining <= (this.config.warningSeconds * 1000);
   }
 
   /**
@@ -200,28 +253,51 @@ class AutoSignOutService {
     
     this.backgroundTime = null;
     this.clearTimers();
-    this.startTimers();
+    this.startTimers().catch(error => {
+      console.error('Error starting timers:', error);
+    });
   }
 
   /**
    * Start warning and sign-out timers
    */
-  private startTimers(): void {
+  private async startTimers(): Promise<void> {
     if (!this.config.enabled) return;
 
-    const timeoutMs = this.config.timeoutMinutes * 60 * 1000;
-    const warningMs = this.config.warningMinutes * 60 * 1000;
+    // Check if content is playing - if so, don't start timers
+    const isPlaying = await this.isContentPlaying();
+    if (isPlaying) {
+      console.log('Content is playing, pausing auto sign-out timer');
+      return;
+    }
 
-    // Start warning timer
+    const timeoutMs = this.config.timeoutMinutes * 60 * 1000;
+    const warningMs = this.config.warningSeconds * 1000;
+
+    // Start warning timer (20 seconds before sign out)
     if (this.config.showWarning && warningMs < timeoutMs) {
-      this.warningTimer = setTimeout(() => {
-        this.showWarning();
+      this.warningTimer = setTimeout(async () => {
+        // Check again if content is playing before showing warning
+        const stillPlaying = await this.isContentPlaying();
+        if (!stillPlaying) {
+          this.showWarning();
+        } else {
+          // Content started playing, reset timers
+          this.updateActivity();
+        }
       }, timeoutMs - warningMs);
     }
 
     // Start sign-out timer
-    this.signOutTimer = setTimeout(() => {
-      this.performSignOut();
+    this.signOutTimer = setTimeout(async () => {
+      // Final check before signing out
+      const stillPlaying = await this.isContentPlaying();
+      if (!stillPlaying) {
+        this.performSignOut();
+      } else {
+        // Content is playing, reset timers
+        this.updateActivity();
+      }
     }, timeoutMs);
   }
 
@@ -241,32 +317,19 @@ class AutoSignOutService {
   }
 
   /**
-   * Show warning before sign-out
+   * Show warning before sign-out (triggers on-screen overlay)
    */
   private showWarning(): void {
-    const timeRemaining = this.getTimeUntilSignOut();
-    const minutesRemaining = Math.ceil(timeRemaining / (60 * 1000));
-    
-    Alert.alert(
-      'Session Timeout Warning',
-      `Your session will expire in ${minutesRemaining} minute(s) due to inactivity. Tap "Stay Logged In" to continue your session.`,
-      [
-        {
-          text: 'Stay Logged In',
-          onPress: () => {
-            this.updateActivity();
-          },
-        },
-        {
-          text: 'Sign Out Now',
-          onPress: () => {
-            this.performSignOut();
-          },
-          style: 'destructive',
-        },
-      ],
-      { cancelable: false }
-    );
+    if (this.onWarningCallback) {
+      this.onWarningCallback();
+    }
+  }
+
+  /**
+   * User tapped "Stay Logged In" from warning overlay
+   */
+  public handleStayLoggedIn(): void {
+    this.updateActivity();
   }
 
   /**
@@ -325,12 +388,24 @@ class AutoSignOutService {
   public resetToDefaults(): void {
     this.config = {
       enabled: true,
-      timeoutMinutes: 30,
+      timeoutMinutes: 7,
       backgroundTimeoutMinutes: 5,
       showWarning: true,
-      warningMinutes: 5,
+      warningSeconds: 20,
     };
     this.saveConfig();
+  }
+
+  /**
+   * Set timeout minutes (1, 3, 7, or 15)
+   */
+  public setTimeoutMinutes(minutes: TimeoutMinutesOption): void {
+    if (![1, 3, 7, 15].includes(minutes)) {
+      throw new Error('Timeout minutes must be 1, 3, 7, or 15');
+    }
+    this.config.timeoutMinutes = minutes;
+    this.saveConfig();
+    this.updateActivity(); // Restart timers with new timeout
   }
 
   /**
@@ -342,4 +417,5 @@ class AutoSignOutService {
   }
 }
 
-export default AutoSignOutService.getInstance();
+const AutoSignOutServiceInstance = AutoSignOutService.getInstance();
+export default AutoSignOutServiceInstance;

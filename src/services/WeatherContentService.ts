@@ -38,7 +38,7 @@ class WeatherContentService {
   private newsApiKey?: string;
 
   private constructor() {
-    this.youtubeApiKey = process.env.YOUTUBE_API_KEY;
+    this.youtubeApiKey = process.env.GOOGLE_API_KEY || process.env.YOUTUBE_API_KEY;
     this.newsApiKey = process.env.NEWS_API_KEY;
   }
 

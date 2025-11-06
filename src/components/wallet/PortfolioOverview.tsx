@@ -57,9 +57,9 @@ const PortfolioOverview: React.FC<Props> = ({
     const start = new Date();
     const end = addMinutes(start, 30);
     const url = buildGoogleCalendarUrl({
-      title: 'Portfolio Review — Coins Online',
+      title: 'Portfolio Review — CO INDEX',
       description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
-      location: 'Coins Online Wallet',
+      location: 'CO INDEX Wallet',
       start,
       end,
     });
@@ -70,9 +70,9 @@ const PortfolioOverview: React.FC<Props> = ({
     const start = new Date();
     const end = addMinutes(start, 30);
     const ics = generateIcs({
-      title: 'Portfolio Review — Coins Online',
+      title: 'Portfolio Review — CO INDEX',
       description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
-      location: 'Coins Online Wallet',
+      location: 'CO INDEX Wallet',
       start,
       end,
     });
@@ -85,9 +85,9 @@ const PortfolioOverview: React.FC<Props> = ({
     const start = new Date();
     const end = addMinutes(start, 30);
     const url = buildOutlookCalendarUrl({
-      title: 'Portfolio Review — Coins Online',
+      title: 'Portfolio Review — CO INDEX',
       description: 'Review your Wallet → Portfolio, update plays, and check rewards.',
-      location: 'Coins Online Wallet',
+      location: 'CO INDEX Wallet',
       start,
       end,
     });

@@ -10,7 +10,7 @@ import {
   RefreshControl
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AWSAuthContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import SubscriptionService from '../services/SubscriptionService';
 import ClaudePlusService from '../services/ClaudePlusService';
 import ClaudeSearchBar from '../components/search/ClaudeSearchBar';

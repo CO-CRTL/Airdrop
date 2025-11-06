@@ -1,12 +1,26 @@
 /**
- * WalletProviderService - Manages wallet connections similar to OAuth providers
- * Supports multi-chain addresses for all wallet types including hot and hardware wallets
+ * WalletProviderService - Manages wallet connections
+ * 
+ * Clean Seeds Only:
+ * - Brave Wallet (Browser via CIP-30) - Web only
+ * - Hardware Wallets (Ledger, Trezor) - Support ADA
+ * 
+ * All other wallets removed. Users migrate via cross-chain migration service.
+ * Everything unified under $adahandle / Addresses
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import WalletStatsService from './WalletStatsService';
 
-export type WalletId = 'metamask' | 'brave' | 'ledger' | 'phantom' | 'trezor' | 'nautilus' | 'eternl' | 'vespr' | 'yoroi' | 'typhon' | 'begin' | 'tokeo';
+/**
+ * Supported Wallet IDs: Clean Seeds Only
+ * - brave: Brave Wallet (Browser via CIP-30)
+ * - ledger: Ledger Hardware Wallet
+ * - trezor: Trezor Hardware Wallet
+ * 
+ * All other wallets removed. Users migrate via cross-chain migration service.
+ */
+export type WalletId = 'brave' | 'ledger' | 'trezor';
 
 export interface WalletProvider {
   id: WalletId;
@@ -42,14 +56,24 @@ export interface WalletProviderConfig {
   isHotWallet?: boolean;
 }
 
-// Primary wallets: Brave (web via CIP-30) and Ledger (hardware wallet)
+/**
+ * Supported Wallets: Clean Seeds Only
+ * 
+ * - Brave Wallet (Browser via CIP-30) - Web only
+ * - Hardware Wallets (Ledger, Trezor) - Support ADA
+ * 
+ * All other wallets removed. Users migrate via cross-chain migration service.
+ * Everything unified under $adahandle / Addresses
+ */
+
+// Primary wallets: Brave (web via CIP-30) and Hardware wallets
 export const PRIMARY_WALLET_PROVIDERS: WalletProviderConfig[] = [
   {
     id: 'brave',
     name: 'Brave Wallet',
     icon: 'logo-firefox',
     color: '#FF9500',
-    description: 'Cardano wallet via CIP-30',
+    description: 'Cardano wallet via CIP-30 (Browser only)',
     supportedChains: ['cardano'],
     isHotWallet: true,
   },
@@ -58,110 +82,28 @@ export const PRIMARY_WALLET_PROVIDERS: WalletProviderConfig[] = [
     name: 'Ledger',
     icon: 'hardware-chip',
     color: '#000000',
-    description: 'Hardware wallet - Cold storage',
-    supportedChains: ['ethereum', 'cardano'],
+    description: 'Hardware wallet - Supports ADA (Cold storage)',
+    supportedChains: ['cardano', 'ethereum'],
     isHardware: true,
-  },
-];
-
-// Extended wallets available via + button (MetaMask, Phantom, Trezor, Cardano wallets)
-export const EXTENDED_WALLET_PROVIDERS: WalletProviderConfig[] = [
-  {
-    id: 'metamask',
-    name: 'MetaMask',
-    icon: 'logo-ethereum',
-    color: '#F6851B',
-    description: 'Ethereum & Cardano wallet via Snap',
-    supportedChains: ['ethereum', 'cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'phantom',
-    name: 'Phantom',
-    icon: 'wallet',
-    color: '#AB9FF2',
-    description: 'Solana & Ethereum wallet',
-    supportedChains: ['solana', 'ethereum'],
-    isHotWallet: true,
   },
   {
     id: 'trezor',
     name: 'Trezor',
     icon: 'hardware-chip',
     color: '#00AEFF',
-    description: 'Hardware wallet - Cold storage',
-    supportedChains: ['ethereum', 'cardano'],
+    description: 'Hardware wallet - Supports ADA (Cold storage)',
+    supportedChains: ['cardano', 'ethereum'],
     isHardware: true,
   },
-  {
-    id: 'nautilus',
-    name: 'Nautilus',
-    icon: 'wallet',
-    color: '#1E88E5',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'eternl',
-    name: 'Eternl',
-    icon: 'wallet',
-    color: '#F7931A',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'vespr',
-    name: 'Vespr',
-    icon: 'wallet',
-    color: '#8B5CF6',
-    description: 'Cardano mobile wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'yoroi',
-    name: 'Yoroi',
-    icon: 'wallet',
-    color: '#00C853',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'typhon',
-    name: 'Typhon',
-    icon: 'wallet',
-    color: '#FF6B35',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'begin',
-    name: 'Begin',
-    icon: 'wallet',
-    color: '#00BCD4',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
-  {
-    id: 'tokeo',
-    name: 'Tokeo',
-    icon: 'wallet',
-    color: '#EAB308',
-    description: 'Cardano wallet',
-    supportedChains: ['cardano'],
-    isHotWallet: true,
-  },
 ];
+
+// No extended wallets - clean seeds only
+// Users can migrate other wallets via cross-chain migration service
+export const EXTENDED_WALLET_PROVIDERS: WalletProviderConfig[] = [];
 
 // All wallets combined
 export const ALL_WALLET_PROVIDERS: WalletProviderConfig[] = [
   ...PRIMARY_WALLET_PROVIDERS,
-  ...EXTENDED_WALLET_PROVIDERS,
 ];
 
 class WalletProviderService {

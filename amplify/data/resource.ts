@@ -157,7 +157,7 @@ const schema = a.schema({
     .model({
       id: a.string().required(),
       walletAddress: a.string().required(),
-      type: a.enum(['earned', 'used']).required(),
+      type: a.enum(['earned', 'used']),
       amount: a.integer().required(),
       description: a.string().required(),
       onChainProof: a.string().required(),
@@ -540,7 +540,7 @@ const schema = a.schema({
     .model({
       owner: a.string(),
       userId: a.string().required(),
-      type: a.enum(['earned', 'spent']).required(),
+      type: a.enum(['earned', 'spent']),
       amount: a.float().required(),
       createdAt: a.datetime().required(),
     })
@@ -583,7 +583,7 @@ const schema = a.schema({
       owner: a.string(),
       proposalId: a.string().required(),
       title: a.string().required(),
-      category: a.enum(['integration', 'partnership', 'ideas']).required(),
+      category: a.enum(['integration', 'partnership', 'ideas']),
       subcategory: a.string(),
       description: a.string().required(),
       website: a.string(),
@@ -595,7 +595,7 @@ const schema = a.schema({
       // Proposer info (on-chain)
       proposedBy: a.string().required(),
       proposedByDisplay: a.string(),
-      proposedByChain: a.enum(['ada', 'erg']).required(),
+      proposedByChain: a.enum(['ada', 'erg']),
       proposedByTxHash: a.string().required(),
       proposedAt: a.datetime().required(),
       
@@ -624,7 +624,7 @@ const schema = a.schema({
       prominence: a.string().default('new'),
       
       // Status
-      status: a.enum(['active', 'archived', 'approved', 'integrated', 'completed']).required(),
+      status: a.enum(['active', 'archived', 'approved', 'integrated', 'completed']),
       
       // Completion tracking
       completedAt: a.datetime(),
@@ -672,13 +672,13 @@ const schema = a.schema({
       proposerAddress: a.string().required(),
       
       // Recipient
-      recipientType: a.enum(['wallet', 'guild', 'team', 'friend']).required(),
+      recipientType: a.enum(['wallet', 'guild', 'team', 'friend']),
       recipientAddress: a.string(),
       recipientId: a.string(),
       recipientDisplay: a.string().required(),
       
       // Invite status
-      status: a.enum(['pending', 'accepted', 'declined', 'expired']).required(),
+      status: a.enum(['pending', 'accepted', 'declined', 'expired']),
       invitedAt: a.datetime().required(),
       expiresAt: a.datetime().required(),
       acceptedAt: a.datetime(),
@@ -703,7 +703,7 @@ const schema = a.schema({
       owner: a.string(),
       userId: a.string().required(),
       proposalId: a.string().required(),
-      chain: a.enum(['ada', 'erg']).required(),
+      chain: a.enum(['ada', 'erg']),
       pyAmount: a.integer().required(),
       burned: a.boolean().default(true),
       burnTxHash: a.string().required(),
@@ -735,7 +735,7 @@ const schema = a.schema({
     .model({
       owner: a.string(),
       userId: a.string().required(),
-      chain: a.enum(['ada', 'erg']).required(),
+      chain: a.enum(['ada', 'erg']),
       lastVoteDate: a.string().required(),
       lastVoteTime: a.datetime().required(),
       votesToday: a.integer().default(0),

@@ -103,7 +103,7 @@ export interface CameraSettings {
 export interface CloudComputeSettings {
   provider: 'gcp' | 'azure' | 'aws' | 'groq';
   backupProviders: Array<{
-    id: 'supabase' | 'tencent' | 'mongodb' | 'netlify' | 'filecoin' | 'iagon';
+    id: 'supabase' | 'tencent' | 'mongodb' | 'netlify' | 'filecoin';
     enabled: boolean;
     isDefault: boolean;
     requiresPayment: boolean;
@@ -113,14 +113,35 @@ export interface CloudComputeSettings {
 export interface SecuritySettings {
   twoFactor: {
     enabled: boolean;
-    method: 'authenticator' | 'passkey' | null;
+    method: 'authenticator' | 'passkey' | 'sms' | null;
     secret?: string; // For authenticator
+  };
+  passkey: {
+    enabled: boolean;
+    credentialId?: string;
+    registeredAt?: string;
+  };
+  seedStorage: {
+    encrypted: boolean;
+    method: 'oauth_token' | 'pin_only' | null;
+    lastEncrypted?: string;
+  };
+  seedReveal: {
+    allowed: boolean;
+    requiresAllLayers: boolean; // Requires PIN + 2FA + Passkey
   };
   passwordProtected: {
     aiPowerToggles: boolean;
     seedReveal: boolean;
     computeSolutions: boolean;
     keys: boolean;
+  };
+  passwordChangeTracking: {
+    lastChanged?: string;
+    changeHistory?: Array<{
+      changedAt: string;
+      method: string;
+    }>;
   };
 }
 
@@ -450,11 +471,25 @@ export default class ComprehensiveSettingsService {
       },
       security: {
         twoFactor: { enabled: false, method: null },
+        passkey: {
+          enabled: false,
+        },
+        seedStorage: {
+          encrypted: false,
+          method: null,
+        },
+        seedReveal: {
+          allowed: true,
+          requiresAllLayers: false,
+        },
         passwordProtected: {
           aiPowerToggles: true,
           seedReveal: true,
           computeSolutions: true,
           keys: true,
+        },
+        passwordChangeTracking: {
+          changeHistory: [],
         },
       },
       chartProvider: 'tradingview',

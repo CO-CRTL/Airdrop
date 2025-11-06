@@ -99,9 +99,29 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
       title: 'Code w/ Cursor',
       icon: 'code-slash',
       color: '#00D4AA',
+      onPress: async () => {
+        try {
+          const OAuthService = require('../../services/OAuthService').default;
+          const oauthService = OAuthService.getInstance();
+          const result = await oauthService.signInWithCursor();
+          if (result.success) {
+            Alert.alert('Success', 'Cursor connected!');
+          }
+        } catch (error) {
+          Linking.openURL('https://cursor.sh');
+        }
+      },
+    },
+    {
+      id: 'referral-earnings',
+      title: 'Referral Earnings',
+      icon: 'cash-outline',
+      color: '#10B981',
       onPress: () => {
-        // Navigate to Cursor AI screen or redirect to Cursor website
-        Linking.openURL('https://cursor.sh');
+        // Navigate to referral earnings display
+        const ReferralEarningsDisplay = require('../ReferralEarningsDisplay').default;
+        // This would be handled by navigation in the actual app
+        Alert.alert('Referral Earnings', 'View your transparent referral earnings breakdown');
       },
     },
     {

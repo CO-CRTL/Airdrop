@@ -16,6 +16,8 @@ import { useLanguage } from '../context/LanguageContext';
 import CryptoRiskWarning from './CryptoRiskWarning';
 import OnboarderService from '../services/OnboarderService';
 import WalletStatsService from '../services/WalletStatsService';
+import PlatformAnalyticsService from '../services/PlatformAnalyticsService';
+import BrowserPreferenceVotingService from '../services/BrowserPreferenceVotingService';
 // Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
@@ -145,6 +147,16 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     allTime: number;
     last24h: number;
   } | null>(null);
+  const [oauthAnalytics, setOauthAnalytics] = useState<{
+    top5: Array<{ providerId: string; name: string; connections: number; percentage: number }>;
+    allTimeConnections: number;
+    epochConnections: number;
+    currentEpoch: number;
+  } | null>(null);
+  const [browserStats, setBrowserStats] = useState<{
+    top5: Array<{ browserId: string; votes: number; percentage: number }>;
+    userPreference?: string;
+  } | null>(null);
 
   // Load wallet statistics
   useEffect(() => {
@@ -171,14 +183,77 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     }
   }, [visible]);
 
+  // Load OAuth analytics (Top 5 Popular Providers)
+  useEffect(() => {
+    const loadOAuthAnalytics = async () => {
+      try {
+        const analytics = await PlatformAnalyticsService.getInstance().getAnalytics();
+        const oauthData = analytics.providers.oauth;
+        setOauthAnalytics({
+          top5: oauthData.top5 || [],
+          allTimeConnections: oauthData.allTimeConnections || 0,
+          epochConnections: oauthData.epochStats?.epochConnections || 0,
+          currentEpoch: oauthData.epochStats?.currentEpoch || 0,
+        });
+      } catch (error) {
+        console.error('Error loading OAuth analytics:', error);
+      }
+    };
+    
+    if (visible) {
+      loadOAuthAnalytics();
+      // Refresh every 30 seconds
+      const interval = setInterval(loadOAuthAnalytics, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [visible]);
+
+  // Load browser voting stats
+  useEffect(() => {
+    const loadBrowserStats = async () => {
+      try {
+        const { user } = await import('aws-amplify/auth');
+        const currentUser = await user.getCurrentUser();
+        const stats = await BrowserPreferenceVotingService.getInstance().getBrowserVotingStats(currentUser.userId);
+        setBrowserStats({
+          top5: stats.top5 || [],
+          userPreference: stats.userPreference || undefined,
+        });
+      } catch (error) {
+        console.error('Error loading browser stats:', error);
+        // Try without user ID
+        try {
+          const stats = await BrowserPreferenceVotingService.getInstance().getBrowserVotingStats();
+          setBrowserStats({
+            top5: stats.top5 || [],
+            userPreference: stats.userPreference || undefined,
+          });
+        } catch (e) {
+          // Ignore
+        }
+      }
+    };
+    
+    if (visible) {
+      loadBrowserStats();
+      // Refresh every 30 seconds
+      const interval = setInterval(loadBrowserStats, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [visible]);
+
   // OAuth providers that actually support OAuth login
   const oauthProviders = [
     // Primary OAuth Providers (Most Popular)
     ['google', 'discord', 'unity', 'microsoft'],
     // Secondary OAuth Providers  
     ['twitch', 'github', 'itch', 'facebook'],
+    // Meta Ecosystem (Facebook OAuth)
+    ['instagram', 'threads', 'messenger', 'whatsapp'],
     // Social Media Platforms
-    ['snapchat', 'instagram', 'twitter'],
+    ['snapchat', 'twitter'],
+    // Web Browsers
+    ['bing', 'edge', 'chrome', 'firefox', 'safari', 'brave'],
     // Additional OAuth Providers
     ['shopify', 'slack', 'reddit', 'stripe'],
   ];
@@ -208,6 +283,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       let result;
 
       switch (providerId) {
+        case 'cursor':
+          result = await oauthService.signInWithCursor();
+          break;
         case 'google':
           result = await oauthService.signInWithGoogle();
           break;
@@ -298,6 +376,83 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'youtube':
           result = await oauthService.signInWithYouTube();
           break;
+        // Google Ecosystem Brands
+        case 'gmail':
+          result = await oauthService.signInWithGmail();
+          break;
+        case 'google-drive':
+          result = await oauthService.signInWithGoogleDrive();
+          break;
+        case 'google-maps':
+          result = await oauthService.signInWithGoogleMaps();
+          break;
+        case 'google-home':
+          result = await oauthService.signInWithGoogleHome();
+          break;
+        case 'google-calendar':
+          result = await oauthService.signInWithGoogleCalendar();
+          break;
+        case 'gemini':
+          result = await oauthService.signInWithGemini();
+          break;
+        // Microsoft Ecosystem Brands
+        case 'outlook-email':
+          result = await oauthService.signInWithOutlook();
+          break;
+        case 'onedrive':
+          result = await oauthService.signInWithOneDrive();
+          break;
+        case 'copilot':
+          result = await oauthService.signInWithCopilot();
+          break;
+        case 'azure-openai':
+          result = await oauthService.signInWithAzureOpenAI();
+          break;
+        case 'bing-ai':
+          result = await oauthService.signInWithBingAI();
+          break;
+        // Apple Ecosystem Brands
+        case 'apple-mail':
+          result = await oauthService.signInWithAppleMail();
+          break;
+        case 'icloud':
+          result = await oauthService.signInWithiCloud();
+          break;
+        case 'apple-maps':
+          result = await oauthService.signInWithAppleMaps();
+          break;
+        case 'apple-calendar':
+          result = await oauthService.signInWithAppleCalendar();
+          break;
+        case 'homekit':
+          result = await oauthService.signInWithHomeKit();
+          break;
+        
+        // Trading Platforms
+        case 'etoro':
+          result = await oauthService.signInWithEToro();
+          break;
+        case 'plus500':
+          result = await oauthService.signInWithPlus500();
+          break;
+        case 'ig':
+          result = await oauthService.signInWithIG();
+          break;
+        case 'interactive-brokers':
+          result = await oauthService.signInWithInteractiveBrokers();
+          break;
+        case 'td-ameritrade':
+          result = await oauthService.signInWithTDAmeritrade();
+          break;
+        case 'charles-schwab':
+          result = await oauthService.signInWithCharlesSchwab();
+          break;
+        case 'fidelity':
+          result = await oauthService.signInWithFidelity();
+          break;
+        case 'etrade':
+          result = await oauthService.signInWithETrade();
+          break;
         
         // ✍️ CONTENT PUBLISHING & DISCOVERY PLATFORMS
         case 'medium':
@@ -319,6 +474,44 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'twilio':
           result = await oauthService.signInWithTwilio();
+          break;
+        // Meta Ecosystem (Facebook OAuth)
+        case 'instagram':
+          result = await oauthService.signInWithInstagram();
+          break;
+        case 'threads':
+          result = await oauthService.signInWithThreads();
+          break;
+        case 'messenger':
+          result = await oauthService.signInWithMessenger();
+          break;
+        case 'whatsapp':
+          result = await oauthService.signInWithWhatsApp();
+          break;
+        // Web Browsers
+        case 'bing':
+          result = await oauthService.signInWithBing();
+          break;
+        case 'edge':
+          result = await oauthService.signInWithEdge();
+          break;
+        case 'chrome':
+          result = await oauthService.signInWithChrome();
+          break;
+        case 'safari':
+          result = await oauthService.signInWithSafari();
+          break;
+        case 'firefox':
+          result = await oauthService.signInWithFirefox();
+          break;
+        case 'brave':
+          result = await oauthService.signInWithBrave();
+          break;
+        case 'opera':
+          result = await oauthService.signInWithOpera();
+          break;
+        case 'vivaldi':
+          result = await oauthService.signInWithVivaldi();
           break;
         default:
           Alert.alert('Coming Soon', `${providerId} integration coming soon!`);
@@ -1098,6 +1291,86 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
   },
+  popularSection: {
+    marginVertical: 16,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  popularHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  popularTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  popularList: {
+    gap: 12,
+    marginBottom: 12,
+  },
+  popularItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  popularRank: {
+    width: 32,
+    alignItems: 'center',
+  },
+  popularRankText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  popularIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  popularContent: {
+    flex: 1,
+  },
+  popularName: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  popularStats: {
+    fontSize: 12,
+  },
+  popularPercentageBar: {
+    width: 60,
+    height: 4,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  popularPercentageFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  epochStats: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    gap: 4,
+  },
+  epochText: {
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  allTimeText: {
+    fontSize: 11,
+    textAlign: 'center',
+    fontWeight: '600',
+  },
   queueSection: {
     marginVertical: 16,
     padding: 16,
@@ -1242,6 +1515,69 @@ const styles = StyleSheet.create({
               <View style={styles.providersContainer}>
                 {oauthProviders.map(renderProviderRow)}
               </View>
+
+              {/* Top 5 Most Popular OAuth Providers */}
+              {oauthAnalytics && oauthAnalytics.top5.length > 0 && (
+                <View style={[styles.popularSection, { backgroundColor: theme.colors.surface }]}>
+                  <View style={styles.popularHeader}>
+                    <Text style={[styles.popularTitle, { color: theme.colors.text }]}>
+                      Top 5 Most Popular Login Methods
+                    </Text>
+                    <View style={styles.liveIndicator}>
+                      <View style={styles.liveDot} />
+                      <Text style={styles.liveText}>LIVE</Text>
+                    </View>
+                  </View>
+                  <View style={styles.popularList}>
+                    {oauthAnalytics.top5.map((provider, index) => {
+                      const providerConfig = OAUTH_PROVIDERS.find(p => p.id === provider.providerId);
+                      return (
+                        <View key={provider.providerId} style={styles.popularItem}>
+                          <View style={styles.popularRank}>
+                            <Text style={[styles.popularRankText, { color: theme.colors.textSecondary }]}>
+                              #{index + 1}
+                            </Text>
+                          </View>
+                          <View style={[styles.popularIconContainer, { backgroundColor: providerConfig?.color || theme.colors.primary + '20' }]}>
+                            <Ionicons 
+                              name={providerConfig?.icon as any || 'logo-google'} 
+                              size={20} 
+                              color={providerConfig?.color || theme.colors.primary} 
+                            />
+                          </View>
+                          <View style={styles.popularContent}>
+                            <Text style={[styles.popularName, { color: theme.colors.text }]}>
+                              {providerConfig?.displayName || provider.name}
+                            </Text>
+                            <Text style={[styles.popularStats, { color: theme.colors.textSecondary }]}>
+                              {provider.connections.toLocaleString()} connections ({provider.percentage.toFixed(1)}%)
+                            </Text>
+                          </View>
+                          <View style={styles.popularPercentageBar}>
+                            <View 
+                              style={[
+                                styles.popularPercentageFill, 
+                                { 
+                                  width: `${provider.percentage}%`,
+                                  backgroundColor: providerConfig?.color || theme.colors.primary
+                                }
+                              ]} 
+                            />
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <View style={styles.epochStats}>
+                    <Text style={[styles.epochText, { color: theme.colors.textSecondary }]}>
+                      Epoch {oauthAnalytics.currentEpoch}: {oauthAnalytics.epochConnections.toLocaleString()} connections this epoch (5-day window)
+                    </Text>
+                    <Text style={[styles.allTimeText, { color: theme.colors.textSecondary }]}>
+                      All-time Log in: {oauthAnalytics.allTimeConnections.toLocaleString()} connections
+                    </Text>
+                  </View>
+                </View>
+              )}
 
               {/* Queue Section - Wallet Statistics */}
               <View style={[styles.queueSection, { backgroundColor: theme.colors.surface }]}>

@@ -150,7 +150,7 @@ class LibraryService {
    * Load API keys from environment
    */
   private loadApiKeys(): void {
-    const googleBooksKey = Constants.expoConfig?.extra?.GOOGLE_BOOKS_API_KEY;
+    const googleBooksKey = Constants.expoConfig?.extra?.GOOGLE_API_KEY || process.env.GOOGLE_API_KEY;
     const springerKey = Constants.expoConfig?.extra?.SPRINGER_API_KEY;
 
     if (googleBooksKey) this.apiKeys.set('google_books', googleBooksKey);

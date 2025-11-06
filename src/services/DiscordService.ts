@@ -1,4 +1,5 @@
 import { Auth } from 'aws-amplify';
+import Constants from 'expo-constants';
 
 export interface DiscordUser {
   id: string;
@@ -39,12 +40,17 @@ class DiscordService {
   private guilds: DiscordGuild[] = [];
 
   // Discord OAuth configuration
-  private readonly CLIENT_ID = 'YOUR_DISCORD_CLIENT_ID'; // Replace with actual client ID
-  private readonly CLIENT_SECRET = 'YOUR_DISCORD_CLIENT_SECRET'; // Replace with actual client secret
-  private readonly REDIRECT_URI = 'YOUR_REDIRECT_URI'; // Replace with actual redirect URI
+  private readonly CLIENT_ID: string;
+  private readonly CLIENT_SECRET: string;
+  private readonly REDIRECT_URI: string;
   private readonly SCOPE = 'identify email guilds';
 
-  private constructor() {}
+  private constructor() {
+    this.CLIENT_ID = Constants.expoConfig?.extra?.DISCORD_CLIENT_ID || process.env.DISCORD_CLIENT_ID || '';
+    this.CLIENT_SECRET = Constants.expoConfig?.extra?.DISCORD_CLIENT_SECRET || process.env.DISCORD_CLIENT_SECRET || '';
+    this.REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 
+                       (typeof window !== 'undefined' ? `${window.location.origin}/auth/discord/callback` : '');
+  }
 
   public static getInstance(): DiscordService {
     if (!DiscordService.instance) {

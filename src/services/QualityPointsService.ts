@@ -157,6 +157,39 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'downloading_game': 'I',
     'completing_game': 'IV',
     'achieving_highscore': 'V',
+    
+    // OAuth Provider Connections (Quality Points for connecting providers)
+    'oauth_connected_google': 'II',
+    'oauth_connected_microsoft': 'II',
+    'oauth_connected_facebook': 'II',
+    'oauth_connected_instagram': 'II',
+    'oauth_connected_threads': 'II',
+    'oauth_connected_messenger': 'II',
+    'oauth_connected_whatsapp': 'II',
+    'oauth_connected_discord': 'II',
+    'oauth_connected_snapchat': 'II',
+    'oauth_connected_github': 'III',
+    'oauth_connected_airtable': 'III',
+    'oauth_connected_twitch': 'II',
+    'oauth_connected_twitter': 'II',
+    'oauth_connected_spotify': 'II',
+    'oauth_connected_shopify': 'III',
+    'oauth_connected_stripe': 'III',
+    'oauth_connected_brave': 'I',
+    'oauth_connected_chrome': 'I',
+    'oauth_connected_edge': 'I',
+    'oauth_connected_bing': 'I',
+    'oauth_connected_firefox': 'I',
+    'oauth_connected_safari': 'I',
+    'oauth_connected_opera': 'I',
+    'oauth_connected_vivaldi': 'I',
+    
+    // Apple HomeKit / Appliances
+    'appliance_connected_homekit': 'III',
+    'appliance_active_homekit': 'II',
+    'appliance_efficient_homekit': 'III',
+    'appliance_data_shared_homekit': 'II',
+    'appliance_maintenance_homekit': 'VI',
   };
   
   return actionTierMap[action] || 'I';

@@ -38,8 +38,8 @@ export const getMapConfig = (): MapConfig => {
       baseUrl: 'https://api.mapbox.com'
     },
     google: {
-      mapsApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
-      placesApiKey: process.env.GOOGLE_PLACES_API_KEY || ''
+      mapsApiKey: process.env.GOOGLE_API_KEY || '',
+      placesApiKey: process.env.GOOGLE_API_KEY || ''
     },
     foursquare: {
       clientId: process.env.FOURSQUARE_CLIENT_ID || '',
@@ -66,8 +66,7 @@ export const getRequiredEnvVars = (): string[] => {
 export const getOptionalEnvVars = (): string[] => {
   return [
     'MAPBOX_ACCESS_TOKEN',
-    'GOOGLE_MAPS_API_KEY',
-    'GOOGLE_PLACES_API_KEY',
+    'GOOGLE_API_KEY',
     'FOURSQUARE_CLIENT_ID',
     'FOURSQUARE_CLIENT_SECRET',
     'YELP_API_KEY'
@@ -78,8 +77,7 @@ export const getEnvVarInstructions = (): { [key: string]: string } => {
   return {
     NASA_API_KEY: 'Get free API key from https://api.nasa.gov/',
     MAPBOX_ACCESS_TOKEN: 'Get access token from https://account.mapbox.com/access-tokens/',
-    GOOGLE_MAPS_API_KEY: 'Get API key from https://console.cloud.google.com/apis/credentials',
-    GOOGLE_PLACES_API_KEY: 'Get API key from https://console.cloud.google.com/apis/credentials',
+    GOOGLE_API_KEY: 'Get unified API key from https://console.cloud.google.com/apis/credentials (works for Maps, Places, Books, Vision, YouTube)',
     FOURSQUARE_CLIENT_ID: 'Get client ID from https://foursquare.com/developers/apps',
     FOURSQUARE_CLIENT_SECRET: 'Get client secret from https://foursquare.com/developers/apps',
     YELP_API_KEY: 'Get API key from https://www.yelp.com/developers/documentation/v3/authentication'

@@ -30,6 +30,8 @@ import AppNavigator from './src/navigation';
 
 // Import review prompt system
 import ReviewPromptWrapper from './src/components/ReviewPromptWrapper';
+// Import timeout overlay wrapper
+import TimeoutOverlayWrapper from './src/components/TimeoutOverlayWrapper';
 
 // Error Boundary Component
 interface ErrorBoundaryState {
@@ -224,6 +226,7 @@ export default function App() {
                       <AppNavigator />
                   </NavigationContainer>
                   <ReviewPromptWrapper />
+                  <TimeoutOverlayWrapper />
                 </PhishingProtectionProvider>
               </AuthProvider>
             </EpochProvider>

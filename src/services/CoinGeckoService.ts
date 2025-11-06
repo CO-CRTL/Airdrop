@@ -1,214 +1,313 @@
-export interface CoinGeckoAsset {
+/**
+ * CoinGecko Service
+ * 
+ * Integrates with CoinGecko API for:
+ * - Price data for all tokens
+ * - Token lists and metadata
+ * - Market data
+ * - Historical prices
+ */
+
+export interface CoinGeckoToken {
   id: string;
   symbol: string;
   name: string;
-  image: string;
-  current_price: number;
-  market_cap: number;
-  market_cap_rank: number;
-  total_volume: number;
-  price_change_percentage_24h: number;
-  price_change_percentage_7d_in_currency?: number;
-  circulating_supply: number;
-  total_supply: number;
-  ath: number;
-  ath_change_percentage: number;
-  hasChat?: boolean; // Cardano coins have chat
+  image?: string;
+  current_price?: number;
+  market_cap?: number;
+  market_cap_rank?: number;
+  fully_diluted_valuation?: number;
+  total_volume?: number;
+  high_24h?: number;
+  low_24h?: number;
+  price_change_24h?: number;
+  price_change_percentage_24h?: number;
+  market_cap_change_24h?: number;
+  market_cap_change_percentage_24h?: number;
+  circulating_supply?: number;
+  total_supply?: number;
+  max_supply?: number;
+  ath?: number;
+  ath_change_percentage?: number;
+  ath_date?: string;
+  atl?: number;
+  atl_change_percentage?: number;
+  atl_date?: string;
+  last_updated?: string;
 }
 
-class CoinGeckoService {
-  private static instance: CoinGeckoService;
-  private readonly baseUrl = 'https://api.coingecko.com/api/v3';
-  private cache: Map<string, { data: any; timestamp: number }> = new Map();
-  private readonly CACHE_DURATION = 2 * 60 * 1000; // 2 minutes
+export interface PriceData {
+  [tokenId: string]: {
+    usd?: number;
+    usd_24h_change?: number;
+    btc?: number;
+    eth?: number;
+    ada?: number;
+    erg?: number;
+  };
+}
 
-  static getInstance(): CoinGeckoService {
+export interface TokenListResponse {
+  data: CoinGeckoToken[];
+  total: number;
+}
+
+export default class CoinGeckoService {
+  private static instance: CoinGeckoService;
+  private readonly BASE_URL = 'https://api.coingecko.com/api/v3';
+  private readonly API_KEY: string | undefined;
+  private readonly CACHE_DURATION = 60000; // 1 minute cache
+  private priceCache: Map<string, { data: PriceData; timestamp: number }> = new Map();
+  private tokenListCache: { data: CoinGeckoToken[]; timestamp: number } | null = null;
+
+  private constructor() {
+    this.API_KEY = process.env.COINGECKO_API_KEY;
+  }
+
+  public static getInstance(): CoinGeckoService {
     if (!CoinGeckoService.instance) {
       CoinGeckoService.instance = new CoinGeckoService();
     }
     return CoinGeckoService.instance;
   }
 
-  private async request(endpoint: string, params?: Record<string, string>): Promise<any> {
-    const cacheKey = `${endpoint}${params ? JSON.stringify(params) : ''}`;
-    const cached = this.cache.get(cacheKey);
+  /**
+   * Get price data for multiple tokens
+   */
+  async getPrices(tokenIds: string[]): Promise<PriceData> {
+    const cacheKey = tokenIds.sort().join(',');
+    const cached = this.priceCache.get(cacheKey);
     
     if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
       return cached.data;
     }
 
-    const url = new URL(`${this.baseUrl}${endpoint}`);
-    if (params) {
-      Object.entries(params).forEach(([k, v]) => url.searchParams.append(k, v));
-    }
-
-    const res = await fetch(url.toString(), {
-      headers: { 'Accept': 'application/json' }
-    });
-
-    if (!res.ok) {
-      throw new Error(`CoinGecko API error: ${res.status}`);
-    }
-
-    const data = await res.json();
-    this.cache.set(cacheKey, { data, timestamp: Date.now() });
-    return data;
-  }
-
-  /**
-   * Get Cardano ecosystem coins with chat support
-   */
-  async getCardanoCoins(limit: number = 50): Promise<CoinGeckoAsset[]> {
     try {
-      // These Cardano coins have chat support
-      const cardanoCoinsWithChat = ['cardano', 'snek', 'iagon', 'hosky-token', 'minswap'];
+      const ids = tokenIds.join(',');
+      const url = `${this.BASE_URL}/simple/price?ids=${ids}&vs_currencies=usd,btc,eth,cardano,ergo&include_24hr_change=true`;
       
-      // Get top coins by market cap
-      const coins = await this.request('/coins/markets', {
-        vs_currency: 'usd',
-        category: 'cardano-ecosystem',
-        order: 'market_cap_desc',
-        per_page: limit.toString(),
-        page: '1',
-        sparkline: 'false',
-        price_change_percentage: '7d'
-      });
-
-      return coins.map((coin: any) => ({
-        ...coin,
-        hasChat: cardanoCoinsWithChat.includes(coin.id)
-      }));
-    } catch (error) {
-      console.error('Error fetching Cardano coins:', error);
-      return this.getMockCardanoCoins();
-    }
-  }
-
-  /**
-   * Get top global coins across multiple pages (no category filter)
-   * This aggregates the first N pages of the /coins/markets endpoint.
-   */
-  async getGlobalCoinsAcrossPages(pages: number = 10, perPage: number = 100): Promise<CoinGeckoAsset[]> {
-    const all: CoinGeckoAsset[] = [];
-    const safePages = Math.max(1, Math.min(pages, 10));
-    const safePerPage = Math.max(1, Math.min(perPage, 250));
-    for (let page = 1; page <= safePages; page++) {
-      try {
-        const coins = await this.request('/coins/markets', {
-          vs_currency: 'usd',
-          order: 'market_cap_desc',
-          per_page: String(safePerPage),
-          page: String(page),
-          sparkline: 'false',
-          price_change_percentage: '7d'
-        });
-        all.push(...coins);
-      } catch (error) {
-        console.error('Error fetching global coins page', page, error);
-        break;
+      const headers: HeadersInit = {
+        'Accept': 'application/json',
+      };
+      
+      if (this.API_KEY) {
+        headers['x-cg-demo-api-key'] = this.API_KEY;
       }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        throw new Error(`CoinGecko API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      // Cache the result
+      this.priceCache.set(cacheKey, {
+        data,
+        timestamp: Date.now()
+      });
+
+      return data;
+    } catch (error) {
+      console.error('Error fetching prices from CoinGecko:', error);
+      
+      // Return cached data if available, even if expired
+      if (cached) {
+        return cached.data;
+      }
+      
+      throw error;
     }
-    return all as CoinGeckoAsset[];
   }
 
   /**
-   * Get detailed coin data
+   * Get all supported tokens (paginated)
    */
-  async getCoinDetails(coinId: string): Promise<any> {
+  async getTokenList(page: number = 1, perPage: number = 250): Promise<TokenListResponse> {
+    // Check cache
+    if (this.tokenListCache && Date.now() - this.tokenListCache.timestamp < 3600000) { // 1 hour cache
+      const start = (page - 1) * perPage;
+      const end = start + perPage;
+      return {
+        data: this.tokenListCache.data.slice(start, end),
+        total: this.tokenListCache.data.length
+      };
+    }
+
     try {
-      return await this.request(`/coins/${coinId}`, {
-        localization: 'false',
-        tickers: 'false',
-        community_data: 'true',
-        developer_data: 'false',
-        sparkline: 'true'
-      });
+      const url = `${this.BASE_URL}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${perPage}&page=${page}&sparkline=false`;
+      
+      const headers: HeadersInit = {
+        'Accept': 'application/json',
+      };
+      
+      if (this.API_KEY) {
+        headers['x-cg-demo-api-key'] = this.API_KEY;
+      }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        throw new Error(`CoinGecko API error: ${response.status}`);
+      }
+
+      const data: CoinGeckoToken[] = await response.json();
+
+      // Cache full list
+      if (page === 1) {
+        this.tokenListCache = {
+          data,
+          timestamp: Date.now()
+        };
+      }
+
+      return {
+        data,
+        total: data.length
+      };
     } catch (error) {
-      console.error(`Error fetching coin details for ${coinId}:`, error);
+      console.error('Error fetching token list from CoinGecko:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get token details by ID
+   */
+  async getTokenDetails(tokenId: string): Promise<CoinGeckoToken | null> {
+    try {
+      const url = `${this.BASE_URL}/coins/${tokenId}`;
+      
+      const headers: HeadersInit = {
+        'Accept': 'application/json',
+      };
+      
+      if (this.API_KEY) {
+        headers['x-cg-demo-api-key'] = this.API_KEY;
+      }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        return null;
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching token details from CoinGecko:', error);
       return null;
     }
   }
 
   /**
-   * Get coin market chart data
+   * Search tokens by name or symbol
    */
-  async getCoinMarketChart(coinId: string, days: number = 7): Promise<any> {
+  async searchTokens(query: string): Promise<CoinGeckoToken[]> {
     try {
-      return await this.request(`/coins/${coinId}/market_chart`, {
-        vs_currency: 'usd',
-        days: days.toString(),
-        interval: days <= 1 ? 'hourly' : 'daily'
-      });
+      const url = `${this.BASE_URL}/search?query=${encodeURIComponent(query)}`;
+      
+      const headers: HeadersInit = {
+        'Accept': 'application/json',
+      };
+      
+      if (this.API_KEY) {
+        headers['x-cg-demo-api-key'] = this.API_KEY;
+      }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        return [];
+      }
+
+      const data = await response.json();
+      return data.coins || [];
     } catch (error) {
-      console.error(`Error fetching market chart for ${coinId}:`, error);
+      console.error('Error searching tokens from CoinGecko:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get price for a specific token
+   */
+  async getTokenPrice(tokenId: string, vsCurrency: 'usd' | 'btc' | 'eth' | 'cardano' | 'ergo' = 'usd'): Promise<number | null> {
+    try {
+      const prices = await this.getPrices([tokenId]);
+      const tokenData = prices[tokenId];
+      
+      if (!tokenData) return null;
+
+      switch (vsCurrency) {
+        case 'usd':
+          return tokenData.usd || null;
+        case 'btc':
+          return tokenData.btc || null;
+        case 'eth':
+          return tokenData.eth || null;
+        case 'cardano':
+          return tokenData.ada || null;
+        case 'ergo':
+          return tokenData.erg || null;
+        default:
+          return tokenData.usd || null;
+      }
+    } catch (error) {
+      console.error('Error getting token price:', error);
       return null;
     }
   }
 
   /**
-   * Mock data fallback
+   * Convert amount between tokens
    */
-  private getMockCardanoCoins(): CoinGeckoAsset[] {
-    return [
-      {
-        id: 'cardano',
-        symbol: 'ada',
-        name: 'Cardano',
-        image: 'https://assets.coingecko.com/coins/images/975/large/cardano.png',
-        current_price: 0.45,
-        market_cap: 15800000000,
-        market_cap_rank: 9,
-        total_volume: 285000000,
-        price_change_percentage_24h: 2.5,
-        price_change_percentage_7d_in_currency: 5.2,
-        circulating_supply: 35000000000,
-        total_supply: 45000000000,
-        ath: 3.10,
-        ath_change_percentage: -85.5,
-        hasChat: true
-      },
-      {
-        id: 'snek',
-        symbol: 'snek',
-        name: 'Snek',
-        image: 'https://assets.coingecko.com/coins/images/30303/large/snek.png',
-        current_price: 0.0038,
-        market_cap: 285000000,
-        market_cap_rank: 142,
-        total_volume: 3580000,
-        price_change_percentage_24h: 15.8,
-        price_change_percentage_7d_in_currency: 25.3,
-        circulating_supply: 75000000000,
-        total_supply: 75000000000,
-        ath: 0.0082,
-        ath_change_percentage: -53.7,
-        hasChat: true
-      },
-      {
-        id: 'iagon',
-        symbol: 'iag',
-        name: 'Iagon',
-        image: 'https://assets.coingecko.com/coins/images/15100/large/iagon.png',
-        current_price: 0.085,
-        market_cap: 68000000,
-        market_cap_rank: 520,
-        total_volume: 1200000,
-        price_change_percentage_24h: -3.2,
-        price_change_percentage_7d_in_currency: 8.5,
-        circulating_supply: 800000000,
-        total_supply: 1000000000,
-        ath: 0.75,
-        ath_change_percentage: -88.7,
-        hasChat: true
-      }
-    ];
+  async convertAmount(
+    amount: number,
+    fromTokenId: string,
+    toTokenId: string
+  ): Promise<number | null> {
+    try {
+      const prices = await this.getPrices([fromTokenId, toTokenId]);
+      const fromPrice = prices[fromTokenId]?.usd;
+      const toPrice = prices[toTokenId]?.usd;
+
+      if (!fromPrice || !toPrice) return null;
+
+      const usdValue = amount * fromPrice;
+      return usdValue / toPrice;
+    } catch (error) {
+      console.error('Error converting amount:', error);
+      return null;
+    }
   }
 
-  clearCache(): void {
-    this.cache.clear();
+  /**
+   * Get trending tokens
+   */
+  async getTrendingTokens(): Promise<CoinGeckoToken[]> {
+    try {
+      const url = `${this.BASE_URL}/search/trending`;
+      
+      const headers: HeadersInit = {
+        'Accept': 'application/json',
+      };
+      
+      if (this.API_KEY) {
+        headers['x-cg-demo-api-key'] = this.API_KEY;
+      }
+
+      const response = await fetch(url, { headers });
+      
+      if (!response.ok) {
+        return [];
+      }
+
+      const data = await response.json();
+      return data.coins?.map((coin: any) => coin.item) || [];
+    } catch (error) {
+      console.error('Error fetching trending tokens:', error);
+      return [];
+    }
   }
 }
-
-export default CoinGeckoService;
-
-

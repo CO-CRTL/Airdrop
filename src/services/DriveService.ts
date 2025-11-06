@@ -1781,9 +1781,6 @@ class DriveService {
         case 'apple':
           return await this.savePhotoToiCloud(userId, imageUri, fileName);
         
-        case 'iagon':
-          return await this.savePhotoToIagon(userId, imageUri, fileName);
-        
         case 'filecoin':
           return await this.savePhotoToFilecoin(userId, imageUri, fileName);
         
@@ -1988,46 +1985,6 @@ class DriveService {
         platform: 'icloud',
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save to iCloud',
-      };
-    }
-  }
-
-  /**
-   * Save photo to Iagon Compute (decentralized storage)
-   */
-  private async savePhotoToIagon(
-    userId: string,
-    imageUri: string,
-    fileName: string
-  ): Promise<{
-    platform: string;
-    success: boolean;
-    fileId?: string;
-    error?: string;
-  }> {
-    try {
-      // Iagon decentralized storage integration
-      // Would use Iagon API to upload file to decentralized network
-      const universalStorage = UniversalFileStorageService.getInstance();
-      const blob = await this.imageUriToBlob(imageUri);
-      const result = await universalStorage.uploadFile(
-        userId,
-        fileName,
-        blob as any,
-        'iagon'
-      );
-      
-      return {
-        platform: 'iagon',
-        success: result.success || false,
-        fileId: result.fileId,
-        error: result.error,
-      };
-    } catch (error) {
-      return {
-        platform: 'iagon',
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to save to Iagon',
       };
     }
   }
