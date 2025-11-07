@@ -211,6 +211,30 @@ class NFTMarketplaceService {
   getAllCollections(): NFTCollection[] {
     return this.COLLECTIONS;
   }
+
+  /**
+   * Get collections with auto-swap support
+   * Integrates with NFTAutoSwapService for cheapest marketplace finding
+   */
+  async getCollectionsWithAutoSwap(walletAddress?: string): Promise<Array<NFTCollection & { autoSwapAvailable: boolean; bestPrice?: number }>> {
+    const collections = this.getAllCollections();
+    const NFTAutoSwapService = (await import('./NFTAutoSwapService')).default;
+    
+    return Promise.all(
+      collections.map(async (collection) => {
+        // Check if auto-swap is available for this collection
+        const swapQuote = walletAddress 
+          ? await NFTAutoSwapService.findCheapestListing(collection.id, walletAddress)
+          : null;
+        
+        return {
+          ...collection,
+          autoSwapAvailable: swapQuote !== null,
+          bestPrice: swapQuote?.bestListing.finalPrice
+        };
+      })
+    );
+  }
 }
 
 export default NFTMarketplaceService.getInstance();

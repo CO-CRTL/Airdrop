@@ -47,7 +47,7 @@ export default class OnboarderService {
    * Create or retrieve Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'airtable',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'airtable' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airways' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose',
     providerId: string,
     pin: string
   ): Promise<OnboarderResult> {

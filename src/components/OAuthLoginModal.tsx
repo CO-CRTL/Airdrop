@@ -18,6 +18,7 @@ import OnboarderService from '../services/OnboarderService';
 import WalletStatsService from '../services/WalletStatsService';
 import PlatformAnalyticsService from '../services/PlatformAnalyticsService';
 import BrowserPreferenceVotingService from '../services/BrowserPreferenceVotingService';
+import BulkKeysModal from './BulkKeysModal';
 // Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
@@ -91,6 +92,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [selectedCurrency, setSelectedCurrency] = useState('USD');
   const [showCountrySelector, setShowCountrySelector] = useState(false);
   const [showCurrencySelector, setShowCurrencySelector] = useState(false);
+  const [showBulkKeysModal, setShowBulkKeysModal] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
   // Determine geolocated language (from browser) and set currency default based on region if possible
   useEffect(() => {
     try {
@@ -106,6 +109,22 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       }
     } catch {}
   }, []);
+
+  // Get current user ID for bulk keys modal
+  useEffect(() => {
+    const getUserId = async () => {
+      try {
+        const { user } = await import('aws-amplify/auth');
+        const currentUser = await user.getCurrentUser();
+        setCurrentUserId(currentUser.userId);
+      } catch (error) {
+        console.error('Error getting user ID:', error);
+      }
+    };
+    if (visible) {
+      getUserId();
+    }
+  }, [visible]);
 
   // Build cycling language list: start with geolocated, then en-US, then all others
   const cyclingLanguages = useMemo(() => {
@@ -513,6 +532,66 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'vivaldi':
           result = await oauthService.signInWithVivaldi();
           break;
+        // ✈️ AIRLINES
+        case 'united-airlines':
+          result = await oauthService.signInWithUnitedAirlines();
+          break;
+        case 'american-airlines':
+          result = await oauthService.signInWithAmericanAirlines();
+          break;
+        case 'delta':
+          result = await oauthService.signInWithDelta();
+          break;
+        case 'southwest':
+          result = await oauthService.signInWithSouthwest();
+          break;
+        case 'british-airways':
+          result = await oauthService.signInWithBritishAirways();
+          break;
+        case 'lufthansa':
+          result = await oauthService.signInWithLufthansa();
+          break;
+        case 'air-france-klm':
+          result = await oauthService.signInWithAirFranceKLM();
+          break;
+        case 'emirates':
+          result = await oauthService.signInWithEmirates();
+          break;
+        case 'singapore-airlines':
+          result = await oauthService.signInWithSingaporeAirlines();
+          break;
+        case 'qantas':
+          result = await oauthService.signInWithQantas();
+          break;
+        // 🔒 VPN PROVIDERS
+        case 'nordvpn':
+          result = await oauthService.signInWithNordVPN();
+          break;
+        case 'expressvpn':
+          result = await oauthService.signInWithExpressVPN();
+          break;
+        case 'protonvpn':
+          result = await oauthService.signInWithProtonVPN();
+          break;
+        case 'surfshark':
+          result = await oauthService.signInWithSurfshark();
+          break;
+        // 🛒 SUPERMARKETS
+        case 'tesco':
+          result = await oauthService.signInWithTesco();
+          break;
+        case 'sainsburys':
+          result = await oauthService.signInWithSainsburys();
+          break;
+        case 'asda':
+          result = await oauthService.signInWithASDA();
+          break;
+        case 'morrisons':
+          result = await oauthService.signInWithMorrisons();
+          break;
+        case 'waitrose':
+          result = await oauthService.signInWithWaitrose();
+          break;
         default:
           Alert.alert('Coming Soon', `${providerId} integration coming soon!`);
           return;
@@ -720,9 +799,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
               <TouchableOpacity
                 style={styles.topNavButton}
                 onPress={() => {
-                  // Open Keys modal for API key input
-                  Alert.alert('Keys', 'Manage API keys for cloud services (AWS, GCP, Azure, Tencent Cloud, etc.)');
-                  // TODO: Open UnifiedKeysModal
+                  setShowBulkKeysModal(true);
                 }}
               >
                 <Ionicons name="key" size={18} color={theme.colors.primary} />
@@ -950,6 +1027,23 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
             </ScrollView>
           </View>
         </View>
+
+        {/* Crypto Risk Warning Modal */}
+        <CryptoRiskWarning
+          visible={showRiskWarning}
+          onAcknowledge={() => {
+            setRiskAcknowledged(true);
+            setShowRiskWarning(false);
+          }}
+          required={true}
+        />
+
+        {/* Bulk Keys Modal */}
+        <BulkKeysModal
+          visible={showBulkKeysModal}
+          onClose={() => setShowBulkKeysModal(false)}
+          userId={currentUserId}
+        />
       </Modal>
     </Modal>
   );
@@ -1449,282 +1543,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
-  return (
-    <>
-      <Modal
-        visible={visible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={onClose}
-      >
-        <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
-          <View style={[styles.modal, { backgroundColor: theme.colors.surface }]}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-              {/* Header */}
-              <View style={styles.header}>
-                <TouchableOpacity 
-                  style={styles.languageButton}
-                  onPress={() => setShowLanguageSelector(!showLanguageSelector)}
-                >
-                  <Ionicons name="language" size={20} color={theme.colors.primary} />
-                  <Text style={[styles.languageButtonText, { color: theme.colors.primary }]}>
-                    {currentLanguage.toUpperCase()}
-                  </Text>
-                </TouchableOpacity>
-                
-                <Text style={[styles.title, { color: theme.colors.text }]}>
-                  {t('login.title')}
-                </Text>
-                
-                <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                  <Ionicons name="close" size={24} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Language Selector */}
-              {showLanguageSelector && (
-                <View style={[styles.languageSelector, { backgroundColor: theme.colors.surface }]}>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {getAvailableLanguages().slice(0, 20).map((lang) => (
-                      <TouchableOpacity
-                        key={lang.code}
-                        style={[
-                          styles.languageOption,
-                          { backgroundColor: currentLanguage === lang.code ? theme.colors.primary : theme.colors.card }
-                        ]}
-                        onPress={() => {
-                          setLanguage(lang.code);
-                          setShowLanguageSelector(false);
-                        }}
-                      >
-                        <Text style={styles.languageFlag}>{lang.flag}</Text>
-                        <Text style={[
-                          styles.languageCode,
-                          { color: currentLanguage === lang.code ? '#FFFFFF' : theme.colors.text }
-                        ]}>
-                          {lang.code.toUpperCase()}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-
-              {/* OAuth Providers Grid - Real OAuth Providers Only */}
-              <View style={styles.providersContainer}>
-                {oauthProviders.map(renderProviderRow)}
-              </View>
-
-              {/* Top 5 Most Popular OAuth Providers */}
-              {oauthAnalytics && oauthAnalytics.top5.length > 0 && (
-                <View style={[styles.popularSection, { backgroundColor: theme.colors.surface }]}>
-                  <View style={styles.popularHeader}>
-                    <Text style={[styles.popularTitle, { color: theme.colors.text }]}>
-                      Top 5 Most Popular Login Methods
-                    </Text>
-                    <View style={styles.liveIndicator}>
-                      <View style={styles.liveDot} />
-                      <Text style={styles.liveText}>LIVE</Text>
-                    </View>
-                  </View>
-                  <View style={styles.popularList}>
-                    {oauthAnalytics.top5.map((provider, index) => {
-                      const providerConfig = OAUTH_PROVIDERS.find(p => p.id === provider.providerId);
-                      return (
-                        <View key={provider.providerId} style={styles.popularItem}>
-                          <View style={styles.popularRank}>
-                            <Text style={[styles.popularRankText, { color: theme.colors.textSecondary }]}>
-                              #{index + 1}
-                            </Text>
-                          </View>
-                          <View style={[styles.popularIconContainer, { backgroundColor: providerConfig?.color || theme.colors.primary + '20' }]}>
-                            <Ionicons 
-                              name={providerConfig?.icon as any || 'logo-google'} 
-                              size={20} 
-                              color={providerConfig?.color || theme.colors.primary} 
-                            />
-                          </View>
-                          <View style={styles.popularContent}>
-                            <Text style={[styles.popularName, { color: theme.colors.text }]}>
-                              {providerConfig?.displayName || provider.name}
-                            </Text>
-                            <Text style={[styles.popularStats, { color: theme.colors.textSecondary }]}>
-                              {provider.connections.toLocaleString()} connections ({provider.percentage.toFixed(1)}%)
-                            </Text>
-                          </View>
-                          <View style={styles.popularPercentageBar}>
-                            <View 
-                              style={[
-                                styles.popularPercentageFill, 
-                                { 
-                                  width: `${provider.percentage}%`,
-                                  backgroundColor: providerConfig?.color || theme.colors.primary
-                                }
-                              ]} 
-                            />
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                  <View style={styles.epochStats}>
-                    <Text style={[styles.epochText, { color: theme.colors.textSecondary }]}>
-                      Epoch {oauthAnalytics.currentEpoch}: {oauthAnalytics.epochConnections.toLocaleString()} connections this epoch (5-day window)
-                    </Text>
-                    <Text style={[styles.allTimeText, { color: theme.colors.textSecondary }]}>
-                      All-time Log in: {oauthAnalytics.allTimeConnections.toLocaleString()} connections
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Queue Section - Wallet Statistics */}
-              <View style={[styles.queueSection, { backgroundColor: theme.colors.surface }]}>
-                <Text style={[styles.queueTitle, { color: theme.colors.text }]}>QUEUE</Text>
-                
-                <View style={styles.queueStats}>
-                  <View style={styles.queueStatItem}>
-                    <Text style={[styles.queueStatValue, { color: theme.colors.primary }]}>
-                      {walletStats?.allTime?.toLocaleString() || totalWalletsCount.toLocaleString()}
-                    </Text>
-                    <Text style={[styles.queueStatLabel, { color: theme.colors.textSecondary }]}>
-                      All-time Wallets Created
-                    </Text>
-                  </View>
-
-                  <View style={styles.queueStatItem}>
-                    <View style={styles.last24hRow}>
-                      <Text style={[styles.queueStatValue, styles.last24hValue, { color: '#f59e0b' }]}>
-                        {walletStats?.last24h?.toLocaleString() || '--'}
-                      </Text>
-                      <View style={styles.liveIndicator}>
-                        <View style={styles.liveDot} />
-                        <Text style={styles.liveText}>LIVE</Text>
-                      </View>
-                    </View>
-                    <Text style={[styles.queueStatLabel, { color: theme.colors.textSecondary }]}>
-                      Wallets connected in the last 24 hours:
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Additional Options */}
-              {renderAdditionalOptions()}
-
-              {/* Everyone can be added message */}
-              <View style={styles.everyoneMessageContainer}>
-                <Text style={[styles.everyoneMessage, { color: theme.colors.textSecondary }]}>
-                  Everyone can be added! Have fun on the platform and reach out.
-                </Text>
-              </View>
-
-              {/* Stripe OAuth Corner */}
-              {renderStripeCorner()}
-
-              {/* Alternative Login Options */}
-              <View style={styles.alternativeContainer}>
-                <Text style={[styles.alternativeTitle, { color: theme.colors.text }]}>
-                  Alternative Login Methods
-                </Text>
-                
-                <View style={styles.alternativeRow}>
-                  <TouchableOpacity
-                    style={[styles.alternativeButton, { backgroundColor: theme.colors.primary }]}
-                    onPress={onNumberLogin}
-                  >
-                    <Ionicons name="call" size={20} color="#FFFFFF" />
-                    <Text style={styles.alternativeText}>NUMBER</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.alternativeButton, { backgroundColor: theme.colors.primary }]}
-                    onPress={onEmailLogin}
-                  >
-                    <Ionicons name="keypad" size={20} color="#FFFFFF" />
-                    <Text style={styles.alternativeText}>ONE TIME CODE</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.alternativeRow}>
-                  <TouchableOpacity
-                    style={[styles.alternativeButton, { backgroundColor: theme.colors.secondary }]}
-                    onPress={onRecoveryPhrase}
-                  >
-                    <Ionicons name="key" size={20} color="#FFFFFF" />
-                    <Text style={styles.alternativeText}>RECOVERY PHRASE</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.alternativeButton, { backgroundColor: theme.colors.secondary }]}
-                    onPress={onCreateWallet}
-                  >
-                    <Ionicons name="add-circle" size={20} color="#FFFFFF" />
-                    <Text style={styles.alternativeText}>CREATE WALLET</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Country and Currency Selection */}
-              <View style={styles.selectionContainer}>
-                <TouchableOpacity
-                  style={styles.selectionRow}
-                  onPress={() => setShowCountrySelector(true)}
-                >
-                  <Ionicons name="globe" size={20} color={theme.colors.primary} style={styles.selectionIcon} />
-                  <View style={styles.selectionContent}>
-                    <Text style={styles.selectionLabel}>Country</Text>
-                    <Text style={styles.selectionValue}>
-                      {COUNTRIES.find(c => c.code === selectedCountry)?.flag} {COUNTRIES.find(c => c.code === selectedCountry)?.name}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.selectionRow}
-                  onPress={() => setShowCurrencySelector(true)}
-                >
-                  <Ionicons name="card" size={20} color={theme.colors.primary} style={styles.selectionIcon} />
-                  <View style={styles.selectionContent}>
-                    <Text style={styles.selectionLabel}>Currency</Text>
-                    <Text style={styles.selectionValue}>
-                      {CURRENCIES.find(c => c.code === selectedCurrency)?.symbol} {CURRENCIES.find(c => c.code === selectedCurrency)?.name}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Crypto Risk Warning Button */}
-              {!riskAcknowledged && (
-                <TouchableOpacity
-                  style={[styles.riskWarningButton, { backgroundColor: theme.colors.surface, borderColor: '#FF6B6B' }]}
-                  onPress={() => setShowRiskWarning(true)}
-                >
-                  <Ionicons name="warning" size={20} color="#FF6B6B" />
-                  <Text style={[styles.riskWarningText, { color: '#FF6B6B' }]}>
-                    Acknowledge Cryptocurrency Risks
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-
-        {/* Crypto Risk Warning Modal */}
-        <CryptoRiskWarning
-          visible={showRiskWarning}
-          onAcknowledge={() => {
-            setRiskAcknowledged(true);
-            setShowRiskWarning(false);
-          }}
-          required={true}
-        />
-      </Modal>
-    </>
-  );
-};
 
 export default OAuthLoginModal;

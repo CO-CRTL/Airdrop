@@ -818,6 +818,20 @@ export default class OAuthPartnersService {
       description: 'Zillow Real Estate',
       website: 'https://www.zillow.com'
     });
+
+    // Wallet Providers
+    this.addPartner({
+      id: 'privy',
+      name: 'Privy',
+      category: 'other',
+      oauthUrl: 'https://auth.privy.io/oauth/authorize',
+      tokenUrl: 'https://auth.privy.io/oauth/token',
+      scopes: ['wallet:read', 'wallet:write'],
+      requiresApiKey: true,
+      referralSupported: false,
+      description: 'Embedded wallet provider with multi-OAuth support (Google, Discord, GitHub, Apple, Twitter, Facebook, Microsoft, LinkedIn, Email, SMS, Wallet Connect, MetaMask, Coinbase Wallet, etc.)',
+      website: 'https://privy.io'
+    });
   }
 
   addPartner(partner: OAuthPartner): void {

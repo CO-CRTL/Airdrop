@@ -12,7 +12,8 @@ export type BadgeKind =
   | 'discord'        // Discord role/badge
   | 'x'              // X/Twitter badge
   | 'subscription'   // Off-chain subscription indicator (non-mintable)
-  | 'medal';         // Transaction medal (shape + color based on recipients/volume)
+  | 'medal'          // Transaction medal (shape + color based on recipients/volume)
+  | 'referral';      // Referral contribution badge (7 badge system - economy, humanity, ecosystem)
 
 export interface BadgeMeta {
   title?: string;
@@ -31,6 +32,11 @@ export interface BadgeMeta {
   medalRecipients?: number;
   medalVolumeUSD?: number;
   isMaxDecentralization?: boolean;
+  // Referral badge metadata
+  referralContributionType?: 'economy' | 'humanity' | 'ecosystem';
+  referralCount?: number;
+  referralEarnings?: number;
+  referredUsers?: string[]; // User IDs referred
 }
 
 export interface Badge {
@@ -229,6 +235,82 @@ class BadgesService {
    */
   public getMedalBadge(userId: string): Badge | undefined {
     return this.availableBadges.get(`medal_${userId}`);
+  }
+
+  /**
+   * Sync referral badge from ReferralCodeService
+   * 7 badge system - people can be referrals for others by contributing to economy, humanity, ecosystem
+   */
+  public async syncReferralBadge(
+    userId: string,
+    contributionType: 'economy' | 'humanity' | 'ecosystem',
+    referralCount: number,
+    referralEarnings: number,
+    referredUsers: string[]
+  ): Promise<Badge | null> {
+    try {
+      const badgeId = `referral_${userId}_${contributionType}`;
+      
+      // Determine icon based on contribution type
+      const iconMap = {
+        economy: 'cash',
+        humanity: 'people',
+        ecosystem: 'leaf',
+      };
+
+      const badge: Badge = {
+        id: badgeId,
+        kind: 'referral',
+        chain: 'ada', // Multi-chain support
+        icon: iconMap[contributionType],
+        meta: {
+          title: `${contributionType.charAt(0).toUpperCase() + contributionType.slice(1)} Contributor`,
+          description: `${referralCount} referrals • $${referralEarnings.toFixed(2)} earned • Contributing to ${contributionType}`,
+          referralContributionType: contributionType,
+          referralCount,
+          referralEarnings,
+          referredUsers,
+        },
+      };
+
+      // Register the badge
+      this.availableBadges.set(badgeId, badge);
+
+      // Auto-equip if not already equipped (up to 7 badges)
+      const equippedIds = this.getEquippedIds();
+      if (!equippedIds.includes(badgeId) && equippedIds.length < 7) {
+        await this.equip(badgeId);
+      }
+
+      return badge;
+    } catch (error) {
+      console.error('Error syncing referral badge:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Get referral badge for user
+   */
+  public getReferralBadge(userId: string, contributionType: 'economy' | 'humanity' | 'ecosystem'): Badge | undefined {
+    return this.availableBadges.get(`referral_${userId}_${contributionType}`);
+  }
+
+  /**
+   * Get all referral badges for user (7 badge system)
+   */
+  public getReferralBadges(userId: string): Badge[] {
+    const badges: Badge[] = [];
+    const types: Array<'economy' | 'humanity' | 'ecosystem'> = ['economy', 'humanity', 'ecosystem'];
+    
+    types.forEach(type => {
+      const badge = this.getReferralBadge(userId, type);
+      if (badge) {
+        badges.push(badge);
+      }
+    });
+
+    return badges;
   }
 }
 

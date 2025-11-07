@@ -42,7 +42,7 @@ export interface Game {
     };
   };
   platformRank: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
-  trustScore: number;
+  // No trust scores - platform is the index, humans validate locally
   isCrossPlatform: boolean;
   crossPlatformGames?: string[];
 }
@@ -55,7 +55,7 @@ export interface GamingPlatform {
   apiEndpoint: string;
   enabled: boolean;
   rank: 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
-  trustScore: number;
+  // No trust scores - platform is the index, humans validate locally
   features: string[];
   supportedRegions: string[];
 }
@@ -106,7 +106,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.xbox.com',
         enabled: true,
         rank: 'diamond',
-        trustScore: 95,
+        // No trust scores - platform is the index
         features: ['Game Pass', 'Xbox Live', 'Cross Play', 'Cloud Gaming'],
         supportedRegions: ['US', 'EU', 'UK', 'CA', 'AU']
       },
@@ -118,7 +118,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.playstation.com',
         enabled: true,
         rank: 'diamond',
-        trustScore: 95,
+        // No trust scores - platform is the index
         features: ['PS Plus', 'PS Now', 'Cross Play', 'VR Support'],
         supportedRegions: ['US', 'EU', 'UK', 'JP', 'AU']
       },
@@ -130,7 +130,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.steampowered.com',
         enabled: true,
         rank: 'platinum',
-        trustScore: 90,
+        // No trust scores - platform is the index
         features: ['Steam Workshop', 'Trading Cards', 'Achievements', 'Community'],
         supportedRegions: ['Global']
       },
@@ -142,7 +142,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.epicgames.com',
         enabled: true,
         rank: 'gold',
-        trustScore: 80,
+        // No trust scores - platform is the index
         features: ['Free Games', 'Unreal Engine', 'Fortnite', 'Cross Play'],
         supportedRegions: ['Global']
       },
@@ -154,7 +154,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.nintendo.com',
         enabled: true,
         rank: 'platinum',
-        trustScore: 85,
+        // No trust scores - platform is the index
         features: ['Nintendo Switch Online', 'Amiibo', 'Local Multiplayer'],
         supportedRegions: ['US', 'EU', 'JP', 'AU']
       },
@@ -166,7 +166,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.gog.com',
         enabled: true,
         rank: 'silver',
-        trustScore: 75,
+        // No trust scores - platform is the index
         features: ['DRM Free', 'Classic Games', 'Good Old Games'],
         supportedRegions: ['Global']
       },
@@ -178,7 +178,7 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.origin.com',
         enabled: true,
         rank: 'gold',
-        trustScore: 80,
+        // No trust scores - platform is the index
         features: ['EA Play', 'Apex Legends', 'FIFA', 'Battlefield'],
         supportedRegions: ['Global']
       },
@@ -190,8 +190,20 @@ class GamingPlatformService {
         apiEndpoint: 'https://api.ubisoft.com',
         enabled: true,
         rank: 'gold',
-        trustScore: 80,
+        // No trust scores - platform is the index
         features: ['Ubisoft+', 'Assassin\'s Creed', 'Rainbow Six', 'Far Cry'],
+        supportedRegions: ['Global']
+      },
+      {
+        id: 'gala',
+        name: 'Gala Games',
+        icon: '🎮',
+        color: '#00D4AA',
+        apiEndpoint: 'https://api.gala.games',
+        enabled: true,
+        rank: 'platinum',
+        // No trust scores - platform is the index
+        features: ['Blockchain Gaming', 'NFT Assets', 'Town Star', 'Spider Tanks', 'Mirandus', 'Gala Music'],
         supportedRegions: ['Global']
       }
     ];
@@ -416,7 +428,7 @@ class GamingPlatformService {
           }
         },
         platformRank: platform.rank,
-        trustScore: platform.trustScore,
+        // No trust scores - platform is the index
         isCrossPlatform: Math.random() > 0.5,
         crossPlatformGames: []
       };
@@ -493,9 +505,11 @@ class GamingPlatformService {
       if (a.isCrossPlatform && !b.isCrossPlatform) return -1;
       if (!a.isCrossPlatform && b.isCrossPlatform) return 1;
 
-      // Higher trust score
-      if (a.trustScore !== b.trustScore) {
-        return b.trustScore - a.trustScore;
+      // Sort by relevance and platform metrics (no trust scores)
+      // Platform is the index - humans validate locally
+      if (a.platformRank !== b.platformRank) {
+        const rankOrder = { diamond: 4, platinum: 3, gold: 2, silver: 1, bronze: 0 };
+        return (rankOrder[b.platformRank] || 0) - (rankOrder[a.platformRank] || 0);
       }
 
       // Higher rating

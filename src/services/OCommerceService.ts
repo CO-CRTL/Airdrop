@@ -91,10 +91,8 @@ export interface OCommerceStats {
 class OCommerceService {
   private static instance: OCommerceService;
   
-  // Revenue splits - Updated burn mechanics
-  private readonly PLATFORM_FEE_PERCENT = 0.05; // 5% of total sale
-  private readonly CNFTHARVEY_FEE_PERCENT = 0.01; // 1% of total sale
-  private readonly SELLER_FEE_PERCENT = 0.04; // 4% of total sale (goes to seller)
+  // All data is On-chain/Provider driven - NO platform fees
+  // Only on-chain network fees apply (handled by blockchain)
   private readonly CNFTHARVEY_WALLET = '$cnftharvey';
   private readonly SNEK_BURN_WALLET = '$SNEKBURN';
   
@@ -207,10 +205,9 @@ class OCommerceService {
         };
       }
 
-      // Calculate fees
-      const platformFee = product.price * this.PLATFORM_FEE_PERCENT;
-      const cnftharveyFee = product.price * this.CNFTHARVEY_FEE_PERCENT;
-      const sellerAmount = product.price * this.SELLER_FEE_PERCENT;
+      // All data is On-chain/Provider driven - NO platform fees
+      // Only on-chain network fees apply (handled by blockchain)
+      const sellerAmount = product.price; // 100% to seller, no platform fees
 
       const orderId = `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
@@ -232,9 +229,9 @@ class OCommerceService {
           sellerId: product.sellerId,
           productTitle: product.title,
           amount: product.price,
-          platformFee,
-          cnftharveyFee,
-          sellerAmount,
+          platformFee: 0, // No platform fees - all data on-chain/provider driven
+          cnftharveyFee: 0, // No platform fees
+          sellerAmount, // 100% to seller
           transactionHash,
           timestamp: new Date().toISOString()
         }
@@ -351,31 +348,16 @@ class OCommerceService {
 
   /**
    * Process payment distribution
+   * All data is On-chain/Provider driven - NO platform fees
    */
   private async processPaymentDistribution(order: OCommerceOrder): Promise<void> {
     try {
-      // Distribute platform fee (5%)
-      await this.distributePayment({
-        recipient: 'platform_wallet',
-        amount: order.receipt.platformFee,
-        transactionHash: order.transactionHash,
-        description: `Platform fee for order ${order.id}`
-      });
-
-      // Distribute to $cnftharvey (1%)
-      await this.distributePayment({
-        recipient: this.CNFTHARVEY_WALLET,
-        amount: order.receipt.cnftharveyFee,
-        transactionHash: order.transactionHash,
-        description: `$cnftharvey fee for order ${order.id}`
-      });
-
-      // Distribute to seller (4%)
+      // 100% to seller - no platform fees, all data on-chain/provider driven
       await this.distributePayment({
         recipient: order.sellerId,
         amount: order.receipt.sellerAmount,
         transactionHash: order.transactionHash,
-        description: `Seller payment for order ${order.id}`
+        description: `Seller payment for order ${order.id} (100% - no platform fees)`
       });
     } catch (error) {
       console.error('Error processing payment distribution:', error);

@@ -418,10 +418,11 @@ class CoinSwapService {
     platformFee: number;
     total: number;
   } {
-    const networkFee = amount * 0.001; // 0.1% network fee
-    const bridgeFee = amount * 0.005; // 0.5% bridge fee
-    const platformFee = amount * 0.001; // 0.1% platform fee
-    const total = networkFee + bridgeFee + platformFee;
+    const networkFee = amount * 0.001; // 0.1% network fee (on-chain)
+    const bridgeFee = amount * 0.005; // 0.5% bridge fee (provider fee)
+    // All data is On-chain/Provider driven - NO platform fees
+    const platformFee = 0; // No platform fees
+    const total = networkFee + bridgeFee; // Only on-chain and provider fees
 
     return {
       networkFee,

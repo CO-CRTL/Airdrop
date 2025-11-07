@@ -21,7 +21,9 @@ export type AIProvider =
   // Vector Databases
   | 'pinecone' | 'weaviate' | 'qdrant' | 'milvus'
   // Cloud AI
-  | 'aws_bedrock' | 'gcp_vertex' | 'azure_openai';
+  | 'aws_bedrock' | 'gcp_vertex' | 'azure_openai'
+  // New AI Providers
+  | 'qwen' | 'lama' | 'kimi';
 
 export interface AIProviderConfig {
   providerId: AIProvider;
@@ -271,11 +273,9 @@ class AIProviderService {
       providerId: 'cursor',
       name: 'Cursor',
       category: 'code',
-      description: 'AI code editor',
+      description: 'AI code editor (via Google OAuth)',
       website: 'https://cursor.sh',
-      requiresApiKey: true,
-      apiKeyName: 'API Key',
-      helpUrl: 'https://cursor.sh/settings',
+      requiresApiKey: false, // Uses Google OAuth (Parent OAuth)
     },
     {
       providerId: 'codeium',
@@ -423,6 +423,40 @@ class AIProviderService {
       description: 'Azure AI (via Microsoft OAuth)',
       website: 'https://azure.microsoft.com/products/ai-services/openai-service',
       requiresApiKey: false, // Uses Microsoft OAuth
+    },
+    // New AI Providers
+    {
+      providerId: 'qwen',
+      name: 'QWEN',
+      category: 'llm',
+      description: 'QWEN AI models',
+      website: 'https://qwenlm.github.io',
+      requiresApiKey: true,
+      apiKeyName: 'API Key',
+      apiKeyPlaceholder: 'qwen-...',
+      helpUrl: 'https://qwenlm.github.io/docs/api',
+    },
+    {
+      providerId: 'lama',
+      name: 'LAMA',
+      category: 'llm',
+      description: 'LAMA AI models',
+      website: 'https://lama.ai',
+      requiresApiKey: true,
+      apiKeyName: 'API Key',
+      apiKeyPlaceholder: 'lama-...',
+      helpUrl: 'https://lama.ai/docs/api',
+    },
+    {
+      providerId: 'kimi',
+      name: 'KIMI',
+      category: 'llm',
+      description: 'KIMI AI models',
+      website: 'https://kimi.moonshot.cn',
+      requiresApiKey: true,
+      apiKeyName: 'API Key',
+      apiKeyPlaceholder: 'kimi-...',
+      helpUrl: 'https://platform.moonshot.cn/console/api-keys',
     },
   ];
 

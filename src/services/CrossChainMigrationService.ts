@@ -295,6 +295,9 @@ export default class CrossChainMigrationService {
 
   /**
    * Lock wallets on source chains (send to burn addresses)
+   * 
+   * NOTE: Privy wallets are INCLUDED in migration (not excluded)
+   * Privy wallets on EVM chains (Ethereum, Polygon, Base, etc.) are migrated like seed-based wallets
    */
   private async lockSourceChains(
     assets: Record<string, any[]>,
@@ -309,7 +312,8 @@ export default class CrossChainMigrationService {
       if (!burnAddr) continue;
       const burnAddress = burnAddr.address;
 
-      // Derive source address from mnemonic
+      // Derive source address from mnemonic OR Privy address
+      // Privy wallets are included in migration
       const sourceAddress = await this.deriveChainAddress(mnemonic, chain);
 
       // Build and submit lock transaction

@@ -7,6 +7,7 @@
 
 import { mnemonicToSeedSync } from '@scure/bip39';
 import * as Crypto from 'expo-crypto';
+import PrivyService from './PrivyService';
 
 export interface DiscoveredAsset {
   chain: string;
@@ -28,6 +29,7 @@ export interface DiscoveredAsset {
     tokens: number;
     nfts: number;
   };
+  walletSource?: 'privy' | 'seed' | 'hardware' | 'brave'; // Tag wallet source (for info, not exclusion)
 }
 
 export interface AssetDiscoveryResult {
@@ -125,6 +127,10 @@ export default class AssetDiscoveryService {
       // Query Ethereum blockchain for assets
       const assets = await this.queryEthereumAssets(address);
 
+      // Check if this is a Privy wallet (tag for info, not exclusion)
+      const privyService = PrivyService.getInstance();
+      const isPrivy = privyService.isPrivyAddress(address);
+
       return {
         chain: 'ethereum',
         address,
@@ -133,7 +139,8 @@ export default class AssetDiscoveryService {
           native: assets.find(a => a.type === 'native')?.amount || '0',
           tokens: assets.filter(a => a.type === 'token').length,
           nfts: assets.filter(a => a.type === 'nft').length
-        }
+        },
+        walletSource: isPrivy ? 'privy' : 'seed' // Tag wallet source
       };
     } catch (error) {
       console.error('Error discovering Ethereum assets:', error);
@@ -199,6 +206,10 @@ export default class AssetDiscoveryService {
       const address = await this.deriveEthereumAddress(mnemonic); // Same as Ethereum
       const assets = await this.queryPolygonAssets(address);
 
+      // Check if this is a Privy wallet (tag for info, not exclusion)
+      const privyService = PrivyService.getInstance();
+      const isPrivy = privyService.isPrivyAddress(address);
+
       return {
         chain: 'polygon',
         address,
@@ -207,7 +218,8 @@ export default class AssetDiscoveryService {
           native: assets.find(a => a.type === 'native')?.amount || '0',
           tokens: assets.filter(a => a.type === 'token').length,
           nfts: assets.filter(a => a.type === 'nft').length
-        }
+        },
+        walletSource: isPrivy ? 'privy' : 'seed' // Tag wallet source
       };
     } catch (error) {
       console.error('Error discovering Polygon assets:', error);

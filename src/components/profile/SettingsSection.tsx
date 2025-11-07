@@ -113,6 +113,18 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
       },
     },
     {
+      id: 'referral-codes',
+      title: 'Referral Codes',
+      icon: 'link-outline',
+      color: '#10B981',
+      onPress: () => {
+        // Open referral code settings modal
+        const ReferralCodeSettings = require('../referral/ReferralCodeSettings').default;
+        // This would be handled by navigation/modal in the actual app
+        Alert.alert('Referral Codes', 'Manage your referral codes for all providers');
+      },
+    },
+    {
       id: 'referral-earnings',
       title: 'Referral Earnings',
       icon: 'cash-outline',

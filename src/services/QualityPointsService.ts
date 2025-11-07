@@ -86,6 +86,41 @@ const QUALITY_TIER_QP: Record<QualityTier, number> = {
 };
 
 /**
+ * Calculate QP from steps with progressive boost
+ * - 1 QP per step (starts at 1)
+ * - Progressively increases to 3 QP per step
+ * - Caps at 30,000 steps (3 QP per step max)
+ * - Balances 1 to 3 = ~2 average
+ * - Allows prolonged boosted rewards
+ */
+function calculateStepQP(steps: number): { qpPerStep: number; totalQP: number; tier: QualityTier } {
+  // Progressive boost: 1 QP per step → 3 QP per step
+  // Linear progression from 0 to 30,000 steps
+  const maxSteps = 30000;
+  const cappedSteps = Math.min(steps, maxSteps);
+  
+  // Calculate QP per step (1 to 3)
+  // At 0 steps: 1 QP per step
+  // At 30,000 steps: 3 QP per step
+  // Linear: qpPerStep = 1 + (cappedSteps / maxSteps) * 2
+  const qpPerStep = cappedSteps === 0 ? 1 : 1 + (cappedSteps / maxSteps) * 2;
+  
+  // Total QP = steps * qpPerStep
+  const totalQP = Math.floor(cappedSteps * qpPerStep);
+  
+  // Determine tier based on total QP
+  let tier: QualityTier = 'I';
+  if (totalQP >= 60000) tier = 'VII'; // 30k steps * 3 = 90k QP
+  else if (totalQP >= 40000) tier = 'VI';
+  else if (totalQP >= 25000) tier = 'V';
+  else if (totalQP >= 15000) tier = 'IV';
+  else if (totalQP >= 8000) tier = 'III';
+  else if (totalQP >= 3000) tier = 'II';
+  
+  return { qpPerStep, totalQP, tier };
+}
+
+/**
  * Calculate QP from words (rounded up, like AI tokens)
  */
 function calculateQPFromWords(words: number, contentType?: ContentType): { tier: QualityTier; qp: number } {
@@ -210,6 +245,134 @@ class QualityPointsService {
   }
 
   /**
+   * Record walking activity with 24-hour rolling window
+   * Window starts from wallet creation time
+   */
+  async recordWalkingActivity(
+    userId: string,
+    steps: number
+  ): Promise<{ qpEarned: number; tier: QualityTier; windowStart: Date; windowEnd: Date; qpPerStep: number }> {
+    try {
+      // Get wallet creation time
+      const walletCreationTime = await this.getWalletCreationTime(userId);
+      
+      // Calculate current 24-hour window based on wallet creation
+      const now = new Date();
+      const timeSinceCreation = now.getTime() - walletCreationTime.getTime();
+      const windowNumber = Math.floor(timeSinceCreation / (24 * 60 * 60 * 1000));
+      const windowStart = new Date(walletCreationTime.getTime() + (windowNumber * 24 * 60 * 60 * 1000));
+      const windowEnd = new Date(windowStart.getTime() + (24 * 60 * 60 * 1000));
+      
+      // Get steps for current window
+      const windowSteps = await this.getStepsForWindow(userId, windowStart);
+      const totalSteps = windowSteps + steps;
+      
+      // Calculate QP with progressive boost
+      const stepQP = calculateStepQP(totalSteps);
+      
+      // Record interaction
+      const result = await this.recordManualInteraction({
+        userId,
+        action: 'walking_steps',
+        qualityTier: stepQP.tier,
+        metadata: {
+          steps: totalSteps,
+          qpPerStep: stepQP.qpPerStep,
+          windowStart: windowStart.toISOString(),
+          windowEnd: windowEnd.toISOString(),
+          windowNumber
+        }
+      });
+      
+      // Update window steps
+      await this.updateWindowSteps(userId, windowStart, totalSteps);
+      
+      return {
+        qpEarned: result.qpEarned,
+        tier: result.tier,
+        windowStart,
+        windowEnd,
+        qpPerStep: stepQP.qpPerStep
+      };
+    } catch (error: any) {
+      console.error('Error recording walking activity:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get wallet creation time (from OnboarderService)
+   */
+  private async getWalletCreationTime(userId: string): Promise<Date> {
+    try {
+      // Query user's wallet creation time from database
+      // For now, we'll use a simplified approach
+      // In production, query WalletConnectionLog or similar table
+      const { generateClient } = require('aws-amplify/data');
+      const type = require('../../amplify/data/resource').type;
+      const client = generateClient({ data: type });
+      
+      // Try to get earliest wallet connection for this user
+      const connections = await client.models.WalletConnectionLog.list({
+        filter: { userId: { eq: userId } },
+        limit: 1,
+        sortDirection: 'ASC'
+      });
+      
+      if (connections.data && connections.data.length > 0) {
+        const earliestConnection = connections.data[0];
+        if (earliestConnection.connectedAt) {
+          return new Date(earliestConnection.connectedAt);
+        }
+      }
+      
+      // Fallback: try to get from OnboarderService if available
+      try {
+        const OnboarderService = require('./OnboarderService').default;
+        const onboarderService = OnboarderService.getInstance();
+        // Note: This would need a method to get wallet by userId
+        // For now, fallback to current time
+      } catch (error) {
+        // Ignore
+      }
+      
+      // Final fallback to current time
+      return new Date();
+    } catch (error) {
+      // Fallback to current time
+      return new Date();
+    }
+  }
+
+  /**
+   * Get steps for a specific window
+   */
+  private async getStepsForWindow(userId: string, windowStart: Date): Promise<number> {
+    try {
+      // Query database for steps in this window
+      // For now, return 0 (will be implemented with database)
+      const windowKey = `walking_window_${userId}_${windowStart.toISOString()}`;
+      // In production, query from database
+      return 0;
+    } catch (error) {
+      return 0;
+    }
+  }
+
+  /**
+   * Update steps for a window
+   */
+  private async updateWindowSteps(userId: string, windowStart: Date, steps: number): Promise<void> {
+    try {
+      // Store steps for this window
+      const windowKey = `walking_window_${userId}_${windowStart.toISOString()}`;
+      // In production, store in database
+    } catch (error) {
+      console.error('Error updating window steps:', error);
+    }
+  }
+
+  /**
    * Record Manual Interaction
    * Words-based QP calculation (rounded up, like AI tokens)
    * Actions can stack infinitely (no cap)
@@ -224,6 +387,11 @@ class QualityPointsService {
       duration?: number;
       pages?: number;
       frames?: number;
+      steps?: number;
+      qpPerStep?: number;
+      windowStart?: string;
+      windowEnd?: string;
+      windowNumber?: number;
     };
     filecoinCid?: string;
   }): Promise<{ qpEarned: number; totalQP: number; tier: QualityTier }> {

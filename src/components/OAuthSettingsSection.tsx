@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,10 +7,14 @@ import {
   ScrollView,
   Alert,
   Switch,
+  TextInput,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/UnifiedAuthContext';
 import OAuthService from '../services/OAuthService';
+import ReferralCodeService from '../services/ReferralCodeService';
 
 interface OAuthProvider {
   id: string;
@@ -32,8 +36,53 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
   onProviderDisconnect,
 }) => {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const [connectedProviders, setConnectedProviders] = useState<Set<string>>(new Set(['google', 'discord']));
+  const [showReferralModal, setShowReferralModal] = useState<string | null>(null);
+  const [referralCode, setReferralCode] = useState('');
   const oauthService = OAuthService.getInstance();
+  const referralCodeService = ReferralCodeService.getInstance();
+
+  useEffect(() => {
+    if (user?.userId && showReferralModal) {
+      loadReferralCode(showReferralModal);
+    }
+  }, [showReferralModal, user?.userId]);
+
+  const loadReferralCode = async (providerId: string) => {
+    if (!user?.userId) return;
+    const code = await referralCodeService.getReferralCode(user.userId, providerId);
+    if (code) {
+      setReferralCode(code.referralCode);
+    }
+  };
+
+  const handleSaveReferralCode = async (providerId: string, providerName: string) => {
+    if (!user?.userId || !referralCode.trim()) {
+      Alert.alert('Error', 'Please enter a referral code');
+      return;
+    }
+
+    const saved = await referralCodeService.saveReferralCode(user.userId, {
+      providerId,
+      providerName,
+      referralCode: referralCode.trim(),
+      category: 'oauth',
+      isFavorite: false,
+      earnings: {
+        total: 0,
+        currency: 'USD',
+        lastUpdated: new Date().toISOString(),
+      },
+      addedAt: new Date().toISOString(),
+    });
+
+    if (saved) {
+      Alert.alert('Success', 'Referral code saved!');
+      setShowReferralModal(null);
+      setReferralCode('');
+    }
+  };
 
   // All OAuth providers available in settings
   const oauthProviders: OAuthProvider[] = [
@@ -223,12 +272,20 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
       
       <View style={styles.providerActions}>
         {provider.isAvailable ? (
-          <Switch
-            value={provider.isConnected}
-            onValueChange={() => handleProviderToggle(provider)}
-            trackColor={{ false: '#767577', true: provider.color }}
-            thumbColor={provider.isConnected ? '#fff' : '#f4f3f4'}
-          />
+          <>
+            <TouchableOpacity
+              onPress={() => setShowReferralModal(provider.id)}
+              style={styles.referralButton}
+            >
+              <Ionicons name="link" size={18} color={theme.colors.primary} />
+            </TouchableOpacity>
+            <Switch
+              value={provider.isConnected}
+              onValueChange={() => handleProviderToggle(provider)}
+              trackColor={{ false: '#767577', true: provider.color }}
+              thumbColor={provider.isConnected ? '#fff' : '#f4f3f4'}
+            />
+          </>
         ) : (
           <View style={styles.comingSoonBadge}>
             <Text style={styles.comingSoonText}>Soon</Text>
@@ -257,6 +314,62 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
           Connected accounts are used for authentication only. We don't access your personal data from these services.
         </Text>
       </View>
+
+      {/* Referral Code Modal */}
+      <Modal
+        visible={showReferralModal !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowReferralModal(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+                Set Referral Code
+              </Text>
+              <TouchableOpacity onPress={() => setShowReferralModal(null)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+              Enter your referral code for {oauthProviders.find(p => p.id === showReferralModal)?.name || 'this provider'}. 
+              This will be used when connecting via OAuth.
+            </Text>
+            <TextInput
+              style={[styles.referralInput, { 
+                backgroundColor: theme.colors.background,
+                color: theme.colors.text,
+                borderColor: theme.colors.border 
+              }]}
+              value={referralCode}
+              onChangeText={setReferralCode}
+              placeholder="Enter referral code"
+              placeholderTextColor={theme.colors.textSecondary}
+              autoCapitalize="none"
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={() => setShowReferralModal(null)}
+              >
+                <Text style={styles.modalButtonTextCancel}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonSave]}
+                onPress={() => {
+                  const provider = oauthProviders.find(p => p.id === showReferralModal);
+                  if (provider) {
+                    handleSaveReferralCode(provider.id, provider.name);
+                  }
+                }}
+              >
+                <Text style={styles.modalButtonTextSave}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -339,6 +452,69 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginLeft: 8,
+  },
+  referralButton: {
+    padding: 8,
+    marginRight: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    maxHeight: '50%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  modalDescription: {
+    fontSize: 14,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  referralInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalButtonCancel: {
+    backgroundColor: '#F3F4F6',
+  },
+  modalButtonSave: {
+    backgroundColor: '#3154A5',
+  },
+  modalButtonTextCancel: {
+    color: '#374151',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalButtonTextSave: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

@@ -193,15 +193,11 @@ class CoinbaseTokenService {
 
   /**
    * Calculate platform fee based on amount
+   * All data is On-chain/Provider driven - NO platform fees
    */
   private calculatePlatformFee(amount: number): number {
-    if (amount < this.FEE_TIERS.UNDER_100K.threshold) {
-      return 0; // 0% under $100k
-    } else if (amount < this.FEE_TIERS.OVER_100K.threshold) {
-      return amount * this.FEE_TIERS.OVER_100K.rate; // 0.1% over $100k
-    } else {
-      return amount * this.FEE_TIERS.OVER_1M.rate; // 0.01% over $1M
-    }
+    // No platform fees - all data on-chain/provider driven
+    return 0;
   }
 
   /**

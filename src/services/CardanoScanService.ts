@@ -298,8 +298,8 @@ class CardanoScanService {
     console.log('Processing confirmed payment:', transaction);
     
     // This would:
-    // 1. Distribute payment to seller
-    // 2. Send platform fees to $cnftharvey
+    // 1. Distribute payment to seller (100% - no platform fees)
+    // 2. All data is On-chain/Provider driven - NO platform fees
     // 3. Send receipt notification
     // 4. Update product sales count
   }

@@ -17,6 +17,8 @@ export interface StockProvider {
   features: string[];
   supportedTokens: string[];
   category: 'stocks' | 'nfts' | 'marketplace';
+  nftTab?: 'all' | 'mint'; // For NFTs section
+  dispenserEnabled?: boolean; // Available via dispenser mint page
 }
 
 export interface StockOption {
@@ -122,6 +124,80 @@ class StocksService {
       features: ['Token minting', 'NFT minting', 'ERGO native', 'Free minting'],
       supportedTokens: ['ERG', 'PY'],
       category: 'stocks'
+    });
+
+    // Ada Anvil - NFT minting platform
+    this.providers.set('ada_anvil', {
+      id: 'ada_anvil',
+      name: 'Ada Anvil',
+      description: 'Cardano NFT minting and marketplace platform',
+      icon: 'hammer',
+      type: 'redirect',
+      url: 'https://adaanvil.com',
+      available: true,
+      fees: '2.5%',
+      defaultToken: 'ADA',
+      rating: 4.5,
+      features: ['NFT minting', 'Marketplace', 'Cardano native', 'Dispenser integration'],
+      supportedTokens: ['ADA', 'CO', 'PY'],
+      category: 'nfts',
+      nftTab: 'mint',
+      dispenserEnabled: true // Available via dispenser
+    });
+
+    // WayUp - NFT minting platform
+    this.providers.set('wayup', {
+      id: 'wayup',
+      name: 'WayUp',
+      description: 'Cardano NFT minting and launch platform',
+      icon: 'rocket',
+      type: 'redirect',
+      url: 'https://wayup.io',
+      available: true,
+      fees: '2%',
+      defaultToken: 'ADA',
+      rating: 4.4,
+      features: ['NFT minting', 'Launch platform', 'Cardano native', 'Dispenser integration'],
+      supportedTokens: ['ADA', 'CO', 'PY'],
+      category: 'nfts',
+      nftTab: 'mint',
+      dispenserEnabled: true // Available via dispenser
+    });
+
+    // Tournament Builder - Tournament and NFT platform
+    this.providers.set('tournament_builder', {
+      id: 'tournament_builder',
+      name: 'Tournament Builder',
+      description: 'Tournament platform with NFT minting capabilities',
+      icon: 'trophy',
+      type: 'redirect',
+      url: 'https://tournamentbuilder.io',
+      available: true,
+      fees: '2.5%',
+      defaultToken: 'ADA',
+      rating: 4.3,
+      features: ['Tournament platform', 'NFT minting', 'Cardano native', 'Gaming integration'],
+      supportedTokens: ['ADA', 'CO', 'PY'],
+      category: 'nfts',
+      nftTab: 'mint'
+    });
+
+    // Levvy - Leverage and options trading on Cardano
+    this.providers.set('levvy', {
+      id: 'levvy',
+      name: 'Levvy',
+      description: 'Leverage and options trading on Cardano',
+      icon: 'trending-up',
+      type: 'redirect',
+      url: 'https://levvy.io',
+      available: true,
+      fees: 'Variable',
+      defaultToken: 'ADA',
+      rating: 4.0,
+      features: ['Leverage', 'Options', 'Cardano native', 'DeFi'],
+      supportedTokens: ['ADA', 'USDC'],
+      category: 'nfts',
+      nftTab: 'mint'
     });
 
     // Stock Trading Platforms
@@ -334,6 +410,36 @@ class StocksService {
   public getProvidersByCategory(category: 'stocks' | 'nfts' | 'marketplace'): StockProvider[] {
     return Array.from(this.providers.values()).filter(provider => 
       provider.category === category
+    );
+  }
+
+  /**
+   * Get providers for NFTs MINT tab
+   */
+  public getMintProviders(): StockProvider[] {
+    return Array.from(this.providers.values()).filter(provider => 
+      provider.category === 'nfts' && provider.nftTab === 'mint'
+    );
+  }
+
+  /**
+   * Get providers available via dispenser (mint page)
+   */
+  public getDispenserProviders(): StockProvider[] {
+    return Array.from(this.providers.values()).filter(provider => 
+      provider.dispenserEnabled === true
+    );
+  }
+
+  /**
+   * Get providers for stocks and NFTs mint landing page
+   * (Next to Levvy and jpg.store)
+   */
+  public getLandingPageProviders(): StockProvider[] {
+    // Return Ada Anvil, WayUp, Tournament Builder, Levvy, jpg.store
+    const landingPageIds = ['ada_anvil', 'wayup', 'tournament_builder', 'levvy', 'jpg_store'];
+    return Array.from(this.providers.values()).filter(provider => 
+      landingPageIds.includes(provider.id)
     );
   }
 

@@ -9,7 +9,7 @@ import QualityPointsService from './QualityPointsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airways' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -5190,6 +5190,101 @@ export default class OAuthService {
   async signInWithCursor(): Promise<OAuthResult> {
     // Cursor uses Google OAuth for authentication
     return await this.signInWithGoogle();
+  }
+
+  /**
+   * Airlines - Most use referrals, not OAuth (like Tesla)
+   */
+  async signInWithUnitedAirlines(): Promise<OAuthResult> {
+    // United - referral only, create wallet
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithAmericanAirlines(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithDelta(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithSouthwest(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithBritishAirways(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithLufthansa(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithAirFranceKLM(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithEmirates(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithSingaporeAirlines(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithQantas(): Promise<OAuthResult> {
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * VPN Providers - Trophy Burn System
+   */
+  async signInWithNordVPN(): Promise<OAuthResult> {
+    // NordVPN - referral system, trophy burn
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithExpressVPN(): Promise<OAuthResult> {
+    // ExpressVPN - referral system, trophy burn
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithProtonVPN(): Promise<OAuthResult> {
+    // ProtonVPN - may have OAuth, trophy burn
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithSurfshark(): Promise<OAuthResult> {
+    // Surfshark - referral system, trophy burn
+    return await this.signInWithCreateWallet();
+  }
+
+  /**
+   * Supermarkets - Track Points (Not Mint, Like Bank Balances)
+   */
+  async signInWithTesco(): Promise<OAuthResult> {
+    // Tesco Clubcard - track points in app (not mint)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithSainsburys(): Promise<OAuthResult> {
+    // Nectar points - track points in app (not mint)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithASDA(): Promise<OAuthResult> {
+    // ASDA Rewards - track points in app (not mint)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithMorrisons(): Promise<OAuthResult> {
+    // Morrisons More - track points in app (not mint)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithWaitrose(): Promise<OAuthResult> {
+    // myWaitrose - track points in app (not mint)
+    return await this.signInWithCreateWallet();
   }
 
   /**

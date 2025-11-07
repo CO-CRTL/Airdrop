@@ -18,6 +18,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import CardanoBlockchainService from '../services/CardanoBlockchainService';
 import CryptoRiskWarning from './CryptoRiskWarning';
 import WalletProviderService from '../services/WalletProviderService';
+import PrivyService from '../services/PrivyService';
 
 interface WalletConnectionModalProps {
   visible: boolean;
@@ -123,7 +124,7 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     setOauthUser(null);
   };
 
-  // Wallet Options - OAuth + Cardano Wallets
+  // Wallet Options - OAuth + Cardano Wallets + Privy
   const allWallets: Wallet[] = [
     { 
       id: 'google', 
@@ -143,6 +144,16 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       platform: 'web', 
       description: 'Sign in with Discord (OAuth + Military Grade CIP-30)',
       url: 'https://discord.com',
+      isOAuth: true
+    },
+    { 
+      id: 'privy', 
+      name: 'Privy', 
+      icon: 'wallet', 
+      isAvailable: Platform.OS === 'web', 
+      platform: 'web', 
+      description: 'Embedded wallet with multi-OAuth support (Google, Discord, GitHub, Apple, Twitter, etc.) - Generates CIP-30 first',
+      url: 'https://privy.io',
       isOAuth: true
     },
     // Add all Cardano wallets from WalletProviderService
@@ -256,6 +267,12 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
     setIsConnecting(true);
     try {
+      // Handle Privy connection (two-step: CIP-30 first, then Privy)
+      if (selectedWallet === 'privy') {
+        await handlePrivyConnection();
+        return;
+      }
+      
       // Handle OAuth connections (Google/Apple/Discord)
       if (wallet?.isOAuth) {
         const result = await handleOAuthConnection(selectedWallet);
@@ -326,6 +343,74 @@ const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       setIsConnecting(false);
       setSelectedWallet(null);
       setLegalAccepted(false);
+    }
+  };
+
+  const handlePrivyConnection = async () => {
+    try {
+      const privyService = PrivyService.getInstance();
+      
+      // Step 1: Generate CIP-30 wallet
+      Alert.alert(
+        'Privy Connection',
+        'Step 1: Generating CIP-30 Cardano wallet...',
+        [{ text: 'OK' }]
+      );
+      
+      const cip30Result = await privyService.generateCIP30Wallet();
+      
+      if (!cip30Result.success || !cip30Result.address) {
+        throw new Error(cip30Result.error || 'Failed to generate CIP-30 wallet');
+      }
+      
+      // Step 2: Show OAuth provider selection
+      const supportedProviders = privyService.getSupportedOAuthProviders();
+      const providerNames = supportedProviders
+        .filter(p => p.supported)
+        .map(p => p.name);
+      
+      // For now, use Google as default (can be enhanced with provider selection modal)
+      const selectedProvider = 'google';
+      
+      Alert.alert(
+        'Privy Connection',
+        `Step 2: Connecting Privy with ${selectedProvider}...`,
+        [{ text: 'OK' }]
+      );
+      
+      // Step 2: Connect Privy with OAuth
+      const privyResult = await privyService.connectPrivyWallet(
+        selectedProvider,
+        cip30Result.address
+      );
+      
+      if (!privyResult.success || !privyResult.wallet) {
+        throw new Error(privyResult.error || 'Failed to connect Privy');
+      }
+      
+      // Connect wallet with Privy address
+      const result = await connectWallet(privyResult.wallet.address);
+      
+      if (result.success) {
+        Alert.alert(
+          'Privy Connected!', 
+          `Privy wallet connected with ${selectedProvider} OAuth. CIP-30 Cardano address: ${cip30Result.address.substring(0, 20)}...`,
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                onSuccess?.();
+                onClose();
+              }
+            }
+          ]
+        );
+      } else {
+        throw new Error(result.error || 'Failed to authenticate Privy wallet');
+      }
+    } catch (error) {
+      console.error('Privy connection error:', error);
+      throw error;
     }
   };
 

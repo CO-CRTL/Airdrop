@@ -17,6 +17,10 @@ import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
 import { useNavigation } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
+import CredentialMintPanel from '../components/credential/CredentialMintPanel';
+import NFTMintPanel from '../components/dispenser/NFTMintPanel';
+import BarcodeMintPanel from '../components/dispenser/BarcodeMintPanel';
+import ReferralLayer from '../components/referral/ReferralLayer';
 import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
 import CollaborationOrderbook from '../components/wallet/CollaborationOrderbook';
@@ -722,6 +726,34 @@ const WalletScreen: React.FC = () => {
         userId={currentUserId || ''} 
       />
       <View style={{ height: 16 }} />
+      
+      {/* Referral Layer - Prominent display with badges */}
+      <ReferralLayer />
+      <View style={{ height: 16 }} />
+      
+      {/* Credential Minting */}
+      {claimingAddress && (
+        <>
+          <CredentialMintPanel walletAddress={claimingAddress} />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+
+      {/* NFT Minting via Dispenser (Ada Anvil, WayUp) */}
+      {claimingAddress && (
+        <>
+          <NFTMintPanel walletAddress={claimingAddress} />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+
+      {/* Barcode Minting (0 fees on ERGO) */}
+      {claimingAddress && (
+        <>
+          <BarcodeMintPanel walletAddress={claimingAddress} />
+          <View style={{ height: 16 }} />
+        </>
+      )}
       
       {/* Collaboration Orderbook */}
       <CollaborationOrderbook />
