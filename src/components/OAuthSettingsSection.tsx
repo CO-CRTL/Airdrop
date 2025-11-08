@@ -279,12 +279,12 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
             >
               <Ionicons name="link" size={18} color={theme.colors.primary} />
             </TouchableOpacity>
-            <Switch
-              value={provider.isConnected}
-              onValueChange={() => handleProviderToggle(provider)}
-              trackColor={{ false: '#767577', true: provider.color }}
-              thumbColor={provider.isConnected ? '#fff' : '#f4f3f4'}
-            />
+          <Switch
+            value={provider.isConnected}
+            onValueChange={() => handleProviderToggle(provider)}
+            trackColor={{ false: '#767577', true: provider.color }}
+            thumbColor={provider.isConnected ? '#fff' : '#f4f3f4'}
+          />
           </>
         ) : (
           <View style={styles.comingSoonBadge}>

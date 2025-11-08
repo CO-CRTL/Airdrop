@@ -134,7 +134,23 @@ Our platform is intended for users 18 years and older. Users 13-18 may use the p
 
 We may update this Privacy Policy periodically. We will notify you of material changes through the platform. Your continued use of the platform after changes become effective constitutes acceptance of the updated policy.
 
-9. CONTACT US
+9. COPY FUNCTIONALITY AND COPYRIGHT SYMBOL USAGE
+
+Copy Functionality:
+• Our platform uses the copyright symbol (©) as a visual indicator for copy-to-clipboard functionality
+• The © symbol in copy buttons represents our commitment to on-chain ownership and human rights to property
+• Using © as a copy icon is a design choice and philosophical statement, not a copyright claim
+• The © symbol does NOT claim copyright over copied content
+• Copy functionality is a standard feature that allows users to copy text, addresses, and data to their clipboard
+• This feature is provided "as is" and is a standard internet functionality
+
+On-Chain Ownership Philosophy:
+• The © symbol in copy buttons represents: "Human inquisitiveness and the right to own your land in the future ©"
+• This is a feature, not a bug - it communicates our commitment to on-chain ownership
+• The symbol serves as a reminder that on-chain technology enables true ownership and property rights
+• This usage is legally sound and does not conflict with our "AS IS" disclaimer or Privacy Policy
+
+10. CONTACT US
 
 For questions about this Privacy Policy, contact us at:
 
@@ -328,6 +344,8 @@ Service "As Is":
 • Our Platform is provided "as is" without warranties of any kind
 • We do not guarantee the accuracy, completeness, or availability of the Platform
 • We are not responsible for third-party services, including Cardano and Ergo blockchain networks
+• Copy functionality using the © symbol is provided "as is" - it is a standard feature, not a warranty
+• The © symbol in copy buttons is a design choice and does not modify our "AS IS" disclaimer
 
 9A. AGGREGATOR SERVICES - WE ARE A FACILITATOR ONLY
 

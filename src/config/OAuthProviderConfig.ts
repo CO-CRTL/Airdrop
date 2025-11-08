@@ -1294,6 +1294,37 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'AliExpress shopping and marketplace',
     recommended: false,
   },
+  // 👕 CLOTHING & FASHION MARKETPLACES - OAuth Enabled
+  {
+    id: 'depop',
+    name: 'Depop',
+    displayName: 'Depop',
+    tier: 'safe',
+    icon: 'shirt',
+    color: '#000000',
+    description: 'Depop fashion marketplace (via OAuth)',
+    recommended: true,
+  },
+  {
+    id: 'vinted',
+    name: 'Vinted',
+    displayName: 'Vinted',
+    tier: 'safe',
+    icon: 'shirt',
+    color: '#09B1BA',
+    description: 'Vinted secondhand fashion (via OAuth)',
+    recommended: true,
+  },
+  {
+    id: 'stockx',
+    name: 'StockX',
+    displayName: 'StockX',
+    tier: 'safe',
+    icon: 'diamond',
+    color: '#000000',
+    description: 'StockX sneakers & streetwear (via OAuth)',
+    recommended: true,
+  },
   {
     id: 'bestbuy',
     name: 'Best Buy',
@@ -1453,6 +1484,24 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'VPN service - Cloud compute, miners, privacy',
     recommended: true,
   },
+  {
+    id: 'mullvad',
+    name: 'Mullvad',
+    displayName: 'Mullvad',
+    icon: 'shield',
+    color: '#C01722',
+    description: 'VPN service - Cloud compute, miners, privacy (API key)',
+    recommended: true,
+  },
+  {
+    id: 'cyberghost',
+    name: 'Cyberghost',
+    displayName: 'Cyberghost',
+    icon: 'shield',
+    color: '#00A8E0',
+    description: 'VPN service - Cloud compute, miners, privacy (API key)',
+    recommended: true,
+  },
   // 🛒 SUPERMARKETS - Track Points (Not Mint, Like Bank Balances)
   {
     id: 'tesco',
@@ -1523,6 +1572,8 @@ export const getSignupPresetsOrdered = (): string[] => [
   'google', 'discord', 'unity', 'microsoft', 'apple',
   // FACEBOOK (META) - SHOPIFY - (X) TWITTER - EPIC GAMES
   'facebook', 'shopify', 'twitter', 'epic',
+  // CLOTHING MARKETPLACES - DEPOP - VINTED - STOCKX
+  'depop', 'vinted', 'stockx',
   // YAHOO - TRADING VIEW - ROBINHOOD - TESLA
   'yahoo', 'tradingview', 'robinhood', 'tesla',
   // TWITCH - GITHUB - GITLAB - SLACK

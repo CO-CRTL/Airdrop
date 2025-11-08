@@ -221,7 +221,8 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
                 {nft.isOnSale && nft.listing && (
                   <TouchableOpacity
                     style={styles.starButton}
-                    onPress={() => handleStarNFT(nft.assetId)}
+                    onLongPress={() => handleStarNFT(nft.assetId)}
+                    delayLongPress={500}
                   >
                     <Ionicons
                       name={isStarred(nft.assetId) ? "star" : "star-outline"}

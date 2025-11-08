@@ -24,6 +24,8 @@ import ReferralLayer from '../components/referral/ReferralLayer';
 import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
 import CollaborationOrderbook from '../components/wallet/CollaborationOrderbook';
+import ProfileViewsTracker from '../components/profile/ProfileViewsTracker';
+import ProfileViewsService from '../services/ProfileViewsService';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -708,8 +710,45 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
+  // Profile views tracking
+  const [totalViews, setTotalViews] = useState(0);
+  const [sectionViews, setSectionViews] = useState<Map<string, number>>(new Map());
+  const viewsService = ProfileViewsService.getInstance();
+
+  useEffect(() => {
+    if (currentUserId) {
+      loadViews();
+    }
+  }, [currentUserId]);
+
+  const loadViews = async () => {
+    if (!currentUserId) return;
+    const total = await viewsService.getTotalViews(currentUserId);
+    const views = await viewsService.getSectionViews(currentUserId);
+    setTotalViews(total);
+    setSectionViews(new Map(Object.entries(views)));
+  };
+
+  const handleSectionClick = async (sectionId: string) => {
+    if (!currentUserId) return;
+    await viewsService.trackSectionView(currentUserId, sectionId);
+    await loadViews();
+  };
+
   const renderDispenseTab = () => (
     <View style={styles.tabContent}>
+      {/* Profile Views Tracker */}
+      {currentUserId && (
+        <>
+          <ProfileViewsTracker
+            totalViews={totalViews}
+            sectionViews={sectionViews}
+            onSectionClick={handleSectionClick}
+          />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+
       <DailyGuildEarning 
         userId={currentUserId || ''} 
         hasActiveTransaction={true} // TODO: Check actual active transaction status

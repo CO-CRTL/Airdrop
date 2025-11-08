@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList, Alert, Modal } from 'react-native';
 import { Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,8 +9,12 @@ import OCommerceService, { type OCommerceProduct } from '../services/OCommerceSe
 import ViewOnlyMarketplaceService, { type ViewOnlyProduct, type ViewOnlySearchFilters } from '../services/ViewOnlyMarketplaceService';
 import ExternalRedirectService from '../services/ExternalRedirectService';
 import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
+import ProductAISalesGuideService, { type ProductInsight } from '../services/ProductAISalesGuideService';
+import LoyaltyPointsMintingCard from '../components/shop/LoyaltyPointsMintingCard';
+import { getCurrentUser } from 'aws-amplify/auth';
+import LoyaltyPointsService from '../services/LoyaltyPointsService';
 
-type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys';
+type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty';
 
 const OCommerceScreen: React.FC = () => {
   const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
@@ -23,9 +27,43 @@ const OCommerceScreen: React.FC = () => {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [searchQuery, setSearchQuery] = useState('');
   
+  // Provider toggles
+  const [enabledProviders, setEnabledProviders] = useState<Set<string>>(
+    new Set(['amazon', 'aliexpress', 'ebay', 'walmart', 'target', 'bestbuy'])
+  );
+  
+  // AI Sales Guide
+  const [selectedProduct, setSelectedProduct] = useState<ViewOnlyProduct | null>(null);
+  const [productInsights, setProductInsights] = useState<ProductInsight | null>(null);
+  const [showAIGuide, setShowAIGuide] = useState(false);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+  
+  // Loyalty Points
+  const [userId, setUserId] = useState<string>('');
+  const [loyaltyBalances, setLoyaltyBalances] = useState<any[]>([]);
+  
   // View-only marketplace services
   const viewOnlyService = ViewOnlyMarketplaceService.getInstance();
   const redirectService = ExternalRedirectService.getInstance();
+  const aiSalesGuideService = ProductAISalesGuideService.getInstance();
+  
+  // Load user ID and loyalty balances
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (user?.userId) {
+          setUserId(user.userId);
+          const loyaltyService = LoyaltyPointsService.getInstance();
+          const balances = await loyaltyService.getAllLoyaltyPoints(user.userId);
+          setLoyaltyBalances(balances);
+        }
+      } catch (error) {
+        console.error('Error loading user data:', error);
+      }
+    };
+    loadUserData();
+  }, []);
 
   const ITEMS_PER_PAGE = 20;
 
@@ -35,7 +73,7 @@ const OCommerceScreen: React.FC = () => {
     } else {
       loadProducts();
     }
-  }, [activeTab, sortBy, sortOrder, searchQuery]);
+  }, [activeTab, sortBy, sortOrder, searchQuery, enabledProviders]);
 
   const loadTickets = async () => {
     try {
@@ -101,10 +139,11 @@ const OCommerceScreen: React.FC = () => {
       const filters: ViewOnlySearchFilters = {
         query: searchQuery || undefined,
         category: activeTab !== 'all' ? activeTab : undefined,
-        sortBy: sortBy === 'date' ? 'newest' : sortBy,
-        sortOrder,
+        sortBy: sortBy === 'date' ? 'newest' : sortBy === 'price' ? 'price' : sortBy,
+        sortOrder: sortBy === 'price' ? 'asc' : sortOrder, // Default to asc for price to find cheapest
         limit: ITEMS_PER_PAGE,
-        offset: (currentPage - 1) * ITEMS_PER_PAGE
+        offset: (currentPage - 1) * ITEMS_PER_PAGE,
+        providers: Array.from(enabledProviders) // Filter by enabled providers
       };
 
       const result = await viewOnlyService.searchProducts(filters);
@@ -114,6 +153,44 @@ const OCommerceScreen: React.FC = () => {
       setProducts([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Toggle provider on/off
+  const toggleProvider = (provider: string) => {
+    setEnabledProviders(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(provider)) {
+        newSet.delete(provider);
+      } else {
+        newSet.add(provider);
+      }
+      return newSet;
+    });
+  };
+
+  // Get cheapest product (for gold outline)
+  const getCheapestProduct = (): ViewOnlyProduct | null => {
+    if (products.length === 0) return null;
+    return products.reduce((cheapest, current) => 
+      current.price < cheapest.price ? current : cheapest
+    );
+  };
+
+  // Show AI Sales Guide
+  const handleShowAIGuide = async (product: ViewOnlyProduct) => {
+    setSelectedProduct(product);
+    setShowAIGuide(true);
+    setLoadingInsights(true);
+    
+    try {
+      const insights = await aiSalesGuideService.getProductInsights(product, products);
+      setProductInsights(insights);
+    } catch (error) {
+      console.error('Error loading AI insights:', error);
+      Alert.alert('Error', 'Failed to load AI insights');
+    } finally {
+      setLoadingInsights(false);
     }
   };
 
@@ -177,12 +254,16 @@ const OCommerceScreen: React.FC = () => {
     />
   );
 
+  const cheapestProduct = getCheapestProduct();
+  
   const renderProduct = ({ item }: { item: ViewOnlyProduct }) => (
     <UnifiedMarketplaceCard
       item={item}
       onPress={handlePressProduct}
       onFavorite={handleToggleFavorite}
       isFavorite={favorites.has(item.id)}
+      isCheapest={item.id === cheapestProduct?.id}
+      onShowAIGuide={() => handleShowAIGuide(item)}
     />
   );
 
@@ -224,7 +305,52 @@ const OCommerceScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
       ))}
+      {/* Loyalty Points Tab */}
+      <TouchableOpacity
+        style={[
+          styles.filterButton,
+          activeTab === 'loyalty' && styles.filterButtonActive
+        ]}
+        onPress={() => setActiveTab('loyalty')}
+      >
+        <Ionicons 
+          name="airplane" 
+          size={16} 
+          color={activeTab === 'loyalty' ? '#FFFFFF' : '#6B7280'} 
+        />
+        <Text style={[
+          styles.filterButtonText,
+          activeTab === 'loyalty' && styles.filterButtonTextActive
+        ]}>
+          Loyalty Points
+        </Text>
+      </TouchableOpacity>
     </ScrollView>
+  );
+
+  const renderProviderToggles = () => (
+    <View style={styles.providerTogglesContainer}>
+      <Text style={styles.providerTogglesLabel}>Providers:</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.providerTogglesScroll}>
+        {['amazon', 'aliexpress', 'ebay', 'walmart', 'target', 'bestbuy', 'homedepot', 'lowes'].map((provider) => (
+          <TouchableOpacity
+            key={provider}
+            style={[
+              styles.providerToggle,
+              enabledProviders.has(provider) && styles.providerToggleActive
+            ]}
+            onPress={() => toggleProvider(provider)}
+          >
+            <Text style={[
+              styles.providerToggleText,
+              enabledProviders.has(provider) && styles.providerToggleTextActive
+            ]}>
+              {provider.charAt(0).toUpperCase() + provider.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
   );
 
   const renderSortOptions = () => (
@@ -265,6 +391,118 @@ const OCommerceScreen: React.FC = () => {
         />
       </TouchableOpacity>
     </View>
+  );
+
+  const renderAISalesGuideModal = () => (
+    <Modal
+      visible={showAIGuide}
+      animationType="slide"
+      transparent={true}
+      onRequestClose={() => setShowAIGuide(false)}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>AI Sales Guide</Text>
+            <TouchableOpacity onPress={() => setShowAIGuide(false)}>
+              <Ionicons name="close" size={24} color="#6B7280" />
+            </TouchableOpacity>
+          </View>
+          
+          {loadingInsights ? (
+            <ActivityIndicator size="large" color="#3154A5" style={{ marginVertical: 40 }} />
+          ) : productInsights && selectedProduct ? (
+            <ScrollView style={styles.insightsContent}>
+              {/* Product Info */}
+              <Text style={styles.insightSectionTitle}>{selectedProduct.title}</Text>
+              <Text style={styles.insightPrice}>{selectedProduct.currency} {selectedProduct.price.toFixed(2)}</Text>
+              
+              {/* AI Recommendation */}
+              <View style={styles.recommendationBox}>
+                <Text style={styles.recommendationTitle}>
+                  {productInsights.aiRecommendation.shouldBuy ? '✅ Recommended' : '⚠️ Not Recommended'}
+                </Text>
+                <Text style={styles.recommendationText}>{productInsights.aiRecommendation.reasoning}</Text>
+                <Text style={styles.confidenceText}>Confidence: {productInsights.aiRecommendation.confidence}%</Text>
+              </View>
+              
+              {/* Price Analysis */}
+              <View style={styles.insightSection}>
+                <Text style={styles.insightSectionTitle}>Price Analysis</Text>
+                <Text style={styles.insightText}>
+                  Market Average: {selectedProduct.currency} {productInsights.priceAnalysis.marketAverage.toFixed(2)}
+                </Text>
+                <Text style={styles.insightText}>
+                  {productInsights.priceAnalysis.priceDifference >= 0 ? '+' : ''}
+                  {productInsights.priceAnalysis.priceDifferencePercent.toFixed(1)}% vs market
+                </Text>
+                <Text style={[
+                  styles.insightText,
+                  { color: productInsights.priceAnalysis.recommendation === 'good_deal' ? '#10B981' : 
+                           productInsights.priceAnalysis.recommendation === 'suspicious' ? '#EF4444' : '#6B7280' }
+                ]}>
+                  {productInsights.priceAnalysis.reasoning}
+                </Text>
+              </View>
+              
+              {/* Alternatives */}
+              {productInsights.alternatives.length > 0 && (
+                <View style={styles.insightSection}>
+                  <Text style={styles.insightSectionTitle}>
+                    Alternatives ({productInsights.alternatives.length} found)
+                  </Text>
+                  {productInsights.alternatives.map((alt, index) => (
+                    <View key={index} style={styles.alternativeItem}>
+                      <Text style={styles.alternativeProvider}>{alt.provider}</Text>
+                      <Text style={styles.alternativeTitle}>{alt.title}</Text>
+                      <Text style={styles.alternativePrice}>
+                        {selectedProduct.currency} {alt.price.toFixed(2)}
+                        {alt.savings > 0 && (
+                          <Text style={styles.savingsText}> (Save {selectedProduct.currency} {alt.savings.toFixed(2)})</Text>
+                        )}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+              
+              {/* Reviews */}
+              <View style={styles.insightSection}>
+                <Text style={styles.insightSectionTitle}>Reviews</Text>
+                <Text style={styles.insightText}>
+                  {productInsights.reviewOverview.averageRating}/5 ({productInsights.reviewOverview.totalReviews} reviews)
+                </Text>
+                <Text style={styles.insightText}>
+                  {productInsights.reviewOverview.positivePercentage}% positive
+                </Text>
+              </View>
+              
+              {/* Seller Analysis */}
+              <View style={styles.insightSection}>
+                <Text style={styles.insightSectionTitle}>Seller Trust</Text>
+                <Text style={styles.insightText}>
+                  Trust Score: {productInsights.sellerAnalysis.trustScore}/10
+                </Text>
+                <Text style={styles.insightText}>
+                  {productInsights.sellerAnalysis.verified ? '✅ Verified' : '❌ Not Verified'}
+                </Text>
+                <Text style={styles.insightText}>{productInsights.sellerAnalysis.reasoning}</Text>
+              </View>
+              
+              {/* Tips */}
+              {productInsights.aiRecommendation.tips.length > 0 && (
+                <View style={styles.insightSection}>
+                  <Text style={styles.insightSectionTitle}>Tips</Text>
+                  {productInsights.aiRecommendation.tips.map((tip, index) => (
+                    <Text key={index} style={styles.tipText}>• {tip}</Text>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
   );
 
   const renderBookIoPromo = () => (
@@ -391,9 +629,10 @@ const OCommerceScreen: React.FC = () => {
 
       {/* Tab Filter */}
       {renderTabFilter()}
-
+      {renderProviderToggles()}
       {/* Sort Options */}
       {renderSortOptions()}
+      {renderAISalesGuideModal()}
 
       {/* Book.io Promo when on Books tab */}
       {activeTab === 'books' && renderBookIoPromo()}
@@ -430,44 +669,100 @@ const OCommerceScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Products/Tickets List */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3154A5" />
-          <Text style={styles.loadingText}>
-            Loading {activeTab === 'tickets' ? 'tickets' : 'products'}...
+      {/* Loyalty Points Section */}
+      {activeTab === 'loyalty' ? (
+        <ScrollView style={styles.loyaltyContainer} contentContainerStyle={styles.loyaltyContent}>
+          <View style={styles.loyaltyHeader}>
+            <Ionicons name="airplane" size={24} color="#00D4AA" />
+            <Text style={styles.loyaltyTitle}>Mint Loyalty Points</Text>
+          </View>
+          <Text style={styles.loyaltySubtitle}>
+            Convert your airline and supermarket points to crypto tokens through secure OAuth channels
           </Text>
-        </View>
-      ) : (activeTab === 'tickets' ? tickets : products).length > 0 ? (
-        <FlatList
-          data={activeTab === 'tickets' ? getFilteredTickets() : products}
-          renderItem={activeTab === 'tickets' ? renderTicket : renderProduct}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContainer}
-          refreshing={loading}
-          onRefresh={activeTab === 'tickets' ? loadTickets : loadProducts}
-        />
+          
+          {/* Airlines */}
+          <View style={styles.loyaltySection}>
+            <Text style={styles.loyaltySectionTitle}>Airlines</Text>
+            {[
+              { id: 'united-airlines', name: 'United Airlines' },
+              { id: 'american-airlines', name: 'American Airlines' },
+              { id: 'delta', name: 'Delta' },
+              { id: 'southwest', name: 'Southwest' },
+              { id: 'british-airways', name: 'British Airways' },
+              { id: 'lufthansa', name: 'Lufthansa' },
+              { id: 'air-france-klm', name: 'Air France/KLM' },
+              { id: 'emirates', name: 'Emirates' },
+              { id: 'singapore-airlines', name: 'Singapore Airlines' },
+              { id: 'qantas', name: 'Qantas' },
+            ].map((airline) => (
+              <LoyaltyPointsMintingCard
+                key={airline.id}
+                userId={userId}
+                providerId={airline.id}
+                providerName={airline.name}
+              />
+            ))}
+          </View>
+          
+          {/* Supermarkets */}
+          <View style={styles.loyaltySection}>
+            <Text style={styles.loyaltySectionTitle}>Supermarkets</Text>
+            {[
+              { id: 'tesco', name: 'Tesco' },
+              { id: 'sainsburys', name: "Sainsbury's" },
+              { id: 'asda', name: 'ASDA' },
+              { id: 'morrisons', name: 'Morrisons' },
+              { id: 'waitrose', name: 'Waitrose' },
+            ].map((supermarket) => (
+              <LoyaltyPointsMintingCard
+                key={supermarket.id}
+                userId={userId}
+                providerId={supermarket.id}
+                providerName={supermarket.name}
+              />
+            ))}
+          </View>
+        </ScrollView>
       ) : (
-        <View style={styles.emptyContainer}>
-          <Ionicons 
-            name={activeTab === 'tickets' ? 'ticket' : 'storefront'} 
-            size={64} 
-            color="#D1D5DB" 
+        /* Products/Tickets List */
+        loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#3154A5" />
+            <Text style={styles.loadingText}>
+              Loading {activeTab === 'tickets' ? 'tickets' : 'products'}...
+            </Text>
+          </View>
+        ) : (activeTab === 'tickets' ? tickets : products).length > 0 ? (
+          <FlatList
+            data={activeTab === 'tickets' ? getFilteredTickets() : products}
+            renderItem={activeTab === 'tickets' ? renderTicket : renderProduct}
+            keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContainer}
+            refreshing={loading}
+            onRefresh={activeTab === 'tickets' ? loadTickets : loadProducts}
           />
-          <Text style={styles.emptyTitle}>
-            No {activeTab === 'tickets' ? 'tickets' : 'products'} found
-          </Text>
-          <Text style={styles.emptySubtitle}>
-            Try adjusting your filters or search terms
-          </Text>
-          <TouchableOpacity 
-            style={styles.retryButton} 
-            onPress={activeTab === 'tickets' ? loadTickets : loadProducts}
-          >
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
+        ) : (
+          <View style={styles.emptyContainer}>
+            <Ionicons 
+              name={activeTab === 'tickets' ? 'ticket' : 'storefront'} 
+              size={64} 
+              color="#D1D5DB" 
+            />
+            <Text style={styles.emptyTitle}>
+              No {activeTab === 'tickets' ? 'tickets' : 'products'} found
+            </Text>
+            <Text style={styles.emptySubtitle}>
+              Try adjusting your filters or search terms
+            </Text>
+            <TouchableOpacity 
+              style={styles.retryButton} 
+              onPress={activeTab === 'tickets' ? loadTickets : loadProducts}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )
       )}
 
       {/* Pagination */}
@@ -609,6 +904,150 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     borderRadius: 16,
     backgroundColor: '#F3F4F6',
+  },
+  providerTogglesContainer: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  providerTogglesLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  providerTogglesScroll: {
+    flexDirection: 'row',
+  },
+  providerToggle: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    marginRight: 8,
+  },
+  providerToggleActive: {
+    backgroundColor: '#3154A5',
+    borderColor: '#3154A5',
+  },
+  providerToggleText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6B7280',
+  },
+  providerToggleTextActive: {
+    color: '#FFFFFF',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '90%',
+    paddingTop: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  insightsContent: {
+    padding: 20,
+  },
+  insightSection: {
+    marginBottom: 20,
+  },
+  insightSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  insightPrice: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#3154A5',
+    marginBottom: 16,
+  },
+  recommendationBox: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3154A5',
+  },
+  recommendationTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  recommendationText: {
+    fontSize: 14,
+    color: '#374151',
+    marginBottom: 8,
+    lineHeight: 20,
+  },
+  confidenceText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontStyle: 'italic',
+  },
+  insightText: {
+    fontSize: 14,
+    color: '#374151',
+    marginBottom: 4,
+    lineHeight: 20,
+  },
+  alternativeItem: {
+    backgroundColor: '#F9FAFB',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  alternativeProvider: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginBottom: 4,
+  },
+  alternativeTitle: {
+    fontSize: 14,
+    color: '#111827',
+    marginBottom: 4,
+  },
+  alternativePrice: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#10B981',
+  },
+  savingsText: {
+    fontSize: 12,
+    color: '#059669',
+  },
+  tipText: {
+    fontSize: 14,
+    color: '#374151',
+    marginBottom: 4,
+    lineHeight: 20,
   },
   statsContainer: {
     flexDirection: 'row',
@@ -775,6 +1214,39 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     opacity: 0.9,
+  },
+  loyaltyContainer: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  loyaltyContent: {
+    padding: 16,
+  },
+  loyaltyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  loyaltyTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1A1A1A',
+    marginLeft: 8,
+  },
+  loyaltySubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 24,
+    lineHeight: 20,
+  },
+  loyaltySection: {
+    marginBottom: 32,
+  },
+  loyaltySectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 16,
   },
 });
 

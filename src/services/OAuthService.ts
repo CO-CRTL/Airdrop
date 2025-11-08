@@ -6,10 +6,11 @@ import * as WebBrowser from 'expo-web-browser';
 import OnboarderService, { OnboarderCredentials } from './OnboarderService';
 import PinService from './PinService';
 import QualityPointsService from './QualityPointsService';
+import AWSCredentialsService from './AWSCredentialsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airways' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -28,11 +29,13 @@ export default class OAuthService {
   private onboarderService: OnboarderService;
   private pinService: typeof PinService;
   private qpService: QualityPointsService;
+  private awsCredentialsService: AWSCredentialsService;
 
   private constructor() {
     this.initializeGoogleSignin();
     this.onboarderService = OnboarderService.getInstance();
     this.pinService = PinService;
+    this.awsCredentialsService = AWSCredentialsService.getInstance();
     this.qpService = QualityPointsService.getInstance();
   }
 
@@ -1788,6 +1791,457 @@ export default class OAuthService {
     return { success: false, error: 'Square integration coming soon' };
   }
 
+  // 👕 CLOTHING & FASHION MARKETPLACES
+  /**
+   * Sign in with Depop
+   */
+  async signInWithDepop(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithDepopWeb();
+      } else {
+        return await this.signInWithDepopMobile();
+      }
+    } catch (error: any) {
+      console.error('Depop Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Depop sign in failed'
+      };
+    }
+  }
+
+  private async signInWithDepopWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.DEPOP_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Depop Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/depop/callback`;
+      const scopes = ['read', 'write'].join(' ');
+      
+      const authUrl = `https://depop.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scopes)}`;
+
+      const popup = window.open(authUrl, 'depop-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Depop authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'depop-auth');
+      if (!authCode) {
+        throw new Error('Depop authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeDepopCodeForUserInfo(authCode);
+      
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('depop', userInfo.id.toString(), '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        const oauthUser: OAuthUser = {
+          id: userInfo.id.toString(),
+          provider: 'depop',
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresPin: true,
+          onboarderCredentials: walletResult.credentials
+        };
+
+        await this.awardQPForOAuthConnection(oauthUser.id, 'depop');
+
+        return {
+          success: true,
+          user: oauthUser
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Depop'
+        };
+      }
+    } catch (error: any) {
+      console.error('Depop Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Depop web sign in failed'
+      };
+    }
+  }
+
+  private async signInWithDepopMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Depop mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Depop Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Depop mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeDepopCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.DEPOP_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.DEPOP_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Depop credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://depop.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/depop/callback`,
+        }),
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Depop authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      // Get user info
+      const userResponse = await fetch('https://api.depop.com/v1/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Depop user info');
+      }
+
+      return await userResponse.json();
+    } catch (error: any) {
+      console.error('Error exchanging Depop code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Vinted
+   */
+  async signInWithVinted(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithVintedWeb();
+      } else {
+        return await this.signInWithVintedMobile();
+      }
+    } catch (error: any) {
+      console.error('Vinted Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Vinted sign in failed'
+      };
+    }
+  }
+
+  private async signInWithVintedWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.VINTED_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Vinted Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/vinted/callback`;
+      const scopes = ['read', 'write'].join(' ');
+      
+      const authUrl = `https://www.vinted.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scopes)}`;
+
+      const popup = window.open(authUrl, 'vinted-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Vinted authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'vinted-auth');
+      if (!authCode) {
+        throw new Error('Vinted authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeVintedCodeForUserInfo(authCode);
+      
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('vinted', userInfo.id.toString(), '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        const oauthUser: OAuthUser = {
+          id: userInfo.id.toString(),
+          provider: 'vinted',
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresPin: true,
+          onboarderCredentials: walletResult.credentials
+        };
+
+        await this.awardQPForOAuthConnection(oauthUser.id, 'vinted');
+
+        return {
+          success: true,
+          user: oauthUser
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Vinted'
+        };
+      }
+    } catch (error: any) {
+      console.error('Vinted Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Vinted web sign in failed'
+      };
+    }
+  }
+
+  private async signInWithVintedMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'Vinted mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('Vinted Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Vinted mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeVintedCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.VINTED_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.VINTED_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Vinted credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://www.vinted.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/vinted/callback`,
+        }),
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange Vinted authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      // Get user info
+      const userResponse = await fetch('https://www.vinted.com/api/v2/users/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get Vinted user info');
+      }
+
+      return await userResponse.json();
+    } catch (error: any) {
+      console.error('Error exchanging Vinted code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with StockX
+   */
+  async signInWithStockX(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithStockXWeb();
+      } else {
+        return await this.signInWithStockXMobile();
+      }
+    } catch (error: any) {
+      console.error('StockX Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'StockX sign in failed'
+      };
+    }
+  }
+
+  private async signInWithStockXWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.STOCKX_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('StockX Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/stockx/callback`;
+      const scopes = ['read', 'write'].join(' ');
+      
+      const authUrl = `https://stockx.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scopes)}`;
+
+      const popup = window.open(authUrl, 'stockx-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open StockX authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'stockx-auth');
+      if (!authCode) {
+        throw new Error('StockX authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeStockXCodeForUserInfo(authCode);
+      
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('stockx', userInfo.id.toString(), '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        const oauthUser: OAuthUser = {
+          id: userInfo.id.toString(),
+          provider: 'stockx',
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresPin: true,
+          onboarderCredentials: walletResult.credentials
+        };
+
+        await this.awardQPForOAuthConnection(oauthUser.id, 'stockx');
+
+        return {
+          success: true,
+          user: oauthUser
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from StockX'
+        };
+      }
+    } catch (error: any) {
+      console.error('StockX Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'StockX web sign in failed'
+      };
+    }
+  }
+
+  private async signInWithStockXMobile(): Promise<OAuthResult> {
+    try {
+      return {
+        success: false,
+        error: 'StockX mobile sign-in not yet implemented. Please use web version.'
+      };
+    } catch (error: any) {
+      console.error('StockX Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'StockX mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeStockXCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.STOCKX_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.STOCKX_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('StockX credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://stockx.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          redirect_uri: `${window.location.origin}/auth/stockx/callback`,
+        }),
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange StockX authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      // Get user info
+      const userResponse = await fetch('https://stockx.com/api/v1/users/me', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get StockX user info');
+      }
+
+      return await userResponse.json();
+    } catch (error: any) {
+      console.error('Error exchanging StockX code:', error);
+      throw error;
+    }
+  }
+
   // 🎵 MUSIC STREAMING PLATFORMS
   async signInWithSpotify(): Promise<OAuthResult> {
     try {
@@ -2469,9 +2923,17 @@ export default class OAuthService {
   async signInWithFacebook(): Promise<OAuthResult> {
     try {
       // Facebook OAuth 2.0 implementation - Full production scopes
+      // Fetch credentials from AWS via API Key Name/Value pairs
+      const [clientId, redirectUri, clientSecret] = await Promise.all([
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_ID'),
+        this.awsCredentialsService.getCredential('FACEBOOK_REDIRECT_URI'),
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_SECRET')
+      ]);
+
       const facebookConfig = {
-        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
-        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        clientId: clientId || 'your_facebook_app_id',
+        redirectUri: redirectUri || 'your_redirect_uri',
+        clientSecret: clientSecret || 'your_facebook_app_secret',
         scopes: [
           // Basic
           'email',
@@ -2532,7 +2994,7 @@ export default class OAuthService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               client_id: facebookConfig.clientId,
-              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              client_secret: facebookConfig.clientSecret,
               redirect_uri: facebookConfig.redirectUri,
               code: code
             })
@@ -2590,8 +3052,8 @@ export default class OAuthService {
     try {
       // Snapchat OAuth 2.0 implementation
       const snapchatConfig = {
-        clientId: process.env.EXPO_PUBLIC_SNAPCHAT_CLIENT_ID || Constants.expoConfig?.extra?.SNAPCHAT_CLIENT_ID || 'your_snapchat_client_id',
-        redirectUri: process.env.EXPO_PUBLIC_SNAPCHAT_REDIRECT_URI || Constants.expoConfig?.extra?.SNAPCHAT_REDIRECT_URI || 'your_redirect_uri',
+        clientId: Constants.expoConfig?.extra?.SNAPCHAT_CLIENT_ID || 'your_snapchat_client_id',
+        redirectUri: Constants.expoConfig?.extra?.SNAPCHAT_REDIRECT_URI || 'your_redirect_uri',
         scopes: [
           'user.display_name',
           'user.bitmoji.avatar',
@@ -2628,7 +3090,7 @@ export default class OAuthService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               client_id: snapchatConfig.clientId,
-              client_secret: process.env.EXPO_PUBLIC_SNAPCHAT_CLIENT_SECRET || 'your_snapchat_client_secret',
+              client_secret: Constants.expoConfig?.extra?.SNAPCHAT_CLIENT_SECRET || 'your_snapchat_client_secret',
               redirect_uri: snapchatConfig.redirectUri,
               code: code,
               grant_type: 'authorization_code'
@@ -4705,9 +5167,17 @@ export default class OAuthService {
   async signInWithInstagram(): Promise<OAuthResult> {
     try {
       // Instagram uses Facebook OAuth with Instagram-specific scopes
+      // Fetch credentials from AWS via API Key Name/Value pairs
+      const [clientId, redirectUri, clientSecret] = await Promise.all([
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_ID'),
+        this.awsCredentialsService.getCredential('FACEBOOK_REDIRECT_URI'),
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_SECRET')
+      ]);
+
       const facebookConfig = {
-        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
-        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        clientId: clientId || 'your_facebook_app_id',
+        redirectUri: redirectUri || 'your_redirect_uri',
+        clientSecret: clientSecret || 'your_facebook_app_secret',
         scopes: [
           'email',
           'public_profile',
@@ -4741,7 +5211,7 @@ export default class OAuthService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               client_id: facebookConfig.clientId,
-              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              client_secret: facebookConfig.clientSecret,
               redirect_uri: facebookConfig.redirectUri,
               code: code
             })
@@ -4805,9 +5275,17 @@ export default class OAuthService {
    */
   async signInWithMessenger(): Promise<OAuthResult> {
     try {
+      // Fetch credentials from AWS via API Key Name/Value pairs
+      const [clientId, redirectUri, clientSecret] = await Promise.all([
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_ID'),
+        this.awsCredentialsService.getCredential('FACEBOOK_REDIRECT_URI'),
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_SECRET')
+      ]);
+
       const facebookConfig = {
-        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
-        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        clientId: clientId || 'your_facebook_app_id',
+        redirectUri: redirectUri || 'your_redirect_uri',
+        clientSecret: clientSecret || 'your_facebook_app_secret',
         scopes: [
           'email',
           'public_profile',
@@ -4839,7 +5317,7 @@ export default class OAuthService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               client_id: facebookConfig.clientId,
-              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              client_secret: facebookConfig.clientSecret,
               redirect_uri: facebookConfig.redirectUri,
               code: code
             })
@@ -4896,9 +5374,17 @@ export default class OAuthService {
   async signInWithWhatsApp(): Promise<OAuthResult> {
     try {
       // WhatsApp uses Facebook OAuth for account linking, but Business API for messaging
+      // Fetch credentials from AWS via API Key Name/Value pairs
+      const [clientId, redirectUri, clientSecret] = await Promise.all([
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_ID'),
+        this.awsCredentialsService.getCredential('FACEBOOK_REDIRECT_URI'),
+        this.awsCredentialsService.getCredential('FACEBOOK_APP_SECRET')
+      ]);
+
       const facebookConfig = {
-        clientId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || Constants.expoConfig?.extra?.FACEBOOK_APP_ID || 'your_facebook_app_id',
-        redirectUri: process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI || Constants.expoConfig?.extra?.FACEBOOK_REDIRECT_URI || 'your_redirect_uri',
+        clientId: clientId || 'your_facebook_app_id',
+        redirectUri: redirectUri || 'your_redirect_uri',
+        clientSecret: clientSecret || 'your_facebook_app_secret',
         scopes: [
           'email',
           'public_profile',
@@ -4930,7 +5416,7 @@ export default class OAuthService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               client_id: facebookConfig.clientId,
-              client_secret: process.env.EXPO_PUBLIC_FACEBOOK_APP_SECRET || Constants.expoConfig?.extra?.FACEBOOK_APP_SECRET || 'your_facebook_app_secret',
+              client_secret: facebookConfig.clientSecret,
               redirect_uri: facebookConfig.redirectUri,
               code: code
             })
@@ -5250,12 +5736,286 @@ export default class OAuthService {
   }
 
   async signInWithProtonVPN(): Promise<OAuthResult> {
-    // ProtonVPN - may have OAuth, trophy burn
-    return await this.signInWithCreateWallet();
+    // ProtonVPN - OAuth flow (no email storage)
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithProtonVPNWeb();
+      } else {
+        return await this.signInWithProtonVPNMobile();
+      }
+    } catch (error: any) {
+      console.error('ProtonVPN Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'ProtonVPN sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with ProtonVPN on Web platform
+   */
+  private async signInWithProtonVPNWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = await this.awsCredentialsService.getCredential('PROTON_CLIENT_ID') || 
+                     Constants.expoConfig?.extra?.PROTON_CLIENT_ID;
+      
+      if (!clientId) {
+        return {
+          success: false,
+          error: 'ProtonVPN Client ID not configured'
+        };
+      }
+
+      // Proton OAuth 2.0 flow
+      const redirectUri = `${window.location.origin}/auth/protonvpn/callback`;
+      const scope = 'vpn:read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://account.proton.me/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      // Open popup window
+      const popup = window.open(
+        authUrl,
+        'protonvpn-auth',
+        'width=500,height=600,scrollbars=yes,resizable=yes'
+      );
+
+      if (!popup) {
+        throw new Error('Failed to open ProtonVPN authentication window');
+      }
+
+      // Wait for popup to close or return authorization code
+      const authCode = await this.waitForPopupResult(popup, 'protonvpn-auth');
+      
+      if (!authCode) {
+        throw new Error('ProtonVPN authentication was cancelled');
+      }
+
+      // Exchange authorization code for user info
+      const userInfo = await this.exchangeProtonVPNCodeForUserInfo(authCode);
+
+      if (userInfo) {
+        // Generate or retrieve Onboarder Wallet
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('protonvpn', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        const oauthUser: OAuthUser = {
+          id: userInfo.id,
+          provider: 'protonvpn',
+          walletAddress: walletResult.credentials.address,
+          walletManaged: true,
+          requiresPin: true,
+          onboarderCredentials: walletResult.credentials
+        };
+
+        // Award Quality Points for OAuth connection
+        await this.awardQPForOAuthConnection(userInfo.id, 'protonvpn');
+
+        return {
+          success: true,
+          user: oauthUser
+        };
+      }
+
+      return {
+        success: false,
+        error: 'Failed to get user information from ProtonVPN'
+      };
+    } catch (error: any) {
+      console.error('ProtonVPN Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'ProtonVPN web sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with ProtonVPN on Mobile platform
+   */
+  private async signInWithProtonVPNMobile(): Promise<OAuthResult> {
+    try {
+      const clientId = await this.awsCredentialsService.getCredential('PROTON_CLIENT_ID') || 
+                     Constants.expoConfig?.extra?.PROTON_CLIENT_ID;
+      
+      if (!clientId) {
+        return {
+          success: false,
+          error: 'ProtonVPN Client ID not configured'
+        };
+      }
+
+      // Proton OAuth 2.0 flow for mobile
+      const redirectUri = 'co.mining.app://auth/protonvpn/callback';
+      const scope = 'vpn:read';
+      const authUrl = `https://account.proton.me/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `response_type=code&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${Date.now()}`;
+
+      // Open Proton OAuth in browser
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const code = url.searchParams.get('code');
+        
+        if (!code) {
+          return {
+            success: false,
+            error: 'No authorization code received'
+          };
+        }
+
+        try {
+          // Exchange code for user info
+          const userInfo = await this.exchangeProtonVPNCodeForUserInfo(code);
+
+          if (!userInfo) {
+            return {
+              success: false,
+              error: 'Failed to get user information from ProtonVPN'
+            };
+          }
+
+          // Generate or retrieve Onboarder Wallet
+          const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('protonvpn', userInfo.id, '0000');
+          
+          if (!walletResult.success || !walletResult.credentials) {
+            return {
+              success: false,
+              error: walletResult.error || 'Failed to create wallet'
+            };
+          }
+
+          const oauthUser: OAuthUser = {
+            id: userInfo.id,
+            provider: 'protonvpn',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: true,
+            onboarderCredentials: walletResult.credentials
+          };
+
+          // Award Quality Points for OAuth connection
+          await this.awardQPForOAuthConnection(userInfo.id, 'protonvpn');
+
+          return {
+            success: true,
+            user: oauthUser
+          };
+        } catch (error: any) {
+          return {
+            success: false,
+            error: error.message || 'Token exchange failed'
+          };
+        }
+      }
+
+      return {
+        success: false,
+        error: 'ProtonVPN authentication was cancelled'
+      };
+    } catch (error: any) {
+      console.error('ProtonVPN Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'ProtonVPN mobile sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Exchange ProtonVPN authorization code for user info
+   */
+  private async exchangeProtonVPNCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = await this.awsCredentialsService.getCredential('PROTON_CLIENT_ID') || 
+                     Constants.expoConfig?.extra?.PROTON_CLIENT_ID;
+      const clientSecret = await this.awsCredentialsService.getCredential('PROTON_CLIENT_SECRET') || 
+                          Constants.expoConfig?.extra?.PROTON_CLIENT_SECRET;
+
+      if (!clientId || !clientSecret) {
+        throw new Error('ProtonVPN credentials not configured');
+      }
+
+      // Exchange code for access token
+      const tokenResponse = await fetch('https://account.proton.me/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: 'authorization_code',
+          code: authCode,
+          redirect_uri: Platform.OS === 'web' 
+            ? `${window.location.origin}/auth/protonvpn/callback`
+            : 'co.mining.app://auth/protonvpn/callback'
+        })
+      });
+
+      const tokenData = await tokenResponse.json();
+      
+      if (tokenData.error) {
+        throw new Error(tokenData.error_description || 'Token exchange failed');
+      }
+
+      if (!tokenData.access_token) {
+        throw new Error('No access token received');
+      }
+
+      // Get user info from Proton API
+      const userResponse = await fetch('https://account.proton.me/api/users', {
+        headers: { 
+          'Authorization': `Bearer ${tokenData.access_token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get user information');
+      }
+
+      const userData = await userResponse.json();
+      
+      // Proton returns user data in a specific format
+      // Extract user ID (Proton uses User ID, not email - we don't store email)
+      return {
+        id: userData.User?.ID || userData.UserID || `proton_${Date.now()}`,
+        // No email stored - OAuth only
+      };
+    } catch (error: any) {
+      console.error('Error exchanging ProtonVPN code:', error);
+      throw error;
+    }
   }
 
   async signInWithSurfshark(): Promise<OAuthResult> {
-    // Surfshark - referral system, trophy burn
+    // Surfshark - referral system, trophy burn (API key based)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithMullvad(): Promise<OAuthResult> {
+    // Mullvad - API key based (not OAuth)
+    return await this.signInWithCreateWallet();
+  }
+
+  async signInWithCyberghost(): Promise<OAuthResult> {
+    // Cyberghost - API key based (not OAuth)
     return await this.signInWithCreateWallet();
   }
 
@@ -5278,8 +6038,25 @@ export default class OAuthService {
   }
 
   async signInWithMorrisons(): Promise<OAuthResult> {
-    // Morrisons More - track points in app (not mint)
-    return await this.signInWithCreateWallet();
+    // Morrisons uses Apple OAuth - check if user has Apple connected
+    try {
+      const appleUser = await this.getOAuthUser('apple');
+      
+      if (appleUser) {
+        // Use existing Apple OAuth to connect Morrisons
+        // Morrisons can access user's email via Apple OAuth
+        return await this.signInWithApple();
+      } else {
+        // Prompt user to connect Apple first
+        return {
+          success: false,
+          error: 'Please connect Apple first to use Morrisons. Morrisons uses Apple OAuth for authentication.',
+          requiresApple: true,
+        };
+      }
+    } catch (error) {
+      return await this.signInWithCreateWallet();
+    }
   }
 
   async signInWithWaitrose(): Promise<OAuthResult> {

@@ -344,6 +344,16 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'square':
           result = await oauthService.signInWithSquare();
           break;
+        // 👕 CLOTHING & FASHION MARKETPLACES
+        case 'depop':
+          result = await oauthService.signInWithDepop();
+          break;
+        case 'vinted':
+          result = await oauthService.signInWithVinted();
+          break;
+        case 'stockx':
+          result = await oauthService.signInWithStockX();
+          break;
         // 🎵 MUSIC STREAMING PLATFORMS
         case 'spotify':
           result = await oauthService.signInWithSpotify();
@@ -575,6 +585,12 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'surfshark':
           result = await oauthService.signInWithSurfshark();
+          break;
+        case 'mullvad':
+          result = await oauthService.signInWithMullvad();
+          break;
+        case 'cyberghost':
+          result = await oauthService.signInWithCyberghost();
           break;
         // 🛒 SUPERMARKETS
         case 'tesco':

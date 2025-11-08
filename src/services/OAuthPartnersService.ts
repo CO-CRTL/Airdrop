@@ -780,6 +780,49 @@ export default class OAuthPartnersService {
       website: 'https://www.aliexpress.com'
     });
 
+    // Clothing & Fashion Marketplaces
+    this.addPartner({
+      id: 'depop',
+      name: 'Depop',
+      category: 'ecommerce',
+      oauthUrl: 'https://depop.com/oauth/authorize',
+      tokenUrl: 'https://depop.com/oauth/token',
+      scopes: ['read', 'write'],
+      requiresApiKey: true,
+      referralSupported: true,
+      referralUrl: 'https://www.depop.com/referral',
+      description: 'Depop Fashion Marketplace',
+      website: 'https://www.depop.com'
+    });
+
+    this.addPartner({
+      id: 'vinted',
+      name: 'Vinted',
+      category: 'ecommerce',
+      oauthUrl: 'https://www.vinted.com/oauth/authorize',
+      tokenUrl: 'https://www.vinted.com/oauth/token',
+      scopes: ['read', 'write'],
+      requiresApiKey: true,
+      referralSupported: true,
+      referralUrl: 'https://www.vinted.com/referral',
+      description: 'Vinted Secondhand Fashion',
+      website: 'https://www.vinted.com'
+    });
+
+    this.addPartner({
+      id: 'stockx',
+      name: 'StockX',
+      category: 'ecommerce',
+      oauthUrl: 'https://stockx.com/oauth/authorize',
+      tokenUrl: 'https://stockx.com/oauth/token',
+      scopes: ['read', 'write'],
+      requiresApiKey: true,
+      referralSupported: true,
+      referralUrl: 'https://stockx.com/referral',
+      description: 'StockX Sneakers & Streetwear',
+      website: 'https://stockx.com'
+    });
+
     this.addPartner({
       id: 'sonos',
       name: 'Sonos',

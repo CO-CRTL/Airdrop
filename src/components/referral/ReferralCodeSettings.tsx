@@ -6,7 +6,7 @@
  * Tracks earnings across all brands
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import {
   ScrollView,
   Alert,
   Modal,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/UnifiedAuthContext';
@@ -37,24 +38,141 @@ const ReferralCodeSettings: React.FC<ReferralCodeSettingsProps> = ({ visible, on
   const [newCode, setNewCode] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('exchange');
   const [selectedProvider, setSelectedProvider] = useState<string>('');
+  
+  // Discord.dev-style validation
+  const [invalidInputs, setInvalidInputs] = useState<Set<string>>(new Set());
+  const [shakeAnimations, setShakeAnimations] = useState<Map<string, Animated.Value>>(new Map());
+  const [lastValidCodes, setLastValidCodes] = useState<Map<string, string>>(new Map());
+  const [editingCodes, setEditingCodes] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     if (visible && user?.userId) {
       loadReferralCodes();
+    } else if (!visible) {
+      // Reset invalid inputs to last valid or "mine" when closing
+      resetInvalidInputs();
     }
   }, [visible, user?.userId]);
+
+  const resetInvalidInputs = () => {
+    invalidInputs.forEach(providerId => {
+      const lastValid = lastValidCodes.get(providerId) || 'mine';
+      const code = referralCodes.find(c => c.providerId === providerId);
+      if (code) {
+        code.referralCode = lastValid;
+      }
+    });
+    setInvalidInputs(new Set());
+    setEditingCodes(new Map());
+  };
 
   const loadReferralCodes = async () => {
     if (!user?.userId) return;
     const codes = await referralCodeService.getReferralCodes(user.userId);
     setReferralCodes(codes);
+    
+    // Initialize last valid codes
+    const validMap = new Map<string, string>();
+    codes.forEach(code => {
+      if (code.referralCode && code.referralCode.trim() && code.referralCode !== 'mine') {
+        validMap.set(code.providerId, code.referralCode);
+      }
+    });
+    setLastValidCodes(validMap);
+  };
+
+  const validateReferralCode = (code: string): { valid: boolean; reason?: string } => {
+    if (!code || code.trim().length === 0) {
+      return { valid: false, reason: 'Referral code is empty' };
+    }
+    
+    if (code.trim().toLowerCase() === 'mine') {
+      return { valid: true }; // "mine" is always valid (default)
+    }
+    
+    if (code.length < 3) {
+      return { valid: false, reason: 'Referral code is too short' };
+    }
+    
+    if (!/^[a-zA-Z0-9_-]+$/.test(code)) {
+      return { valid: false, reason: 'Referral code contains invalid characters' };
+    }
+    
+    return { valid: true };
+  };
+
+  const validateAndShake = (providerId: string, code: string): boolean => {
+    const validation = validateReferralCode(code);
+    
+    if (!validation.valid) {
+      // Add to invalid set
+      setInvalidInputs(prev => new Set(prev).add(providerId));
+      
+      // Create shake animation
+      const shake = new Animated.Value(0);
+      Animated.sequence([
+        Animated.timing(shake, { toValue: 10, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: -10, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 10, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: -10, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 0, duration: 50, useNativeDriver: true }),
+      ]).start(() => {
+        // Clean up animation after it completes
+        setShakeAnimations(prev => {
+          const next = new Map(prev);
+          next.delete(providerId);
+          return next;
+        });
+      });
+      
+      setShakeAnimations(prev => new Map(prev).set(providerId, shake));
+      return false;
+    }
+    
+    // Valid - remove from invalid set
+    setInvalidInputs(prev => {
+      const next = new Set(prev);
+      next.delete(providerId);
+      return next;
+    });
+    
+    // Save as last valid
+    if (code.trim().toLowerCase() !== 'mine') {
+      setLastValidCodes(prev => new Map(prev).set(providerId, code));
+    }
+    
+    return true;
+  };
+
+  const getDefaultCode = (providerId: string): string => {
+    const code = referralCodes.find(c => c.providerId === providerId);
+    if (!code || !code.referralCode || code.referralCode.trim().length === 0) {
+      return 'mine'; // Default fallback
+    }
+    if (invalidInputs.has(providerId)) {
+      return lastValidCodes.get(providerId) || 'mine';
+    }
+    return code.referralCode;
   };
 
   const handleSaveCode = async () => {
-    if (!user?.userId || !selectedProvider || !newCode.trim()) {
-      Alert.alert('Error', 'Please select a provider and enter a referral code');
+    if (!user?.userId || !selectedProvider) {
+      Alert.alert('Error', 'Please select a provider');
       return;
     }
+
+    // Validate before saving
+    if (!validateAndShake(selectedProvider, newCode)) {
+      Alert.alert('Invalid Code', 'Please enter a valid referral code or use "mine" as default');
+      return;
+    }
+
+    // Block save if invalid
+    if (invalidInputs.has(selectedProvider)) {
+      return;
+    }
+
+    const codeToSave = newCode.trim() || 'mine';
 
     // Get provider info from ReferralRedirectService
     const referralLink = referralRedirectService.getReferralLink(selectedProvider);
@@ -62,7 +180,7 @@ const ReferralCodeSettings: React.FC<ReferralCodeSettingsProps> = ({ visible, on
     const referralCode: ReferralCode = {
       providerId: selectedProvider,
       providerName: referralLink?.name || selectedProvider,
-      referralCode: newCode.trim(),
+      referralCode: codeToSave,
       category: selectedCategory as any,
       isFavorite: false,
       earnings: {
@@ -82,6 +200,76 @@ const ReferralCodeSettings: React.FC<ReferralCodeSettingsProps> = ({ visible, on
       await loadReferralCodes();
     } else {
       Alert.alert('Error', 'Failed to save referral code');
+    }
+  };
+
+  const handleEditCode = (providerId: string, currentCode: string) => {
+    setEditingProvider(providerId);
+    const defaultCode = getDefaultCode(providerId);
+    setEditingCodes(prev => new Map(prev).set(providerId, defaultCode));
+  };
+
+  const handleCodeChange = (providerId: string, value: string) => {
+    setEditingCodes(prev => new Map(prev).set(providerId, value));
+    // Real-time validation - show red ring immediately, no shake yet
+    const validation = validateReferralCode(value);
+    if (!validation.valid) {
+      setInvalidInputs(prev => new Set(prev).add(providerId));
+    } else {
+      // Valid - remove from invalid set immediately (goes green)
+      setInvalidInputs(prev => {
+        const next = new Set(prev);
+        next.delete(providerId);
+        return next;
+      });
+      // Save as last valid
+      if (value.trim().toLowerCase() !== 'mine') {
+        setLastValidCodes(prev => new Map(prev).set(providerId, value));
+      }
+    }
+  };
+
+  const handleCodeBlur = (providerId: string, value: string) => {
+    // Shake animation on blur if invalid
+    const validation = validateReferralCode(value);
+    if (!validation.valid) {
+      validateAndShake(providerId, value);
+    }
+  };
+
+  const handleSaveEdit = async (providerId: string) => {
+    if (!user?.userId) return;
+    
+    const editedCode = editingCodes.get(providerId) || 'mine';
+    
+    // Validate before saving
+    if (!validateAndShake(providerId, editedCode)) {
+      Alert.alert('Invalid Code', 'Please enter a valid referral code or use "mine" as default');
+      return;
+    }
+
+    // Block save if invalid
+    if (invalidInputs.has(providerId)) {
+      return;
+    }
+
+    const code = referralCodes.find(c => c.providerId === providerId);
+    if (!code) return;
+
+    const updatedCode: ReferralCode = {
+      ...code,
+      referralCode: editedCode.trim() || 'mine',
+    };
+
+    const success = await referralCodeService.saveReferralCode(user.userId, updatedCode);
+    if (success) {
+      setEditingProvider(null);
+      setEditingCodes(prev => {
+        const next = new Map(prev);
+        next.delete(providerId);
+        return next;
+      });
+      await loadReferralCodes();
     }
   };
 
@@ -222,19 +410,87 @@ const ReferralCodeSettings: React.FC<ReferralCodeSettingsProps> = ({ visible, on
           {/* Referral Code Input */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Referral Code</Text>
-            <TextInput
-              style={styles.input}
-              value={newCode}
-              onChangeText={setNewCode}
-              placeholder="Enter your referral code"
-              placeholderTextColor="#9CA3AF"
-              autoCapitalize="none"
-            />
+            <Animated.View
+              style={[
+                styles.inputContainer,
+                selectedProvider && invalidInputs.has(selectedProvider) && {
+                  transform: shakeAnimations.has(selectedProvider) 
+                    ? [{ translateX: shakeAnimations.get(selectedProvider)! }]
+                    : [],
+                },
+              ]}
+            >
+              <TextInput
+                style={[
+                  styles.input,
+                  selectedProvider && invalidInputs.has(selectedProvider) && styles.inputInvalid,
+                  selectedProvider && !invalidInputs.has(selectedProvider) && newCode.trim() && styles.inputValid,
+                ]}
+                value={newCode}
+                onChangeText={(text) => {
+                  setNewCode(text);
+                  if (selectedProvider) {
+                    // Real-time validation - show red/green immediately
+                    const validation = validateReferralCode(text);
+                    if (!validation.valid) {
+                      setInvalidInputs(prev => new Set(prev).add(selectedProvider));
+                    } else {
+                      // Valid - remove from invalid set immediately (goes green)
+                      setInvalidInputs(prev => {
+                        const next = new Set(prev);
+                        next.delete(selectedProvider);
+                        return next;
+                      });
+                      // Save as last valid
+                      if (text.trim().toLowerCase() !== 'mine') {
+                        setLastValidCodes(prev => new Map(prev).set(selectedProvider, text));
+                      }
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  if (selectedProvider) {
+                    // Shake animation on blur if invalid
+                    const validation = validateReferralCode(newCode);
+                    if (!validation.valid) {
+                      validateAndShake(selectedProvider, newCode);
+                    }
+                  }
+                }}
+                placeholder="Enter your referral code (or 'mine' for default)"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+              />
+              {selectedProvider && invalidInputs.has(selectedProvider) && (
+                <View style={styles.invalidIndicator}>
+                  <Ionicons name="close-circle" size={20} color="#EF4444" />
+                  <Text style={styles.invalidText}>Invalid</Text>
+                </View>
+              )}
+            </Animated.View>
+            {selectedProvider && invalidInputs.has(selectedProvider) && (
+              <Text style={styles.errorText}>
+                Code is invalid. Fix it or use "mine" as default.
+              </Text>
+            )}
           </View>
 
-          <TouchableOpacity style={styles.saveButton} onPress={handleSaveCode}>
-            <Ionicons name="save" size={20} color="#FFFFFF" />
-            <Text style={styles.saveButtonText}>Save Referral Code</Text>
+          <TouchableOpacity
+            style={[
+              styles.saveButton,
+              (invalidInputs.has(selectedProvider) || !selectedProvider || !newCode.trim()) && styles.saveButtonDisabled,
+            ]}
+            onPress={() => {
+              // Shake on save if invalid
+              if (selectedProvider && invalidInputs.has(selectedProvider)) {
+                validateAndShake(selectedProvider, newCode);
+              }
+              handleSaveCode();
+            }}
+            disabled={invalidInputs.has(selectedProvider) || !selectedProvider || !newCode.trim()}
+          >
+            <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+            <Text style={styles.saveButtonText}>Save & Confirm</Text>
           </TouchableOpacity>
 
           {/* Existing Referral Codes */}
@@ -243,36 +499,133 @@ const ReferralCodeSettings: React.FC<ReferralCodeSettingsProps> = ({ visible, on
             {referralCodes.length === 0 ? (
               <Text style={styles.emptyText}>No referral codes set yet</Text>
             ) : (
-              referralCodes.map(code => (
-                <View key={code.providerId} style={styles.codeCard}>
-                  <View style={styles.codeHeader}>
-                    <View>
-                      <Text style={styles.codeProvider}>{code.providerName}</Text>
-                      <Text style={styles.codeValue}>{code.referralCode}</Text>
-                      <Text style={styles.codeEarnings}>
-                        Earnings: ${code.earnings.total.toFixed(2)} {code.earnings.currency}
-                      </Text>
-                    </View>
-                    <View style={styles.codeActions}>
-                      <TouchableOpacity
-                        onPress={() => handleToggleFavorite(code.providerId, code.isFavorite)}
-                      >
-                        <Ionicons
-                          name={code.isFavorite ? 'star' : 'star-outline'}
-                          size={24}
-                          color={code.isFavorite ? '#F59E0B' : '#6B7280'}
-                        />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteCode(code.providerId)}
-                        style={styles.deleteButton}
-                      >
-                        <Ionicons name="trash-outline" size={20} color="#EF4444" />
-                      </TouchableOpacity>
+              referralCodes.map(code => {
+                const isEditing = editingProvider === code.providerId;
+                const isInvalid = invalidInputs.has(code.providerId);
+                const editValue = editingCodes.get(code.providerId) || code.referralCode;
+                const displayCode = isInvalid ? (lastValidCodes.get(code.providerId) || 'mine') : code.referralCode;
+                
+                return (
+                  <View
+                    key={code.providerId}
+                    style={[
+                      styles.codeCard,
+                      isInvalid && styles.codeCardInvalid,
+                    ]}
+                  >
+                    <View style={styles.codeHeader}>
+                      <View style={styles.codeInfo}>
+                        <Text style={styles.codeProvider}>{code.providerName}</Text>
+                        {isEditing ? (
+                          <Animated.View
+                            style={[
+                              styles.inputContainer,
+                              isInvalid && {
+                                transform: shakeAnimations.has(code.providerId)
+                                  ? [{ translateX: shakeAnimations.get(code.providerId)! }]
+                                  : [],
+                              },
+                            ]}
+                          >
+                            <TextInput
+                              style={[
+                                styles.input,
+                                styles.editInput,
+                                isInvalid && styles.inputInvalid,
+                                !isInvalid && editValue.trim() && styles.inputValid,
+                              ]}
+                              value={editValue}
+                              onChangeText={(text) => handleCodeChange(code.providerId, text)}
+                              onBlur={() => handleCodeBlur(code.providerId, editValue)}
+                              placeholder="Enter code or 'mine'"
+                              placeholderTextColor="#9CA3AF"
+                              autoCapitalize="none"
+                            />
+                            {isInvalid && (
+                              <View style={styles.invalidIndicator}>
+                                <Ionicons name="close-circle" size={20} color="#EF4444" />
+                                <Text style={styles.invalidText}>Invalid</Text>
+                              </View>
+                            )}
+                          </Animated.View>
+                        ) : (
+                          <Text style={[styles.codeValue, isInvalid && styles.codeValueInvalid]}>
+                            {displayCode}
+                          </Text>
+                        )}
+                        {isInvalid && !isEditing && (
+                          <Text style={styles.invalidLabel}>Invalid - defaults to "mine"</Text>
+                        )}
+                        <Text style={styles.codeEarnings}>
+                          Earnings: ${code.earnings.total.toFixed(2)} {code.earnings.currency}
+                        </Text>
+                      </View>
+                      <View style={styles.codeActions}>
+                        {isEditing ? (
+                          <>
+                            <TouchableOpacity
+                              onPress={() => {
+                                // Shake on save if invalid
+                                if (isInvalid) {
+                                  validateAndShake(code.providerId, editValue);
+                                }
+                                handleSaveEdit(code.providerId);
+                              }}
+                              style={styles.saveEditButton}
+                              disabled={isInvalid}
+                            >
+                              <Ionicons name="checkmark-circle" size={20} color={isInvalid ? "#9CA3AF" : "#10B981"} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => {
+                                setEditingProvider(null);
+                                setEditingCodes(prev => {
+                                  const next = new Map(prev);
+                                  next.delete(code.providerId);
+                                  return next;
+                                });
+                                // Reset to last valid
+                                if (isInvalid) {
+                                  const lastValid = lastValidCodes.get(code.providerId) || 'mine';
+                                  const updatedCode = { ...code, referralCode: lastValid };
+                                  referralCodeService.saveReferralCode(user!.userId, updatedCode);
+                                  loadReferralCodes();
+                                }
+                              }}
+                              style={styles.cancelEditButton}
+                            >
+                              <Ionicons name="close" size={20} color="#6B7280" />
+                            </TouchableOpacity>
+                          </>
+                        ) : (
+                          <>
+                            <TouchableOpacity
+                              onPress={() => handleEditCode(code.providerId, code.referralCode)}
+                            >
+                              <Ionicons name="pencil" size={20} color="#3154A5" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleToggleFavorite(code.providerId, code.isFavorite)}
+                            >
+                              <Ionicons
+                                name={code.isFavorite ? 'star' : 'star-outline'}
+                                size={24}
+                                color={code.isFavorite ? '#F59E0B' : '#6B7280'}
+                              />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleDeleteCode(code.providerId)}
+                              style={styles.deleteButton}
+                            >
+                              <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                            </TouchableOpacity>
+                          </>
+                        )}
+                      </View>
                     </View>
                   </View>
-                </View>
-              ))
+                );
+              })
             )}
           </View>
         </ScrollView>
@@ -361,6 +714,9 @@ const styles = StyleSheet.create({
   providerChipTextActive: {
     color: '#FFFFFF',
   },
+  inputContainer: {
+    position: 'relative',
+  },
   input: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
@@ -368,6 +724,68 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 14,
     color: '#111827',
+  },
+  inputInvalid: {
+    borderColor: '#EF4444',
+    borderWidth: 2,
+    backgroundColor: '#FEF2F2',
+  },
+  inputValid: {
+    borderColor: '#10B981',
+    borderWidth: 2,
+    backgroundColor: '#F0FDF4',
+  },
+  editInput: {
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  invalidIndicator: {
+    position: 'absolute',
+    right: 8,
+    top: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 4,
+  },
+  invalidText: {
+    fontSize: 12,
+    color: '#EF4444',
+    fontWeight: '600',
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#EF4444',
+    marginTop: 4,
+  },
+  codeCardInvalid: {
+    borderColor: '#EF4444',
+    borderWidth: 2,
+    backgroundColor: '#FEF2F2',
+  },
+  codeValueInvalid: {
+    color: '#EF4444',
+    textDecorationLine: 'line-through',
+  },
+  invalidLabel: {
+    fontSize: 11,
+    color: '#EF4444',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  codeInfo: {
+    flex: 1,
+  },
+  saveEditButton: {
+    padding: 4,
+  },
+  cancelEditButton: {
+    padding: 4,
+  },
+  saveButtonDisabled: {
+    opacity: 0.5,
+    backgroundColor: '#9CA3AF',
   },
   saveButton: {
     backgroundColor: '#3154A5',

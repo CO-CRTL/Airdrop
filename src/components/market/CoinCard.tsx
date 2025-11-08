@@ -63,6 +63,11 @@ const CoinCard: React.FC<CoinCardProps> = ({
 
   const handleFavoritePress = (e: any) => {
     e.stopPropagation();
+    // Regular press does nothing - need long press
+  };
+
+  const handleFavoriteLongPress = (e: any) => {
+    e.stopPropagation();
     if (onToggleFavorite) {
       onToggleFavorite(asset.id);
     }
@@ -196,7 +201,12 @@ const CoinCard: React.FC<CoinCardProps> = ({
     <TouchableOpacity style={styles.container} onPress={() => onPress(asset)}>
       {/* Left: Star + Fan + Rank + Icon + Name */}
       <View style={styles.leftSection}>
-        <TouchableOpacity onPress={handleFavoritePress} style={styles.starButton}>
+        <TouchableOpacity
+          onPress={handleFavoritePress}
+          onLongPress={handleFavoriteLongPress}
+          style={styles.starButton}
+          delayLongPress={500}
+        >
           <Ionicons 
             name={isFavorite ? "star" : "star-outline"} 
             size={18} 

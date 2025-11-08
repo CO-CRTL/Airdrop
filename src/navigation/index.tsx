@@ -49,6 +49,8 @@ import HealthScreen from '../screens/HealthScreen';
 import TravelScreen from '../screens/TravelScreen';
 import CustomScreen from '../screens/CustomScreen';
 import CustomPageBuilderScreen from '../screens/CustomPageBuilderScreen';
+import PredictionScreen from '../screens/PredictionScreen';
+import VotingScreen from '../screens/VotingScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -125,6 +127,8 @@ const MainNavigator = () => {
       { name: 'Camera', component: CameraScreen, options: { title: 'Camera' } },
       { name: 'Marketing', component: MarketingScreen, options: { title: 'Marketing' } },
       { name: 'Analytics', component: AnalyticsScreen, options: { title: 'Analytics' } },
+      { name: 'Prediction', component: PredictionScreen, options: { title: 'Predictions' } },
+      { name: 'Voting', component: VotingScreen, options: { title: 'Voting' } },
       { name: 'Property', component: PropertyScreen, options: { title: 'Property' } },
     ];
 

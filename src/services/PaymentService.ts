@@ -423,6 +423,23 @@ class PaymentService {
       // Add credits to user account
       await this.addCreditsToUser(request.userId, request.creditAmount);
 
+      // Track card purchase for airline points
+      try {
+        const CardAirlinePointsService = require('./CardAirlinePointsService').default;
+        const cardPointsService = CardAirlinePointsService.getInstance();
+        await cardPointsService.trackCardPurchase(
+          request.userId,
+          paymentInfo.method.id, // e.g., 'chase', 'amex'
+          paymentInfo.paymentAmount,
+          'Platform Purchase', // merchant
+          'general', // merchant category
+          undefined // airline (will auto-determine)
+        );
+      } catch (error) {
+        // Non-critical - don't fail payment if points tracking fails
+        console.error('Error tracking card purchase for airline points:', error);
+      }
+
       return {
         success: true,
         transactionId: cardPayment.transactionId,

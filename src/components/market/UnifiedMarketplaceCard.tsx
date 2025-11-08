@@ -15,7 +15,9 @@ const UnifiedMarketplaceCard: React.FC<UnifiedMarketplaceCardProps> = ({
   item,
   onPress,
   onFavorite,
-  isFavorite = false
+  isFavorite = false,
+  isCheapest = false,
+  onShowAIGuide
 }) => {
   const isTicket = 'provider' in item && 'event' in item;
   const isService = 'platform' in item && 'technical' in item;
@@ -318,11 +320,32 @@ const UnifiedMarketplaceCard: React.FC<UnifiedMarketplaceCardProps> = ({
 
   return (
     <TouchableOpacity 
-      style={styles.container} 
+      style={[
+        styles.container,
+        isCheapest && styles.cheapestContainer
+      ]} 
       onPress={() => onPress(item)}
       activeOpacity={0.7}
     >
+      {isCheapest && (
+        <View style={styles.cheapestBadge}>
+          <Ionicons name="trophy" size={16} color="#FFD700" />
+          <Text style={styles.cheapestBadgeText}>CHEAPEST</Text>
+        </View>
+      )}
       {isTicket ? renderTicketContent(item as UnifiedTicket) : renderServiceContent(item as UnifiedService)}
+      {onShowAIGuide && (
+        <TouchableOpacity 
+          style={styles.aiGuideButton}
+          onPress={(e) => {
+            e.stopPropagation();
+            onShowAIGuide();
+          }}
+        >
+          <Ionicons name="chatbubble-ellipses" size={18} color="#00D4AA" />
+          <Text style={styles.aiGuideButtonText}>AI Guide</Text>
+        </TouchableOpacity>
+      )}
     </TouchableOpacity>
   );
 };
@@ -531,6 +554,51 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     marginBottom: 2,
+  },
+  cheapestContainer: {
+    borderWidth: 3,
+    borderColor: '#FFD700',
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cheapestBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#FFD700',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 10,
+  },
+  cheapestBadgeText: {
+    color: '#000000',
+    fontSize: 10,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  aiGuideButton: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    backgroundColor: 'rgba(0, 212, 170, 0.9)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    zIndex: 10,
+  },
+  aiGuideButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
 });
 
