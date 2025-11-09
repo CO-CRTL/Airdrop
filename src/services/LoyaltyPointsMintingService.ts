@@ -81,10 +81,11 @@ export default class LoyaltyPointsMintingService {
       const loyaltyService = LoyaltyPointsService.getInstance();
       const balance = await loyaltyService.getLoyaltyPointsBalance(request.userId, request.providerId);
       
-      if (!balance || balance.points < request.points) {
+      const availableToMint = balance?.availableToMint || (balance?.points || 0) - (balance?.mintedPoints || 0);
+      if (!balance || availableToMint < request.points) {
         return {
           success: false,
-          error: `Insufficient points. Available: ${balance?.points || 0}, Requested: ${request.points}`,
+          error: `Insufficient points. Available: ${availableToMint}, Requested: ${request.points}`,
         };
       }
       
@@ -129,10 +130,11 @@ export default class LoyaltyPointsMintingService {
       }
       
       // Step 6: Update loyalty points balance (deduct minted points)
+      // This marks points as minted, preventing double-counting
       await loyaltyService.trackLoyaltyPoints(
         request.userId,
         request.providerId,
-        -request.points, // Deduct points
+        -request.points, // Deduct from available (marks as minted)
         balance.currency || 'points',
         balance.connectionType || 'oauth'
       );
@@ -285,10 +287,11 @@ export default class LoyaltyPointsMintingService {
         oauthRequired = oauthUsers[0]?.provider;
       }
       
-      const canMint = balance.points > 0 && oauthRequired !== undefined;
+      const availableToMint = balance.availableToMint || (balance.points - (balance.mintedPoints || 0));
+      const canMint = availableToMint > 0 && oauthRequired !== undefined;
       
       return {
-        available: balance.points,
+        available: availableToMint,
         canMint,
         oauthRequired,
       };
@@ -299,5 +302,6 @@ export default class LoyaltyPointsMintingService {
   }
 }
 
-export default LoyaltyPointsMintingService.getInstance();
+export default LoyaltyPointsMintingService;
+
 

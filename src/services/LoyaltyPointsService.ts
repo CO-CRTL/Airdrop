@@ -13,7 +13,9 @@ const client = generateClient<Schema>();
 export interface LoyaltyPointsBalance {
   providerId: string;
   providerName: string;
-  points: number;
+  points: number; // Total points available
+  mintedPoints: number; // Points already minted (deducted from total)
+  availableToMint: number; // points - mintedPoints
   currency?: string; // e.g., "miles", "points", "rewards"
   lastUpdated: Date;
   oauthConnected: boolean;
@@ -74,18 +76,38 @@ export default class LoyaltyPointsService {
       const referralService = ReferralRedirectService.getInstance();
       const provider = referralService.getReferralLink(providerId);
       
-      const balance: LoyaltyPointsBalance = {
-        providerId,
-        providerName: provider?.name || providerId,
-        points,
-        currency,
-        lastUpdated: new Date(),
-        oauthConnected: connectionType === 'oauth',
-        connectionType
-      };
-      
       const key = `${userId}_${providerId}`;
-      this.balances.set(key, balance);
+      const existing = this.balances.get(key);
+      
+      // If deducting points (negative), update mintedPoints
+      if (points < 0) {
+        const balance: LoyaltyPointsBalance = {
+          providerId,
+          providerName: existing?.providerName || provider?.name || providerId,
+          points: existing?.points || 0,
+          mintedPoints: (existing?.mintedPoints || 0) + Math.abs(points),
+          availableToMint: (existing?.points || 0) - ((existing?.mintedPoints || 0) + Math.abs(points)),
+          currency: existing?.currency || currency,
+          lastUpdated: new Date(),
+          oauthConnected: existing?.oauthConnected || connectionType === 'oauth',
+          connectionType: existing?.connectionType || connectionType
+        };
+        this.balances.set(key, balance);
+      } else {
+        // Adding/tracking new points
+        const balance: LoyaltyPointsBalance = {
+          providerId,
+          providerName: provider?.name || providerId,
+          points: (existing?.points || 0) + points,
+          mintedPoints: existing?.mintedPoints || 0,
+          availableToMint: ((existing?.points || 0) + points) - (existing?.mintedPoints || 0),
+          currency,
+          lastUpdated: new Date(),
+          oauthConnected: connectionType === 'oauth',
+          connectionType
+        };
+        this.balances.set(key, balance);
+      }
       
       // In production, store in database
       // Points are tracked, not minted

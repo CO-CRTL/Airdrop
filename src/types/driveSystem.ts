@@ -2,7 +2,7 @@ export interface DriveFile {
   id: string;
   userId: string;
   name: string;
-  type: 'document' | 'spreadsheet' | 'presentation' | 'image' | 'video' | 'audio' | 'pdf' | 'other';
+  type: 'document' | 'spreadsheet' | 'presentation' | 'image' | 'video' | 'audio' | 'pdf' | 'website' | 'other';
   size: number; // in bytes
   content: string; // File content or URL
   mimeType: string;
@@ -13,6 +13,7 @@ export interface DriveFile {
   createdAt: Date;
   updatedAt: Date;
   lastAccessedAt: Date;
+  websiteUrl?: string; // URL for website type documents
 }
 
 export interface DriveFolder {
@@ -32,7 +33,7 @@ export interface DriveDocument {
   userId: string;
   title: string;
   content: string;
-  type: 'text' | 'markdown' | 'html';
+  type: 'text' | 'markdown' | 'html' | 'website';
   isPublic: boolean;
   isShared: boolean;
   sharedWith: string[];
@@ -52,6 +53,7 @@ export interface DriveDocument {
   handInStatus?: 'draft' | 'submitted' | 'graded';
   handInTo?: string; // Assignment/teacher ID
   handInDeadline?: Date;
+  websiteUrl?: string; // URL for website type documents
 }
 
 export interface DriveSpreadsheet {

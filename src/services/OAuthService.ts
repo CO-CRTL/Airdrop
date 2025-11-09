@@ -10,7 +10,7 @@ import AWSCredentialsService from './AWSCredentialsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -887,6 +887,213 @@ export default class OAuthService {
       return await userResponse.json();
     } catch (error) {
       console.error('Error exchanging GitHub code:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with GitBook
+   */
+  async signInWithGitBook(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithGitBookWeb();
+      } else {
+        return await this.signInWithGitBookMobile();
+      }
+    } catch (error: any) {
+      console.error('GitBook Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitBook sign in failed'
+      };
+    }
+  }
+
+  private async signInWithGitBookWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.GITBOOK_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('GitBook Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/gitbook/callback`;
+      const scope = 'user:read,space:read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://app.gitbook.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}&` +
+        `response_type=code`;
+
+      const popup = window.open(authUrl, 'gitbook-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open GitBook authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'gitbook-auth');
+      if (!authCode) {
+        throw new Error('GitBook authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeGitBookCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('gitbook', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'gitbook' as any,
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from GitBook'
+        };
+      }
+    } catch (error: any) {
+      console.error('GitBook Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitBook sign in failed'
+      };
+    }
+  }
+
+  private async signInWithGitBookMobile(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.GITBOOK_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('GitBook Client ID not configured');
+      }
+
+      const redirectUri = `${Constants.expoConfig?.extra?.REDIRECT_URI || 'exp://localhost:8081'}/auth/gitbook/callback`;
+      const scope = 'user:read,space:read';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://app.gitbook.com/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}&` +
+        `response_type=code`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const authCode = url.searchParams.get('code');
+        
+        if (!authCode) {
+          throw new Error('GitBook authentication was cancelled');
+        }
+
+        const userInfo = await this.exchangeGitBookCodeForUserInfo(authCode);
+        if (userInfo) {
+          const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('gitbook', userInfo.id, '0000');
+          
+          if (!walletResult.success || !walletResult.credentials) {
+            return {
+              success: false,
+              error: walletResult.error || 'Failed to create wallet'
+            };
+          }
+
+          return {
+            success: true,
+            user: {
+              id: userInfo.id,
+              provider: 'gitbook' as any,
+              walletAddress: walletResult.credentials.address,
+              walletManaged: true,
+              requiresPin: false,
+              onboarderCredentials: walletResult.credentials
+            }
+          };
+        } else {
+          return {
+            success: false,
+            error: 'Failed to get user information from GitBook'
+          };
+        }
+      } else {
+        return {
+          success: false,
+          error: 'GitBook authentication was cancelled'
+        };
+      }
+    } catch (error: any) {
+      console.error('GitBook Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'GitBook mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeGitBookCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.GITBOOK_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.GITBOOK_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('GitBook credentials not configured');
+      }
+
+      const redirectUri = Platform.OS === 'web' 
+        ? `${window.location.origin}/auth/gitbook/callback`
+        : `${Constants.expoConfig?.extra?.REDIRECT_URI || 'exp://localhost:8081'}/auth/gitbook/callback`;
+
+      const tokenResponse = await fetch('https://app.gitbook.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json'
+        },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code: authCode,
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri
+        })
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange GitBook authorization code');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      const userResponse = await fetch('https://api.gitbook.com/v1/user', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to get GitBook user info');
+      }
+
+      return await userResponse.json();
+    } catch (error) {
+      console.error('Error exchanging GitBook code:', error);
       throw error;
     }
   }

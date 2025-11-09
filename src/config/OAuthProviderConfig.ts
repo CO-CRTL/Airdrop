@@ -170,6 +170,16 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     recommended: true,
   },
   {
+    id: 'gitbook',
+    name: 'GitBook',
+    displayName: 'GitBook',
+    tier: 'safe',
+    icon: 'book',
+    color: '#3884FF',
+    description: 'GitBook documentation platform for creating and sharing knowledge',
+    recommended: true,
+  },
+  {
     id: 'copilot',
     name: 'GitHub Copilot',
     displayName: 'Copilot',

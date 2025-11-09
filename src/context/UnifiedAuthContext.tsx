@@ -122,6 +122,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             authMethod: 'cognito'
           };
           setUser(authUser);
+          
+          // Set Pro display as default for auto-login if no theme is saved
+          try {
+            const savedTheme = await AsyncStorage.getItem('theme');
+            if (!savedTheme) {
+              await AsyncStorage.setItem('theme', 'pro');
+              console.log('Auth: Set default theme to Pro display for auto-login');
+            }
+          } catch (themeError) {
+            console.error('Auth: Error setting default theme:', themeError);
+          }
         }
       } catch (error) {
         console.log('Auth: No Cognito user found');
@@ -141,6 +152,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             authMethod: 'wallet'
           };
           setUser(authUser);
+          
+          // Set Pro display as default for wallet login if no theme is saved
+          try {
+            const savedTheme = await AsyncStorage.getItem('theme');
+            if (!savedTheme) {
+              await AsyncStorage.setItem('theme', 'pro');
+              console.log('Auth: Set default theme to Pro display for wallet login');
+            }
+          } catch (themeError) {
+            console.error('Auth: Error setting default theme:', themeError);
+          }
         }
       } catch (error) {
         console.log('Auth: No wallet authentication found');
@@ -170,6 +192,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       
       setUser(authUser);
+      
+      // Set Pro display as default for new logins if no theme is saved
+      try {
+        const savedTheme = await AsyncStorage.getItem('theme');
+        if (!savedTheme) {
+          await AsyncStorage.setItem('theme', 'pro');
+          console.log('Auth: Set default theme to Pro display for new login');
+        }
+      } catch (themeError) {
+        console.error('Auth: Error setting default theme:', themeError);
+      }
       
       // Start auto sign-out tracking
       AutoSignOutService.startActivityTracking();
@@ -323,6 +356,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       
       setUser(authUser);
+      
+      // Set Pro display as default for wallet connection if no theme is saved
+      try {
+        const savedTheme = await AsyncStorage.getItem('theme');
+        if (!savedTheme) {
+          await AsyncStorage.setItem('theme', 'pro');
+          console.log('Auth: Set default theme to Pro display for wallet connection');
+        }
+      } catch (themeError) {
+        console.error('Auth: Error setting default theme:', themeError);
+      }
+      
       return { success: true, user: authUser };
     } catch (error: any) {
       console.error('Auth: Wallet connection failed:', error);

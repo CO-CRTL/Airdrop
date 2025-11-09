@@ -12,6 +12,7 @@ import {
   Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Linking } from 'expo-linking';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
@@ -316,7 +317,9 @@ const EnhancedDriveModal: React.FC<EnhancedDriveModalProps> = ({
             onPress={() => onFileSelect?.(doc)}
           >
             <View style={styles.fileIcon}>
-              <Text style={styles.fileIconText}>📄</Text>
+              <Text style={styles.fileIconText}>
+                {doc.type === 'website' ? '🌐' : '📄'}
+              </Text>
             </View>
             <View style={styles.fileInfo}>
               <Text style={styles.fileName}>{doc.title}</Text>
@@ -330,6 +333,33 @@ const EnhancedDriveModal: React.FC<EnhancedDriveModalProps> = ({
               </Text>
             </View>
             <View style={styles.actionButtons}>
+              {doc.type === 'website' && (doc.websiteUrl || doc.content) && (
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={async () => {
+                    const url = doc.websiteUrl || doc.content;
+                    if (url) {
+                      try {
+                        let formattedUrl = url;
+                        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                          formattedUrl = `https://${url}`;
+                        }
+                        const canOpen = await Linking.canOpenURL(formattedUrl);
+                        if (canOpen) {
+                          await Linking.openURL(formattedUrl);
+                        } else {
+                          Alert.alert('Error', 'Cannot open this URL');
+                        }
+                      } catch (error) {
+                        console.error('Error opening website:', error);
+                        Alert.alert('Error', 'Failed to open website');
+                      }
+                    }
+                  }}
+                >
+                  <Ionicons name="open-outline" size={16} color={theme.colors.primary} />
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 style={styles.actionButton}
                 onPress={() => {
@@ -442,15 +472,45 @@ const EnhancedDriveModal: React.FC<EnhancedDriveModalProps> = ({
             onPress={() => onFileSelect?.(file)}
           >
             <View style={styles.fileIcon}>
-              <Text style={styles.fileIconText}>📁</Text>
+              <Text style={styles.fileIconText}>
+                {file.type === 'website' ? '🌐' : '📁'}
+              </Text>
             </View>
             <View style={styles.fileInfo}>
               <Text style={styles.fileName}>{file.name}</Text>
               <Text style={styles.fileMeta}>
-                {formatFileSize(file.size)} • {file.createdAt.toLocaleDateString()}
+                {file.type.toUpperCase()} • {formatFileSize(file.size)} • {file.createdAt.toLocaleDateString()}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+            {file.type === 'website' && (file.websiteUrl || file.content) ? (
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={async () => {
+                  const url = file.websiteUrl || file.content;
+                  if (url) {
+                    try {
+                      let formattedUrl = url;
+                      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                        formattedUrl = `https://${url}`;
+                      }
+                      const canOpen = await Linking.canOpenURL(formattedUrl);
+                      if (canOpen) {
+                        await Linking.openURL(formattedUrl);
+                      } else {
+                        Alert.alert('Error', 'Cannot open this URL');
+                      }
+                    } catch (error) {
+                      console.error('Error opening website:', error);
+                      Alert.alert('Error', 'Failed to open website');
+                    }
+                  }
+                }}
+              >
+                <Ionicons name="open-outline" size={20} color={theme.colors.primary} />
+              </TouchableOpacity>
+            ) : (
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+            )}
           </TouchableOpacity>
         ))
       )}

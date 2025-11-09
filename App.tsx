@@ -32,6 +32,8 @@ import AppNavigator from './src/navigation';
 import ReviewPromptWrapper from './src/components/ReviewPromptWrapper';
 // Import timeout overlay wrapper
 import TimeoutOverlayWrapper from './src/components/TimeoutOverlayWrapper';
+// Import theme sync component
+import ThemeSync from './src/components/ThemeSync';
 
 // Error Boundary Component
 interface ErrorBoundaryState {
@@ -220,6 +222,7 @@ export default function App() {
           <ThemeProvider>
             <EpochProvider>
               <AuthProvider>
+                <ThemeSync />
                 <PhishingProtectionProvider>
                   <NavigationContainer>
                     <StatusBar style="auto" />

@@ -10,9 +10,8 @@ import ViewOnlyMarketplaceService, { type ViewOnlyProduct, type ViewOnlySearchFi
 import ExternalRedirectService from '../services/ExternalRedirectService';
 import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
 import ProductAISalesGuideService, { type ProductInsight } from '../services/ProductAISalesGuideService';
-import LoyaltyPointsMintingCard from '../components/shop/LoyaltyPointsMintingCard';
+import UnifiedLoyaltyPointsMinting from '../components/shop/UnifiedLoyaltyPointsMinting';
 import { getCurrentUser } from 'aws-amplify/auth';
-import LoyaltyPointsService from '../services/LoyaltyPointsService';
 
 type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty';
 
@@ -40,23 +39,19 @@ const OCommerceScreen: React.FC = () => {
   
   // Loyalty Points
   const [userId, setUserId] = useState<string>('');
-  const [loyaltyBalances, setLoyaltyBalances] = useState<any[]>([]);
   
   // View-only marketplace services
   const viewOnlyService = ViewOnlyMarketplaceService.getInstance();
   const redirectService = ExternalRedirectService.getInstance();
   const aiSalesGuideService = ProductAISalesGuideService.getInstance();
   
-  // Load user ID and loyalty balances
+  // Load user ID
   useEffect(() => {
     const loadUserData = async () => {
       try {
         const user = await getCurrentUser();
         if (user?.userId) {
           setUserId(user.userId);
-          const loyaltyService = LoyaltyPointsService.getInstance();
-          const balances = await loyaltyService.getAllLoyaltyPoints(user.userId);
-          setLoyaltyBalances(balances);
         }
       } catch (error) {
         console.error('Error loading user data:', error);
@@ -671,58 +666,16 @@ const OCommerceScreen: React.FC = () => {
 
       {/* Loyalty Points Section */}
       {activeTab === 'loyalty' ? (
-        <ScrollView style={styles.loyaltyContainer} contentContainerStyle={styles.loyaltyContent}>
-          <View style={styles.loyaltyHeader}>
-            <Ionicons name="airplane" size={24} color="#00D4AA" />
-            <Text style={styles.loyaltyTitle}>Mint Loyalty Points</Text>
-          </View>
-          <Text style={styles.loyaltySubtitle}>
-            Convert your airline and supermarket points to crypto tokens through secure OAuth channels
-          </Text>
-          
-          {/* Airlines */}
-          <View style={styles.loyaltySection}>
-            <Text style={styles.loyaltySectionTitle}>Airlines</Text>
-            {[
-              { id: 'united-airlines', name: 'United Airlines' },
-              { id: 'american-airlines', name: 'American Airlines' },
-              { id: 'delta', name: 'Delta' },
-              { id: 'southwest', name: 'Southwest' },
-              { id: 'british-airways', name: 'British Airways' },
-              { id: 'lufthansa', name: 'Lufthansa' },
-              { id: 'air-france-klm', name: 'Air France/KLM' },
-              { id: 'emirates', name: 'Emirates' },
-              { id: 'singapore-airlines', name: 'Singapore Airlines' },
-              { id: 'qantas', name: 'Qantas' },
-            ].map((airline) => (
-              <LoyaltyPointsMintingCard
-                key={airline.id}
-                userId={userId}
-                providerId={airline.id}
-                providerName={airline.name}
-              />
-            ))}
-          </View>
-          
-          {/* Supermarkets */}
-          <View style={styles.loyaltySection}>
-            <Text style={styles.loyaltySectionTitle}>Supermarkets</Text>
-            {[
-              { id: 'tesco', name: 'Tesco' },
-              { id: 'sainsburys', name: "Sainsbury's" },
-              { id: 'asda', name: 'ASDA' },
-              { id: 'morrisons', name: 'Morrisons' },
-              { id: 'waitrose', name: 'Waitrose' },
-            ].map((supermarket) => (
-              <LoyaltyPointsMintingCard
-                key={supermarket.id}
-                userId={userId}
-                providerId={supermarket.id}
-                providerName={supermarket.name}
-              />
-            ))}
-          </View>
-        </ScrollView>
+        <View style={styles.loyaltyContainer}>
+          {userId ? (
+            <UnifiedLoyaltyPointsMinting userId={userId} />
+          ) : (
+            <View style={styles.loyaltyLoadingContainer}>
+              <ActivityIndicator size="large" color="#00D4AA" />
+              <Text style={styles.loyaltyLoadingText}>Loading...</Text>
+            </View>
+          )}
+        </View>
       ) : (
         /* Products/Tickets List */
         loading ? (
@@ -1219,34 +1172,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F9FAFB',
   },
-  loyaltyContent: {
-    padding: 16,
-  },
-  loyaltyHeader: {
-    flexDirection: 'row',
+  loyaltyLoadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    padding: 40,
   },
-  loyaltyTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1A1A1A',
-    marginLeft: 8,
-  },
-  loyaltySubtitle: {
-    fontSize: 14,
+  loyaltyLoadingText: {
+    marginTop: 12,
+    fontSize: 16,
     color: '#6B7280',
-    marginBottom: 24,
-    lineHeight: 20,
-  },
-  loyaltySection: {
-    marginBottom: 32,
-  },
-  loyaltySectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1A1A1A',
-    marginBottom: 16,
   },
 });
 

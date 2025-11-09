@@ -266,7 +266,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     // Primary OAuth Providers (Most Popular)
     ['google', 'discord', 'unity', 'microsoft'],
     // Secondary OAuth Providers  
-    ['twitch', 'github', 'itch', 'facebook'],
+    ['twitch', 'github', 'gitbook', 'itch', 'facebook'],
     // Meta Ecosystem (Facebook OAuth)
     ['instagram', 'threads', 'messenger', 'whatsapp'],
     // Social Media Platforms
@@ -322,6 +322,9 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           break;
         case 'github':
           result = await oauthService.signInWithGitHub();
+          break;
+        case 'gitbook':
+          result = await oauthService.signInWithGitBook();
           break;
         case 'itch':
           result = await oauthService.signInWithItch();
