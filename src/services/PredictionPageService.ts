@@ -10,7 +10,6 @@
  */
 
 import CardanoBlockchainService from './CardanoBlockchainService';
-import BlockfrostService from './BlockfrostService';
 
 export interface Prediction {
   predictionId: string;
@@ -155,36 +154,14 @@ class PredictionPageService {
   private async getMinOnChainFee(): Promise<number> {
     // Fetch real on-chain fees from blockchain (fees are dictated on-chain, not by platform)
     try {
-      const networkFees = await CardanoBlockchainService.fetchNetworkFees();
+      const networkFees = await CardanoBlockchainService.getInstance().fetchNetworkFees();
       // Convert lovelace to ADA (1 ADA = 1,000,000 lovelace)
       const minFeeADA = networkFees.minFee / 1000000;
       return minFeeADA;
     } catch (error) {
-      console.error('Error fetching on-chain fees from CardanoBlockchainService, trying Blockfrost:', error);
-      // Fallback to Blockfrost if CardanoBlockchainService fails
-      try {
-        const blockfrostService = BlockfrostService.getInstance();
-        const blockfrostBaseUrl = process.env.BLOCKFROST_URL || (process.env.NODE_ENV === 'production'
-          ? 'https://cardano-mainnet.blockfrost.io/api/v0'
-          : 'https://cardano-preprod.blockfrost.io/api/v0');
-        const blockfrostApiKey = process.env.BLOCKFROST_API_KEY || '';
-        
-        const response = await fetch(`${blockfrostBaseUrl}/network`, {
-          headers: { 'project_id': blockfrostApiKey }
-        });
-        
-        if (!response.ok) {
-          throw new Error(`Blockfrost network endpoint failed: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        // Convert lovelace to ADA (1 ADA = 1,000,000 lovelace)
-        const minFeeADA = (data.min_fee_a || 155381) / 1000000;
-        return minFeeADA;
-      } catch (blockfrostError) {
-        console.error('Error fetching on-chain fees from Blockfrost:', blockfrostError);
-        throw new Error('Failed to fetch on-chain fees from both CardanoBlockchainService and Blockfrost');
-      }
+      console.error('Error fetching on-chain fees from Cardano network:', error);
+      // Return default minimum fee if network query fails
+      return 0.155381; // Standard Cardano min fee in ADA
     }
   }
 

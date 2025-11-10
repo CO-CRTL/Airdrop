@@ -160,8 +160,66 @@ class HolidayService {
       icon: 'fire',
       color: '#DC2626',
       description: 'Festival marking the start of a new year on the traditional Chinese calendar.'
+    },
+    {
+      name: "Thanksgiving",
+      date: (year) => {
+        // Thanksgiving dates by country
+        // 1st day of March (Kazakhstan)
+        // 1st Sunday in October (Germany)
+        // 2nd Monday in October (Canada)
+        // 1st Thursday in November (Liberia)
+        // Last Wednesday in November (Norfolk Island)
+        // 4th Thursday in November (United States and Brazil)
+        const now = new Date();
+        const countryCode = now.getTimezoneOffset() < -300 ? 'US' : 'CA'; // Simplified detection
+        return this.calculateThanksgivingDate(year, countryCode);
+      },
+      type: 'public',
+      countries: ['KZ', 'DE', 'CA', 'LR', 'NF', 'US', 'BR'],
+      global: false,
+      icon: 'gift',
+      color: '#F59E0B',
+      description: 'Day of giving thanks and celebrating harvest.'
     }
   ];
+
+  /**
+   * Calculate Thanksgiving date based on country
+   */
+  private calculateThanksgivingDate(year: number, countryCode: string): Date {
+    switch (countryCode) {
+      case 'KZ': // Kazakhstan - 1st day of March
+        return new Date(year, 2, 1);
+      
+      case 'DE': // Germany - 1st Sunday in October
+        const oct1 = new Date(year, 9, 1);
+        const firstSundayOct = oct1.getDay() === 0 ? oct1 : new Date(year, 9, 1 + (7 - oct1.getDay()));
+        return firstSundayOct;
+      
+      case 'CA': // Canada - 2nd Monday in October
+        const oct1CA = new Date(year, 9, 1);
+        const firstMondayOct = oct1CA.getDay() === 1 ? oct1CA : new Date(year, 9, 1 + ((1 - oct1CA.getDay() + 7) % 7));
+        return new Date(firstMondayOct.getTime() + 7 * 24 * 60 * 60 * 1000); // Add 7 days for 2nd Monday
+      
+      case 'LR': // Liberia - 1st Thursday in November
+        const nov1 = new Date(year, 10, 1);
+        const firstThursdayNov = nov1.getDay() === 4 ? nov1 : new Date(year, 10, 1 + ((4 - nov1.getDay() + 7) % 7));
+        return firstThursdayNov;
+      
+      case 'NF': // Norfolk Island - Last Wednesday in November
+        const nov30 = new Date(year, 10, 30);
+        const lastWednesdayNov = nov30.getDay() === 3 ? nov30 : new Date(year, 10, 30 - ((nov30.getDay() - 3 + 7) % 7));
+        return lastWednesdayNov;
+      
+      case 'US': // United States - 4th Thursday in November
+      case 'BR': // Brazil - 4th Thursday in November
+      default:
+        const nov1US = new Date(year, 10, 1);
+        const firstThursdayNovUS = nov1US.getDay() === 4 ? nov1US : new Date(year, 10, 1 + ((4 - nov1US.getDay() + 7) % 7));
+        return new Date(firstThursdayNovUS.getTime() + 3 * 7 * 24 * 60 * 60 * 1000); // Add 3 weeks for 4th Thursday
+    }
+  }
 
   private constructor() {
     // Clean up expired cache entries every hour
@@ -201,7 +259,11 @@ class HolidayService {
       // Get special global days
       this.SPECIAL_DAYS.forEach(day => {
         if (day.global || (day.countries && day.countries.includes(countryCode))) {
-          const date = day.date(currentYear);
+          // For Thanksgiving, use country-specific calculation
+          const date = day.name === 'Thanksgiving' 
+            ? this.calculateThanksgivingDate(currentYear, countryCode)
+            : day.date(currentYear);
+          
           holidays.push({
             id: `${day.name}-${countryCode}-${currentYear}`,
             name: day.name,

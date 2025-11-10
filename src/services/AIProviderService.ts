@@ -23,7 +23,9 @@ export type AIProvider =
   // Cloud AI
   | 'aws_bedrock' | 'gcp_vertex' | 'azure_openai'
   // New AI Providers
-  | 'qwen' | 'lama' | 'kimi';
+  | 'qwen' | 'lama' | 'kimi'
+  // Key-based Login Providers
+  | 'iagon' | 'talos_ai' | 'filecoin';
 
 export interface AIProviderConfig {
   providerId: AIProvider;
@@ -457,6 +459,40 @@ class AIProviderService {
       apiKeyName: 'API Key',
       apiKeyPlaceholder: 'kimi-...',
       helpUrl: 'https://platform.moonshot.cn/console/api-keys',
+    },
+    // Key-based Login Providers
+    {
+      providerId: 'iagon',
+      name: 'Iagon',
+      category: 'compute',
+      description: 'Decentralized cloud storage and compute (Key-based login)',
+      website: 'https://iagon.com',
+      requiresApiKey: true,
+      apiKeyName: 'Node API Key',
+      apiKeyPlaceholder: 'Enter Iagon node key...',
+      helpUrl: 'https://iagon.com/docs/api',
+    },
+    {
+      providerId: 'talos_ai',
+      name: 'Talos AI',
+      category: 'llm',
+      description: 'AI platform (Key-based login)',
+      website: 'https://talos.ai',
+      requiresApiKey: true,
+      apiKeyName: 'API Key',
+      apiKeyPlaceholder: 'Enter Talos AI key...',
+      helpUrl: 'https://talos.ai/docs/api',
+    },
+    {
+      providerId: 'filecoin',
+      name: 'Filecoin',
+      category: 'compute',
+      description: 'Decentralized storage network (Key-based login)',
+      website: 'https://filecoin.io',
+      requiresApiKey: true,
+      apiKeyName: 'Node Key',
+      apiKeyPlaceholder: 'Enter Filecoin node key...',
+      helpUrl: 'https://filecoin.io/docs',
     },
   ];
 

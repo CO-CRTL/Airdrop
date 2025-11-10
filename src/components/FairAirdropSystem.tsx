@@ -16,6 +16,7 @@ import FairAirdropProgressChart from './FairAirdropProgressChart';
 import ActiveSignService from '../services/ActiveSignService';
 import FairAirdropQueueService from '../services/FairAirdropQueueService';
 import MultiTokenAirdropService from '../services/MultiTokenAirdropService';
+import SignButtonWithCursorTrail from './common/SignButtonWithCursorTrail';
 
 interface FairAirdropSystemProps {
   userId: string;
@@ -113,10 +114,10 @@ const FairAirdropSystem: React.FC<FairAirdropSystemProps> = ({
     }
   };
 
-  const handleSignActive = async () => {
+  const handleSignActive = async (): Promise<boolean> => {
     if (!isConnected) {
       Alert.alert('Error', 'Must connect wallet first');
-      return;
+      return false;
     }
 
     setIsLoading(true);
@@ -132,12 +133,15 @@ const FairAirdropSystem: React.FC<FairAirdropSystemProps> = ({
         setQueuePosition(signResult.queuePosition);
         Alert.alert('Success', signResult.message);
         loadSystemStatus(); // Refresh status
+        return true; // Success - will trigger confetti
       } else {
         Alert.alert('Error', signResult.message);
+        return false;
       }
     } catch (error) {
       console.error('Error signing Active:', error);
       Alert.alert('Error', 'Failed to sign Active');
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -254,15 +258,17 @@ const FairAirdropSystem: React.FC<FairAirdropSystemProps> = ({
             </Text>
           </TouchableOpacity>
         ) : !isActive ? (
-          <TouchableOpacity
-            style={[styles.button, styles.activeButton]}
+          <SignButtonWithCursorTrail
             onPress={handleSignActive}
             disabled={isLoading}
-          >
-            <Text style={styles.buttonText}>
-              {isLoading ? 'Signing...' : 'Sign Active (1 PY + Join Queue)'}
-            </Text>
-          </TouchableOpacity>
+            loading={isLoading}
+            text="Sign Active (1 PY + Join Queue)"
+            showConfetti={true}
+            onSignSuccess={() => {
+              // Refresh status after successful sign
+              loadSystemStatus();
+            }}
+          />
         ) : (
           <View style={styles.activeStatus}>
             <Text style={styles.activeStatusText}>✅ Active - In Queue</Text>

@@ -91,30 +91,78 @@ const BulkKeysModal: React.FC<BulkKeysModalProps> = ({
           continue;
         }
 
-        // Save API key to AIProviderService
-        const result = await AIProviderService.addProvider(
-          userId,
-          keyInput.providerId as any,
-          finalApiKey
-        );
-
-        if (result.success) {
-          // Track as OAuth connection equivalent (counted same as backup OAuth)
-          try {
-            await client.models.OAuthConnection.create({
-              userId,
-              provider: keyInput.providerId,
-              type: 'api_key', // Mark as API key connection
-              connectedAt: new Date().toISOString(),
-            });
-          } catch (error) {
-            console.warn('Failed to track API key connection:', error);
-            // Continue even if tracking fails
+        // Handle Iagon and Talos AI as login providers (not just AI providers)
+        if (keyInput.providerId === 'iagon') {
+          const IagonAuthService = (await import('../services/IagonAuthService')).default;
+          const iagonService = IagonAuthService.getInstance();
+          const authResult = await iagonService.signInWithIagon(finalApiKey);
+          
+          if (authResult.success && authResult.user) {
+            // Track as OAuth connection
+            try {
+              await client.models.OAuthConnection.create({
+                userId,
+                provider: 'iagon',
+                type: 'api_key',
+                connectedAt: new Date().toISOString(),
+              });
+            } catch (error) {
+              console.warn('Failed to track Iagon connection:', error);
+            }
+            savedCount++;
+          } else {
+            errors.push(`Iagon: ${authResult.error || 'Authentication failed'}`);
           }
+        } else if (keyInput.providerId === 'talos_ai') {
+          // Talos AI login (similar pattern - implement TalosAuthService if needed)
+          // For now, save as AI provider and track as connection
+          const result = await AIProviderService.addProvider(
+            userId,
+            keyInput.providerId as any,
+            finalApiKey
+          );
 
-          savedCount++;
+          if (result.success) {
+            try {
+              await client.models.OAuthConnection.create({
+                userId,
+                provider: 'talos_ai',
+                type: 'api_key',
+                connectedAt: new Date().toISOString(),
+              });
+            } catch (error) {
+              console.warn('Failed to track Talos AI connection:', error);
+            }
+            savedCount++;
+          } else {
+            errors.push(`Talos AI: ${result.error || 'Failed to save'}`);
+          }
         } else {
-          errors.push(`${keyInput.providerId}: ${result.error || 'Failed to save'}`);
+          // Save API key to AIProviderService for other providers
+          const result = await AIProviderService.addProvider(
+            userId,
+            keyInput.providerId as any,
+            finalApiKey
+          );
+
+          if (result.success) {
+            // Track as OAuth connection equivalent (counted same as backup OAuth)
+            try {
+              await client.models.OAuthConnection.create({
+                userId,
+                provider: keyInput.providerId,
+                type: 'api_key', // Mark as API key connection
+                connectedAt: new Date().toISOString(),
+              });
+            } catch (error) {
+              console.warn('Failed to track API key connection:', error);
+              // Continue even if tracking fails
+            }
+
+            savedCount++;
+          } else {
+            errors.push(`${keyInput.providerId}: ${result.error || 'Failed to save'}`);
+          }
         }
       }
 
@@ -443,6 +491,7 @@ const styles = StyleSheet.create({
 });
 
 export default BulkKeysModal;
+
 
 
 

@@ -15,6 +15,9 @@ import RideBookingService, { RideEstimate, RideProvider } from '../services/Ride
 import SocialLocationService from '../services/SocialLocationService';
 import CountryHolidayCard from '../components/CountryHolidayCard';
 import ESGService, { ESGScore } from '../services/ESGService';
+import EVChargingService from '../services/EVChargingService';
+import { EVChargingPoint } from '../types/evCharging';
+import EVChargingPointCard from '../components/EVChargingPointCard';
 
 // Utility functions for debouncing and throttling
 const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
@@ -71,6 +74,7 @@ const EnhancedMapsScreen: React.FC = () => {
   const rideBookingService = RideBookingService.getInstance();
   const socialLocationService = SocialLocationService.getInstance();
   const esgService = ESGService.getInstance();
+  const evChargingService = EVChargingService.getInstance();
   const mapRef = useRef<HTMLDivElement>(null);
   
   // ESG state
@@ -88,6 +92,11 @@ const EnhancedMapsScreen: React.FC = () => {
   // State for map mode specific data
   const [yelpBusinesses, setYelpBusinesses] = useState<YelpBusiness[]>([]);
   const [foursquareVenues, setFoursquareVenues] = useState<FoursquareVenue[]>([]);
+  
+  // EV Charging points state
+  const [chargingPoints, setChargingPoints] = useState<EVChargingPoint[]>([]);
+  const [selectedChargingPoint, setSelectedChargingPoint] = useState<EVChargingPoint | null>(null);
+  const [showChargingPoints, setShowChargingPoints] = useState(true);
 
   // Privacy state
   const [privacyStatus, setPrivacyStatus] = useState(discoveryService.getPrivacyStatus());
@@ -104,13 +113,19 @@ const EnhancedMapsScreen: React.FC = () => {
     } else if (currentMapMode === 'world') {
       loadWorldMap();
       loadESGScores();
+      if (showChargingPoints && currentLocation) {
+        loadChargingPoints();
+      }
     } else if (currentMapMode === 'vicinity') {
       loadVicinityData();
       if (currentLocation) {
         loadESGScores();
+        if (showChargingPoints) {
+          loadChargingPoints();
+        }
       }
     }
-  }, [currentMapMode, currentLocation]);
+  }, [currentMapMode, currentLocation, showChargingPoints]);
 
   // Load ESG scores for companies in view
   const loadESGScores = async () => {
@@ -229,6 +244,21 @@ const EnhancedMapsScreen: React.FC = () => {
       console.error('Error loading vicinity data:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Load EV charging points
+  const loadChargingPoints = async () => {
+    if (!currentLocation) return;
+    
+    try {
+      const searchResult = await evChargingService.searchChargingPoints(
+        currentLocation,
+        50 // 50km radius
+      );
+      setChargingPoints(searchResult.chargingPoints);
+    } catch (error) {
+      console.error('Error loading charging points:', error);
     }
   };
 
@@ -798,6 +828,111 @@ const EnhancedMapsScreen: React.FC = () => {
             </div>
           )}
 
+          {/* EV Charging Points Section */}
+          {(currentMapMode === 'world' || currentMapMode === 'vicinity') && (
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <Ionicons name="flash" size={20} color="#3B82F6" />
+                  EV Charging Points ({chargingPoints.length})
+                </h3>
+                <button
+                  onClick={() => setShowChargingPoints(!showChargingPoints)}
+                  className={`p-1 rounded ${showChargingPoints ? 'bg-blue-100' : 'bg-gray-100'}`}
+                >
+                  <Ionicons 
+                    name={showChargingPoints ? 'eye' : 'eye-off'} 
+                    size={18} 
+                    color={showChargingPoints ? '#3B82F6' : '#6B7280'} 
+                  />
+                </button>
+              </div>
+              {showChargingPoints && (
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {chargingPoints.length === 0 ? (
+                    <div className="text-center text-gray-500 py-4">
+                      <Ionicons name="flash-outline" size={32} color="#9CA3AF" />
+                      <p className="text-sm mt-2">No charging points found</p>
+                    </div>
+                  ) : (
+                    chargingPoints.map((point) => (
+                      <div
+                        key={point.id}
+                        className="border border-gray-200 rounded-lg p-3 hover:border-blue-500 transition-colors cursor-pointer"
+                        onClick={() => setSelectedChargingPoint(point)}
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Ionicons name="flash" size={16} color="#3B82F6" />
+                              <h4 className="font-semibold text-gray-900 text-sm">
+                                {point.name}
+                              </h4>
+                            </div>
+                            <p className="text-xs text-gray-600 mb-1">{point.operator}</p>
+                            <p className="text-xs text-gray-500">{point.address}</p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <div className={`px-2 py-1 rounded text-xs font-semibold ${
+                              point.availablePorts > 0 
+                                ? 'bg-green-100 text-green-800' 
+                                : 'bg-red-100 text-red-800'
+                            }`}>
+                              {point.availablePorts}/{point.totalPorts}
+                            </div>
+                            {point.rating && (
+                              <div className="flex items-center gap-1">
+                                <Ionicons name="star" size={12} color="#FBBF24" />
+                                <span className="text-xs text-gray-600">{point.rating.toFixed(1)}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                          {point.ports.slice(0, 3).map((port, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded"
+                            >
+                              {port.type} {port.power}kW
+                            </span>
+                          ))}
+                          {point.ports.length > 3 && (
+                            <span className="text-xs text-gray-500">
+                              +{point.ports.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                          <Ionicons name="leaf" size={12} color={point.environmentalScore.score >= 80 ? '#10B981' : '#F59E0B'} />
+                          <span className="text-xs text-gray-600">
+                            {point.environmentalScore.score}% Green
+                          </span>
+                          {point.pricing.perKwh && (
+                            <>
+                              <span className="text-xs text-gray-400">•</span>
+                              <span className="text-xs text-gray-600">
+                                ${point.pricing.perKwh.toFixed(2)}/kWh
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        {point.social.usersGoing.length > 0 && (
+                          <div className="mt-2 flex items-center gap-1">
+                            <Ionicons name="people" size={12} color="#3B82F6" />
+                            <span className="text-xs text-blue-600">
+                              {point.social.usersGoing.length} going here
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Discovery Data List */}
           <div className="p-4">
             <h3 className="font-semibold text-gray-900 mb-3">
@@ -839,6 +974,39 @@ const EnhancedMapsScreen: React.FC = () => {
           onLevelChange={handlePrivacyLevelChange}
           onClose={() => setShowPrivacySettings(false)}
         />
+      )}
+
+      {/* EV Charging Point Detail Modal */}
+      {selectedChargingPoint && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+              <h3 className="text-xl font-bold text-gray-900">Charging Point Details</h3>
+              <button
+                onClick={() => setSelectedChargingPoint(null)}
+                className="p-1 hover:bg-gray-100 rounded"
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </button>
+            </div>
+            <div className="p-4">
+              <EVChargingPointCard
+                chargingPoint={selectedChargingPoint}
+                onNavigate={() => {
+                  // Navigate to charging point
+                  const url = unifiedMapService.getNavigationUrl(selectedChargingPoint.coordinates);
+                  window.open(url, '_blank');
+                }}
+                onPlanJourney={() => {
+                  // This would integrate with travel planning
+                  setSelectedChargingPoint(null);
+                  // Could navigate to travel screen with this charging point
+                }}
+                showQRCode={true}
+              />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Ride Booking Modal */}

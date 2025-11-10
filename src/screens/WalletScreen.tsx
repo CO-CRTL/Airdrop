@@ -25,7 +25,9 @@ import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
 import CollaborationOrderbook from '../components/wallet/CollaborationOrderbook';
 import ProfileViewsTracker from '../components/profile/ProfileViewsTracker';
+import UnFrackTab from '../components/unfrack/UnFrackTab';
 import ProfileViewsService from '../services/ProfileViewsService';
+import DispenserPriceComparisonSection from '../components/dispenser/DispenserPriceComparisonSection';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -794,10 +796,30 @@ const WalletScreen: React.FC = () => {
         </>
       )}
       
+      {/* Un-Frack Tab (Easter egg - appears when expired NFT exists) */}
+      {claimingAddress && (
+        <>
+          <UnFrackTab walletAddress={claimingAddress} />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+      
       {/* Collaboration Orderbook */}
       <CollaborationOrderbook />
       
       <View style={{ height: 16 }} />
+      
+      {/* Discount/Price Comparison Section */}
+      {claimingAddress && (
+        <>
+          <DispenserPriceComparisonSection 
+            userId={currentUserId || ''}
+            walletAddress={claimingAddress}
+          />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+      
       <LiveQueueDisplay currentUserId={currentUserId} />
     </View>
   );

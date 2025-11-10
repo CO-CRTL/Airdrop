@@ -18,6 +18,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 // Navigation will be integrated when Maps/Calendar navigation is implemented
 import AppHeader from '../components/AppHeader';
 import TravelService from '../services/TravelService';
+import EVChargingService from '../services/EVChargingService';
 import {
   Trip,
   TravelLocation,
@@ -35,7 +36,9 @@ import {
   AIResearchResult,
   TripWidget,
 } from '../types/travel';
+import { ChargingRoute, EVChargingPoint } from '../types/evCharging';
 import TripWidgetComponent from '../components/travel/TripWidget';
+import EVChargingPointCard from '../components/EVChargingPointCard';
 import * as Linking from 'expo-linking';
 
 const { width } = Dimensions.get('window');
@@ -71,7 +74,15 @@ const TravelScreen: React.FC = () => {
   const [tripWidgets, setTripWidgets] = useState<TripWidget[]>([]);
 
   const travelService = TravelService.getInstance();
+  const evChargingService = EVChargingService.getInstance();
   const userId = user?.id || 'guest';
+  
+  // EV Charging state
+  const [showChargingPlan, setShowChargingPlan] = useState(false);
+  const [chargingRoute, setChargingRoute] = useState<ChargingRoute | null>(null);
+  const [vehicleRange, setVehicleRange] = useState(400); // km
+  const [currentCharge, setCurrentCharge] = useState(100); // percentage
+  const [selectedChargingPoint, setSelectedChargingPoint] = useState<EVChargingPoint | null>(null);
 
   // New trip form state
   const [newTrip, setNewTrip] = useState({
@@ -245,6 +256,31 @@ const TravelScreen: React.FC = () => {
       setJourneyFlow(flow);
     } catch (error) {
       console.error('Error loading journey flow:', error);
+    }
+  };
+
+  // Plan charging route for trip
+  const planChargingRoute = async () => {
+    if (!selectedTrip) {
+      Alert.alert('Error', 'Please select a trip first');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const route = await evChargingService.planChargingRoute(
+        selectedTrip.origin.coordinates,
+        selectedTrip.destination.coordinates,
+        vehicleRange,
+        currentCharge
+      );
+      setChargingRoute(route);
+      setShowChargingPlan(true);
+    } catch (error) {
+      console.error('Error planning charging route:', error);
+      Alert.alert('Error', 'Failed to plan charging route');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1720,6 +1756,183 @@ const TravelScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* EV Charging Plan Modal */}
+      <Modal
+        visible={showChargingPlan}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowChargingPlan(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>EV Charging Plan</Text>
+              <TouchableOpacity onPress={() => setShowChargingPlan(false)}>
+                <Ionicons name="close" size={24} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView>
+              {/* Vehicle Settings */}
+              <View style={[styles.inputGroup, { backgroundColor: theme.surface, padding: 16, borderRadius: 12, marginBottom: 16 }]}>
+                <Text style={[styles.inputLabel, { color: theme.text }]}>Vehicle Range (km)</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
+                  value={vehicleRange.toString()}
+                  onChangeText={(text) => setVehicleRange(parseInt(text) || 400)}
+                  keyboardType="numeric"
+                />
+                <Text style={[styles.inputLabel, { color: theme.text, marginTop: 12 }]}>Current Charge (%)</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: theme.background, color: theme.text, borderColor: theme.border }]}
+                  value={currentCharge.toString()}
+                  onChangeText={(text) => setCurrentCharge(parseInt(text) || 100)}
+                  keyboardType="numeric"
+                />
+                <TouchableOpacity
+                  style={[styles.modalButton, { backgroundColor: theme.primary, marginTop: 12 }]}
+                  onPress={planChargingRoute}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.modalButtonText}>Update Plan</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Charging Route */}
+              {chargingRoute && (
+                <View>
+                  <View style={[styles.routeSummary, { backgroundColor: theme.surface, padding: 16, borderRadius: 12, marginBottom: 16 }]}>
+                    <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>Route Summary</Text>
+                    <View style={styles.routeSummaryRow}>
+                      <Text style={[styles.routeSummaryLabel, { color: theme.textSecondary }]}>Total Distance:</Text>
+                      <Text style={[styles.routeSummaryValue, { color: theme.text }]}>
+                        {chargingRoute.totalDistance.toFixed(1)} km
+                      </Text>
+                    </View>
+                    <View style={styles.routeSummaryRow}>
+                      <Text style={[styles.routeSummaryLabel, { color: theme.textSecondary }]}>Charging Stops:</Text>
+                      <Text style={[styles.routeSummaryValue, { color: theme.text }]}>
+                        {chargingRoute.segments.length}
+                      </Text>
+                    </View>
+                    <View style={styles.routeSummaryRow}>
+                      <Text style={[styles.routeSummaryLabel, { color: theme.textSecondary }]}>Total Charging Time:</Text>
+                      <Text style={[styles.routeSummaryValue, { color: theme.text }]}>
+                        {Math.floor(chargingRoute.totalChargingTime / 60)}h {chargingRoute.totalChargingTime % 60}m
+                      </Text>
+                    </View>
+                    <View style={styles.routeSummaryRow}>
+                      <Text style={[styles.routeSummaryLabel, { color: theme.textSecondary }]}>Estimated Cost:</Text>
+                      <Text style={[styles.routeSummaryValue, { color: theme.primary }]}>
+                        {chargingRoute.totalCost.currency} {chargingRoute.totalCost.amount.toFixed(2)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Charging Segments */}
+                  {chargingRoute.segments.length > 0 ? (
+                    <View>
+                      <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>Charging Stops</Text>
+                      {chargingRoute.segments.map((segment, index) => (
+                        <TouchableOpacity
+                          key={segment.id}
+                          style={[styles.chargingSegmentCard, { backgroundColor: theme.surface, borderColor: theme.border, padding: 16, borderRadius: 12, marginBottom: 12, borderWidth: 1 }]}
+                          onPress={() => setSelectedChargingPoint(segment.chargingPoint)}
+                        >
+                          <View style={styles.segmentHeader}>
+                            <View style={[styles.segmentNumber, { backgroundColor: theme.primary, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }]}>
+                              <Text style={[styles.segmentNumberText, { color: '#fff', fontSize: 14, fontWeight: 'bold' }]}>{segment.order}</Text>
+                            </View>
+                            <View style={styles.segmentInfo}>
+                              <Text style={[styles.segmentName, { color: theme.text, fontSize: 16, fontWeight: '600' }]}>
+                                {segment.chargingPoint.name}
+                              </Text>
+                              <Text style={[styles.segmentAddress, { color: theme.textSecondary, fontSize: 12 }]}>
+                                {segment.chargingPoint.address}
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={[styles.segmentDetails, { flexDirection: 'row', gap: 16, marginTop: 12 }]}>
+                            <View style={[styles.segmentDetailItem, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                              <Ionicons name="time" size={16} color={theme.primary} />
+                              <Text style={[styles.segmentDetailText, { color: theme.text, fontSize: 12 }]}>
+                                {segment.estimatedChargingTime} min
+                              </Text>
+                            </View>
+                            <View style={[styles.segmentDetailItem, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                              <Ionicons name="cash" size={16} color={theme.primary} />
+                              <Text style={[styles.segmentDetailText, { color: theme.text, fontSize: 12 }]}>
+                                {segment.estimatedCost.currency} {segment.estimatedCost.amount.toFixed(2)}
+                              </Text>
+                            </View>
+                            <View style={[styles.segmentDetailItem, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                              <Ionicons name="flash" size={16} color={theme.primary} />
+                              <Text style={[styles.segmentDetailText, { color: theme.text, fontSize: 12 }]}>
+                                {segment.requiredCharge.toFixed(0)}% charge
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={[styles.segmentPorts, { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }]}>
+                            {segment.chargingPoint.ports.slice(0, 3).map((port, idx) => (
+                              <View key={idx} style={[styles.portBadge, { backgroundColor: theme.primary + '20', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }]}>
+                                <Text style={[styles.portBadgeText, { color: theme.primary, fontSize: 10, fontWeight: '600' }]}>
+                                  {port.type} {port.power}kW
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ) : (
+                    <View style={[styles.noChargingNeeded, { alignItems: 'center', padding: 32 }]}>
+                      <Ionicons name="checkmark-circle" size={48} color="#10B981" />
+                      <Text style={[styles.noChargingText, { color: theme.text, fontSize: 18, fontWeight: '600', marginTop: 12 }]}>
+                        No charging needed for this trip!
+                      </Text>
+                      <Text style={[styles.noChargingSubtext, { color: theme.textSecondary, fontSize: 14, marginTop: 4 }]}>
+                        Your current charge is sufficient.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Charging Point Detail Modal */}
+      {selectedChargingPoint && (
+        <Modal
+          visible={!!selectedChargingPoint}
+          animationType="slide"
+          transparent={true}
+          onRequestClose={() => setSelectedChargingPoint(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Charging Point</Text>
+                <TouchableOpacity onPress={() => setSelectedChargingPoint(null)}>
+                  <Ionicons name="close" size={24} color={theme.text} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView>
+                <EVChargingPointCard
+                  chargingPoint={selectedChargingPoint}
+                  showQRCode={true}
+                />
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 };

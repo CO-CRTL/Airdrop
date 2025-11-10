@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import LinkContextMenu from '../components/LinkContextMenu';
+import HostingService from '../services/HostingService';
 
 const { width } = Dimensions.get('window');
 
@@ -42,6 +44,7 @@ const WebScreen: React.FC = () => {
   const { theme } = useTheme();
   const [selectedUrl, setSelectedUrl] = useState('');
   const [selectedBrowser, setSelectedBrowser] = useState<Browser | null>(browsers[0]);
+  const hostingService = HostingService.getInstance();
 
   const isDark = theme === 'dark';
 
@@ -327,6 +330,32 @@ const WebScreen: React.FC = () => {
           <Ionicons name="logo-reddit" size={20} color={isDark ? '#FFFFFF' : '#1A1A1A'} />
           <Text style={styles.quickActionText}>Reddit</Text>
         </TouchableOpacity>
+
+        {/* Hosting Providers with Context Menu */}
+        <Text style={[styles.quickActionsTitle, { marginTop: 16, fontSize: 16 }]}>Hosting Providers</Text>
+        <Text style={[styles.quickActionText, { fontSize: 12, opacity: 0.7, marginBottom: 8 }]}>
+          Right-click (web) or long-press (mobile) to access Iagon features
+        </Text>
+
+        <LinkContextMenu url="https://www.wix.com">
+          <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSelectedUrl('https://www.wix.com')}
+          >
+            <Ionicons name="globe" size={20} color="#0C7ABF" />
+            <Text style={styles.quickActionText}>Wix</Text>
+          </TouchableOpacity>
+        </LinkContextMenu>
+
+        <LinkContextMenu url="https://www.iagon.com">
+          <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSelectedUrl('https://www.iagon.com')}
+          >
+            <Ionicons name="cloud" size={20} color="#4A90E2" />
+            <Text style={styles.quickActionText}>Iagon</Text>
+          </TouchableOpacity>
+        </LinkContextMenu>
       </View>
     </ScrollView>
   );

@@ -364,3 +364,4 @@ export default class CircleOfTrustVerificationService {
 export default CircleOfTrustVerificationService.getInstance();
 
 
+

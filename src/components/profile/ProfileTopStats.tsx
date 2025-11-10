@@ -195,21 +195,29 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
               
               {showSplit && (
                 <View style={styles.splitIndicator}>
-                  <View style={[styles.splitBar, { 
-                    backgroundColor: '#0047FF', 
-                    width: `${adaPercent}%` 
-                  }]} />
-                  <View style={[styles.splitBar, { 
-                    backgroundColor: '#FF6B35', 
-                    width: `${100 - adaPercent}%` 
-                  }]} />
+                  <View 
+                    style={[styles.splitBar, { 
+                      backgroundColor: '#0047FF', 
+                      width: `${adaPercent}%` 
+                    }]}
+                    onMouseEnter={() => setHoveredStat(`${stat.label}-ada`)}
+                    onMouseLeave={() => setHoveredStat(hoveredStat === `${stat.label}-ada` ? null : hoveredStat)}
+                  />
+                  <View 
+                    style={[styles.splitBar, { 
+                      backgroundColor: '#FF6B35', 
+                      width: `${100 - adaPercent}%` 
+                    }]}
+                    onMouseEnter={() => setHoveredStat(`${stat.label}-erg`)}
+                    onMouseLeave={() => setHoveredStat(hoveredStat === `${stat.label}-erg` ? null : hoveredStat)}
+                  />
                 </View>
               )}
               
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
               
-              {/* Tooltip on hover */}
+              {/* Tooltip on hover - shows numbers on circles without clicking */}
               {hoveredStat === stat.label && showSplit && (
                 <View style={styles.tooltip}>
                   <Text style={styles.tooltipText}>
@@ -217,6 +225,30 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
                   </Text>
                   <Text style={styles.tooltipText}>
                     {stat.split.erg.toFixed(2)} ERG ({(100 - adaPercent).toFixed(1)}%)
+                  </Text>
+                </View>
+              )}
+              
+              {/* Hover on ADA circle - show number */}
+              {hoveredStat === `${stat.label}-ada` && showSplit && (
+                <View style={[styles.tooltip, styles.circleTooltip]}>
+                  <Text style={styles.tooltipText}>
+                    {stat.split.ada.toFixed(2)} ADA
+                  </Text>
+                  <Text style={styles.tooltipSubtext}>
+                    {adaPercent.toFixed(1)}% of total
+                  </Text>
+                </View>
+              )}
+              
+              {/* Hover on ERG circle - show number */}
+              {hoveredStat === `${stat.label}-erg` && showSplit && (
+                <View style={[styles.tooltip, styles.circleTooltip]}>
+                  <Text style={styles.tooltipText}>
+                    {stat.split.erg.toFixed(2)} ERG
+                  </Text>
+                  <Text style={styles.tooltipSubtext}>
+                    {(100 - adaPercent).toFixed(1)}% of total
                   </Text>
                 </View>
               )}
@@ -337,6 +369,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     minWidth: 120,
     zIndex: 10,
+  },
+  circleTooltip: {
+    top: -50,
+    minWidth: 100,
+  },
+  tooltipSubtext: {
+    color: '#9CA3AF',
+    fontSize: 10,
+    marginTop: 2,
   },
   tooltipText: {
     color: '#FFFFFF',

@@ -21,7 +21,7 @@ import OCommerceService, { type OCommerceProduct } from '../../services/OCommerc
 import UnifiedMarketplaceService, { type MarketplaceItem } from '../../services/UnifiedMarketplaceService';
 import UnifiedMarketplaceCard from '../market/UnifiedMarketplaceCard';
 
-type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace';
+type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud';
 type AllTabMode = 'crypto';
 type NavigationProp = any;
 
@@ -604,6 +604,9 @@ const MarketSection: React.FC = () => {
       case 'marketplace':
         data = marketplaceItems; // MARKETPLACE tab will show unified items
         break;
+      case 'cloud':
+        data = []; // Cloud tab navigates to CloudComputeScreen
+        break;
     }
 
     // Airdropping toggle on CNAs/PY/FUN tabs
@@ -879,6 +882,17 @@ const MarketSection: React.FC = () => {
           >
               <Text style={[styles.settingButtonText, activeTab === 'stocks' && styles.settingButtonTextActive]}>
             STOCKS
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'cloud' && styles.settingButtonActive]}
+              onPress={() => {
+                // Navigate to Cloud Compute screen
+                navigation.navigate('CloudCompute');
+              }}
+          >
+              <Text style={[styles.settingButtonText, activeTab === 'cloud' && styles.settingButtonTextActive]}>
+            CLOUD
             </Text>
           </TouchableOpacity>
           </View>

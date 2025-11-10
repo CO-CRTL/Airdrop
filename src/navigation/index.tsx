@@ -51,6 +51,7 @@ import CustomScreen from '../screens/CustomScreen';
 import CustomPageBuilderScreen from '../screens/CustomPageBuilderScreen';
 import PredictionScreen from '../screens/PredictionScreen';
 import VotingScreen from '../screens/VotingScreen';
+import CloudComputeScreen from '../screens/CloudComputeScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -306,6 +307,14 @@ const AppNavigator = () => {
         <Stack.Screen
           name="CustomPageBuilder"
           component={CustomPageBuilderScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="CloudCompute"
+          component={CloudComputeScreen}
           options={{
             presentation: 'card',
           }}

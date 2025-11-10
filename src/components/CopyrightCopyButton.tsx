@@ -7,8 +7,9 @@
  * - It represents our commitment to on-chain ownership and human rights to property
  */
 
-import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, Alert, Platform } from 'react-native';
+import React, { useState } from 'react';
+import { TouchableOpacity, Text, StyleSheet, Alert, Platform, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import * as Clipboard from 'expo-clipboard';
 
@@ -26,6 +27,7 @@ const CopyrightCopyButton: React.FC<CopyrightCopyButtonProps> = ({
   showLabel = false,
 }) => {
   const { theme } = useTheme();
+  const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
     try {
@@ -34,7 +36,15 @@ const CopyrightCopyButton: React.FC<CopyrightCopyButtonProps> = ({
       } else {
         await Clipboard.setStringAsync(text);
       }
-      Alert.alert('Copied', 'Text copied to clipboard');
+      
+      // Show checkmark circle
+      setCopied(true);
+      
+      // Reset after 2 seconds
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+      
       onCopy?.();
     } catch (error) {
       console.error('Error copying text:', error);
@@ -48,7 +58,13 @@ const CopyrightCopyButton: React.FC<CopyrightCopyButtonProps> = ({
       onPress={handleCopy}
       accessibilityLabel="Copy to clipboard - On-chain ownership for the future"
     >
-      <Text style={[styles.icon, { color: theme.colors.primary }]}>©</Text>
+      {copied ? (
+        <View style={[styles.checkmarkCircle, { backgroundColor: theme.colors.primary }]}>
+          <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+        </View>
+      ) : (
+        <Text style={[styles.icon, { color: theme.colors.primary }]}>©</Text>
+      )}
       {showLabel && label && (
         <Text style={[styles.label, { color: theme.colors.text }]}>{label}</Text>
       )}
@@ -71,6 +87,13 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
+  },
+  checkmarkCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 
