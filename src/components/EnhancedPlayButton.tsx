@@ -9,6 +9,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/UnifiedAuthContext';
+import PlayButtonUnlockService from '../services/PlayButtonUnlockService';
+import HolidayIconDisplay from './playbutton/HolidayIconDisplay';
+import PlayButtonChainDropdown from './playbutton/PlayButtonChainDropdown';
 
 interface EnhancedPlayButtonProps {
   onConnect: () => void;
@@ -50,9 +54,15 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
   onChainSelect
 }) => {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const [isAnimating, setIsAnimating] = useState(false);
   const [showCoins, setShowCoins] = useState(false);
   const [isTreasuryComplete, setIsTreasuryComplete] = useState(false);
+  const [showChainDropdown, setShowChainDropdown] = useState(false);
+  const [playButtonConfig, setPlayButtonConfig] = useState<any>(null);
+  const [canEditName, setCanEditName] = useState(false);
+  
+  const unlockService = PlayButtonUnlockService.getInstance();
   
   const rainbowAnimation = useRef(new Animated.Value(0)).current;
   const coinAnimation = useRef(new Animated.Value(0)).current;
@@ -77,6 +87,18 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
       stopRainbowAnimation();
     }
   }, [coinsEarned]);
+
+  // Load Play button unlock status
+  useEffect(() => {
+    const loadPlayButtonConfig = async () => {
+      if (user?.userId) {
+        const config = await unlockService.getPlayButtonConfig(user.userId);
+        setPlayButtonConfig(config);
+        setCanEditName(config.canEditName);
+      }
+    };
+    loadPlayButtonConfig();
+  }, [user?.userId]);
 
   const startRainbowAnimation = () => {
     setIsAnimating(true);
@@ -165,6 +187,11 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
   };
 
   const getButtonText = () => {
+    // Use custom name if unlocked and set
+    if (playButtonConfig?.customName && canEditName) {
+      return playButtonConfig.customName;
+    }
+    
     if (isTreasuryComplete) {
       return 'Complete!';
     } else if (isInfiniteMode) {
@@ -272,86 +299,31 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
         </Animated.View>
       </TouchableOpacity>
 
-      {/* Chain Selection - Show when connected but not queued */}
-      {isConnected && !isQueued && !isActive && (
-        <View style={styles.chainSelectionContainer}>
-          <Text style={[styles.chainSelectionLabel, { color: theme.colors.textSecondary }]}>Select Chain:</Text>
-          <View style={styles.chainButtons}>
-            <TouchableOpacity
-              style={[
-                styles.chainButton,
-                selectedChain === 'ada' && styles.chainButtonActive,
-                { 
-                  borderColor: selectedChain === 'ada' ? '#0047FF' : theme.colors.border,
-                  backgroundColor: selectedChain === 'ada' ? theme.colors.background : theme.colors.surface
-                }
-              ]}
-              onPress={() => onChainSelect('ada')}
-            >
-              <Ionicons 
-                name="logo-bitcoin" 
-                size={16} 
-                color={selectedChain === 'ada' ? '#0047FF' : theme.colors.textSecondary} 
-              />
-              <Text style={[
-                styles.chainButtonText,
-                selectedChain === 'ada' && styles.chainButtonTextActive,
-                { color: selectedChain === 'ada' ? theme.colors.text : theme.colors.textSecondary }
-              ]}>
-                ADA
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.chainButton,
-                selectedChain === 'erg' && styles.chainButtonActive,
-                { 
-                  borderColor: selectedChain === 'erg' ? '#FF6B35' : theme.colors.border,
-                  backgroundColor: selectedChain === 'erg' ? theme.colors.background : theme.colors.surface
-                }
-              ]}
-              onPress={() => onChainSelect('erg')}
-            >
-              <Ionicons 
-                name="flash" 
-                size={16} 
-                color={selectedChain === 'erg' ? '#FF6B35' : theme.colors.textSecondary} 
-              />
-              <Text style={[
-                styles.chainButtonText,
-                selectedChain === 'erg' && styles.chainButtonTextActive,
-                { color: selectedChain === 'erg' ? theme.colors.text : theme.colors.textSecondary }
-              ]}>
-                ERG
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.chainButton,
-                selectedChain === 'all' && styles.chainButtonActive,
-                { 
-                  borderColor: selectedChain === 'all' ? '#8A2BE2' : theme.colors.border,
-                  backgroundColor: selectedChain === 'all' ? theme.colors.background : theme.colors.surface
-                }
-              ]}
-              onPress={() => onChainSelect('all')}
-            >
-              <Ionicons 
-                name="apps" 
-                size={16} 
-                color={selectedChain === 'all' ? '#8A2BE2' : theme.colors.textSecondary} 
-              />
-              <Text style={[
-                styles.chainButtonText,
-                selectedChain === 'all' && styles.chainButtonTextActive,
-                { color: selectedChain === 'all' ? theme.colors.text : theme.colors.textSecondary }
-              ]}>
-                ALL
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+      {/* Chain Selection Dropdown Button */}
+      {isConnected && (
+        <TouchableOpacity
+          style={styles.chainDropdownButton}
+          onPress={() => setShowChainDropdown(true)}
+        >
+          <Ionicons name="chevron-down" size={20} color={theme.colors.textSecondary} />
+          <Text style={[styles.chainDropdownText, { color: theme.colors.textSecondary }]}>
+            {selectedChain.toUpperCase()}
+          </Text>
+        </TouchableOpacity>
       )}
+
+      {/* Holiday Icon Display (next to Play button) */}
+      <HolidayIconDisplay countryCode={user?.countryCode || 'US'} />
+
+      {/* Chain Dropdown Modal */}
+      <PlayButtonChainDropdown
+        visible={showChainDropdown}
+        onClose={() => setShowChainDropdown(false)}
+        onChainSelect={(chain) => {
+          onChainSelect(chain as 'ada' | 'erg' | 'all');
+          setShowChainDropdown(false);
+        }}
+      />
 
       {/* Queue Position Display */}
       {isQueued && (
@@ -546,6 +518,25 @@ const styles = StyleSheet.create({
   },
   chainButtonTextActive: {
     fontWeight: '700',
+  },
+  chainDropdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    marginTop: 8,
+  },
+  chainDropdownText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  holidayIconContainer: {
+    marginLeft: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   queuePositionContainer: {
     marginTop: 12,

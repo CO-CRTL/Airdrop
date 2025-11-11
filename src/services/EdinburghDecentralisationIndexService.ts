@@ -456,3 +456,4 @@ class EdinburghDecentralisationIndexService {
 
 export default EdinburghDecentralisationIndexService.getInstance();
 
+

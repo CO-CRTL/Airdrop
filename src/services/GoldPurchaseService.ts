@@ -294,3 +294,4 @@ class GoldPurchaseService {
 
 export default GoldPurchaseService.getInstance();
 
+

@@ -122,8 +122,8 @@ const EnhancedMapsScreen: React.FC = () => {
         loadESGScores();
         if (showChargingPoints) {
           loadChargingPoints();
-        }
       }
+    }
     }
   }, [currentMapMode, currentLocation, showChargingPoints]);
 

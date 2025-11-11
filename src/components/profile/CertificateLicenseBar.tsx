@@ -141,46 +141,52 @@ const CertificateLicenseBar: React.FC<CertificateLicenseBarProps> = ({
   }
 
   const hasItems = certificates.length > 0 || licenses.length > 0;
+  const totalItems = certificates.length + licenses.length;
+  const maxVisible = 7;
+  const showExpand = totalItems > maxVisible;
+  const [expanded, setExpanded] = useState(false);
 
   if (!hasItems) {
     return null;
   }
 
+  // Combine certificates and licenses for unified bar
+  const allItems = [
+    ...certificates.map(c => ({ ...c, type: 'certificate' as const })),
+    ...licenses.map(l => ({ ...l, type: 'license' as const })),
+  ];
+
+  const visibleItems = expanded ? allItems : allItems.slice(0, maxVisible);
+  const overflowCount = totalItems - maxVisible;
+
   return (
     <View style={styles.container}>
-      {/* Certificates Section */}
-      {certificates.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="school" size={16} color="#10B981" />
-            <Text style={styles.sectionTitle}>Certificates ({certificates.length})</Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.scrollView}
-          >
-            {certificates.map((cert) => renderItem(cert, false))}
-          </ScrollView>
+      {/* Unified Bar - Certificates and Licenses together */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Ionicons name="document-text" size={16} color="#3154A5" />
+          <Text style={styles.sectionTitle}>
+            Certificates & Licenses ({totalItems})
+          </Text>
+          {showExpand && (
+            <TouchableOpacity
+              style={styles.expandButton}
+              onPress={() => setExpanded(!expanded)}
+            >
+              <Text style={styles.expandButtonText}>
+                {expanded ? '−' : `+${overflowCount}`}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
-      )}
-
-      {/* Licenses Section */}
-      {licenses.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="document-text" size={16} color="#8B5CF6" />
-            <Text style={styles.sectionTitle}>Licenses ({licenses.length})</Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.scrollView}
-          >
-            {licenses.map((license) => renderItem(license, true))}
-          </ScrollView>
-        </View>
-      )}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.scrollView}
+        >
+          {visibleItems.map((item) => renderItem(item, item.type === 'license'))}
+        </ScrollView>
+      </View>
     </View>
   );
 };
@@ -267,7 +273,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     padding: 16,
   },
+  expandButton: {
+    marginLeft: 'auto',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#F3F4F6',
+  },
+  expandButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3154A5',
+  },
 });
 
 export default CertificateLicenseBar;
+
 

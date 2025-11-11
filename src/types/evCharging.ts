@@ -179,3 +179,4 @@ export interface ChargingPointSearchResult {
   searchRadius: number; // km
 }
 
+

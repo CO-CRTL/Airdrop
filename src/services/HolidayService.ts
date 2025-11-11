@@ -165,22 +165,32 @@ class HolidayService {
       name: "Thanksgiving",
       date: (year) => {
         // Thanksgiving dates by country
-        // 1st day of March (Kazakhstan)
         // 1st Sunday in October (Germany)
         // 2nd Monday in October (Canada)
         // 1st Thursday in November (Liberia)
         // Last Wednesday in November (Norfolk Island)
         // 4th Thursday in November (United States and Brazil)
+        // Note: Kazakhstan (1st day of March) is NOT Thanksgiving - handled separately
         const now = new Date();
         const countryCode = now.getTimezoneOffset() < -300 ? 'US' : 'CA'; // Simplified detection
         return this.calculateThanksgivingDate(year, countryCode);
       },
       type: 'public',
-      countries: ['KZ', 'DE', 'CA', 'LR', 'NF', 'US', 'BR'],
+      countries: ['DE', 'CA', 'LR', 'NF', 'US', 'BR'], // Removed KZ - not Thanksgiving
       global: false,
       icon: 'gift',
       color: '#F59E0B',
       description: 'Day of giving thanks and celebrating harvest.'
+    },
+    {
+      name: "Kazakhstan National Day",
+      date: (year) => new Date(year, 2, 1), // 1st day of March
+      type: 'national',
+      countries: ['KZ'],
+      global: false,
+      icon: 'flag',
+      color: '#00AA44',
+      description: 'Kazakhstan national holiday - crypto-friendly country with Asian ties.'
     }
   ];
 
@@ -189,9 +199,6 @@ class HolidayService {
    */
   private calculateThanksgivingDate(year: number, countryCode: string): Date {
     switch (countryCode) {
-      case 'KZ': // Kazakhstan - 1st day of March
-        return new Date(year, 2, 1);
-      
       case 'DE': // Germany - 1st Sunday in October
         const oct1 = new Date(year, 9, 1);
         const firstSundayOct = oct1.getDay() === 0 ? oct1 : new Date(year, 9, 1 + (7 - oct1.getDay()));

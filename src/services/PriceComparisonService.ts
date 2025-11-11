@@ -328,3 +328,4 @@ class PriceComparisonService {
 
 export default PriceComparisonService.getInstance();
 
+

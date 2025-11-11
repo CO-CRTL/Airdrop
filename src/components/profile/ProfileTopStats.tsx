@@ -197,16 +197,16 @@ const ProfileTopStats: React.FC<ProfileTopStatsProps> = ({ stats }) => {
                 <View style={styles.splitIndicator}>
                   <View 
                     style={[styles.splitBar, { 
-                      backgroundColor: '#0047FF', 
-                      width: `${adaPercent}%` 
+                    backgroundColor: '#0047FF', 
+                    width: `${adaPercent}%` 
                     }]}
                     onMouseEnter={() => setHoveredStat(`${stat.label}-ada`)}
                     onMouseLeave={() => setHoveredStat(hoveredStat === `${stat.label}-ada` ? null : hoveredStat)}
                   />
                   <View 
                     style={[styles.splitBar, { 
-                      backgroundColor: '#FF6B35', 
-                      width: `${100 - adaPercent}%` 
+                    backgroundColor: '#FF6B35', 
+                    width: `${100 - adaPercent}%` 
                     }]}
                     onMouseEnter={() => setHoveredStat(`${stat.label}-erg`)}
                     onMouseLeave={() => setHoveredStat(hoveredStat === `${stat.label}-erg` ? null : hoveredStat)}
