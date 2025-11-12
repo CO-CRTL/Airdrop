@@ -152,6 +152,40 @@ const CloudComputeScreen: React.FC = () => {
             }
           ],
           website: 'https://groq.com'
+        },
+        {
+          id: 'huawei',
+          name: 'Huawei Cloud',
+          type: 'parent',
+          computeProcessing: 68.4,
+          totalPBProduced: 420.7,
+          integrations: [
+            {
+              service: 'ECS',
+              compute: 35.2,
+              setupUrl: 'https://www.huaweicloud.com/product/ecs.html',
+              description: 'Elastic Cloud Server - Asia-optimized'
+            },
+            {
+              service: 'FunctionGraph',
+              compute: 18.5,
+              setupUrl: 'https://www.huaweicloud.com/product/functiongraph.html',
+              description: 'Serverless compute with Cardano support'
+            },
+            {
+              service: 'OBS',
+              compute: 10.3,
+              setupUrl: 'https://www.huaweicloud.com/product/obs.html',
+              description: 'Object Storage - Blockchain-compatible'
+            },
+            {
+              service: 'Blockchain Service',
+              compute: 4.4,
+              setupUrl: 'https://www.huaweicloud.com/product/bcs.html',
+              description: 'Cardano/ADA integration support'
+            }
+          ],
+          website: 'https://www.huaweicloud.com'
         }
       ];
 

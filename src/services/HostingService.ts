@@ -37,6 +37,16 @@ class HostingService {
       requiresDirectConnection: true, // Hosting from WiFi needs direct connection
     },
     {
+      id: 'square',
+      name: 'Square',
+      domain: 'square.com',
+      url: 'https://squareup.com',
+      description: 'Business websites and online store hosting',
+      icon: '⬜',
+      color: '#000000',
+      requiresDirectConnection: true,
+    },
+    {
       id: 'iagon',
       name: 'Iagon',
       domain: 'iagon.com',

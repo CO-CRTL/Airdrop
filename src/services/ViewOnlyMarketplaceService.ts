@@ -124,7 +124,7 @@ class ViewOnlyMarketplaceService {
       name: 'Amazon',
       enabled: false,
       baseUrl: 'https://webservices.amazon.com',
-      rateLimit: 1 // Very restrictive
+      rateLimit: 5000 // Scales automatically with sales volume and API tier
     });
 
     // eBay - Finding API
@@ -169,7 +169,7 @@ class ViewOnlyMarketplaceService {
       name: 'Shopify',
       enabled: false,
       baseUrl: 'https://your-shop.myshopify.com/admin/api/2023-10',
-      rateLimit: 2 // Very restrictive
+      rateLimit: 10000 // Scales automatically with usage and API tier
     });
 
     // Best Buy - Best Buy API

@@ -10,7 +10,7 @@ import AWSCredentialsService from './AWSCredentialsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin' | 'huawei';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -4479,6 +4479,252 @@ export default class OAuthService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Sign in with Huawei (Parent Provider - Key and OAuth)
+   * Provides access to: Email, Watches, Wearables, Gadgets, Cloud
+   */
+  public async signInWithHuawei(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithHuaweiWeb();
+      } else {
+        return await this.signInWithHuaweiMobile();
+      }
+    } catch (error) {
+      console.error('Huawei sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Huawei sign in failed'
+      };
+    }
+  }
+
+  /**
+   * Sign in with Huawei on Web
+   */
+  private async signInWithHuaweiWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.HUAWEI_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Huawei Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/huawei/callback`;
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://oauth-login.cloud.huawei.com/oauth2/v3/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=openid profile email&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'huawei-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Huawei authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'huawei-auth');
+      if (!authCode) {
+        throw new Error('Huawei authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeHuaweiCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+          'huawei',
+          userInfo.id,
+          '0000'
+        );
+
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        await this.awardQPForOAuthConnection(userInfo.id, 'huawei');
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'huawei',
+            walletAddress: walletResult.walletAddress!,
+            walletManaged: true,
+            requiresPin: !walletResult.hasPin,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        throw new Error('Failed to get Huawei user information');
+      }
+    } catch (error) {
+      console.error('Huawei web sign in error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sign in with Huawei on Mobile
+   */
+  private async signInWithHuaweiMobile(): Promise<OAuthResult> {
+    try {
+      // Huawei Mobile Services (HMS) OAuth
+      const clientId = Constants.expoConfig?.extra?.HUAWEI_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Huawei Client ID not configured');
+      }
+
+      // Use WebBrowser for mobile OAuth flow
+      const redirectUri = `${Constants.expoConfig?.scheme}://auth/huawei/callback`;
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://oauth-login.cloud.huawei.com/oauth2/v3/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=openid profile email&` +
+        `state=${state}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      
+      if (result.type === 'cancel') {
+        return {
+          success: false,
+          error: 'Huawei authentication was cancelled'
+        };
+      }
+
+      if (result.type === 'success' && result.url) {
+        const urlParams = new URLSearchParams(result.url.split('?')[1]);
+        const authCode = urlParams.get('code');
+        
+        if (!authCode) {
+          throw new Error('No authorization code received');
+        }
+
+        const userInfo = await this.exchangeHuaweiCodeForUserInfo(authCode);
+        if (userInfo) {
+          const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
+            'huawei',
+            userInfo.id,
+            '0000'
+          );
+
+          if (!walletResult.success) {
+            throw new Error('Failed to create wallet for Huawei user');
+          }
+
+          await this.awardQPForOAuthConnection(userInfo.id, 'huawei');
+
+          return {
+            success: true,
+            user: {
+              id: userInfo.id,
+              provider: 'huawei',
+              walletAddress: walletResult.walletAddress!,
+              walletManaged: true,
+              requiresPin: !walletResult.hasPin,
+              onboarderCredentials: walletResult.credentials
+            }
+          };
+        } else {
+          throw new Error('Failed to get Huawei user information');
+        }
+      } else {
+        throw new Error('Huawei authentication failed');
+      }
+    } catch (error) {
+      console.error('Huawei mobile sign in error:', error);
+      if (error instanceof Error && error.message.includes('cancelled')) {
+        return {
+          success: false,
+          error: 'Huawei authentication was cancelled'
+        };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Exchange Huawei authorization code for user info
+   */
+  private async exchangeHuaweiCodeForUserInfo(code: string): Promise<{ id: string; email?: string; name?: string } | null> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.HUAWEI_CLIENT_ID;
+      const clientSecret = Constants.expoConfig?.extra?.HUAWEI_CLIENT_SECRET;
+      
+      if (!clientId || !clientSecret) {
+        throw new Error('Huawei credentials not configured');
+      }
+
+      const tokenResponse = await fetch('https://oauth-login.cloud.huawei.com/oauth2/v3/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+        }),
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange code for token');
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
+
+      // Get user info
+      const userInfoResponse = await fetch('https://account.cloud.huawei.com/rest.php', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (!userInfoResponse.ok) {
+        throw new Error('Failed to get user info');
+      }
+
+      const userInfo = await userInfoResponse.json();
+      return {
+        id: userInfo.openid || userInfo.user_id || userInfo.id,
+        email: userInfo.email,
+        name: userInfo.display_name || userInfo.name,
+      };
+    } catch (error) {
+      console.error('Error exchanging Huawei code:', error);
+      return null;
+    }
+  }
+
+  // Huawei Service Methods (via Huawei OAuth)
+  async signInWithHuaweiEmail(): Promise<OAuthResult> {
+    return await this.signInWithHuawei();
+  }
+
+  async signInWithHuaweiCloud(): Promise<OAuthResult> {
+    return await this.signInWithHuawei();
+  }
+
+  async signInWithHuaweiWatch(): Promise<OAuthResult> {
+    return await this.signInWithHuawei();
+  }
+
+  async signInWithHuaweiWearable(): Promise<OAuthResult> {
+    return await this.signInWithHuawei();
+  }
+
+  async signInWithHuaweiGadget(): Promise<OAuthResult> {
+    return await this.signInWithHuawei();
   }
 
   /**

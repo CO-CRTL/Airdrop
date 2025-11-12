@@ -12,6 +12,7 @@ import {
   ChargingJourneySegment,
   PaymentType
 } from '../types/evCharging';
+import UniversalAccessService from './UniversalAccessService';
 
 class EVChargingService {
   private static instance: EVChargingService;
@@ -202,9 +203,10 @@ class EVChargingService {
 
   /**
    * Generate QR code data for charging point
+   * Can include NFT minting transaction for access card
    */
-  public generateQRCodeData(point: EVChargingPoint, portId?: string): string {
-    const data = {
+  public generateQRCodeData(point: EVChargingPoint, portId?: string, includeMinting?: boolean): string {
+    const data: any = {
       type: 'ev_charging',
       pointId: point.id,
       portId: portId,
@@ -212,6 +214,20 @@ class EVChargingService {
       coordinates: point.coordinates,
       url: point.website || `https://co.app/charging/${point.id}`
     };
+
+    // Include NFT minting transaction if requested (0 fees on ERGO)
+    if (includeMinting) {
+      const accessService = UniversalAccessService.getInstance();
+      // This would generate a pre-filled transaction for minting access NFT
+      data.minting = {
+        enabled: true,
+        chain: 'ergo', // 0 fees
+        price: point.pricing.perKwh || 0,
+        accessType: 'ev_charging',
+        pointId: point.id,
+      };
+    }
+
     return JSON.stringify(data);
   }
 

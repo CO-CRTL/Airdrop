@@ -164,6 +164,19 @@ export default class OAuthPartnersService {
       website: 'https://azure.microsoft.com'
     });
 
+    this.addPartner({
+      id: 'huawei',
+      name: 'Huawei Cloud',
+      category: 'cloud',
+      oauthUrl: 'https://oauth-login.cloud.huawei.com/oauth2/v3/authorize',
+      tokenUrl: 'https://oauth-login.cloud.huawei.com/oauth2/v3/token',
+      scopes: ['openid', 'profile', 'email', 'https://www.huaweicloud.com/auth/cloud'],
+      requiresApiKey: true,
+      referralSupported: false,
+      description: 'Huawei Cloud - Parent Provider (Email, Watches, Wearables, Gadgets, Cloud)',
+      website: 'https://www.huaweicloud.com'
+    });
+
     // Databases
     this.addPartner({
       id: 'mongodb',

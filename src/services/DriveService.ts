@@ -24,6 +24,7 @@ import FacebookService from './FacebookService';
 import UniversalFileStorageService from './UniversalFileStorageService';
 import OAuthFileConverterService from './OAuthFileConverterService';
 import AdobeFigmaDriveService from './AdobeFigmaDriveService';
+import IagonMultiChainService, { IagonChain } from './IagonMultiChainService';
 
 class DriveService {
   private static instance: DriveService;
@@ -1784,6 +1785,9 @@ class DriveService {
         case 'filecoin':
           return await this.savePhotoToFilecoin(userId, imageUri, fileName);
         
+        case 'iagon':
+          return await this.savePhotoToIagon(userId, imageUri, fileName);
+        
         default:
           return { platform, success: false, error: 'Cloud storage platform not implemented' };
       }
@@ -2025,6 +2029,139 @@ class DriveService {
         platform: 'filecoin',
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save to Filecoin',
+      };
+    }
+  }
+
+  /**
+   * Save photo to Iagon (multi-chain storage - ERG, ADA, FIL)
+   * Like Privy - choose your chain
+   */
+  private async savePhotoToIagon(
+    userId: string,
+    imageUri: string,
+    fileName: string,
+    chain?: IagonChain
+  ): Promise<{
+    platform: string;
+    success: boolean;
+    fileId?: string;
+    cid?: string;
+    txHash?: string;
+    chain?: IagonChain;
+    error?: string;
+  }> {
+    try {
+      const iagonService = IagonMultiChainService.getInstance();
+      
+      // Convert image to buffer
+      const blob = await this.imageUriToBlob(imageUri);
+      const arrayBuffer = await blob.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      
+      // Store on Iagon (multi-chain support)
+      const result = await iagonService.storeFile(
+        userId,
+        buffer,
+        fileName,
+        chain // Optional - uses default if not specified
+      );
+      
+      if (!result.success) {
+        return {
+          platform: 'iagon',
+          success: false,
+          chain: result.chain,
+          error: result.error,
+        };
+      }
+      
+      return {
+        platform: 'iagon',
+        success: true,
+        fileId: result.cid,
+        cid: result.cid,
+        txHash: result.txHash,
+        chain: result.chain,
+      };
+    } catch (error) {
+      return {
+        platform: 'iagon',
+        success: false,
+        chain: chain || 'ada',
+        error: error instanceof Error ? error.message : 'Failed to save to Iagon',
+      };
+    }
+  }
+  
+  /**
+   * Save operating system files to Iagon (multi-chain)
+   */
+  async saveOperatingFilesToIagon(
+    userId: string,
+    files: Array<{ name: string; data: Buffer | string }>,
+    chain?: IagonChain
+  ): Promise<{
+    success: boolean;
+    results: Array<{
+      fileName: string;
+      success: boolean;
+      cid?: string;
+      txHash?: string;
+      chain: IagonChain;
+      error?: string;
+    }>;
+    error?: string;
+  }> {
+    try {
+      const iagonService = IagonMultiChainService.getInstance();
+      const result = await iagonService.storeOperatingFiles(userId, files, chain);
+      
+      return {
+        success: result.success,
+        results: result.results.map((r, index) => ({
+          fileName: files[index].name,
+          success: r.success,
+          cid: r.cid,
+          txHash: r.txHash,
+          chain: r.chain,
+          error: r.error,
+        })),
+        error: result.error,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        results: [],
+        error: error instanceof Error ? error.message : 'Failed to save operating files to Iagon',
+      };
+    }
+  }
+  
+  /**
+   * Backup wallet to Iagon (multi-chain)
+   */
+  async backupWalletToIagon(
+    userId: string,
+    walletAddress: string,
+    walletData: string,
+    chain?: IagonChain
+  ): Promise<{
+    success: boolean;
+    backupId: string;
+    chain: IagonChain;
+    txHash?: string;
+    error?: string;
+  }> {
+    try {
+      const iagonService = IagonMultiChainService.getInstance();
+      return await iagonService.backupWallet(userId, walletAddress, walletData, chain);
+    } catch (error) {
+      return {
+        success: false,
+        backupId: '',
+        chain: chain || 'ada',
+        error: error instanceof Error ? error.message : 'Failed to backup wallet to Iagon',
       };
     }
   }

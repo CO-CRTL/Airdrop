@@ -203,6 +203,15 @@ const OAuthSettingsSection: React.FC<OAuthSettingsSectionProps> = ({
       isAvailable: true,
       method: () => oauthService.signInWithStripe(),
     },
+    {
+      id: 'huawei',
+      name: 'Huawei',
+      icon: 'phone-portrait',
+      color: '#FF6900',
+      isConnected: connectedProviders.has('huawei'),
+      isAvailable: true,
+      method: () => oauthService.signInWithHuawei(),
+    },
   ];
 
   const handleProviderToggle = async (provider: OAuthProvider) => {

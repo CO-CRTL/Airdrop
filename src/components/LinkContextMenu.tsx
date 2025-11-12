@@ -53,6 +53,7 @@ const LinkContextMenu: React.FC<LinkContextMenuProps> = ({
   const isHostingProvider = hostingService.isHostingProviderUrl(url);
   const hostingProvider = hostingService.getHostingProvider(url);
   const isIagon = hostingProvider?.id === 'iagon';
+  const isSquare = hostingProvider?.id === 'square';
 
   // Check if Iagon is connected
   useEffect(() => {
@@ -236,6 +237,28 @@ const LinkContextMenu: React.FC<LinkContextMenuProps> = ({
 
   const menuContent = (
     <View style={Platform.OS === 'web' ? styles.menu : styles.modalMenu}>
+      {isSquare && (
+        <>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={handleOpenLink}
+          >
+            <Ionicons name="square" size={20} color="#000000" />
+            <Text style={styles.menuItemTextSpecial}>Square Website Builder</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              setShowMenu(false);
+              Linking.openURL('https://squareup.com/us/en/online-store');
+            }}
+          >
+            <Ionicons name="storefront-outline" size={20} color="#000000" />
+            <Text style={styles.menuItemTextSpecial}>Online Store</Text>
+          </TouchableOpacity>
+          <View style={styles.divider} />
+        </>
+      )}
       {isIagon && (
         <>
           {!isIagonConnected && (
@@ -365,6 +388,31 @@ const LinkContextMenu: React.FC<LinkContextMenuProps> = ({
             onPress={() => setShowMenu(false)}
           >
             <View style={styles.modalMenu}>
+              {isSquare && (
+                <>
+                  <Text style={styles.modalTitle}>
+                    Square - Business Websites
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={handleOpenLink}
+                  >
+                    <Ionicons name="square" size={20} color="#000000" />
+                    <Text style={styles.menuItemTextSpecial}>Website Builder</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => {
+                      setShowMenu(false);
+                      Linking.openURL('https://squareup.com/us/en/online-store');
+                    }}
+                  >
+                    <Ionicons name="storefront-outline" size={20} color="#000000" />
+                    <Text style={styles.menuItemTextSpecial}>Online Store</Text>
+                  </TouchableOpacity>
+                  <View style={styles.divider} />
+                </>
+              )}
               {isIagon && (
                 <>
                   <Text style={styles.modalTitle}>

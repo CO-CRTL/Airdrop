@@ -347,6 +347,16 @@ const WebScreen: React.FC = () => {
           </TouchableOpacity>
         </LinkContextMenu>
 
+        <LinkContextMenu url="https://squareup.com">
+          <TouchableOpacity 
+            style={styles.quickActionButton}
+            onPress={() => setSelectedUrl('https://squareup.com')}
+          >
+            <Ionicons name="square" size={20} color="#000000" />
+            <Text style={styles.quickActionText}>Square</Text>
+          </TouchableOpacity>
+        </LinkContextMenu>
+
         <LinkContextMenu url="https://www.iagon.com">
           <TouchableOpacity 
             style={styles.quickActionButton}

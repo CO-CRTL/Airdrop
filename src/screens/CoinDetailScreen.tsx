@@ -8,6 +8,7 @@ import CoinGeckoService from '../services/CoinGeckoService';
 import TapToolsService from '../services/TapToolsService';
 import LeaderboardService from '../services/LeaderboardService';
 import DispenserTokensService from '../services/DispenserTokensService';
+import ChainInteractionChat from '../components/coin/ChainInteractionChat';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'CoinDetail'>;
 
@@ -116,6 +117,12 @@ const CoinDetailScreen: React.FC = () => {
               </View>
                     </View>
                   )}
+
+          {/* Chain Interaction Chat */}
+          <ChainInteractionChat
+            coinSymbol={coinData?.symbol || coinId}
+            coinName={coinData?.name || coinId}
+          />
 
           {/* Chat gate */}
           <View style={styles.card}>

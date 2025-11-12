@@ -42,6 +42,7 @@ export default class PrivyService {
     { id: 'facebook', name: 'Facebook', supported: true },
     { id: 'microsoft', name: 'Microsoft', supported: true },
     { id: 'linkedin', name: 'LinkedIn', supported: true },
+    { id: 'huawei', name: 'Huawei', supported: true },
     { id: 'email', name: 'Email', supported: true },
     { id: 'sms', name: 'SMS', supported: true },
     { id: 'wallet', name: 'Wallet Connect', supported: true },

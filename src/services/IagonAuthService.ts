@@ -7,12 +7,14 @@
 import OnboarderService, { OnboarderCredentials } from './OnboarderService';
 import QualityPointsService from './QualityPointsService';
 import { OAuthUser, OAuthResult } from './OAuthService';
+import IagonMultiChainService, { IagonChain } from './IagonMultiChainService';
 
 export interface IagonAuthResult {
   success: boolean;
   userId?: string;
   nodeId?: string;
   error?: string;
+  chain?: IagonChain; // Multi-chain support
 }
 
 export default class IagonAuthService {
@@ -73,8 +75,12 @@ export default class IagonAuthService {
   /**
    * Sign in with Iagon (key-based)
    * Creates wallet for Iagon users
+   * Multi-chain support (like Privy) - supports ERG, ADA, FIL
    */
-  async signInWithIagon(apiKey: string): Promise<OAuthResult> {
+  async signInWithIagon(
+    apiKey: string,
+    preferredChain: IagonChain = 'ada'
+  ): Promise<OAuthResult> {
     try {
       // Validate API key
       const authResult = await this.authenticateWithKey(apiKey);
@@ -85,6 +91,14 @@ export default class IagonAuthService {
           error: authResult.error || 'Iagon authentication failed',
         };
       }
+
+      // Initialize Iagon multi-chain config (like Privy)
+      const iagonMultiChain = IagonMultiChainService.getInstance();
+      await iagonMultiChain.initializeIagonConfig(
+        authResult.userId,
+        preferredChain,
+        apiKey
+      );
 
       // Generate or retrieve Onboarder Wallet
       const walletResult = await this.onboarderService.getOrCreateOnboarderWallet(
@@ -121,6 +135,63 @@ export default class IagonAuthService {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Iagon sign in failed',
+      };
+    }
+  }
+  
+  /**
+   * Authenticate with Iagon using multi-chain support
+   * Like Privy - choose your chain (ERG, ADA, FIL)
+   */
+  async authenticateWithMultiChain(
+    apiKey: string,
+    preferredChain: IagonChain = 'ada'
+  ): Promise<IagonAuthResult> {
+    try {
+      const authResult = await this.authenticateWithKey(apiKey);
+      
+      if (!authResult.success || !authResult.userId) {
+        return {
+          ...authResult,
+          chain: preferredChain,
+        };
+      }
+      
+      // Initialize multi-chain config
+      const iagonMultiChain = IagonMultiChainService.getInstance();
+      await iagonMultiChain.initializeIagonConfig(
+        authResult.userId,
+        preferredChain,
+        apiKey
+      );
+      
+      return {
+        ...authResult,
+        chain: preferredChain,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        chain: preferredChain,
+        error: error instanceof Error ? error.message : 'Multi-chain authentication failed',
+      };
+    }
+  }
+  
+  /**
+   * Select Iagon chain (like Privy chain selection)
+   */
+  async selectIagonChain(
+    userId: string,
+    chain: IagonChain
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const iagonMultiChain = IagonMultiChainService.getInstance();
+      return await iagonMultiChain.selectIagonChain(userId, chain);
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to select chain',
       };
     }
   }

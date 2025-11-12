@@ -44,17 +44,20 @@ export default class ChainSelectionService {
   private selections: Map<string, ChainSelection> = new Map();
   private votes: Map<string, ChainVote[]> = new Map();
 
-  // Main chain options - ADA+IAG is default
-  private readonly DEFAULT_OPTIONS: ChainOption[] = ['ada+iag', 'erg', 'ada'];
+  // Main chain options - ADA+IAG is default, ERG+IAG added for airdrops
+  private readonly DEFAULT_OPTIONS: ChainOption[] = ['ada+iag', 'erg+iag', 'erg', 'ada'];
   
   // Cloud options - FIL and IAG for cloud storage/backup
   private readonly CLOUD_OPTIONS: CloudOption[] = ['fil', 'iag'];
   
-  // IAG Settlement: All transactions go through IAG and settle on Cardano under the hood
+  // IAG Settlement: All transactions go through IAG and settle on respective chain
+  // ADA+IAG: Settle on Cardano
+  // ERG+IAG: Settle on Ergo
   // This makes ADA and ERG the ultimate combo
   private readonly IAG_SETTLEMENT = {
     enabled: true,
-    settlementChain: 'cardano', // Settle on Cardano
+    adaSettlementChain: 'cardano', // ADA+IAG settles on Cardano
+    ergSettlementChain: 'ergo', // ERG+IAG settles on Ergo
     transactionChain: 'iag', // All transactions go through IAG
   };
 
@@ -95,8 +98,9 @@ export default class ChainSelectionService {
 
   /**
    * Select chain option
-   * Main chains: ADA+IAG (Default), ERG, ADA
+   * Main chains: ADA+IAG (Default), ERG+IAG, ERG, ADA
    * ADA+IAG: All transactions go through IAG and settle on Cardano
+   * ERG+IAG: All transactions go through IAG and settle on Ergo
    */
   async selectChain(userId: string, chainOption: ChainOption): Promise<{ success: boolean; error?: string }> {
     const selection = await this.getChainSelection(userId);
@@ -123,10 +127,10 @@ export default class ChainSelectionService {
     
     this.selections.set(userId, selection);
     
-    // If ADA+IAG selected, transactions go through IAG and settle on Cardano
-    if (chainOption === 'ada+iag' && this.IAG_SETTLEMENT.enabled) {
+    // If ADA+IAG or ERG+IAG selected, transactions go through IAG and settle on respective chain
+    if ((chainOption === 'ada+iag' || chainOption === 'erg+iag') && this.IAG_SETTLEMENT.enabled) {
       // This makes ADA and ERG the ultimate combo
-      // All transactions go through IAG, settle on Cardano under the hood
+      // All transactions go through IAG, settle on Cardano (ADA+IAG) or Ergo (ERG+IAG) under the hood
     }
     
     return { success: true };

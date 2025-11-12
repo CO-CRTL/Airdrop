@@ -460,6 +460,26 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           result = await oauthService.signInWithHomeKit();
           break;
         
+        // 🇨🇳 HUAWEI ECOSYSTEM - Parent Provider (Key and OAuth)
+        case 'huawei':
+          result = await oauthService.signInWithHuawei();
+          break;
+        case 'huawei-email':
+          result = await oauthService.signInWithHuaweiEmail();
+          break;
+        case 'huawei-cloud':
+          result = await oauthService.signInWithHuaweiCloud();
+          break;
+        case 'huawei-watch':
+          result = await oauthService.signInWithHuaweiWatch();
+          break;
+        case 'huawei-wearable':
+          result = await oauthService.signInWithHuaweiWearable();
+          break;
+        case 'huawei-gadget':
+          result = await oauthService.signInWithHuaweiGadget();
+          break;
+        
         // Trading Platforms
         case 'etoro':
           result = await oauthService.signInWithEToro();

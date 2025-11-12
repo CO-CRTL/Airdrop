@@ -340,10 +340,11 @@ class MultiExchangePriceService {
       enabled: true
     });
 
-    // DEXHunter - Primary DEX aggregator (aggregates prices from all Cardano DEXs)
+    // DEXHunter - Optional off-platform DEX aggregator (user can enable if needed)
+    // Not used as primary - available as optional external option
     this.providers.set('dexhunter', {
       id: 'dexhunter',
-      name: 'DEXHunter',
+      name: 'DEXHunter (Off-Platform)',
       type: 'dex',
       fetchPrice: async (symbol: string) => {
         try {
@@ -370,7 +371,7 @@ class MultiExchangePriceService {
           
           return {
             exchangeId: 'dexhunter',
-            exchangeName: 'DEXHunter (Aggregated)',
+            exchangeName: 'DEXHunter (Off-Platform - Optional)',
             price: priceInUsd,
             lastUpdated: new Date(),
             type: 'dex',
@@ -384,7 +385,7 @@ class MultiExchangePriceService {
         }
       },
       updateInterval: this.DEX_INTERVAL,
-      enabled: true
+      enabled: false // Disabled by default - user can enable if needed
     });
   }
 

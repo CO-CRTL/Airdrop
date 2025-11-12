@@ -6,10 +6,12 @@
  * - Airdrop creation with CO token minting
  * - Queue status across both chains
  * - User choice between chains
+ * - ADA+IAG and ERG+IAG support for airdrops (default)
  */
 
 import CardanoActiveSignService from './CardanoActiveSignService';
 import ErgoDispenserService from './ErgoDispenserService';
+import IAGSettlementService from './IAGSettlementService';
 
 export interface UnifiedActiveSignResult {
   success: boolean;
@@ -37,11 +39,14 @@ export interface UnifiedAirdropResult {
   };
   recipients: number;
   totalValue: number;
-  chain: 'ada' | 'erg' | 'both';
+  chain: 'ada' | 'erg' | 'ada+iag' | 'erg+iag' | 'both';
   transactionHashes: {
     ada?: string;
     erg?: string;
+    iag?: string; // IAG transaction hash
+    settlement?: string; // Settlement hash on Layer 1
   };
+  routedThroughIAG?: boolean;
   error?: string;
 }
 
@@ -66,10 +71,12 @@ class UnifiedActiveSignService {
   private static instance: UnifiedActiveSignService;
   private cardanoService: typeof CardanoActiveSignService;
   private ergoService: typeof ErgoDispenserService;
+  private iagSettlementService: typeof IAGSettlementService;
   
   private constructor() {
     this.cardanoService = CardanoActiveSignService.getInstance();
     this.ergoService = ErgoDispenserService.getInstance();
+    this.iagSettlementService = IAGSettlementService.getInstance();
   }
   
   public static getInstance(): UnifiedActiveSignService {
@@ -146,12 +153,14 @@ class UnifiedActiveSignService {
   
   /**
    * Create airdrop on selected chain
+   * Supports ADA+IAG and ERG+IAG (default for airdrops)
    */
   async createAirdrop(
     creatorAddress: string,
     recipients: Array<{ address: string; amount: number }>,
     totalValue: number,
-    chain: 'ada' | 'erg' | 'both'
+    chain: 'ada' | 'erg' | 'ada+iag' | 'erg+iag' | 'both',
+    userId?: string
   ): Promise<UnifiedAirdropResult> {
     try {
       const results: any = {
@@ -159,9 +168,56 @@ class UnifiedActiveSignService {
         recipients: recipients.length,
         totalValue,
         chain,
-        transactionHashes: {}
+        transactionHashes: {},
+        routedThroughIAG: false
       };
+
+      // Handle ADA+IAG or ERG+IAG (default for airdrops)
+      if (chain === 'ada+iag' || chain === 'erg+iag') {
+        // Initialize IAG settlement if userId provided
+        if (userId) {
+          const settlementChain = chain === 'ada+iag' ? 'ada' : 'erg';
+          await this.iagSettlementService.initializeIAGSettlement(
+            userId,
+            settlementChain,
+            true // Use IAG
+          );
+        }
+
+        // Process airdrop through IAG settlement
+        const iagResult = await this.iagSettlementService.processTransactionWithIAG(
+          userId || creatorAddress,
+          'airdrop',
+          {
+            chain,
+            recipients,
+            totalValue,
+            creatorAddress,
+          }
+        );
+
+        if (iagResult.success) {
+          results.transactionHashes.iag = iagResult.iagTransactionHash;
+          results.transactionHashes.settlement = iagResult.settlementHash;
+          results.transactionHashes[chain === 'ada+iag' ? 'ada' : 'erg'] = iagResult.settlementHash;
+          results.routedThroughIAG = true;
+          
+          // Update token minted counts (simulated - in production would come from actual chain)
+          if (chain === 'ada+iag') {
+            results.tokensMinted.ada.co = totalValue;
+          } else {
+            results.tokensMinted.erg.co = totalValue;
+          }
+        } else {
+          results.error = `IAG airdrop failed: ${iagResult.error}`;
+          results.success = false;
+        }
+
+        results.success = iagResult.success;
+        return results;
+      }
       
+      // Handle direct chain airdrops (ADA, ERG, or both)
       if (chain === 'ada' || chain === 'both') {
         // Create airdrop on Cardano
         const adaResult = await this.cardanoService.createAirdrop(creatorAddress, recipients, totalValue);
@@ -205,6 +261,7 @@ class UnifiedActiveSignService {
         totalValue,
         chain,
         transactionHashes: {},
+        routedThroughIAG: false,
         error: error instanceof Error ? error.message : 'Unknown error'
       };
     }

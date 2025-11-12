@@ -101,9 +101,9 @@ export interface CameraSettings {
 }
 
 export interface CloudComputeSettings {
-  provider: 'gcp' | 'azure' | 'aws' | 'groq';
+  provider: 'gcp' | 'azure' | 'aws' | 'huawei' | 'groq';
   backupProviders: Array<{
-    id: 'supabase' | 'tencent' | 'mongodb' | 'netlify' | 'filecoin';
+    id: 'supabase' | 'tencent' | 'mongodb' | 'netlify' | 'filecoin' | 'huawei';
     enabled: boolean;
     isDefault: boolean;
     requiresPayment: boolean;

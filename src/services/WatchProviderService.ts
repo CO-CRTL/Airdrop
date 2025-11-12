@@ -90,6 +90,17 @@ class WatchProviderService {
       watchIds: ['ap_royal_oak', 'ap_royal_oak_offshore'],
       website: 'https://www.audemarspiguet.com'
     });
+
+    // Huawei Watch - Parent provider (via Huawei OAuth)
+    this.providers.set('huawei-watch', {
+      id: 'huawei-watch',
+      name: 'Huawei Watch',
+      type: 'parent',
+      oauthSupported: true,
+      watchIds: ['huawei_watch_gt', 'huawei_watch_3', 'huawei_watch_fit'],
+      apiEndpoint: 'https://api.huawei.com/watch',
+      website: 'https://consumer.huawei.com/en/wearables'
+    });
   }
 
   /**

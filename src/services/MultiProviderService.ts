@@ -12,8 +12,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const client = generateClient<Schema>();
 
-export type CloudProvider = 'aws' | 'gcp' | 'azure' | 'supabase';
-export type OAuthProvider = 'google' | 'twitter' | 'groq' | 'mongodb' | 'netlify';
+export type CloudProvider = 'aws' | 'gcp' | 'azure' | 'supabase' | 'huawei';
+export type OAuthProvider = 'google' | 'twitter' | 'groq' | 'mongodb' | 'netlify' | 'huawei';
 
 export interface ProviderConfig {
   providerId: CloudProvider;
@@ -58,6 +58,7 @@ class MultiProviderService {
     google: ['gcp'], // Google OAuth → adds GCP
     twitter: [], // Twitter OAuth → keeps AWS+GCP (doesn't add new provider)
     groq: [], // Groq can be added manually via API keys
+    huawei: ['huawei'], // Huawei OAuth → adds Huawei Cloud (Parent provider)
     mongodb: [], // MongoDB can be added manually via API keys
     netlify: [], // Netlify can be added manually via API keys
   };

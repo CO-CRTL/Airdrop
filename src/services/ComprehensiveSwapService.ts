@@ -2,7 +2,10 @@
  * ComprehensiveSwapService - Multi-exchange integration
  * Supports Coinbase, Binance, Kraken, KuCoin, DEXHunter, Wanchain
  * Platform-specific availability and proper API integration
+ * IAG support for all chains (default scaling solution)
  */
+
+import IAGSettlementService from './IAGSettlementService';
 
 export interface SwapProvider {
   id: string;
@@ -41,14 +44,35 @@ export interface SwapQuote {
   fees: string;
   timeEstimate: string;
   url: string;
+  routedThroughIAG?: boolean;
+  iagTransactionHash?: string;
+  settlementHash?: string;
+}
+
+export interface SwapExecutionResult {
+  success: boolean;
+  transactionHash?: string;
+  iagTransactionHash?: string;
+  settlementHash?: string;
+  provider: string;
+  fromToken: string;
+  toToken: string;
+  fromAmount: string;
+  toAmount: string;
+  routedThroughIAG: boolean;
+  estimatedCost: number;
+  actualCost: number;
+  error?: string;
 }
 
 class ComprehensiveSwapService {
   private static instance: ComprehensiveSwapService;
   private providers: Map<string, SwapProvider> = new Map();
+  private iagSettlementService: typeof IAGSettlementService;
 
   private constructor() {
     this.initializeProviders();
+    this.iagSettlementService = IAGSettlementService.getInstance();
   }
 
   public static getInstance(): ComprehensiveSwapService {
@@ -60,17 +84,19 @@ class ComprehensiveSwapService {
 
   private initializeProviders(): void {
     // DEX Providers (Cardano Native) - Embedded interfaces
+    // DEXHunter - Optional off-platform option (not primary/default)
     this.providers.set('dexhunter', {
       id: 'dexhunter',
-      name: 'DEXHunter',
-      description: 'Cardano native DEX with advanced features',
+      name: 'DEXHunter (Off-Platform)',
+      description: 'Cardano native DEX with advanced features - Available as external option',
       icon: 'swap-horizontal',
-      type: 'embedded',
-      available: true, // Web only, handled in UI
+      type: 'redirect', // Changed from 'embedded' to 'redirect' - off-platform
+      url: 'https://dexhunter.io', // Redirect to external site
+      available: true, // Available but not default
       fees: '0.3%',
       defaultToken: 'SNEK',
       rating: 4.8,
-      features: ['Native Cardano', 'Low fees', 'Advanced trading', 'Liquidity pools'],
+      features: ['Native Cardano', 'Low fees', 'Advanced trading', 'Liquidity pools', 'Off-Platform Option'],
       supportedTokens: ['CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'SUNDAE', 'ADA'],
       oauthSupported: false,
       apiEndpoint: 'https://dhapi.io',
@@ -594,14 +620,13 @@ class ComprehensiveSwapService {
 
     // DEX options for Cardano native tokens
     if (this.isCardanoNative(symbol)) {
-      const dexProviders = ['dexhunter', 'saturn_swap', 'strike_finance', 'snek_fun', 'ergo_dex'];
+      // DexHunter is off-platform option - not included in default list
+      // Users can access it directly via external link if needed
+      const dexProviders = ['saturn_swap', 'strike_finance', 'snek_fun', 'ergo_dex'];
       
       dexProviders.forEach(providerId => {
         const provider = this.providers.get(providerId);
         if (provider && provider.supportedTokens.includes(symbol)) {
-          // DEXHunter is web only, others are redirect
-          if (providerId === 'dexhunter' && platform !== 'web') return;
-          
           options.push({
             provider: provider,
             token: symbol,
@@ -669,17 +694,21 @@ class ComprehensiveSwapService {
   }
 
   /**
-   * Get prioritized swap options (DEXHunter, Coinbase, Wanchain first)
+   * Get prioritized swap options (Coinbase, Wanchain first - DexHunter is off-platform)
    */
   public getPrioritizedSwapOptions(tokenSymbol: string, platform: 'web' | 'mobile' = 'web'): SwapOption[] {
     const allOptions = this.getSwapOptionsForToken(tokenSymbol, platform);
     
-    // Priority order: DEXHunter, Coinbase, Wanchain, then others
-    const priorityOrder = ['dexhunter', 'coinbase', 'wanchain', 'binance', 'kraken', 'kucoin'];
+    // Priority order: Coinbase, Wanchain, then others (DexHunter is off-platform, not in priority)
+    const priorityOrder = ['coinbase', 'wanchain', 'binance', 'kraken', 'kucoin', 'saturn_swap', 'strike_finance'];
     
     return allOptions.sort((a, b) => {
       const aIndex = priorityOrder.indexOf(a.provider.id);
       const bIndex = priorityOrder.indexOf(b.provider.id);
+      // If not in priority list, put at end
+      if (aIndex === -1 && bIndex === -1) return 0;
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
       return aIndex - bIndex;
     });
   }
@@ -698,8 +727,19 @@ class ComprehensiveSwapService {
 
     try {
       switch (providerId) {
+        // DexHunter is off-platform - redirect to external site instead
         case 'dexhunter':
-          return await this.getDexHunterQuote(fromToken, toToken, amount);
+          // Return redirect URL instead of quote
+          return {
+            provider: 'dexhunter',
+            fromToken,
+            toToken,
+            fromAmount: amount.toString(),
+            toAmount: '0',
+            fees: '0.3%',
+            timeEstimate: '2-5 minutes',
+            url: `https://dexhunter.io/swap?from=${fromToken}&to=${toToken}&amount=${amount}`
+          };
         case 'coinbase':
           return await this.getCoinbaseQuote(fromToken, toToken, amount);
         case 'binance':
@@ -891,6 +931,196 @@ class ComprehensiveSwapService {
   public getReferralDisclaimer(providerId: string): string | null {
     const provider = this.providers.get(providerId);
     return provider?.referralDisclaimer || null;
+  }
+
+  /**
+   * Execute swap with IAG support for all chains
+   * All swaps can use IAG as scaling solution (default)
+   */
+  public async executeSwapWithIAG(
+    userId: string,
+    providerId: string,
+    fromToken: string,
+    toToken: string,
+    amount: number,
+    useIAG: boolean = true,
+    settlementChain: 'ada' | 'erg' = 'ada'
+  ): Promise<SwapExecutionResult> {
+    try {
+      const provider = this.providers.get(providerId);
+      if (!provider) {
+        return {
+          success: false,
+          provider: providerId,
+          fromToken,
+          toToken,
+          fromAmount: amount.toString(),
+          toAmount: '0',
+          routedThroughIAG: false,
+          estimatedCost: 0,
+          actualCost: 0,
+          error: 'Provider not found',
+        };
+      }
+
+      // Get swap quote first
+      const quote = await this.getSwapQuote(providerId, fromToken, toToken, amount);
+      if (!quote) {
+        return {
+          success: false,
+          provider: providerId,
+          fromToken,
+          toToken,
+          fromAmount: amount.toString(),
+          toAmount: '0',
+          routedThroughIAG: false,
+          estimatedCost: 0,
+          actualCost: 0,
+          error: 'Failed to get swap quote',
+        };
+      }
+
+      // If using IAG, route through IAG settlement
+      if (useIAG) {
+        // Initialize IAG settlement if needed
+        await this.iagSettlementService.initializeIAGSettlement(
+          userId,
+          settlementChain,
+          true // Use IAG
+        );
+
+        // Process swap through IAG
+        const iagSwapResult = await this.iagSettlementService.processSwapWithIAG(
+          userId,
+          {
+            fromChain: this.getChainFromToken(fromToken),
+            toChain: this.getChainFromToken(toToken),
+            fromToken,
+            toToken,
+            amount,
+            routedThroughIAG: true,
+            settlementChain,
+          }
+        );
+
+        if (iagSwapResult.success) {
+          return {
+            success: true,
+            transactionHash: iagSwapResult.settlementHash,
+            iagTransactionHash: iagSwapResult.iagTransactionHash,
+            settlementHash: iagSwapResult.settlementHash,
+            provider: providerId,
+            fromToken,
+            toToken,
+            fromAmount: amount.toString(),
+            toAmount: quote.toAmount,
+            routedThroughIAG: true,
+            estimatedCost: iagSwapResult.estimatedCost,
+            actualCost: iagSwapResult.actualCost,
+          };
+        } else {
+          return {
+            success: false,
+            provider: providerId,
+            fromToken,
+            toToken,
+            fromAmount: amount.toString(),
+            toAmount: '0',
+            routedThroughIAG: true,
+            estimatedCost: 0,
+            actualCost: 0,
+            error: iagSwapResult.error || 'IAG swap failed',
+          };
+        }
+      } else {
+        // Direct swap without IAG (fallback to provider's native swap)
+        // In production, this would call the provider's swap API directly
+        const transactionHash = `swap_${providerId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        
+        return {
+          success: true,
+          transactionHash,
+          provider: providerId,
+          fromToken,
+          toToken,
+          fromAmount: amount.toString(),
+          toAmount: quote.toAmount,
+          routedThroughIAG: false,
+          estimatedCost: parseFloat(quote.fees.replace('%', '')) * amount / 100,
+          actualCost: parseFloat(quote.fees.replace('%', '')) * amount / 100,
+        };
+      }
+    } catch (error) {
+      return {
+        success: false,
+        provider: providerId,
+        fromToken,
+        toToken,
+        fromAmount: amount.toString(),
+        toAmount: '0',
+        routedThroughIAG: false,
+        estimatedCost: 0,
+        actualCost: 0,
+        error: error instanceof Error ? error.message : 'Swap execution failed',
+      };
+    }
+  }
+
+  /**
+   * Get swap quote with IAG cost estimation
+   */
+  public async getSwapQuoteWithIAG(
+    providerId: string,
+    fromToken: string,
+    toToken: string,
+    amount: number,
+    userId?: string
+  ): Promise<SwapQuote | null> {
+    const quote = await this.getSwapQuote(providerId, fromToken, toToken, amount);
+    if (!quote) return null;
+
+    // If userId provided, get IAG cost estimation
+    if (userId) {
+      const chain = this.getChainFromToken(fromToken);
+      const costEstimation = await this.iagSettlementService.getEstimatedCost(
+        'swap',
+        chain === 'ada' ? 'ada+iag' : 'erg+iag',
+        { fromToken, toToken, amount }
+      );
+
+      // Add IAG routing info to quote
+      quote.routedThroughIAG = true;
+      // In production, would update fees to reflect IAG savings
+    }
+
+    return quote;
+  }
+
+  /**
+   * Get chain from token symbol
+   */
+  private getChainFromToken(token: string): string {
+    const tokenUpper = token.toUpperCase();
+    
+    // Cardano native tokens
+    if (['CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'MELD', 'SUNDAE', 'ADA'].includes(tokenUpper)) {
+      return 'ada';
+    }
+    
+    // Ergo native tokens
+    if (['ERG', 'ERG_PY', 'ERG_CO'].includes(tokenUpper)) {
+      return 'erg';
+    }
+    
+    // Default to ADA for other tokens
+    return 'ada';
+  }
+
+  /**
+   * Check if IAG is enabled for swaps
+   */
+  public async isIAGEnabledForSwaps(userId: string): Promise<boolean> {
+    return await this.iagSettlementService.isIAGEnabled(userId);
   }
 }
 

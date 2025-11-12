@@ -182,6 +182,29 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'completing_job_interview': 'IV',
     'getting_hired': 'VI',
     
+    // Work Activities (Work IS part of living - QP for everything with outputs)
+    'completing_work_task': 'II',
+    'submitting_work_deliverable': 'III',
+    'work_output_created': 'III', // Any work that produces output
+    'service_delivered': 'IV', // Service completion
+    'client_satisfaction_high': 'V', // Quality work
+    
+    // Animal Care Work
+    'completing_dog_walk': 'II', // Animal care work
+    'completing_pet_sitting': 'III',
+    'completing_pet_care': 'III', // General pet care
+    'completing_horse_riding_service': 'IV',
+    'completing_zoo_job': 'V',
+    'completing_animal_care': 'III', // All animal care activities
+    
+    // Work Life Balance & Engagement
+    'getting_client': 'IV', // Networking/engagement
+    'exploring_community': 'II', // Platform engagement
+    'exploring_clubs': 'II',
+    'work_life_balance_activity': 'III', // Living around work
+    'platform_engagement': 'II', // Clicking, exploring platform
+    'community_participation': 'II', // Joining communities/clubs
+    
     // Property
     'viewing_property': 'II',
     'scheduling_viewing': 'III',
@@ -221,6 +244,67 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'oauth_connected_safari': 'I',
     'oauth_connected_opera': 'I',
     'oauth_connected_vivaldi': 'I',
+    
+    // OAuth Actions (Verified actions on partner/parent platforms - not the platform itself)
+    // More OAuth connections = more QP potential
+    // Friend once and it benefits all platforms
+    'oauth_action_facebook_like': 'I',
+    'oauth_action_facebook_share': 'II',
+    'oauth_action_facebook_comment': 'II',
+    'oauth_action_facebook_post': 'IV',
+    'oauth_action_facebook_react': 'I',
+    
+    'oauth_action_instagram_like': 'I',
+    'oauth_action_instagram_share': 'II',
+    'oauth_action_instagram_comment': 'II',
+    'oauth_action_instagram_post': 'IV',
+    'oauth_action_instagram_save': 'I',
+    
+    'oauth_action_twitter_like': 'I',
+    'oauth_action_twitter_retweet': 'II',
+    'oauth_action_twitter_reply': 'II',
+    'oauth_action_twitter_post': 'IV',
+    'oauth_action_twitter_follow': 'III',
+    
+    'oauth_action_discord_react': 'I',
+    'oauth_action_discord_comment': 'II',
+    'oauth_action_discord_post': 'IV',
+    'oauth_action_discord_follow': 'III',
+    
+    'oauth_action_snapchat_share': 'II',
+    'oauth_action_snapchat_post': 'IV',
+    
+    'oauth_action_whatsapp_share': 'II',
+    'oauth_action_whatsapp_reply': 'II',
+    
+    'oauth_action_messenger_share': 'II',
+    'oauth_action_messenger_reply': 'II',
+    
+    'oauth_action_threads_like': 'I',
+    'oauth_action_threads_share': 'II',
+    'oauth_action_threads_comment': 'II',
+    'oauth_action_threads_post': 'IV',
+    
+    'oauth_action_github_comment': 'II',
+    'oauth_action_github_follow': 'III',
+    'oauth_action_github_post': 'IV',
+    
+    'oauth_action_twitch_follow': 'III',
+    'oauth_action_twitch_comment': 'II',
+    
+    'oauth_action_spotify_save': 'I',
+    'oauth_action_spotify_share': 'II',
+    
+    // Generic OAuth actions (for any provider)
+    'oauth_action_like': 'I',
+    'oauth_action_share': 'II',
+    'oauth_action_comment': 'II',
+    'oauth_action_post': 'IV',
+    'oauth_action_follow': 'III',
+    'oauth_action_react': 'I',
+    'oauth_action_save': 'I',
+    'oauth_action_retweet': 'II',
+    'oauth_action_reply': 'II',
     
     // Apple HomeKit / Appliances
     'appliance_connected_homekit': 'III',

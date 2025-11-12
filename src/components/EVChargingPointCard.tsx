@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { EVChargingPoint, ChargingPortType, PaymentType } from '../types/evCharging';
 import EVChargingService from '../services/EVChargingService';
+import UniversalAccessService from '../services/UniversalAccessService';
 
 interface EVChargingPointCardProps {
   chargingPoint: EVChargingPoint;
@@ -30,12 +31,14 @@ const EVChargingPointCard: React.FC<EVChargingPointCardProps> = ({
   const { theme } = useTheme();
   const [showFullDetails, setShowFullDetails] = useState(false);
   const [qrCodeData, setQrCodeData] = useState<string | null>(null);
+  const [showMintAccess, setShowMintAccess] = useState(false);
   const chargingService = EVChargingService.getInstance();
+  const accessService = UniversalAccessService.getInstance();
 
   // Generate QR code on mount
   React.useEffect(() => {
     if (showQRCode) {
-      const qrData = chargingService.generateQRCodeData(chargingPoint);
+      const qrData = chargingService.generateQRCodeData(chargingPoint, undefined, true); // Include minting option
       setQrCodeData(qrData);
     }
   }, [chargingPoint, showQRCode]);
@@ -383,6 +386,18 @@ const EVChargingPointCard: React.FC<EVChargingPointCardProps> = ({
                 {chargingPoint.id}
               </Text>
             </View>
+            <TouchableOpacity
+              style={[styles.mintAccessButton, { backgroundColor: theme.primary }]}
+              onPress={() => setShowMintAccess(true)}
+            >
+              <Ionicons name="flash" size={16} color="#fff" />
+              <Text style={styles.mintAccessButtonText}>
+                Mint Access NFT (0 fees on ERGO)
+              </Text>
+            </TouchableOpacity>
+            <Text style={[styles.mintAccessSubtext, { color: theme.textSecondary }]}>
+              Create universal access card for this charging point. On-chain, you own your data.
+            </Text>
           </View>
         </View>
       )}
@@ -724,6 +739,25 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  mintAccessButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    gap: 8,
+    marginTop: 12,
+  },
+  mintAccessButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  mintAccessSubtext: {
+    fontSize: 10,
+    textAlign: 'center',
+    marginTop: 8,
   },
 });
 

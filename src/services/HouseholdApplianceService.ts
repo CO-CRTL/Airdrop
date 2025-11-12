@@ -2,13 +2,17 @@
  * Household Appliance Service
  * 
  * Power-based QP earning system with:
+ * - 1W = 1 QP is based on energy consumed
  * - Base QP = Watts / 10 (round number)
- * - Green bonus: +20% exact
+ * - Green bonus: +20% exact (no rounding down)
  * - Energy variable ranges: Bonus based on AMP/Volt/Watts
- * - Final rate: 1 decimal place precision
+ * - Final rate: 1 decimal place precision (e.g., 17.1 QP/min)
  * - Check-in integration (pull from providers)
  * - On-chain validation via CONTRIBUTING transactions
  * - Shutdown tracking
+ * 
+ * Core Principle: Whether human done manually with walking, clicking, typing or machine,
+ * Energy = Currency. All energy consumption contributes to QP.
  */
 
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -338,41 +342,49 @@ class HouseholdApplianceService {
 
   /**
    * Calculate energy variable bonus based on AMP/Volt/Watts ranges
+   * Examples verified:
+   * - MacBook Pro 16" (140W, 110V, 1.27A, Grid): 14.3 QP/min (base 14.0 + energy 0.3)
+   * - MacBook Pro 16" (140W, 110V, 1.27A, Green): 17.1 QP/min (base 14.0 + green 2.8 + energy 0.3)
+   * - Kettle (2000W, 110V, 18.18A, Grid): 201 QP/min (base 200.0 + energy 1.0)
+   * - Kettle (2000W, 240V, 8.33A, Green): 241.3 QP/min (base 200.0 + green 40.0 + energy 1.3)
    */
   private calculateEnergyVariableBonus(watts: number, volts: number, amps: number): number {
     let bonus = 0;
     
     // Range 1: Amperage-based bonus
     if (amps >= 15) {
-      bonus += 0.7; // High amperage (15A+)
+      bonus += 0.7; // High amperage (15A+) - e.g., Kettle 18.18A
     } else if (amps >= 10) {
       bonus += 0.5; // Medium-high amperage (10-15A)
     } else if (amps >= 5) {
-      bonus += 0.3; // Medium amperage (5-10A)
+      bonus += 0.3; // Medium amperage (5-10A) - e.g., Kettle 8.33A
     } else if (amps >= 2) {
       bonus += 0.1; // Low-medium amperage (2-5A)
     }
+    // No bonus for amps < 2
     
     // Range 2: Voltage efficiency bonus
     if (volts >= 240) {
-      bonus += 0.4; // High voltage (240V)
+      bonus += 0.4; // High voltage (240V) - e.g., Kettle 240V
     } else if (volts >= 220) {
       bonus += 0.3; // Medium-high voltage (220V)
     } else if (volts >= 110) {
-      bonus += 0.1; // Standard voltage (110V)
+      bonus += 0.1; // Standard voltage (110V) - e.g., MacBook, Kettle 110V
     }
+    // No bonus for volts < 110
     
     // Range 3: Power density bonus (Watts per Amp)
     const powerDensity = watts / amps;
     if (powerDensity >= 200) {
-      bonus += 0.6; // Very high power density (200+ W/A)
+      bonus += 0.6; // Very high power density (200+ W/A) - e.g., Kettle 240V: 2000/8.33 = 240
     } else if (powerDensity >= 150) {
       bonus += 0.4; // High power density (150-200 W/A)
     } else if (powerDensity >= 100) {
-      bonus += 0.2; // Medium power density (100-150 W/A)
+      bonus += 0.2; // Medium power density (100-150 W/A) - e.g., MacBook: 140/1.27 = 110.2, Kettle 110V: 2000/18.18 = 110
     } else if (powerDensity >= 50) {
       bonus += 0.1; // Low-medium power density (50-100 W/A)
     }
+    // No bonus for power density < 50
     
     // Round to 1 decimal place
     return Math.round(bonus * 10) / 10;

@@ -1,12 +1,13 @@
 /**
  * Unified Cloud Service
- * Integrates AWS, Google Cloud, and Azure services in one unified interface
+ * Integrates AWS, Google Cloud, Azure, and Huawei Cloud services in one unified interface
+ * Huawei Cloud added for Asia market, decentralization, and Cardano/ADA integration
  */
 
 export interface CloudProvider {
   id: string;
   name: string;
-  type: 'aws' | 'google' | 'azure';
+  type: 'aws' | 'google' | 'azure' | 'huawei';
   icon: string;
   color: string;
   enabled: boolean;
@@ -23,7 +24,7 @@ export interface CloudProvider {
 export interface CloudService {
   id: string;
   name: string;
-  provider: 'aws' | 'google' | 'azure';
+  provider: 'aws' | 'google' | 'azure' | 'huawei';
   category: 'compute' | 'storage' | 'database' | 'ai' | 'security' | 'networking' | 'analytics';
   description: string;
   icon: string;
@@ -53,7 +54,7 @@ export interface CloudResource {
   id: string;
   name: string;
   type: string;
-  provider: 'aws' | 'google' | 'azure';
+  provider: 'aws' | 'google' | 'azure' | 'huawei';
   region: string;
   status: 'running' | 'stopped' | 'creating' | 'deleting' | 'error';
   cost: number;
@@ -138,6 +139,21 @@ class UnifiedCloudService {
           tier: 'basic',
           cost: 'Pay-as-you-go',
           features: ['Free tier available', 'Reserved instances', 'Hybrid benefits']
+        }
+      },
+      {
+        id: 'huawei',
+        name: 'Huawei Cloud',
+        type: 'huawei' as const,
+        icon: '🇨🇳',
+        color: '#FF6900',
+        enabled: true,
+        region: 'ap-southeast-1', // Asia-Pacific region
+        features: ['ECS', 'OBS', 'FunctionGraph', 'RDS', 'ModelArts', 'Blockchain Service'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['Free tier available', 'Asia-optimized pricing', 'Cardano/ADA integration support']
         }
       }
     ];
@@ -389,6 +405,105 @@ class UnifiedCloudService {
           cost: '1M requests/month free',
           features: ['1M executions', '400,000 GB-seconds']
         }
+      },
+
+      // Huawei Cloud Services
+      {
+        id: 'huawei_ecs',
+        name: 'Huawei Cloud ECS',
+        provider: 'huawei' as const,
+        category: 'compute' as const,
+        description: 'Elastic Cloud Server - Scalable virtual machines optimized for Asia-Pacific',
+        icon: '🖥️',
+        color: '#FF6900',
+        enabled: true,
+        apiEndpoint: 'https://ecs.ap-southeast-1.myhuaweicloud.com',
+        documentation: 'https://support.huaweicloud.com/en-us/productdesc-ecs/',
+        features: ['Auto-scaling', 'Load balancing', 'Asia-optimized', 'Huawei device integration'],
+        supportedRegions: ['ap-southeast-1', 'ap-southeast-2', 'cn-north-1', 'cn-east-2'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['Free tier available', 'Asia-optimized pricing', 'Huawei device native support']
+        },
+        startupProgram: {
+          hasStartupProgram: true,
+          programName: 'Huawei Cloud Startup Program',
+          creditsAmount: 'Varies by region',
+          benefits: [
+            'Huawei Cloud Credits',
+            'Free tier access',
+            'Technical support',
+            'Asia-Pacific market access',
+            'Cardano/blockchain integration support',
+            'Huawei device ecosystem integration'
+          ],
+          eligibility: [
+            'Early-stage startups',
+            'Asia-Pacific focus preferred',
+            'Technology focus preferred',
+            'Blockchain/decentralization projects welcome'
+          ],
+          applicationUrl: 'https://www.huaweicloud.com/',
+          freeTierInfo: 'Free tier available with basic ECS instances'
+        }
+      },
+      {
+        id: 'huawei_obs',
+        name: 'Huawei Cloud OBS',
+        provider: 'huawei' as const,
+        category: 'storage' as const,
+        description: 'Object Storage Service - Decentralized-friendly storage for Asia market',
+        icon: '🗄️',
+        color: '#FF6900',
+        enabled: true,
+        apiEndpoint: 'https://obs.ap-southeast-1.myhuaweicloud.com',
+        documentation: 'https://support.huaweicloud.com/en-us/productdesc-obs/',
+        features: ['Unlimited storage', 'Multi-region', 'CDN integration', 'Blockchain-compatible'],
+        supportedRegions: ['ap-southeast-1', 'ap-southeast-2', 'cn-north-1', 'cn-east-2'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['Free tier available', 'Asia-optimized pricing', 'Blockchain storage support']
+        }
+      },
+      {
+        id: 'huawei_functiongraph',
+        name: 'Huawei FunctionGraph',
+        provider: 'huawei' as const,
+        category: 'compute' as const,
+        description: 'Serverless compute optimized for Asia-Pacific and blockchain workloads',
+        icon: '⚡',
+        color: '#FF6900',
+        enabled: true,
+        apiEndpoint: 'https://functiongraph.ap-southeast-1.myhuaweicloud.com',
+        documentation: 'https://support.huaweicloud.com/en-us/productdesc-functiongraph/',
+        features: ['Serverless', 'Event-driven', 'Auto-scaling', 'Blockchain integration', 'Cardano support'],
+        supportedRegions: ['ap-southeast-1', 'ap-southeast-2', 'cn-north-1', 'cn-east-2'],
+        pricing: {
+          tier: 'free',
+          cost: '1M invocations/month free',
+          features: ['1M invocations', '400,000 GB-seconds', 'Pay-per-request']
+        }
+      },
+      {
+        id: 'huawei_blockchain',
+        name: 'Huawei Blockchain Service',
+        provider: 'huawei' as const,
+        category: 'security' as const,
+        description: 'Blockchain service with Cardano/ADA integration support',
+        icon: '⛓️',
+        color: '#FF6900',
+        enabled: true,
+        apiEndpoint: 'https://bcs.ap-southeast-1.myhuaweicloud.com',
+        documentation: 'https://support.huaweicloud.com/en-us/productdesc-bcs/',
+        features: ['Multi-chain support', 'Cardano integration', 'ADA compatibility', 'Decentralized storage'],
+        supportedRegions: ['ap-southeast-1', 'ap-southeast-2', 'cn-north-1'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['Blockchain nodes', 'Smart contract support', 'Cardano/ADA integration']
+        }
       }
     ];
 
@@ -425,7 +540,7 @@ class UnifiedCloudService {
   /**
    * Get services by provider
    */
-  public getServicesByProvider(provider: 'aws' | 'google' | 'azure'): CloudService[] {
+  public getServicesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei'): CloudService[] {
     return Array.from(this.services.values()).filter(service => service.provider === provider);
   }
 
@@ -502,7 +617,7 @@ class UnifiedCloudService {
   /**
    * Get resources by provider
    */
-  public async getResourcesByProvider(provider: 'aws' | 'google' | 'azure'): Promise<CloudResource[]> {
+  public async getResourcesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei'): Promise<CloudResource[]> {
     const resources = Array.from(this.resources.values());
     return resources.filter(resource => resource.provider === provider);
   }
@@ -581,10 +696,12 @@ class UnifiedCloudService {
    */
   public getRecommendedServices(useCase: string): CloudService[] {
     const recommendations: Record<string, string[]> = {
-      'web-app': ['aws_ec2', 'gcp_compute', 'azure_vm', 'aws_s3', 'gcp_storage', 'azure_blob'],
-      'serverless': ['aws_lambda', 'gcp_functions', 'azure_functions'],
-      'data-analytics': ['aws_s3', 'gcp_storage', 'azure_blob'],
-      'ai-ml': ['aws_s3', 'gcp_storage', 'azure_blob']
+      'web-app': ['aws_ec2', 'gcp_compute', 'azure_vm', 'huawei_ecs', 'aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
+      'serverless': ['aws_lambda', 'gcp_functions', 'azure_functions', 'huawei_functiongraph'],
+      'data-analytics': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
+      'ai-ml': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
+      'blockchain': ['huawei_blockchain', 'huawei_obs', 'huawei_functiongraph'],
+      'asia-market': ['huawei_ecs', 'huawei_obs', 'huawei_functiongraph', 'huawei_blockchain']
     };
 
     const recommendedIds = recommendations[useCase] || [];

@@ -28,6 +28,7 @@ import ProfileViewsTracker from '../components/profile/ProfileViewsTracker';
 import UnFrackTab from '../components/unfrack/UnFrackTab';
 import ProfileViewsService from '../services/ProfileViewsService';
 import DispenserPriceComparisonSection from '../components/dispenser/DispenserPriceComparisonSection';
+import UniversalAccessCardManager from '../components/UniversalAccessCardManager';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -784,6 +785,14 @@ const WalletScreen: React.FC = () => {
       {claimingAddress && (
         <>
           <NFTMintPanel walletAddress={claimingAddress} />
+          <View style={{ height: 16 }} />
+        </>
+      )}
+
+      {/* Universal Access Cards (0 fees on ERGO) */}
+      {claimingAddress && (
+        <>
+          <UniversalAccessCardManager />
           <View style={{ height: 16 }} />
         </>
       )}

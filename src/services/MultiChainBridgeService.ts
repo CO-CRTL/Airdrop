@@ -1,0 +1,602 @@
+/**
+ * Multi-Chain Bridge Service
+ * Supports all bridges + allows users to add their own custom bridges
+ * Chains stay on their native chain (no burn/sweep)
+ * Chains can plug themselves in and people add it if they want
+ */
+
+export interface ChainBridge {
+  id: string;
+  chainId: string;
+  chainName: string;
+  type: 'eutxo' | 'account' | 'utxo' | 'hybrid';
+  bridgeProtocol: string; // e.g., 'rosen', 'wanchain', 'custom', 'user_defined'
+  apiEndpoint: string;
+  isPluggable: boolean; // Can be added dynamically
+  isCustom: boolean; // User-defined bridge
+  addedBy?: string; // User ID who added this bridge
+  cost: number; // 0 = free to add
+  supportedAssets: string[];
+  transactionSpeed: 'fast' | 'medium' | 'slow';
+  fees: {
+    base: number;
+    percentage: number;
+  };
+  status: 'active' | 'pending' | 'inactive';
+  description?: string;
+  website?: string;
+  verified: boolean; // Verified bridges vs user-added
+}
+
+export interface BridgeConnection {
+  fromChain: string;
+  toChain: string;
+  bridgeProtocol: string;
+  bridgeId: string;
+  status: 'active' | 'pending' | 'inactive';
+  cost: number; // 0 = free
+  estimatedTime: string;
+  fees: {
+    base: number;
+    percentage: number;
+  };
+}
+
+export interface CustomBridgeRequest {
+  chainId: string;
+  chainName: string;
+  bridgeProtocol: string;
+  apiEndpoint: string;
+  description?: string;
+  website?: string;
+  supportedAssets: string[];
+  addedBy: string;
+}
+
+export interface BridgeTransaction {
+  id: string;
+  fromChain: string;
+  toChain: string;
+  fromAsset: string;
+  toAsset: string;
+  fromAmount: number;
+  toAmount: number;
+  bridgeId: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  transactionHash?: string;
+  estimatedTime?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+class MultiChainBridgeService {
+  private static instance: MultiChainBridgeService;
+  private bridges: Map<string, ChainBridge> = new Map();
+  private connections: Map<string, BridgeConnection> = new Map();
+  private transactions: Map<string, BridgeTransaction> = new Map();
+  private customBridges: Map<string, ChainBridge> = new Map(); // User-added bridges
+
+  private constructor() {
+    this.initializeDefaultBridges();
+  }
+
+  public static getInstance(): MultiChainBridgeService {
+    if (!MultiChainBridgeService.instance) {
+      MultiChainBridgeService.instance = new MultiChainBridgeService();
+    }
+    return MultiChainBridgeService.instance;
+  }
+
+  /**
+   * Initialize default bridges (all major blockchains)
+   */
+  private initializeDefaultBridges(): void {
+    // EUTXO Chains (Core)
+    this.addBridge({
+      id: 'cardano',
+      chainId: 'cardano',
+      chainName: 'Cardano',
+      type: 'eutxo',
+      bridgeProtocol: 'native',
+      apiEndpoint: 'https://api.cardano.org',
+      isPluggable: false,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ADA', 'CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'SUNDAE'],
+      transactionSpeed: 'medium',
+      fees: { base: 0.17, percentage: 0 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'ergo',
+      chainId: 'ergo',
+      chainName: 'Ergo',
+      type: 'eutxo',
+      bridgeProtocol: 'native',
+      apiEndpoint: 'https://api.ergoplatform.com',
+      isPluggable: false,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ERG', 'CO', 'PY'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.001, percentage: 0 },
+      status: 'active',
+      verified: true
+    });
+
+    // Major Account-Based Chains
+    this.addBridge({
+      id: 'ethereum',
+      chainId: 'ethereum',
+      chainName: 'Ethereum',
+      type: 'account',
+      bridgeProtocol: 'rosen',
+      apiEndpoint: 'https://api.ethereum.org',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ETH', 'USDT', 'USDC', 'DAI', 'WBTC'],
+      transactionSpeed: 'slow',
+      fees: { base: 0.01, percentage: 0.1 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'polygon',
+      chainId: 'polygon',
+      chainName: 'Polygon',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.polygon.io',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['MATIC', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.001, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'solana',
+      chainId: 'solana',
+      chainName: 'Solana',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.solana.com',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['SOL', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.00025, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'avalanche',
+      chainId: 'avalanche',
+      chainName: 'Avalanche',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.avax.network',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['AVAX', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.001, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'arbitrum',
+      chainId: 'arbitrum',
+      chainName: 'Arbitrum',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.arbitrum.io',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ETH', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.0001, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'optimism',
+      chainId: 'optimism',
+      chainName: 'Optimism',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.optimism.io',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ETH', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.0001, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    this.addBridge({
+      id: 'base',
+      chainId: 'base',
+      chainName: 'Base',
+      type: 'account',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.base.org',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ETH', 'USDT', 'USDC'],
+      transactionSpeed: 'fast',
+      fees: { base: 0.0001, percentage: 0.05 },
+      status: 'active',
+      verified: true
+    });
+
+    // UTXO Chains
+    this.addBridge({
+      id: 'bitcoin',
+      chainId: 'bitcoin',
+      chainName: 'Bitcoin',
+      type: 'utxo',
+      bridgeProtocol: 'wanchain',
+      apiEndpoint: 'https://api.blockchain.info',
+      isPluggable: true,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['BTC', 'WBTC'],
+      transactionSpeed: 'slow',
+      fees: { base: 0.0001, percentage: 0.1 },
+      status: 'active',
+      verified: true
+    });
+
+    // Build connections between all chains
+    this.buildBridgeConnections();
+  }
+
+  /**
+   * Add a bridge (for default bridges)
+   */
+  private addBridge(bridge: ChainBridge): void {
+    this.bridges.set(bridge.id, bridge);
+  }
+
+  /**
+   * Add custom bridge (user-defined)
+   */
+  async addCustomBridge(request: CustomBridgeRequest): Promise<{
+    success: boolean;
+    bridge?: ChainBridge;
+    error?: string;
+  }> {
+    try {
+      const bridgeId = `custom_${request.chainId}_${Date.now()}`;
+      
+      const bridge: ChainBridge = {
+        id: bridgeId,
+        chainId: request.chainId,
+        chainName: request.chainName,
+        type: 'hybrid', // Default for custom bridges
+        bridgeProtocol: request.bridgeProtocol,
+        apiEndpoint: request.apiEndpoint,
+        isPluggable: true,
+        isCustom: true,
+        addedBy: request.addedBy,
+        cost: 0, // Free to add
+        supportedAssets: request.supportedAssets,
+        transactionSpeed: 'medium',
+        fees: { base: 0.001, percentage: 0.1 }, // Default fees
+        status: 'pending', // Needs verification
+        description: request.description,
+        website: request.website,
+        verified: false
+      };
+
+      this.customBridges.set(bridgeId, bridge);
+      this.bridges.set(bridgeId, bridge);
+
+      // Build connections for new bridge
+      this.buildBridgeConnections();
+
+      return {
+        success: true,
+        bridge
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to add custom bridge'
+      };
+    }
+  }
+
+  /**
+   * Build bridge connections between all chains
+   */
+  private buildBridgeConnections(): void {
+    const allBridges = Array.from(this.bridges.values());
+    
+    // Clear existing connections
+    this.connections.clear();
+
+    // Create connections between all chains
+    for (let i = 0; i < allBridges.length; i++) {
+      for (let j = i + 1; j < allBridges.length; j++) {
+        const fromBridge = allBridges[i];
+        const toBridge = allBridges[j];
+
+        // Determine best bridge protocol for this connection
+        const bridgeProtocol = this.selectBridgeProtocol(fromBridge, toBridge);
+
+        const connectionId = `${fromBridge.chainId}_${toBridge.chainId}`;
+        const connection: BridgeConnection = {
+          fromChain: fromBridge.chainId,
+          toChain: toBridge.chainId,
+          bridgeProtocol,
+          bridgeId: `${fromBridge.id}_${toBridge.id}`,
+          status: 'active',
+          cost: 0, // Free to use
+          estimatedTime: this.estimateBridgeTime(fromBridge, toBridge),
+          fees: {
+            base: Math.max(fromBridge.fees.base, toBridge.fees.base),
+            percentage: Math.max(fromBridge.fees.percentage, toBridge.fees.percentage)
+          }
+        };
+
+        this.connections.set(connectionId, connection);
+      }
+    }
+  }
+
+  /**
+   * Select best bridge protocol for connection
+   */
+  private selectBridgeProtocol(from: ChainBridge, to: ChainBridge): string {
+    // If both are EUTXO, use native protocol
+    if (from.type === 'eutxo' && to.type === 'eutxo') {
+      return 'native';
+    }
+
+    // Prefer Rosen for Cardano/Ergo connections
+    if ((from.chainId === 'cardano' || from.chainId === 'ergo') &&
+        (to.chainId === 'cardano' || to.chainId === 'ergo')) {
+      return 'rosen';
+    }
+
+    // Use Wanchain for most cross-chain
+    return 'wanchain';
+  }
+
+  /**
+   * Estimate bridge time
+   */
+  private estimateBridgeTime(from: ChainBridge, to: ChainBridge): string {
+    const speeds = {
+      fast: 1,
+      medium: 5,
+      slow: 15
+    };
+
+    const maxTime = Math.max(speeds[from.transactionSpeed], speeds[to.transactionSpeed]);
+    return `${maxTime}-${maxTime + 5} minutes`;
+  }
+
+  /**
+   * Get all bridges
+   */
+  getAllBridges(): ChainBridge[] {
+    return Array.from(this.bridges.values());
+  }
+
+  /**
+   * Get verified bridges only
+   */
+  getVerifiedBridges(): ChainBridge[] {
+    return Array.from(this.bridges.values()).filter(b => b.verified);
+  }
+
+  /**
+   * Get custom bridges (user-added)
+   */
+  getCustomBridges(userId?: string): ChainBridge[] {
+    const custom = Array.from(this.customBridges.values());
+    if (userId) {
+      return custom.filter(b => b.addedBy === userId);
+    }
+    return custom;
+  }
+
+  /**
+   * Get bridge by ID
+   */
+  getBridge(bridgeId: string): ChainBridge | null {
+    return this.bridges.get(bridgeId) || null;
+  }
+
+  /**
+   * Get bridge connections
+   */
+  getBridgeConnections(fromChain?: string, toChain?: string): BridgeConnection[] {
+    const allConnections = Array.from(this.connections.values());
+    
+    if (fromChain && toChain) {
+      return allConnections.filter(
+        c => c.fromChain === fromChain && c.toChain === toChain
+      );
+    }
+    
+    if (fromChain) {
+      return allConnections.filter(c => c.fromChain === fromChain);
+    }
+    
+    if (toChain) {
+      return allConnections.filter(c => c.toChain === toChain);
+    }
+    
+    return allConnections;
+  }
+
+  /**
+   * Create bridge transaction
+   */
+  async createBridgeTransaction(
+    userId: string,
+    fromChain: string,
+    toChain: string,
+    fromAsset: string,
+    toAsset: string,
+    fromAmount: number
+  ): Promise<{
+    success: boolean;
+    transaction?: BridgeTransaction;
+    error?: string;
+  }> {
+    try {
+      const connection = this.connections.get(`${fromChain}_${toChain}`);
+      if (!connection) {
+        return {
+          success: false,
+          error: `No bridge connection found between ${fromChain} and ${toChain}`
+        };
+      }
+
+      // Calculate fees and output amount
+      const fees = fromAmount * (connection.fees.percentage / 100) + connection.fees.base;
+      const toAmount = fromAmount - fees;
+
+      const transactionId = `bridge_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      const transaction: BridgeTransaction = {
+        id: transactionId,
+        fromChain,
+        toChain,
+        fromAsset,
+        toAsset,
+        fromAmount,
+        toAmount,
+        bridgeId: connection.bridgeId,
+        status: 'pending',
+        estimatedTime: connection.estimatedTime,
+        createdAt: new Date().toISOString()
+      };
+
+      this.transactions.set(transactionId, transaction);
+
+      // Process bridge transaction (async)
+      this.processBridgeTransaction(transactionId);
+
+      return {
+        success: true,
+        transaction
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to create bridge transaction'
+      };
+    }
+  }
+
+  /**
+   * Process bridge transaction
+   */
+  private async processBridgeTransaction(transactionId: string): Promise<void> {
+    const transaction = this.transactions.get(transactionId);
+    if (!transaction) return;
+
+    try {
+      // Update status to processing
+      transaction.status = 'processing';
+      this.transactions.set(transactionId, transaction);
+
+      // Execute bridge (mock implementation - replace with actual bridge protocol)
+      // This would interact with the actual bridge protocol (Rosen, Wanchain, etc.)
+      await this.executeBridge(transaction);
+
+      // Update to completed
+      transaction.status = 'completed';
+      transaction.completedAt = new Date().toISOString();
+      this.transactions.set(transactionId, transaction);
+    } catch (error) {
+      transaction.status = 'failed';
+      this.transactions.set(transactionId, transaction);
+      console.error('Error processing bridge transaction:', error);
+    }
+  }
+
+  /**
+   * Execute bridge (mock - replace with actual bridge protocol)
+   */
+  private async executeBridge(transaction: BridgeTransaction): Promise<void> {
+    // Mock implementation
+    // In production, this would:
+    // 1. Lock assets on source chain
+    // 2. Mint/release on destination chain
+    // 3. Update transaction hash
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    transaction.transactionHash = `tx_${transaction.id}_${Date.now()}`;
+  }
+
+  /**
+   * Get transaction by ID
+   */
+  getTransaction(transactionId: string): BridgeTransaction | null {
+    return this.transactions.get(transactionId) || null;
+  }
+
+  /**
+   * Get user's bridge transactions
+   */
+  getUserTransactions(userId: string): BridgeTransaction[] {
+    // In production, filter by userId
+    return Array.from(this.transactions.values());
+  }
+
+  /**
+   * Remove custom bridge
+   */
+  async removeCustomBridge(bridgeId: string, userId: string): Promise<boolean> {
+    const bridge = this.customBridges.get(bridgeId);
+    if (!bridge || bridge.addedBy !== userId) {
+      return false;
+    }
+
+    this.customBridges.delete(bridgeId);
+    this.bridges.delete(bridgeId);
+    this.buildBridgeConnections(); // Rebuild connections
+
+    return true;
+  }
+
+  /**
+   * Verify custom bridge (admin function)
+   */
+  async verifyCustomBridge(bridgeId: string): Promise<boolean> {
+    const bridge = this.customBridges.get(bridgeId);
+    if (!bridge) return false;
+
+    bridge.verified = true;
+    bridge.status = 'active';
+    this.customBridges.set(bridgeId, bridge);
+    this.bridges.set(bridgeId, bridge);
+
+    return true;
+  }
+}
+
+export default MultiChainBridgeService.getInstance();
+

@@ -20,6 +20,8 @@ import TicketList from '../market/TicketList';
 import OCommerceService, { type OCommerceProduct } from '../../services/OCommerceService';
 import UnifiedMarketplaceService, { type MarketplaceItem } from '../../services/UnifiedMarketplaceService';
 import UnifiedMarketplaceCard from '../market/UnifiedMarketplaceCard';
+import OAuthService from '../../services/OAuthService';
+import { Alert } from 'react-native';
 
 type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud';
 type AllTabMode = 'crypto';
@@ -58,6 +60,7 @@ const MarketSection: React.FC = () => {
   const [ticketFavorites, setTicketFavorites] = useState<Set<string>>(new Set());
   const [marketplaceItems, setMarketplaceItems] = useState<MarketplaceItem[]>([]);
   const [marketplaceFavorites, setMarketplaceFavorites] = useState<Set<string>>(new Set());
+  const [stripeBridgeLoading, setStripeBridgeLoading] = useState(false);
 
   useEffect(() => {
     loadMarketData();
@@ -413,6 +416,42 @@ const MarketSection: React.FC = () => {
       // Alert.alert('Error', 'Failed to submit petition. Please try again.');
     } finally {
       setPetitionLoading(false);
+    }
+  };
+
+  const handleStripeBridge = async () => {
+    if (!isAuthenticated) {
+      Alert.alert('Login Required', 'Please login to bridge funds with Stripe');
+      return;
+    }
+
+    try {
+      setStripeBridgeLoading(true);
+      const oauthService = OAuthService.getInstance();
+      const result = await oauthService.signInWithStripe();
+
+      if (result.success && result.user) {
+        Alert.alert(
+          'Stripe Bridge Connected',
+          'Your Stripe account has been successfully connected. You can now bridge funds to start minting.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert(
+          'Bridge Failed',
+          result.error || 'Failed to connect Stripe. Please try again.',
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (error) {
+      console.error('Error initiating Stripe bridge:', error);
+      Alert.alert(
+        'Error',
+        'An error occurred while connecting to Stripe. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setStripeBridgeLoading(false);
     }
   };
 
@@ -1043,6 +1082,41 @@ const MarketSection: React.FC = () => {
                   </View>
                 </View>
               </View>
+
+              {/* Mint Section with Stripe Bridge */}
+              <View style={styles.mintSection}>
+                <View style={styles.mintCard}>
+                  <View style={styles.mintHeader}>
+                    <Ionicons name="cube" size={24} color="#3154A5" />
+                    <Text style={styles.mintTitle}>Mint Section</Text>
+                  </View>
+                  <Text style={styles.mintDescription}>
+                    Bridge funds from Stripe to start minting tokens and NFTs on Cardano
+                  </Text>
+                  
+                  <TouchableOpacity
+                    style={[styles.stripeBridgeButton, stripeBridgeLoading && styles.stripeBridgeButtonDisabled]}
+                    onPress={handleStripeBridge}
+                    disabled={stripeBridgeLoading}
+                  >
+                    {stripeBridgeLoading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="card" size={20} color="#FFFFFF" />
+                        <Text style={styles.stripeBridgeButtonText}>Bridge by Stripe</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                  
+                  <View style={styles.mintFeatures}>
+                    <Text style={styles.mintFeature}>• Secure credit card payments</Text>
+                    <Text style={styles.mintFeature}>• Instant fund bridging</Text>
+                    <Text style={styles.mintFeature}>• Support for token and NFT minting</Text>
+                    <Text style={styles.mintFeature}>• Seamless Cardano integration</Text>
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         ) : activeTab === 'ticker' ? (
@@ -1665,6 +1739,73 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   snekxFeature: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+    lineHeight: 16,
+  },
+  mintSection: {
+    marginTop: 20,
+    paddingHorizontal: 16,
+  },
+  mintCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  mintHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  mintTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#3154A5',
+    textAlign: 'center',
+  },
+  mintDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  stripeBridgeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#635BFF',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    gap: 8,
+    minWidth: 200,
+  },
+  stripeBridgeButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
+  stripeBridgeButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  mintFeatures: {
+    alignItems: 'flex-start',
+    width: '100%',
+    marginTop: 16,
+  },
+  mintFeature: {
     fontSize: 12,
     color: '#6B7280',
     marginBottom: 4,

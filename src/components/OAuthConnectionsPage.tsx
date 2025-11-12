@@ -154,6 +154,14 @@ const OAuthConnectionsPage: React.FC<OAuthConnectionsPageProps> = ({
       category: 'OAuth',
     },
     {
+      id: 'huawei',
+      name: 'Huawei',
+      icon: 'phone-portrait',
+      color: '#FF6900',
+      description: 'Connect with Huawei account (Parent Provider - Email, Watches, Wearables, Gadgets, Cloud)',
+      category: 'OAuth',
+    },
+    {
       id: 'email',
       name: 'Email',
       icon: 'mail',
