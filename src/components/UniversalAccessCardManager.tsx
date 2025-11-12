@@ -55,6 +55,9 @@ const UniversalAccessCardManager: React.FC<UniversalAccessCardManagerProps> = ({
       biometric: false,
     },
     accessTypes: ['ev_charging'] as AccessType[],
+    priority: 'security' as 'security' | 'speed', // ADA+IAG for security, ERG+IAG for speed
+    addToApplePay: false,
+    addToGooglePay: false,
   });
 
   // Deploy access form state
@@ -107,6 +110,9 @@ const UniversalAccessCardManager: React.FC<UniversalAccessCardManagerProps> = ({
         accessTypes: newCard.accessTypes,
         name: newCard.name,
         description: newCard.description,
+        priority: newCard.priority, // ADA+IAG (security) or ERG+IAG (speed)
+        addToApplePay: newCard.addToApplePay,
+        addToGooglePay: newCard.addToGooglePay,
       });
 
       if (result.success && result.accessCard) {
@@ -125,6 +131,9 @@ const UniversalAccessCardManager: React.FC<UniversalAccessCardManagerProps> = ({
             biometric: false,
           },
           accessTypes: ['ev_charging'],
+          priority: 'security',
+          addToApplePay: false,
+          addToGooglePay: false,
         });
         if (onCardCreated) {
           onCardCreated(result.accessCard);
@@ -471,6 +480,110 @@ const UniversalAccessCardManager: React.FC<UniversalAccessCardManagerProps> = ({
                 ))}
               </View>
 
+              <Text style={[styles.inputLabel, { color: theme.text }]}>Priority</Text>
+              <View style={styles.prioritySelector}>
+                <TouchableOpacity
+                  style={[
+                    styles.priorityButton,
+                    {
+                      backgroundColor: newCard.priority === 'security' ? theme.primary : theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setNewCard({ ...newCard, priority: 'security' })}
+                >
+                  <Ionicons name="shield" size={20} color={newCard.priority === 'security' ? '#fff' : theme.text} />
+                  <Text
+                    style={[
+                      styles.priorityButtonText,
+                      { color: newCard.priority === 'security' ? '#fff' : theme.text },
+                    ]}
+                  >
+                    Security (ADA+IAG)
+                  </Text>
+                  <Text
+                    style={[
+                      styles.priorityButtonSubtext,
+                      { color: newCard.priority === 'security' ? '#fff' : theme.textSecondary },
+                    ]}
+                  >
+                    Cardano first
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.priorityButton,
+                    {
+                      backgroundColor: newCard.priority === 'speed' ? theme.primary : theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setNewCard({ ...newCard, priority: 'speed' })}
+                >
+                  <Ionicons name="flash" size={20} color={newCard.priority === 'speed' ? '#fff' : theme.text} />
+                  <Text
+                    style={[
+                      styles.priorityButtonText,
+                      { color: newCard.priority === 'speed' ? '#fff' : theme.text },
+                    ]}
+                  >
+                    Speed (ERG+IAG)
+                  </Text>
+                  <Text
+                    style={[
+                      styles.priorityButtonSubtext,
+                      { color: newCard.priority === 'speed' ? '#fff' : theme.textSecondary },
+                    ]}
+                  >
+                    ERGO first
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.inputLabel, { color: theme.text }]}>Add to Mobile Wallet</Text>
+              <View style={styles.mobileWalletOptions}>
+                <TouchableOpacity
+                  style={[
+                    styles.mobileWalletToggle,
+                    {
+                      backgroundColor: newCard.addToApplePay ? theme.primary : theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setNewCard({ ...newCard, addToApplePay: !newCard.addToApplePay })}
+                >
+                  <Ionicons name="logo-apple" size={20} color={newCard.addToApplePay ? '#fff' : theme.text} />
+                  <Text
+                    style={[
+                      styles.mobileWalletText,
+                      { color: newCard.addToApplePay ? '#fff' : theme.text },
+                    ]}
+                  >
+                    Apple Pay
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.mobileWalletToggle,
+                    {
+                      backgroundColor: newCard.addToGooglePay ? theme.primary : theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setNewCard({ ...newCard, addToGooglePay: !newCard.addToGooglePay })}
+                >
+                  <Ionicons name="logo-google" size={20} color={newCard.addToGooglePay ? '#fff' : theme.text} />
+                  <Text
+                    style={[
+                      styles.mobileWalletText,
+                      { color: newCard.addToGooglePay ? '#fff' : theme.text },
+                    ]}
+                  >
+                    Google Pay
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <TouchableOpacity
                 style={[styles.modalButton, { backgroundColor: theme.primary }]}
                 onPress={handleCreateCard}
@@ -480,16 +593,34 @@ const UniversalAccessCardManager: React.FC<UniversalAccessCardManagerProps> = ({
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <>
-                    <Ionicons name="flash" size={20} color="#fff" />
-                    <Text style={styles.modalButtonText}>Mint on ERGO (0 fees)</Text>
+                    <Ionicons 
+                      name={newCard.priority === 'security' ? 'shield' : 'flash'} 
+                      size={20} 
+                      color="#fff" 
+                    />
+                    <Text style={styles.modalButtonText}>
+                      Mint {newCard.priority === 'security' ? 'on Cardano (ADA+IAG)' : 'on ERGO (ERG+IAG)'}
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
 
               <Text style={[styles.feeNotice, { color: theme.textSecondary }]}>
-                ✓ 0 fees on ERGO{'\n'}
-                ✓ On-chain, you own your data{'\n'}
-                ✓ Backup on Cardano (optional)
+                {newCard.priority === 'security' ? (
+                  <>
+                    ✓ ADA+IAG: Security first{'\n'}
+                    ✓ Cardano primary, ERGO backup{'\n'}
+                    ✓ On-chain, you own your data
+                  </>
+                ) : (
+                  <>
+                    ✓ ERG+IAG: Speed first{'\n'}
+                    ✓ ERGO primary, Cardano backup{'\n'}
+                    ✓ 0 fees on ERGO
+                  </>
+                )}
+                {newCard.addToApplePay && '\n✓ Added to Apple Pay'}
+                {newCard.addToGooglePay && '\n✓ Added to Google Pay'}
               </Text>
             </ScrollView>
           </View>
@@ -901,6 +1032,45 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 12,
     lineHeight: 18,
+  },
+  prioritySelector: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  priorityButton: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 8,
+  },
+  priorityButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  priorityButtonSubtext: {
+    fontSize: 10,
+  },
+  mobileWalletOptions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  mobileWalletToggle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 8,
+  },
+  mobileWalletText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

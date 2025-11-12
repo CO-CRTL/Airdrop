@@ -85,8 +85,7 @@ class OAuthActionTrackingService {
         userId,
         provider,
         actionType,
-        verification.verified,
-        metadata
+        verification.verified
       );
 
       // Record action
@@ -327,14 +326,13 @@ class OAuthActionTrackingService {
   /**
    * Award QP for verified OAuth action
    * More OAuth connections = more QP potential
-   * Uses full tier range I-VII and M (Infinity) for major accomplishments
+   * I-VII for all task tips
    */
   private async awardQPForOAuthAction(
     userId: string,
     provider: string,
     actionType: OAuthActionType,
-    verified: boolean,
-    metadata?: any
+    verified: boolean
   ): Promise<number> {
     if (!verified) {
       return 0;
@@ -345,31 +343,9 @@ class OAuthActionTrackingService {
       const oauthUsers = await this.oauthService.getAllOAuthUsers(userId);
       const connectionCount = oauthUsers.length;
 
-      // Check if this is a major accomplishment (viral post, milestone, etc.)
-      const isMajorAccomplishment = metadata?.isMajorAccomplishment || false;
-
-      // Base QP for action type (I-VII or M/Infinity)
-      const actionTier = this.getActionTier(actionType, isMajorAccomplishment);
+      // Base QP for action type (I-VII for all task tips)
+      const actionTier = this.getActionTier(actionType);
       const baseQP = this.getTierQP(actionTier);
-
-      // For Infinity tier (M), don't apply multiplier (already major accomplishment)
-      if (actionTier === 'Infinity') {
-        // Record QP for major accomplishment
-        await this.qpService.recordManualInteraction({
-          userId,
-          action: `oauth_action_${provider}_${actionType}_major`,
-          words: 0,
-          qualityTier: 'Infinity',
-          metadata: {
-            provider,
-            actionType,
-            isMajorAccomplishment: true,
-            connectionCount,
-          },
-        });
-
-        return baseQP;
-      }
 
       // Bonus QP for having more OAuth connections (friend once, benefits all)
       // Each additional OAuth connection adds 0.1x multiplier (capped at 2x)
@@ -399,14 +375,9 @@ class OAuthActionTrackingService {
 
   /**
    * Get action tier based on action type
-   * Uses full tier range I-VII and M (Infinity) for major accomplishments
+   * I-VII for all task tips
    */
-  private getActionTier(actionType: OAuthActionType, isMajorAccomplishment: boolean = false): 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'Infinity' {
-    // Major accomplishments get M (Infinity) tier
-    if (isMajorAccomplishment) {
-      return 'Infinity';
-    }
-
+  private getActionTier(actionType: OAuthActionType): 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' {
     const tierMap: Record<OAuthActionType, 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII'> = {
       like: 'I',
       react: 'I',
@@ -416,16 +387,17 @@ class OAuthActionTrackingService {
       comment: 'II',
       reply: 'II',
       follow: 'III',
-      post: 'IV', // Regular posts
+      post: 'IV',
     };
 
     return tierMap[actionType] || 'I';
   }
 
   /**
-   * Get QP for tier (I-VII and M/Infinity)
+   * Get QP for tier
+   * I-VII for all task tips (1-7 QP)
    */
-  private getTierQP(tier: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'Infinity'): number {
+  private getTierQP(tier: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII'): number {
     const tierQP: Record<string, number> = {
       I: 1,
       II: 2,
@@ -434,7 +406,6 @@ class OAuthActionTrackingService {
       V: 5,
       VI: 6,
       VII: 7,
-      Infinity: 1000000, // M tier for major accomplishments (represented as very large number)
     };
 
     return tierQP[tier] || 1;

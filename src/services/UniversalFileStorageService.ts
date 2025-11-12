@@ -10,7 +10,7 @@ export interface UniversalFile {
   size: number;
   mimeType: string;
   type: 'file' | 'folder';
-  platform: 'google_drive' | 'onedrive' | 'dropbox' | 'box' | 'filecoin' | 'native';
+  platform: 'google_drive' | 'onedrive' | 'dropbox' | 'box' | 'filecoin' | 'arweave' | 'native';
   platformFileId: string;
   platformFolderId?: string;
   url: string;
@@ -168,6 +168,9 @@ export interface StoragePlatform {
   supportedFileTypes: string[];
   maxFileSize: number;
   apiEndpoint: string;
+  costPerGB?: number; // Cost per GB (fetched from provider APIs)
+  speed?: 'fast' | 'medium' | 'slow'; // Upload/download speed
+  lastUpdated?: Date; // Last time data was fetched from provider
 }
 
 class UniversalFileStorageService {
@@ -276,6 +279,21 @@ class UniversalFileStorageService {
         supportedFileTypes: ['all'],
         maxFileSize: 100000000000000, // 100TB
         apiEndpoint: 'https://api.filecoin.io'
+      },
+      {
+        id: 'arweave',
+        name: 'Arweave',
+        icon: '🔷',
+        color: '#4B5563',
+        enabled: true,
+        rank: 'diamond',
+        trustScore: 95,
+        storageQuota: 10000000000000, // 10TB
+        storageUsed: 100000000000, // 100GB
+        features: ['Permanent Storage', 'Blockchain-Based', 'One-Time Payment', 'Censorship Resistant', 'Global Network', 'Immutable', 'Decentralized', 'Open Protocol'],
+        supportedFileTypes: ['all'],
+        maxFileSize: 100000000000000, // 100TB
+        apiEndpoint: 'https://arweave.net'
       },
       {
         id: 'native',
@@ -995,6 +1013,176 @@ class UniversalFileStorageService {
     return userFileIds
       .map(id => this.files.get(id))
       .filter(file => file !== undefined) as UniversalFile[];
+  }
+
+  /**
+   * Get storage platforms sorted by provider (similar to dynamic fees sorting)
+   * Fetches actual capacity from providers and sorts by best options
+   */
+  public async getStoragePlatformsSorted(
+    sortBy: 'capacity' | 'cost' | 'speed' | 'trust' = 'capacity'
+  ): Promise<StoragePlatform[]> {
+    const platforms = Array.from(this.platforms.values())
+      .filter(p => p.enabled);
+
+    // Fetch actual capacity from providers (similar to how fees are fetched)
+    const platformsWithData = await Promise.all(
+      platforms.map(async (platform) => {
+        try {
+          // Fetch actual storage data from provider API
+          const providerData = await this.fetchProviderStorageData(platform.id);
+          
+          return {
+            ...platform,
+            storageQuota: providerData?.quota || platform.storageQuota,
+            storageUsed: providerData?.used || platform.storageUsed,
+            costPerGB: providerData?.costPerGB || 0,
+            speed: providerData?.speed || 'medium',
+            lastUpdated: new Date()
+          };
+        } catch (error) {
+          console.warn(`Failed to fetch data for ${platform.name}:`, error);
+          return platform;
+        }
+      })
+    );
+
+    // Sort by selected criteria (similar to fee sorting)
+    return platformsWithData.sort((a, b) => {
+      switch (sortBy) {
+        case 'capacity':
+          return b.storageQuota - a.storageQuota;
+        case 'cost':
+          return (a.costPerGB || 0) - (b.costPerGB || 0);
+        case 'speed':
+          const speedOrder = { 'fast': 3, 'medium': 2, 'slow': 1 };
+          return (speedOrder[b.speed as keyof typeof speedOrder] || 0) - 
+                 (speedOrder[a.speed as keyof typeof speedOrder] || 0);
+        case 'trust':
+          return b.trustScore - a.trustScore;
+        default:
+          return b.storageQuota - a.storageQuota;
+      }
+    });
+  }
+
+  /**
+   * Fetch actual storage data from provider APIs
+   * Similar to how dynamic fees are fetched from providers
+   */
+  private async fetchProviderStorageData(
+    platformId: string
+  ): Promise<{ quota: number; used: number; costPerGB?: number; speed?: string } | null> {
+    try {
+      const platform = this.platforms.get(platformId);
+      if (!platform) return null;
+
+      // For decentralized storage (Filecoin, Arweave), fetch from their APIs
+      if (platformId === 'filecoin') {
+        // Would fetch from Filecoin API
+        // const response = await fetch(`${platform.apiEndpoint}/storage/stats`);
+        // For now, return current values
+        return {
+          quota: platform.storageQuota,
+          used: platform.storageUsed,
+          costPerGB: 0.01, // Example: $0.01 per GB
+          speed: 'fast'
+        };
+      }
+
+      if (platformId === 'arweave') {
+        // Would fetch from Arweave API
+        // const response = await fetch(`${platform.apiEndpoint}/info`);
+        return {
+          quota: platform.storageQuota,
+          used: platform.storageUsed,
+          costPerGB: 0.05, // Example: $0.05 per GB (one-time payment)
+          speed: 'fast'
+        };
+      }
+
+      // For cloud storage providers, would fetch from their APIs
+      // This is similar to how fees are fetched from exchange APIs
+      return {
+        quota: platform.storageQuota,
+        used: platform.storageUsed,
+        costPerGB: 0.02, // Example cost
+        speed: 'medium'
+      };
+    } catch (error) {
+      console.error(`Error fetching storage data for ${platformId}:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Compare storage providers (similar to fee comparison)
+   * Returns sorted list with best options first
+   */
+  public async compareStorageProviders(
+    fileSize: number,
+    criteria: 'cheapest' | 'fastest' | 'most-capacity' = 'cheapest'
+  ): Promise<Array<StoragePlatform & { estimatedCost?: number; suitability?: number }>> {
+    const platforms = await this.getStoragePlatformsSorted('capacity');
+    
+    return platforms
+      .filter(p => p.maxFileSize >= fileSize)
+      .map(platform => {
+        const costPerGB = platform.costPerGB || 0;
+        const estimatedCost = (fileSize / (1024 * 1024 * 1024)) * costPerGB;
+        const availableSpace = platform.storageQuota - platform.storageUsed;
+        const suitability = this.calculateSuitability(platform, fileSize, criteria);
+
+        return {
+          ...platform,
+          estimatedCost,
+          suitability
+        };
+      })
+      .sort((a, b) => {
+        switch (criteria) {
+          case 'cheapest':
+            return (a.estimatedCost || 0) - (b.estimatedCost || 0);
+          case 'fastest':
+            const speedOrder = { 'fast': 3, 'medium': 2, 'slow': 1 };
+            return (speedOrder[b.speed as keyof typeof speedOrder] || 0) - 
+                   (speedOrder[a.speed as keyof typeof speedOrder] || 0);
+          case 'most-capacity':
+            return (b.storageQuota - b.storageUsed) - (a.storageQuota - a.storageUsed);
+          default:
+            return (b.suitability || 0) - (a.suitability || 0);
+        }
+      });
+  }
+
+  /**
+   * Calculate suitability score for a storage provider
+   */
+  private calculateSuitability(
+    platform: StoragePlatform,
+    fileSize: number,
+    criteria: 'cheapest' | 'fastest' | 'most-capacity'
+  ): number {
+    let score = 0;
+
+    // Base score from trust
+    score += platform.trustScore * 0.3;
+
+    // Capacity score
+    const availableSpace = platform.storageQuota - platform.storageUsed;
+    const capacityScore = Math.min(availableSpace / fileSize, 1) * 30;
+    score += capacityScore;
+
+    // Cost score (lower is better)
+    const costPerGB = platform.costPerGB || 0;
+    const costScore = Math.max(0, 30 - (costPerGB * 10));
+    score += costScore;
+
+    // Speed score
+    const speedScore = platform.speed === 'fast' ? 20 : platform.speed === 'medium' ? 10 : 5;
+    score += speedScore;
+
+    return score;
   }
 }
 

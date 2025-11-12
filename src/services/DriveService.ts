@@ -1785,6 +1785,9 @@ class DriveService {
         case 'filecoin':
           return await this.savePhotoToFilecoin(userId, imageUri, fileName);
         
+        case 'arweave':
+          return await this.savePhotoToArweave(userId, imageUri, fileName);
+        
         case 'iagon':
           return await this.savePhotoToIagon(userId, imageUri, fileName);
         
@@ -2029,6 +2032,46 @@ class DriveService {
         platform: 'filecoin',
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save to Filecoin',
+      };
+    }
+  }
+
+  /**
+   * Save photo to Arweave (permanent blockchain storage)
+   */
+  private async savePhotoToArweave(
+    userId: string,
+    imageUri: string,
+    fileName: string
+  ): Promise<{
+    platform: string;
+    success: boolean;
+    fileId?: string;
+    error?: string;
+  }> {
+    try {
+      // Arweave permanent storage integration
+      // Would use Arweave API to upload file to permanent blockchain storage
+      const universalStorage = UniversalFileStorageService.getInstance();
+      const blob = await this.imageUriToBlob(imageUri);
+      const result = await universalStorage.uploadFile(
+        userId,
+        fileName,
+        blob as any,
+        'arweave'
+      );
+      
+      return {
+        platform: 'arweave',
+        success: result.success || false,
+        fileId: result.fileId,
+        error: result.error,
+      };
+    } catch (error) {
+      return {
+        platform: 'arweave',
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to save to Arweave',
       };
     }
   }

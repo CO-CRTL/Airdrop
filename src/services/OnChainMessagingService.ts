@@ -1,11 +1,12 @@
 /**
  * On-Chain Messaging Service
- * Supports anonymous messaging via Filecoin on-chain storage
+ * Supports anonymous messaging via Filecoin and Arweave on-chain storage
  * Similar to early Bitcoin forums - anonymous but logged permanently
  * 
  * Requirements:
- * - Users must have sufficient FIL (Filecoin) tokens in their wallets
+ * - Users must have sufficient FIL (Filecoin) or AR tokens (Arweave) in their wallets
  * - All messages are permanently immutable on-chain
+ * - Supports both Filecoin and Arweave storage platforms
  */
 
 export interface OnChainMessage {
@@ -13,9 +14,9 @@ export interface OnChainMessage {
   walletAddress: string; // Anonymous identifier (wallet address only)
   message: string;
   timestamp: Date;
-  platform: 'filecoin';
+  platform: 'filecoin' | 'arweave';
   txHash?: string; // On-chain transaction hash
-  cid?: string; // IPFS/Filecoin CID
+  cid?: string; // IPFS/Filecoin CID or Arweave transaction ID
   isLogged: boolean; // Whether message is permanently logged on-chain
 }
 
@@ -152,12 +153,13 @@ class OnChainMessagingService {
   }
 
   /**
-   * Store message on-chain via Filecoin
+   * Store message on-chain via Filecoin or Arweave
    * This creates a permanent, immutable record
    */
   private async storeOnChain(
     message: OnChainMessage,
-    walletAddress: string
+    walletAddress: string,
+    platform: 'filecoin' | 'arweave' = 'filecoin'
   ): Promise<{ success: boolean; txHash?: string; cid?: string; error?: string }> {
     try {
       // Import Universal File Storage Service
@@ -169,19 +171,19 @@ class OnChainMessagingService {
         walletAddress: message.walletAddress,
         message: message.message,
         timestamp: message.timestamp.toISOString(),
-        platform: 'filecoin',
+        platform,
         immutable: true // Mark as immutable
       });
 
       const blob = new Blob([messageData], { type: 'application/json' });
       const fileName = `wallet_chat_${message.id}.json`;
 
-      // Upload to Filecoin (this creates permanent on-chain storage)
+      // Upload to selected platform (Filecoin or Arweave) - this creates permanent on-chain storage
       const result = await storageService.uploadFile(
         walletAddress,
         fileName,
         blob as any,
-        'filecoin'
+        platform
       );
 
       if (result.success && result.fileId) {
@@ -197,7 +199,7 @@ class OnChainMessagingService {
 
       return { success: false, error: 'Upload failed' };
     } catch (error: any) {
-      console.error('Error storing on Filecoin:', error);
+      console.error(`Error storing on ${platform}:`, error);
       return { success: false, error: error.message };
     }
   }

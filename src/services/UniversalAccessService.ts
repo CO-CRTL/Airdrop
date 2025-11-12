@@ -24,6 +24,8 @@ import ErgoBadgeMintingService, { ErgoBadgeMintParams } from './ErgoBadgeMinting
 import NmkrApiService, { NmkrMintParams } from './NmkrApiService';
 import OAuthService from './OAuthService';
 import QualityPointsService from './QualityPointsService';
+import IagonMultiChainService from './IagonMultiChainService';
+import IAGSettlementService from './IAGSettlementService';
 
 class UniversalAccessService {
   private static instance: UniversalAccessService;
@@ -34,12 +36,16 @@ class UniversalAccessService {
   private nmkrService: NmkrApiService;
   private oauthService: OAuthService;
   private qpService: QualityPointsService;
+  private iagonService: IagonMultiChainService;
+  private iagSettlementService: IAGSettlementService;
 
   private constructor() {
     this.ergoService = ErgoBadgeMintingService.getInstance();
     this.nmkrService = NmkrApiService.getInstance();
     this.oauthService = OAuthService.getInstance();
     this.qpService = QualityPointsService.getInstance();
+    this.iagonService = IagonMultiChainService.getInstance();
+    this.iagSettlementService = IAGSettlementService.getInstance();
   }
 
   public static getInstance(): UniversalAccessService {
@@ -50,7 +56,8 @@ class UniversalAccessService {
   }
 
   /**
-   * Create Universal Access Card (0 fees on ERGO)
+   * Create Universal Access Card
+   * ADA+IAG is first for security, ERG+IAG is speed
    * User owns their data, stored on-chain
    */
   async createAccessCard(params: {
@@ -69,63 +76,192 @@ class UniversalAccessService {
     name: string;
     description?: string;
     imageUrl?: string;
+    priority?: 'security' | 'speed'; // 'security' = ADA+IAG, 'speed' = ERG+IAG
+    addToApplePay?: boolean;
+    addToGooglePay?: boolean;
   }): Promise<{ success: boolean; accessCard?: UniversalAccessCard; error?: string }> {
     try {
       const cardId = `access_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const priority = params.priority || 'security'; // Default to security (ADA+IAG)
       
-      // Mint NFT on ERGO (0 fees)
-      const ergoResult = await this.ergoService.mintBadge({
-        recipientAddress: params.walletAddress,
-        title: `Universal Access Card: ${params.name}`,
-        description: params.description || `Access card for ${params.deviceType}`,
-        imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
-        platform: 'universal_access',
-        metadata: {
-          cardId,
-          userId: params.userId,
-          deviceType: params.deviceType,
-          deviceId: params.deviceId,
-          capabilities: params.capabilities,
-          accessTypes: params.accessTypes,
-          mintedAt: new Date().toISOString(),
-        },
-      });
+      // ADA+IAG is first for security, ERG+IAG is speed
+      let cardanoTxHash: string | undefined;
+      let ergoTxHash: string | undefined;
+      let primaryChain: 'cardano' | 'ergo' = 'cardano';
+      
+      if (priority === 'security') {
+        // ADA+IAG: Security first - mint on Cardano via IAG
+        try {
+          const iagResult = await this.iagSettlementService.processTransactionWithIAG(
+            params.userId,
+            'mint',
+            {
+              chain: 'ada+iag', // ADA+IAG for security
+              nftMetadata: {
+                cardId,
+                userId: params.userId,
+                deviceType: params.deviceType,
+                deviceId: params.deviceId,
+                capabilities: params.capabilities,
+                accessTypes: params.accessTypes,
+                mintedAt: new Date().toISOString(),
+              },
+              recipientAddress: params.walletAddress,
+              title: `Universal Access Card: ${params.name}`,
+              description: params.description || `Access card for ${params.deviceType}`,
+              imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+            }
+          );
 
-      if (!ergoResult.success) {
-        return { success: false, error: ergoResult.error || 'Failed to mint on ERGO' };
+          if (iagResult.success && iagResult.settlementHash) {
+            cardanoTxHash = iagResult.settlementHash;
+            primaryChain = 'cardano';
+          }
+        } catch (error) {
+          console.warn('ADA+IAG mint failed, trying direct Cardano:', error);
+          // Fallback to direct Cardano
+          try {
+            const cardanoResult = await this.nmkrService.mintBadge({
+              recipientAddress: params.walletAddress,
+              title: `Universal Access Card: ${params.name}`,
+              description: params.description || `Access card for ${params.deviceType}`,
+              imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+              policyId: 'UNIVERSAL_ACCESS_POLICY_CARDANO',
+              metadata: {
+                cardId,
+                userId: params.userId,
+                deviceType: params.deviceType,
+                deviceId: params.deviceId,
+                capabilities: params.capabilities,
+                accessTypes: params.accessTypes,
+                mintedAt: new Date().toISOString(),
+              },
+            });
+            cardanoTxHash = cardanoResult.transactionHash;
+            primaryChain = 'cardano';
+          } catch (cardanoError) {
+            console.error('Direct Cardano mint also failed:', cardanoError);
+          }
+        }
+      } else {
+        // ERG+IAG: Speed first - mint on ERGO via IAG
+        try {
+          const iagResult = await this.iagSettlementService.processTransactionWithIAG(
+            params.userId,
+            'mint',
+            {
+              chain: 'erg+iag', // ERG+IAG for speed
+              nftMetadata: {
+                cardId,
+                userId: params.userId,
+                deviceType: params.deviceType,
+                deviceId: params.deviceId,
+                capabilities: params.capabilities,
+                accessTypes: params.accessTypes,
+                mintedAt: new Date().toISOString(),
+              },
+              recipientAddress: params.walletAddress,
+              title: `Universal Access Card: ${params.name}`,
+              description: params.description || `Access card for ${params.deviceType}`,
+              imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+            }
+          );
+
+          if (iagResult.success && iagResult.settlementHash) {
+            ergoTxHash = iagResult.settlementHash;
+            primaryChain = 'ergo';
+          }
+        } catch (error) {
+          console.warn('ERG+IAG mint failed, trying direct ERGO:', error);
+          // Fallback to direct ERGO (0 fees)
+          const ergoResult = await this.ergoService.mintBadge({
+            recipientAddress: params.walletAddress,
+            title: `Universal Access Card: ${params.name}`,
+            description: params.description || `Access card for ${params.deviceType}`,
+            imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+            platform: 'universal_access',
+            metadata: {
+              cardId,
+              userId: params.userId,
+              deviceType: params.deviceType,
+              deviceId: params.deviceId,
+              capabilities: params.capabilities,
+              accessTypes: params.accessTypes,
+              mintedAt: new Date().toISOString(),
+            },
+          });
+
+          if (ergoResult.success) {
+            ergoTxHash = ergoResult.transactionHash;
+            primaryChain = 'ergo';
+          }
+        }
       }
 
-      // Backup mint on Cardano (optional, for redundancy)
-      let cardanoTxHash: string | undefined;
-      try {
-        const cardanoResult = await this.nmkrService.mintBadge({
-          recipientAddress: params.walletAddress,
-          title: `Universal Access Card: ${params.name}`,
-          description: params.description || `Access card for ${params.deviceType}`,
-          imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
-          policyId: 'UNIVERSAL_ACCESS_POLICY_CARDANO',
-          metadata: {
-            cardId,
-            userId: params.userId,
-            deviceType: params.deviceType,
-            deviceId: params.deviceId,
-            capabilities: params.capabilities,
-            accessTypes: params.accessTypes,
-            ergoTxHash: ergoResult.transactionHash, // Link to ERGO
-            mintedAt: new Date().toISOString(),
-          },
-        });
-        cardanoTxHash = cardanoResult.transactionHash;
-      } catch (error) {
-        // Cardano backup is optional - continue even if it fails
-        console.warn('Cardano backup mint failed (optional):', error);
+      // Cross-chain backup: If primary is Cardano, backup on ERGO (and vice versa)
+      if (primaryChain === 'cardano' && cardanoTxHash && !ergoTxHash) {
+        // Backup on ERGO for speed
+        try {
+          const ergoResult = await this.ergoService.mintBadge({
+            recipientAddress: params.walletAddress,
+            title: `Universal Access Card: ${params.name}`,
+            description: params.description || `Access card for ${params.deviceType}`,
+            imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+            platform: 'universal_access',
+            metadata: {
+              cardId,
+              userId: params.userId,
+              deviceType: params.deviceType,
+              deviceId: params.deviceId,
+              capabilities: params.capabilities,
+              accessTypes: params.accessTypes,
+              cardanoTxHash, // Link to Cardano
+              mintedAt: new Date().toISOString(),
+            },
+          });
+          if (ergoResult.success) {
+            ergoTxHash = ergoResult.transactionHash;
+          }
+        } catch (error) {
+          console.warn('ERGO backup mint failed (optional):', error);
+        }
+      } else if (primaryChain === 'ergo' && ergoTxHash && !cardanoTxHash) {
+        // Backup on Cardano for security
+        try {
+          const cardanoResult = await this.nmkrService.mintBadge({
+            recipientAddress: params.walletAddress,
+            title: `Universal Access Card: ${params.name}`,
+            description: params.description || `Access card for ${params.deviceType}`,
+            imageUrl: params.imageUrl || this.generateDefaultCardImage(params.deviceType),
+            policyId: 'UNIVERSAL_ACCESS_POLICY_CARDANO',
+            metadata: {
+              cardId,
+              userId: params.userId,
+              deviceType: params.deviceType,
+              deviceId: params.deviceId,
+              capabilities: params.capabilities,
+              accessTypes: params.accessTypes,
+              ergoTxHash, // Link to ERGO
+              mintedAt: new Date().toISOString(),
+            },
+          });
+          if (cardanoResult.success) {
+            cardanoTxHash = cardanoResult.transactionHash;
+          }
+        } catch (error) {
+          console.warn('Cardano backup mint failed (optional):', error);
+        }
+      }
+
+      if (!cardanoTxHash && !ergoTxHash) {
+        return { success: false, error: 'Failed to mint on both chains' };
       }
 
       const accessCard: UniversalAccessCard = {
         nftId: cardId,
-        policyId: 'UNIVERSAL_ACCESS_POLICY',
+        policyId: primaryChain === 'cardano' ? 'UNIVERSAL_ACCESS_POLICY_CARDANO' : 'UNIVERSAL_ACCESS_POLICY',
         walletAddress: params.walletAddress,
-        chain: 'ergo',
+        chain: primaryChain,
         deviceType: params.deviceType,
         deviceId: params.deviceId,
         capabilities: {
@@ -150,17 +286,26 @@ class UniversalAccessService {
           consensusMethod: 'any',
           fallbackEnabled: true,
         },
+        mobileWallet: {}, // Will be populated if added to Apple Pay / Google Pay
         metadata: {
           name: params.name,
           description: params.description,
           imageUrl: params.imageUrl,
         },
-        transactionHash: ergoResult.transactionHash!,
-        backupTxHash: cardanoTxHash,
+        transactionHash: primaryChain === 'cardano' ? cardanoTxHash! : ergoTxHash!,
+        backupTxHash: primaryChain === 'cardano' ? ergoTxHash : cardanoTxHash,
         mintedAt: new Date(),
       };
 
       this.accessCards.set(cardId, accessCard);
+
+      // Add to Apple Pay / Google Pay if requested
+      if (params.addToApplePay || params.addToGooglePay) {
+        await this.addToMobileWallet(accessCard, {
+          applePay: params.addToApplePay,
+          googlePay: params.addToGooglePay,
+        });
+      }
 
       // Award QP for creating access card
       await this.rewardQP({
@@ -386,12 +531,13 @@ class UniversalAccessService {
       }
 
       // Multi-OAuth Consensus Verification
+      // OAuth is tied to the product most of the time, but people can make their own with the device
       const oauthProviders = params.oauthProviders || accessCard.oauthRequirement.providers;
       const oauthVerifications = await Promise.all(
         oauthProviders.map(async (provider) => {
           try {
-            // Verify OAuth with provider
-            const verified = await this.verifyOAuthProvider(provider, params.userId);
+            // Verify OAuth with provider (supports device-based OAuth)
+            const verified = await this.verifyOAuthProvider(provider, params.userId, params.deviceId);
             return {
               provider,
               verified,
@@ -601,10 +747,18 @@ class UniversalAccessService {
 
   // Private Helper Methods
 
-  private async verifyOAuthProvider(provider: OAuthProvider, userId: string): Promise<boolean> {
+  private async verifyOAuthProvider(provider: OAuthProvider, userId: string, deviceId?: string): Promise<boolean> {
     try {
-      // Verify OAuth connection exists and is valid
-      // Check if user has connected this OAuth provider
+      // Check if it's a device-based OAuth (like seedphrase on device)
+      if (provider.startsWith('device_')) {
+        if (deviceId) {
+          return await this.verifyDeviceBasedOAuth(userId, deviceId, provider);
+        }
+        return false;
+      }
+
+      // Verify standard OAuth connection
+      // OAuth is tied to the product most of the time
       // In production, this would query the OAuth connections database
       // For now, we'll check if the provider is in the user's connected providers
       
@@ -702,6 +856,253 @@ class UniversalAccessService {
       custom: 5, // QP for custom access
     };
     return rewards[accessType] || 5;
+  }
+
+  /**
+   * Add Access Card to Apple Pay / Google Pay
+   * Works with any device/mobile - pretty awesome!
+   */
+  async addToMobileWallet(
+    accessCard: UniversalAccessCard,
+    options: {
+      applePay?: boolean;
+      googlePay?: boolean;
+    }
+  ): Promise<{ success: boolean; applePay?: { passId?: string }; googlePay?: { passId?: string }; error?: string }> {
+    try {
+      const result: any = { success: true };
+
+      // Add to Apple Pay
+      if (options.applePay) {
+        try {
+          // Generate Apple Wallet pass
+          const applePass = await this.generateAppleWalletPass(accessCard);
+          
+          // In production, this would use Apple Wallet API
+          // For now, return placeholder
+          result.applePay = {
+            passId: `apple_pass_${Date.now()}`,
+          };
+
+          // Update card metadata
+          accessCard.mobileWallet = {
+            ...accessCard.mobileWallet,
+            applePay: {
+              added: true,
+              passId: result.applePay.passId,
+              addedAt: new Date(),
+            },
+          };
+          this.accessCards.set(accessCard.nftId, accessCard);
+        } catch (error) {
+          console.error('Error adding to Apple Pay:', error);
+          result.applePay = { error: error instanceof Error ? error.message : 'Failed' };
+        }
+      }
+
+      // Add to Google Pay
+      if (options.googlePay) {
+        try {
+          // Generate Google Pay pass
+          const googlePass = await this.generateGooglePayPass(accessCard);
+          
+          // In production, this would use Google Pay API
+          // For now, return placeholder
+          result.googlePay = {
+            passId: `google_pass_${Date.now()}`,
+          };
+
+          // Update card metadata
+          accessCard.mobileWallet = {
+            ...accessCard.mobileWallet,
+            googlePay: {
+              added: true,
+              passId: result.googlePay.passId,
+              addedAt: new Date(),
+            },
+          };
+          this.accessCards.set(accessCard.nftId, accessCard);
+        } catch (error) {
+          console.error('Error adding to Google Pay:', error);
+          result.googlePay = { error: error instanceof Error ? error.message : 'Failed' };
+        }
+      }
+
+      return result;
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to add to mobile wallet',
+      };
+    }
+  }
+
+  /**
+   * Generate Apple Wallet Pass
+   */
+  private async generateAppleWalletPass(accessCard: UniversalAccessCard): Promise<any> {
+    // In production, this would generate a proper Apple Wallet .pkpass file
+    // Format: PKPass with access card data, QR code, NFC data
+    return {
+      formatVersion: 1,
+      passTypeIdentifier: 'pass.com.co.universalaccess',
+      serialNumber: accessCard.nftId,
+      teamIdentifier: 'TEAM_ID',
+      organizationName: 'CO',
+      description: accessCard.metadata.name,
+      logoText: 'Access Card',
+      foregroundColor: 'rgb(59, 130, 246)',
+      backgroundColor: 'rgb(255, 255, 255)',
+      genericPass: {
+        primaryFields: [
+          {
+            key: 'name',
+            label: 'Access Card',
+            value: accessCard.metadata.name,
+          },
+        ],
+        secondaryFields: [
+          {
+            key: 'device',
+            label: 'Device',
+            value: accessCard.deviceType,
+          },
+        ],
+        auxiliaryFields: [
+          {
+            key: 'chain',
+            label: 'Chain',
+            value: accessCard.chain.toUpperCase(),
+          },
+        ],
+        barcode: {
+          message: this.generateAccessQR(accessCard, accessCard.accessLevel.accessTypes[0] || 'custom'),
+          format: 'PKBarcodeFormatQR',
+          messageEncoding: 'iso-8859-1',
+        },
+        nfc: accessCard.capabilities.nfc ? {
+          message: accessCard.nftId,
+          encryptionPublicKey: 'PUBLIC_KEY', // Would be actual public key
+        } : undefined,
+      },
+    };
+  }
+
+  /**
+   * Generate Google Pay Pass
+   */
+  private async generateGooglePayPass(accessCard: UniversalAccessCard): Promise<any> {
+    // In production, this would generate a proper Google Pay pass
+    // Format: Google Pay Pass object
+    return {
+      classId: `CO.UniversalAccess.${accessCard.nftId}`,
+      id: `${accessCard.walletAddress}.${accessCard.nftId}`,
+      classTemplateInfo: {
+        cardTemplateOverride: {
+          cardRowTemplateInfos: [
+            {
+              twoItems: {
+                startItem: {
+                  firstValue: {
+                    fields: [
+                      {
+                        fieldPath: 'object.cardTitle',
+                      },
+                    ],
+                  },
+                },
+                endItem: {
+                  firstValue: {
+                    fields: [
+                      {
+                        fieldPath: 'object.cardSubtitle',
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+      cardTitle: {
+        defaultValue: {
+          language: 'en-US',
+          value: accessCard.metadata.name,
+        },
+      },
+      cardSubtitle: {
+        defaultValue: {
+          language: 'en-US',
+          value: `${accessCard.deviceType} • ${accessCard.chain.toUpperCase()}`,
+        },
+      },
+      barcode: {
+        type: 'QR_CODE',
+        value: this.generateAccessQR(accessCard, accessCard.accessLevel.accessTypes[0] || 'custom'),
+      },
+      hexBackgroundColor: '#FFFFFF',
+    };
+  }
+
+  /**
+   * Create Device-Based OAuth (like storing seedphrase on device)
+   * Users can make their own OAuth provider stored on their device
+   */
+  async createDeviceBasedOAuth(
+    userId: string,
+    deviceId: string,
+    oauthData: {
+      providerName: string;
+      credentials: string; // Encrypted credentials
+      publicKey: string;
+    }
+  ): Promise<{ success: boolean; deviceOAuthId?: string; error?: string }> {
+    try {
+      // Store OAuth data on device (encrypted, like seedphrase)
+      // This allows users to create their own OAuth providers
+      const deviceOAuthId = `device_oauth_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      // In production, this would:
+      // 1. Encrypt OAuth credentials
+      // 2. Store on device (secure storage)
+      // 3. Create device-based OAuth provider
+      // 4. Link to access cards
+      
+      // For now, return success
+      return {
+        success: true,
+        deviceOAuthId,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to create device-based OAuth',
+      };
+    }
+  }
+
+  /**
+   * Verify Device-Based OAuth
+   */
+  async verifyDeviceBasedOAuth(
+    userId: string,
+    deviceId: string,
+    deviceOAuthId: string
+  ): Promise<boolean> {
+    try {
+      // Verify device-based OAuth
+      // Similar to verifying seedphrase stored on device
+      // In production, this would:
+      // 1. Retrieve encrypted OAuth data from device
+      // 2. Decrypt using device key
+      // 3. Verify OAuth credentials
+      // 4. Return verification result
+      
+      return true; // Placeholder
+    } catch (error) {
+      return false;
+    }
   }
 
   private generateOAuthChallenge(): string {

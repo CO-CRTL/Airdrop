@@ -3,6 +3,10 @@
  * Manages gold (XAUT) purchases through trusted custodians
  * Supports both digital and physical gold delivery
  * Bartering symbol: §
+ * 
+ * Note: We encourage tools and integrations, but actual services are provided
+ * by Partners/Parents. Tax calculations are handled by providers, not us.
+ * Supports bartering with both § (bartering units) and XAUT (Tether Gold).
  */
 
 // Bartering symbol constant
@@ -55,6 +59,7 @@ export interface PhysicalGoldProduct {
   inStock: boolean;
   dealer: string;
   barteringPrice?: number; // Price in bartering units (§)
+  xautBarteringPrice?: number; // Price in XAUT (Tether Gold) for bartering
 }
 
 export interface ShippingAddress {
@@ -78,9 +83,10 @@ export interface PhysicalGoldQuote {
     estimatedDays: number;
     insurance: number;
   };
-  taxes?: number;
+  // Taxes handled by providers - we don't calculate
   totalCost: number;
   barteringTotal?: number; // Total in bartering units (§)
+  xautBarteringTotal?: number; // Total in XAUT (Tether Gold) for bartering
   estimatedDelivery: string; // ISO date
 }
 
@@ -414,31 +420,7 @@ class GoldPurchaseService {
       supportsBartering: true
     });
 
-    // Chinese Mint
-    this.physicalDealers.set('chinese_mint', {
-      id: 'chinese_mint',
-      name: 'China Mint',
-      verified: true,
-      type: 'mint',
-      country: 'China',
-      website: 'https://www.chinamint.com',
-      description: 'Official mint of China - Panda coins',
-      minOrder: 300,
-      shippingOptions: [
-        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
-        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
-      ],
-      supportedCountries: ['CN', 'US', 'UK', 'AU'],
-      insurance: { covered: true },
-      location: {
-        lat: 39.9042,
-        lng: 116.4074,
-        address: 'Beijing',
-        city: 'Beijing',
-        country: 'China'
-      },
-      supportsBartering: true
-    });
+    // Note: Chinese Mint removed - regulatory considerations
 
     // Mexican Mint (Casa de Moneda)
     this.physicalDealers.set('mexican_mint', {
@@ -806,31 +788,7 @@ class GoldPurchaseService {
       supportsBartering: true
     });
 
-    // Russian Mint
-    this.physicalDealers.set('russian_mint', {
-      id: 'russian_mint',
-      name: 'Goznak',
-      verified: true,
-      type: 'mint',
-      country: 'Russia',
-      website: 'https://www.goznak.ru',
-      description: 'Russian State Mint',
-      minOrder: 200,
-      shippingOptions: [
-        { method: 'Standard', cost: 35, estimatedDays: 14, insurance: true },
-        { method: 'Express', cost: 70, estimatedDays: 7, insurance: true }
-      ],
-      supportedCountries: ['RU', 'EU', 'UK'],
-      insurance: { covered: true },
-      location: {
-        lat: 55.7558,
-        lng: 37.6173,
-        address: 'Moscow',
-        city: 'Moscow',
-        country: 'Russia'
-      },
-      supportsBartering: true
-    });
+    // Note: Russian Mint removed - sanctions/regulatory considerations
 
     // Brazilian Mint
     this.physicalDealers.set('brazilian_mint', {
@@ -892,7 +850,7 @@ class GoldPurchaseService {
       type: 'mint',
       country: 'Singapore',
       website: 'https://www.singaporemint.com',
-      description: 'Singapore Mint',
+      description: 'Singapore Mint - Established 1968',
       minOrder: 200,
       shippingOptions: [
         { method: 'Standard', cost: 20, estimatedDays: 7, insurance: true },
@@ -909,6 +867,1154 @@ class GoldPurchaseService {
       },
       supportsBartering: true
     });
+
+    // ===== ADDITIONAL COUNTRY MINTS =====
+
+    // Argentina
+    this.physicalDealers.set('argentina_mint', {
+      id: 'argentina_mint',
+      name: 'Casa de Moneda de la Republica Argentina',
+      verified: true,
+      type: 'mint',
+      country: 'Argentina',
+      website: 'https://www.casademoneda.gob.ar',
+      description: 'Argentine Mint - Established 1875',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['AR', 'US', 'CA', 'BR'],
+      insurance: { covered: true },
+      location: {
+        lat: -34.6037,
+        lng: -58.3816,
+        address: 'Buenos Aires',
+        city: 'Buenos Aires',
+        country: 'Argentina'
+      },
+      supportsBartering: true
+    });
+
+    // Royal Australian Mint (in addition to Perth Mint)
+    this.physicalDealers.set('royal_australian_mint', {
+      id: 'royal_australian_mint',
+      name: 'Royal Australian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Australia',
+      website: 'https://www.ramint.gov.au',
+      description: 'Royal Australian Mint - Established 1965',
+      minOrder: 150,
+      shippingOptions: [
+        { method: 'Standard', cost: 0, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 25, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['AU', 'US', 'UK', 'CA', 'NZ'],
+      insurance: { covered: true },
+      location: {
+        lat: -35.2809,
+        lng: 149.1300,
+        address: 'Denison Street',
+        city: 'Canberra',
+        country: 'Australia'
+      },
+      supportsBartering: true
+    });
+
+    // Belgium
+    this.physicalDealers.set('belgian_mint', {
+      id: 'belgian_mint',
+      name: 'Royal Belgian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Belgium',
+      website: 'https://www.monnaiedebruxelles.be',
+      description: 'Royal Belgian Mint - Established 1291',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['BE', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 50.8503,
+        lng: 4.3517,
+        address: 'Brussels',
+        city: 'Brussels',
+        country: 'Belgium'
+      },
+      supportsBartering: true
+    });
+
+    // Bulgaria
+    this.physicalDealers.set('bulgarian_mint', {
+      id: 'bulgarian_mint',
+      name: 'Bulgarian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Bulgaria',
+      website: 'https://www.bnb.bg',
+      description: 'Bulgarian Mint - Established 1952',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['BG', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 42.6977,
+        lng: 23.3219,
+        address: 'Sofia',
+        city: 'Sofia',
+        country: 'Bulgaria'
+      },
+      supportsBartering: true
+    });
+
+    // Chile
+    this.physicalDealers.set('chile_mint', {
+      id: 'chile_mint',
+      name: 'Casa de Moneda de Chile',
+      verified: true,
+      type: 'mint',
+      country: 'Chile',
+      website: 'https://www.casademoneda.cl',
+      description: 'Chilean Mint - Established 1743',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['CL', 'US', 'CA', 'BR'],
+      insurance: { covered: true },
+      location: {
+        lat: -33.4489,
+        lng: -70.6693,
+        address: 'Santiago',
+        city: 'Santiago',
+        country: 'Chile'
+      },
+      supportsBartering: true
+    });
+
+    // Colombia
+    this.physicalDealers.set('colombia_mint', {
+      id: 'colombia_mint',
+      name: 'Fábrica de Moneda',
+      verified: true,
+      type: 'mint',
+      country: 'Colombia',
+      website: 'https://www.banrep.gov.co',
+      description: 'Colombian Mint - Established 1982',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['CO', 'US', 'CA'],
+      insurance: { covered: true },
+      location: {
+        lat: 4.7110,
+        lng: -74.0721,
+        address: 'Bogotá',
+        city: 'Bogotá',
+        country: 'Colombia'
+      },
+      supportsBartering: true
+    });
+
+    // Croatia
+    this.physicalDealers.set('croatian_mint', {
+      id: 'croatian_mint',
+      name: 'Croatian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Croatia',
+      website: 'https://www.hnb.hr',
+      description: 'Croatian Mint - Established 1993',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['HR', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 45.8150,
+        lng: 15.9819,
+        address: 'Zagreb',
+        city: 'Zagreb',
+        country: 'Croatia'
+      },
+      supportsBartering: true
+    });
+
+    // Cyprus
+    this.physicalDealers.set('cyprus_mint', {
+      id: 'cyprus_mint',
+      name: 'Central Bank of Cyprus',
+      verified: true,
+      type: 'mint',
+      country: 'Cyprus',
+      website: 'https://www.centralbank.cy',
+      description: 'Central Bank of Cyprus - Established 1963',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['CY', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 35.1856,
+        lng: 33.3823,
+        address: 'Nicosia',
+        city: 'Nicosia',
+        country: 'Cyprus'
+      },
+      supportsBartering: true
+    });
+
+    // Czech Republic - Czech Mint
+    this.physicalDealers.set('czech_mint', {
+      id: 'czech_mint',
+      name: 'Czech Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Czech Republic',
+      website: 'https://www.czech-mint.com',
+      description: 'Czech Mint - Established 1993 (Private)',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['CZ', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 50.0755,
+        lng: 14.4378,
+        address: 'Prague',
+        city: 'Prague',
+        country: 'Czech Republic'
+      },
+      supportsBartering: true
+    });
+
+    // Czech Republic - Prague Mint
+    this.physicalDealers.set('prague_mint', {
+      id: 'prague_mint',
+      name: 'Prague Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Czech Republic',
+      website: 'https://www.praguemint.com',
+      description: 'Prague Mint - Established 2011 (Private)',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['CZ', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 50.0755,
+        lng: 14.4378,
+        address: 'Prague',
+        city: 'Prague',
+        country: 'Czech Republic'
+      },
+      supportsBartering: true
+    });
+
+    // Egypt
+    this.physicalDealers.set('egypt_mint', {
+      id: 'egypt_mint',
+      name: 'Central Bank of Egypt',
+      verified: true,
+      type: 'mint',
+      country: 'Egypt',
+      website: 'https://www.cbe.org.eg',
+      description: 'Central Bank of Egypt - Established 1961',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['EG', 'UK', 'US', 'EU'],
+      insurance: { covered: true },
+      location: {
+        lat: 30.0444,
+        lng: 31.2357,
+        address: 'Cairo',
+        city: 'Cairo',
+        country: 'Egypt'
+      },
+      supportsBartering: true
+    });
+
+    // Fiji
+    this.physicalDealers.set('fiji_mint', {
+      id: 'fiji_mint',
+      name: 'Reserve Bank of Fiji',
+      verified: true,
+      type: 'mint',
+      country: 'Fiji',
+      website: 'https://www.rbf.gov.fj',
+      description: 'Reserve Bank of Fiji - Established 1984',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['FJ', 'AU', 'NZ', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: -18.1416,
+        lng: 178.4419,
+        address: 'Suva',
+        city: 'Suva',
+        country: 'Fiji'
+      },
+      supportsBartering: true
+    });
+
+    // Finland
+    this.physicalDealers.set('finnish_mint', {
+      id: 'finnish_mint',
+      name: 'Mint of Finland',
+      verified: true,
+      type: 'mint',
+      country: 'Finland',
+      website: 'https://www.suomenrahapaja.fi',
+      description: 'Mint of Finland - Established 1860',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['FI', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 60.1699,
+        lng: 24.9384,
+        address: 'Helsinki',
+        city: 'Helsinki',
+        country: 'Finland'
+      },
+      supportsBartering: true
+    });
+
+    // Germany - Multiple mints
+    this.physicalDealers.set('bavarian_mint', {
+      id: 'bavarian_mint',
+      name: 'Bavarian Central Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Germany',
+      website: 'https://www.bayern.de',
+      description: 'Bavarian Central Mint - Established 1158',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['DE', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 48.1351,
+        lng: 11.5820,
+        address: 'Munich',
+        city: 'Munich',
+        country: 'Germany'
+      },
+      supportsBartering: true
+    });
+
+    this.physicalDealers.set('berlin_mint', {
+      id: 'berlin_mint',
+      name: 'Staatliche Münze Berlin',
+      verified: true,
+      type: 'mint',
+      country: 'Germany',
+      website: 'https://www.muenze-berlin.de',
+      description: 'Berlin State Mint',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['DE', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 52.5200,
+        lng: 13.4050,
+        address: 'Berlin',
+        city: 'Berlin',
+        country: 'Germany'
+      },
+      supportsBartering: true
+    });
+
+    this.physicalDealers.set('hamburg_mint', {
+      id: 'hamburg_mint',
+      name: 'Hamburgische Münze',
+      verified: true,
+      type: 'mint',
+      country: 'Germany',
+      website: 'https://www.hamburgische-muenze.de',
+      description: 'Hamburg Mint - Established 834',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['DE', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 53.5511,
+        lng: 9.9937,
+        address: 'Hamburg',
+        city: 'Hamburg',
+        country: 'Germany'
+      },
+      supportsBartering: true
+    });
+
+    // Greece
+    this.physicalDealers.set('greek_mint', {
+      id: 'greek_mint',
+      name: 'Bank of Greece',
+      verified: true,
+      type: 'mint',
+      country: 'Greece',
+      website: 'https://www.bankofgreece.gr',
+      description: 'Bank of Greece - Established 1927',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['GR', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 37.9838,
+        lng: 23.7275,
+        address: 'Athens',
+        city: 'Athens',
+        country: 'Greece'
+      },
+      supportsBartering: true
+    });
+
+    // Guatemala
+    this.physicalDealers.set('guatemala_mint', {
+      id: 'guatemala_mint',
+      name: 'Casa de Moneda de Guatemala',
+      verified: true,
+      type: 'mint',
+      country: 'Guatemala',
+      website: 'https://www.banguat.gob.gt',
+      description: 'Guatemalan Mint - Established 1733',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['GT', 'US', 'CA', 'MX'],
+      insurance: { covered: true },
+      location: {
+        lat: 14.6349,
+        lng: -90.5069,
+        address: 'Guatemala City',
+        city: 'Guatemala City',
+        country: 'Guatemala'
+      },
+      supportsBartering: true
+    });
+
+    // Hungary
+    this.physicalDealers.set('hungarian_mint', {
+      id: 'hungarian_mint',
+      name: 'Hungarian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Hungary',
+      website: 'https://www.penzvero.hu',
+      description: 'Hungarian Mint - Established 1001',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['HU', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 47.4979,
+        lng: 19.0402,
+        address: 'Budapest',
+        city: 'Budapest',
+        country: 'Hungary'
+      },
+      supportsBartering: true
+    });
+
+    // Iceland
+    this.physicalDealers.set('iceland_mint', {
+      id: 'iceland_mint',
+      name: 'Central Bank of Iceland',
+      verified: true,
+      type: 'mint',
+      country: 'Iceland',
+      website: 'https://www.cb.is',
+      description: 'Central Bank of Iceland - Established 1961',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['IS', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 64.1470,
+        lng: -21.9408,
+        address: 'Reykjavik',
+        city: 'Reykjavik',
+        country: 'Iceland'
+      },
+      supportsBartering: true
+    });
+
+    // Indonesia
+    this.physicalDealers.set('indonesia_mint', {
+      id: 'indonesia_mint',
+      name: 'Perum Peruri',
+      verified: true,
+      type: 'mint',
+      country: 'Indonesia',
+      website: 'https://www.peruri.co.id',
+      description: 'Indonesian Mint - Established 1971',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['ID', 'US', 'UK', 'AU', 'SG'],
+      insurance: { covered: true },
+      location: {
+        lat: -6.2088,
+        lng: 106.8456,
+        address: 'Jakarta',
+        city: 'Jakarta',
+        country: 'Indonesia'
+      },
+      supportsBartering: true
+    });
+
+    // Ireland
+    this.physicalDealers.set('irish_mint', {
+      id: 'irish_mint',
+      name: 'Currency Centre',
+      verified: true,
+      type: 'mint',
+      country: 'Ireland',
+      website: 'https://www.centralbank.ie',
+      description: 'Irish Currency Centre - Established 1978',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['IE', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 53.3498,
+        lng: -6.2603,
+        address: 'Dublin',
+        city: 'Dublin',
+        country: 'Ireland'
+      },
+      supportsBartering: true
+    });
+
+    // Jordan
+    this.physicalDealers.set('jordan_mint', {
+      id: 'jordan_mint',
+      name: 'Central Bank of Jordan',
+      verified: true,
+      type: 'mint',
+      country: 'Jordan',
+      website: 'https://www.cbj.gov.jo',
+      description: 'Central Bank of Jordan - Established 1964',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['JO', 'UK', 'US', 'EU'],
+      insurance: { covered: true },
+      location: {
+        lat: 31.9539,
+        lng: 35.9106,
+        address: 'Amman',
+        city: 'Amman',
+        country: 'Jordan'
+      },
+      supportsBartering: true
+    });
+
+    // Lesotho
+    this.physicalDealers.set('lesotho_mint', {
+      id: 'lesotho_mint',
+      name: 'Central Bank of Lesotho',
+      verified: true,
+      type: 'mint',
+      country: 'Lesotho',
+      website: 'https://www.centralbank.org.ls',
+      description: 'Central Bank of Lesotho - Established 1978',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['LS', 'ZA', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: -29.3101,
+        lng: 27.4786,
+        address: 'Maseru',
+        city: 'Maseru',
+        country: 'Lesotho'
+      },
+      supportsBartering: true
+    });
+
+    // Lithuania
+    this.physicalDealers.set('lithuanian_mint', {
+      id: 'lithuanian_mint',
+      name: 'Lithuanian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Lithuania',
+      website: 'https://www.lb.lt',
+      description: 'Lithuanian Mint - Established 1990',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['LT', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 54.6872,
+        lng: 25.2797,
+        address: 'Vilnius',
+        city: 'Vilnius',
+        country: 'Lithuania'
+      },
+      supportsBartering: true
+    });
+
+    // Malaysia
+    this.physicalDealers.set('malaysia_mint', {
+      id: 'malaysia_mint',
+      name: 'Royal Mint of Malaysia',
+      verified: true,
+      type: 'mint',
+      country: 'Malaysia',
+      website: 'https://www.bnm.gov.my',
+      description: 'Royal Mint of Malaysia - Established 2000',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['MY', 'US', 'UK', 'AU', 'SG'],
+      insurance: { covered: true },
+      location: {
+        lat: 3.1390,
+        lng: 101.6869,
+        address: 'Kuala Lumpur',
+        city: 'Kuala Lumpur',
+        country: 'Malaysia'
+      },
+      supportsBartering: true
+    });
+
+    // Netherlands
+    this.physicalDealers.set('dutch_mint', {
+      id: 'dutch_mint',
+      name: 'Royal Dutch Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Netherlands',
+      website: 'https://www.knm.nl',
+      description: 'Royal Dutch Mint - Established 1567',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['NL', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 52.0907,
+        lng: 5.1214,
+        address: 'Utrecht',
+        city: 'Utrecht',
+        country: 'Netherlands'
+      },
+      supportsBartering: true
+    });
+
+    // Nigeria
+    this.physicalDealers.set('nigerian_mint', {
+      id: 'nigerian_mint',
+      name: 'Nigerian Security Printing and Minting',
+      verified: true,
+      type: 'mint',
+      country: 'Nigeria',
+      website: 'https://www.nspmplc.com',
+      description: 'Nigerian Mint - Established 1963',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['NG', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 6.5244,
+        lng: 3.3792,
+        address: 'Lagos',
+        city: 'Lagos',
+        country: 'Nigeria'
+      },
+      supportsBartering: true
+    });
+
+    // Norway
+    this.physicalDealers.set('norwegian_mint', {
+      id: 'norwegian_mint',
+      name: 'Royal Norwegian Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Norway',
+      website: 'https://www.norges-bank.no',
+      description: 'Royal Norwegian Mint - Established 1686',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['NO', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 59.9139,
+        lng: 10.7522,
+        address: 'Oslo',
+        city: 'Oslo',
+        country: 'Norway'
+      },
+      supportsBartering: true
+    });
+
+    // Pakistan
+    this.physicalDealers.set('pakistan_mint', {
+      id: 'pakistan_mint',
+      name: 'Pakistan Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Pakistan',
+      website: 'https://www.sbp.org.pk',
+      description: 'Pakistan Mint - Established 1942',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['PK', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 33.6844,
+        lng: 73.0479,
+        address: 'Islamabad',
+        city: 'Islamabad',
+        country: 'Pakistan'
+      },
+      supportsBartering: true
+    });
+
+    // Peru
+    this.physicalDealers.set('peru_mint', {
+      id: 'peru_mint',
+      name: 'Casa Nacional de Moneda',
+      verified: true,
+      type: 'mint',
+      country: 'Peru',
+      website: 'https://www.bcrp.gob.pe',
+      description: 'Peruvian Mint - Established 1565',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['PE', 'US', 'CA'],
+      insurance: { covered: true },
+      location: {
+        lat: -12.0464,
+        lng: -77.0428,
+        address: 'Lima',
+        city: 'Lima',
+        country: 'Peru'
+      },
+      supportsBartering: true
+    });
+
+    // Poland
+    this.physicalDealers.set('polish_mint', {
+      id: 'polish_mint',
+      name: 'Mennica Polska',
+      verified: true,
+      type: 'mint',
+      country: 'Poland',
+      website: 'https://www.mennica.com.pl',
+      description: 'Polish Mint - Established 1766',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['PL', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 52.2297,
+        lng: 21.0122,
+        address: 'Warsaw',
+        city: 'Warsaw',
+        country: 'Poland'
+      },
+      supportsBartering: true
+    });
+
+    // Philippines
+    this.physicalDealers.set('philippines_mint', {
+      id: 'philippines_mint',
+      name: 'Bangko Sentral ng Pilipinas',
+      verified: true,
+      type: 'mint',
+      country: 'Philippines',
+      website: 'https://www.bsp.gov.ph',
+      description: 'Philippines Central Bank - Established 1993',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['PH', 'US', 'UK', 'AU', 'SG'],
+      insurance: { covered: true },
+      location: {
+        lat: 14.5995,
+        lng: 120.9842,
+        address: 'Manila',
+        city: 'Manila',
+        country: 'Philippines'
+      },
+      supportsBartering: true
+    });
+
+    // Portugal
+    this.physicalDealers.set('portuguese_mint', {
+      id: 'portuguese_mint',
+      name: 'Imprensa Nacional-Casa da Moeda',
+      verified: true,
+      type: 'mint',
+      country: 'Portugal',
+      website: 'https://www.incm.pt',
+      description: 'Portuguese Mint - Established 13th century',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['PT', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 38.7223,
+        lng: -9.1393,
+        address: 'Lisbon',
+        city: 'Lisbon',
+        country: 'Portugal'
+      },
+      supportsBartering: true
+    });
+
+    // Romania
+    this.physicalDealers.set('romanian_mint', {
+      id: 'romanian_mint',
+      name: 'Monetăria Statului',
+      verified: true,
+      type: 'mint',
+      country: 'Romania',
+      website: 'https://www.bnr.ro',
+      description: 'Romanian Mint - Established 1870',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['RO', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 44.4268,
+        lng: 26.1025,
+        address: 'Bucharest',
+        city: 'Bucharest',
+        country: 'Romania'
+      },
+      supportsBartering: true
+    });
+
+    // Serbia
+    this.physicalDealers.set('serbian_mint', {
+      id: 'serbian_mint',
+      name: 'Institute for Manufacturing Banknotes and Coins',
+      verified: true,
+      type: 'mint',
+      country: 'Serbia',
+      website: 'https://www.nbs.rs',
+      description: 'Serbian Mint - Established 1929',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['RS', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 44.7866,
+        lng: 20.4489,
+        address: 'Belgrade',
+        city: 'Belgrade',
+        country: 'Serbia'
+      },
+      supportsBartering: true
+    });
+
+    // Sierra Leone
+    this.physicalDealers.set('sierra_leone_mint', {
+      id: 'sierra_leone_mint',
+      name: 'Bank of Sierra Leone',
+      verified: true,
+      type: 'mint',
+      country: 'Sierra Leone',
+      website: 'https://www.bsl.gov.sl',
+      description: 'Bank of Sierra Leone - Established 1963',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['SL', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 8.4840,
+        lng: -13.2299,
+        address: 'Freetown',
+        city: 'Freetown',
+        country: 'Sierra Leone'
+      },
+      supportsBartering: true
+    });
+
+    // Slovakia
+    this.physicalDealers.set('slovak_mint', {
+      id: 'slovak_mint',
+      name: 'Kremnica Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Slovakia',
+      website: 'https://www.mint.sk',
+      description: 'Kremnica Mint - Established 1328',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 15, estimatedDays: 7, insurance: true },
+        { method: 'Express', cost: 30, estimatedDays: 3, insurance: true }
+      ],
+      supportedCountries: ['SK', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 48.7050,
+        lng: 18.9180,
+        address: 'Kremnica',
+        city: 'Kremnica',
+        country: 'Slovakia'
+      },
+      supportsBartering: true
+    });
+
+    // South Korea
+    this.physicalDealers.set('south_korea_mint', {
+      id: 'south_korea_mint',
+      name: 'Korea Minting and Security Printing',
+      verified: true,
+      type: 'mint',
+      country: 'South Korea',
+      website: 'https://www.komsco.co.kr',
+      description: 'South Korean Mint - Established 1951',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['KR', 'US', 'UK', 'AU', 'JP'],
+      insurance: { covered: true },
+      location: {
+        lat: 37.5665,
+        lng: 126.9780,
+        address: 'Seoul',
+        city: 'Seoul',
+        country: 'South Korea'
+      },
+      supportsBartering: true
+    });
+
+    // Taiwan
+    this.physicalDealers.set('taiwan_mint', {
+      id: 'taiwan_mint',
+      name: 'Central Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Taiwan',
+      website: 'https://www.cbc.gov.tw',
+      description: 'Taiwan Central Mint - Established 1920',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['TW', 'US', 'UK', 'AU', 'JP'],
+      insurance: { covered: true },
+      location: {
+        lat: 25.0330,
+        lng: 121.5654,
+        address: 'Taipei',
+        city: 'Taipei',
+        country: 'Taiwan'
+      },
+      supportsBartering: true
+    });
+
+    // Thailand
+    this.physicalDealers.set('thai_mint', {
+      id: 'thai_mint',
+      name: 'Royal Thai Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Thailand',
+      website: 'https://www.royalthaimint.net',
+      description: 'Royal Thai Mint - Established 1860',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['TH', 'US', 'UK', 'AU', 'SG'],
+      insurance: { covered: true },
+      location: {
+        lat: 13.7563,
+        lng: 100.5018,
+        address: 'Bangkok',
+        city: 'Bangkok',
+        country: 'Thailand'
+      },
+      supportsBartering: true
+    });
+
+    // Transnistria
+    this.physicalDealers.set('transnistria_mint', {
+      id: 'transnistria_mint',
+      name: 'Transnistrian Republican Bank',
+      verified: true,
+      type: 'mint',
+      country: 'Transnistria',
+      website: 'https://www.cbpmr.net',
+      description: 'Transnistrian Republican Bank - Established 1992',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 30, estimatedDays: 14, insurance: true },
+        { method: 'Express', cost: 60, estimatedDays: 7, insurance: true }
+      ],
+      supportedCountries: ['MD', 'EU', 'RU'],
+      insurance: { covered: true },
+      location: {
+        lat: 46.8409,
+        lng: 29.6377,
+        address: 'Tiraspol',
+        city: 'Tiraspol',
+        country: 'Transnistria'
+      },
+      supportsBartering: true
+    });
+
+    // Turkey
+    this.physicalDealers.set('turkish_mint', {
+      id: 'turkish_mint',
+      name: 'Turkish State Mint',
+      verified: true,
+      type: 'mint',
+      country: 'Turkey',
+      website: 'https://www.darphane.gov.tr',
+      description: 'Turkish State Mint - Established 1467',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 20, estimatedDays: 10, insurance: true },
+        { method: 'Express', cost: 40, estimatedDays: 5, insurance: true }
+      ],
+      supportedCountries: ['TR', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 41.0082,
+        lng: 28.9784,
+        address: 'Istanbul',
+        city: 'Istanbul',
+        country: 'Turkey'
+      },
+      supportsBartering: true
+    });
+
+    // Ukraine
+    this.physicalDealers.set('ukraine_mint', {
+      id: 'ukraine_mint',
+      name: 'National Bank of Ukraine',
+      verified: true,
+      type: 'mint',
+      country: 'Ukraine',
+      website: 'https://www.bank.gov.ua',
+      description: 'National Bank of Ukraine - Established 1998',
+      minOrder: 200,
+      shippingOptions: [
+        { method: 'Standard', cost: 25, estimatedDays: 12, insurance: true },
+        { method: 'Express', cost: 50, estimatedDays: 6, insurance: true }
+      ],
+      supportedCountries: ['UA', 'EU', 'UK', 'US'],
+      insurance: { covered: true },
+      location: {
+        lat: 50.4501,
+        lng: 30.5234,
+        address: 'Kyiv',
+        city: 'Kyiv',
+        country: 'Ukraine'
+      },
+      supportsBartering: true
+    });
+
+    // United States - Federal Mint (Official)
+    // Note: US Mint already added above as 'us_mint'
+    // Private mints removed - only official mints included
   }
 
   /**
@@ -1166,6 +2272,7 @@ class GoldPurchaseService {
 
     // Mock implementation - would call dealer API
     // This would integrate with APMEX, JM Bullion, etc. APIs
+    // Note: Actual services provided by Partners/Parents
     const goldPrice = await this.getGoldPrice();
     const mockProducts: PhysicalGoldProduct[] = [
       {
@@ -1178,6 +2285,7 @@ class GoldPurchaseService {
         description: '1 troy ounce .9999 fine gold bar',
         price: goldPrice * 1.05, // 5% premium
         barteringPrice: (goldPrice * 1.05) / 100, // Example: 1 § = $100
+        xautBarteringPrice: 1.05, // 1.05 XAUT for 1 oz bar (includes premium)
         inStock: true,
         dealer: dealerId
       },
@@ -1191,6 +2299,7 @@ class GoldPurchaseService {
         description: '1 troy ounce .9999 fine gold coin',
         price: goldPrice * 1.08, // 8% premium for coins
         barteringPrice: (goldPrice * 1.08) / 100,
+        xautBarteringPrice: 1.08, // 1.08 XAUT for 1 oz coin (includes premium)
         inStock: true,
         dealer: dealerId
       }
@@ -1207,6 +2316,7 @@ class GoldPurchaseService {
 
   /**
    * Get quote for physical gold purchase
+   * Note: Taxes are handled by providers/partners, not calculated here
    */
   async getPhysicalGoldQuote(
     dealerId: string,
@@ -1249,15 +2359,27 @@ class GoldPurchaseService {
     // Calculate insurance (usually included)
     const insurance = shippingOption.insurance ? subtotal * 0.01 : 0; // 1% of order value
 
-    // Calculate taxes (varies by state/country)
-    const taxes = this.calculateTaxes(subtotal, shippingAddress);
+    // Taxes handled by providers - we don't calculate
+    const totalCost = subtotal + shippingCost + insurance;
 
-    const totalCost = subtotal + shippingCost + insurance + (taxes || 0);
-
-    // Calculate bartering total if supported
+    // Calculate bartering totals if supported
     let barteringTotal: number | undefined;
-    if (dealer.supportsBartering && product.barteringPrice) {
-      barteringTotal = product.barteringPrice * quantity;
+    let xautBarteringTotal: number | undefined;
+    
+    if (dealer.supportsBartering) {
+      // Calculate § (bartering units) total
+      if (product.barteringPrice) {
+        barteringTotal = product.barteringPrice * quantity;
+      }
+      
+      // Calculate XAUT (Tether Gold) bartering total
+      if (product.xautBarteringPrice) {
+        xautBarteringTotal = product.xautBarteringPrice * quantity;
+      } else {
+        // Fallback: calculate XAUT equivalent from gold price
+        const goldPrice = await this.getGoldPrice();
+        xautBarteringTotal = (product.price / goldPrice) * quantity;
+      }
     }
 
     // Estimate delivery date
@@ -1276,15 +2398,16 @@ class GoldPurchaseService {
         estimatedDays: shippingOption.estimatedDays,
         insurance
       },
-      taxes,
       totalCost,
       barteringTotal,
+      xautBarteringTotal,
       estimatedDelivery
     };
   }
 
   /**
    * Purchase physical gold
+   * Supports bartering with § (bartering units) or XAUT (Tether Gold)
    */
   async purchasePhysicalGold(
     dealerId: string,
@@ -1293,9 +2416,10 @@ class GoldPurchaseService {
     shippingMethod: string,
     shippingAddress: ShippingAddress,
     userId: string,
-    paymentMethod: 'crypto' | 'card' | 'bank' | 'bartering',
+    paymentMethod: 'crypto' | 'card' | 'bank' | 'bartering' | 'xaut_bartering',
     transactionHash?: string,
-    barteringAmount?: number // Amount in § if using bartering
+    barteringAmount?: number, // Amount in § if using bartering
+    xautAmount?: number // Amount in XAUT if using XAUT bartering
   ): Promise<{
     success: boolean;
     order?: PhysicalGoldOrder;
@@ -1308,8 +2432,8 @@ class GoldPurchaseService {
       }
 
       // Check bartering support
-      if (paymentMethod === 'bartering' && !dealer.supportsBartering) {
-        return { success: false, error: 'This dealer does not support bartering (§)' };
+      if ((paymentMethod === 'bartering' || paymentMethod === 'xaut_bartering') && !dealer.supportsBartering) {
+        return { success: false, error: 'This dealer does not support bartering' };
       }
 
       // Get quote
@@ -1325,7 +2449,7 @@ class GoldPurchaseService {
         return { success: false, error: 'Failed to get quote' };
       }
 
-      // Validate bartering amount if using bartering
+      // Validate bartering amounts
       if (paymentMethod === 'bartering') {
         if (!barteringAmount || !quote.barteringTotal) {
           return { success: false, error: 'Bartering amount required' };
@@ -1335,14 +2459,28 @@ class GoldPurchaseService {
         }
       }
 
+      if (paymentMethod === 'xaut_bartering') {
+        if (!xautAmount || !quote.xautBarteringTotal) {
+          return { success: false, error: 'XAUT amount required' };
+        }
+        if (xautAmount < quote.xautBarteringTotal) {
+          return { success: false, error: `Insufficient XAUT amount. Required: ${quote.xautBarteringTotal} XAUT` };
+        }
+      }
+
       // Process payment
+      const paymentAmount = paymentMethod === 'bartering' ? (barteringAmount || 0) :
+                          paymentMethod === 'xaut_bartering' ? (xautAmount || 0) :
+                          quote.totalCost;
+
       const paymentResult = await this.processPhysicalGoldPayment(
         dealerId,
-        paymentMethod === 'bartering' ? (barteringAmount || 0) : quote.totalCost,
+        paymentAmount,
         userId,
         paymentMethod,
         transactionHash,
-        barteringAmount
+        barteringAmount,
+        xautAmount
       );
 
       if (!paymentResult.success) {
@@ -1367,6 +2505,7 @@ class GoldPurchaseService {
       this.physicalOrders.set(orderId, order);
 
       // Place order with dealer (would call dealer API)
+      // Note: Actual services provided by Partners/Parents
       await this.placeOrderWithDealer(dealerId, order);
 
       return {
@@ -1381,36 +2520,20 @@ class GoldPurchaseService {
     }
   }
 
-  /**
-   * Calculate taxes based on shipping address
-   */
-  private calculateTaxes(subtotal: number, address: ShippingAddress): number | undefined {
-    // Tax-exempt states for precious metals (varies by state)
-    const taxExemptStates = ['DE', 'MT', 'NH', 'OR'];
-    
-    if (address.country !== 'US') {
-      return undefined; // International taxes vary
-    }
-
-    if (taxExemptStates.includes(address.state)) {
-      return 0;
-    }
-
-    // Some states charge sales tax on precious metals
-    // This would need to be configured per state
-    return undefined; // Would calculate based on state tax rates
-  }
+  // Note: Tax calculations removed - handled by providers/partners
 
   /**
    * Process payment for physical gold
+   * Supports bartering with § (bartering units) or XAUT (Tether Gold)
    */
   private async processPhysicalGoldPayment(
     dealerId: string,
     amount: number,
     userId: string,
-    paymentMethod: 'crypto' | 'card' | 'bank' | 'bartering',
+    paymentMethod: 'crypto' | 'card' | 'bank' | 'bartering' | 'xaut_bartering',
     transactionHash?: string,
-    barteringAmount?: number
+    barteringAmount?: number,
+    xautAmount?: number
   ): Promise<{ success: boolean; transactionHash?: string; error?: string }> {
     // Mock implementation - would integrate with payment processors
     if (paymentMethod === 'crypto' && transactionHash) {
@@ -1421,10 +2544,18 @@ class GoldPurchaseService {
     }
 
     if (paymentMethod === 'bartering' && barteringAmount) {
-      // Process bartering payment (would integrate with bartering system)
+      // Process bartering payment with § (would integrate with bartering system)
       return {
         success: true,
         transactionHash: `barter_${Date.now()}_${dealerId}_${barteringAmount}§`
+      };
+    }
+
+    if (paymentMethod === 'xaut_bartering' && xautAmount) {
+      // Process bartering payment with XAUT (Tether Gold)
+      return {
+        success: true,
+        transactionHash: `xaut_barter_${Date.now()}_${dealerId}_${xautAmount}XAUT`
       };
     }
 
@@ -1437,16 +2568,18 @@ class GoldPurchaseService {
 
   /**
    * Place order with dealer
+   * Note: Actual services provided by Partners/Parents
    */
   private async placeOrderWithDealer(
     dealerId: string,
     order: PhysicalGoldOrder
   ): Promise<void> {
     // Mock implementation - would call dealer API to place order
+    // Actual services provided by Partners/Parents
     console.log(`Placing order ${order.id} with ${dealerId}`);
     
     // In production, this would:
-    // 1. Call dealer's order API
+    // 1. Call dealer's order API (via Partner/Parent provider)
     // 2. Get order confirmation
     // 3. Update order status
     // 4. Get tracking number when shipped

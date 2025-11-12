@@ -145,6 +145,20 @@ export interface SecuritySettings {
   };
 }
 
+export interface MintAutomationSettings {
+  enabled: boolean;
+  globalAutoMint: boolean;
+  aiAutomationEnabled: boolean;
+  aiSignOffRequired: boolean;
+  defaultChain: 'ada' | 'erg';
+  batchMinting: boolean;
+  batchSize: number;
+  minValueThreshold: number;
+  maxMintsPerDay: number;
+  maxMintsPerHour: number;
+  costLimit: number;
+}
+
 export interface UserSettings {
   userId: string;
   pageSettings: { [pageId: string]: PageSpecificSettings };
@@ -157,6 +171,7 @@ export interface UserSettings {
   chartProvider: ChartProvider;
   downloadFileType: string; // Standard file formats for open integration
   freeToggle: boolean; // FREE toggle - only show PLAY when enough ADA/ERG
+  mintAutomation?: MintAutomationSettings; // Automation settings for mintable analytics
   lastUpdated: string;
 }
 

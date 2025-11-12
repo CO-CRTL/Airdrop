@@ -71,6 +71,9 @@ class UniversalCommandService {
           'dev': 'Developer Commands:\n  /dev keys - List API keys\n  /dev set-key <name> <value> [--type] - Set API key\n  /dev remove-key <name> - Remove API key\n  /dev env list - List environment variables',
           'marketing': 'Marketing Commands:\n  /marketing list [category] [type] - List opportunities\n  /marketing stats - Show statistics\n  /marketing apply <id> - Apply to opportunity',
           'todo': 'Todo Commands:\n  /todo <title> [--notes] [--due] - Create todo\n  /todos - List pending todos\n  /todo-complete <id> - Complete todo\n  /todo-delete <id> - Delete todo',
+          'trophy': 'Trophy Commands:\n  /trophy allocate <id> <user> - Allocate trophy to user\n  /trophy tip <id> <user> [type] - Tip trophy (send/receive/raid/vote)\n  /trophy trade <id> <user> [type] - Trade trophy (swap/barter/auction)\n  /trophy leaderboard [sort] [limit] - Show trophy leaderboard\n\nTrophies don\'t expire - permanent on-chain assets',
+          'spo': 'SPO/Iagon Commands:\n  /spo create <name> [chain] [wallet] [--iagon-nodes N] [--start-own] [--own-nodes N] - Create SPO/Iagon config\n  /spo status - Show SPO/Iagon status\n  /spo multi-cloud <pool-id> - Setup multi-cloud operator\n\n1+ nodes on Iagon for compute (allow multiple)\n2+ nodes required to start your own chain\nEach chain is decentralized, with Iagon added it\'s even more so\nIagon enables cross-chain trading, settling on chain and Cardano',
+          'oauth-leaderboard': 'OAuth Leaderboard:\n  /oauth-leaderboard [limit] - Show OAuth provider leaderboard (non-reset)\n\nShows cumulative stats - leaderboard doesn\'t reset',
           'aws': 'AWS Commands:\n  /aws <service> <action> [args...]\n  Example: /aws s3 ls',
           'gcp': 'GCP Commands:\n  /gcp <service> <action> [args...]',
           'azure': 'Azure Commands:\n  /azure <service> <action> [args...]',
@@ -111,6 +114,15 @@ class UniversalCommandService {
   /todos - List todos
   /todo-complete - Complete todo
   /todo-delete - Delete todo
+
+🏆 Trophies:
+  /trophy - Trophy operations (allocate, tip, trade, leaderboard)
+
+🔗 OAuth:
+  /oauth-leaderboard - OAuth provider leaderboard (non-reset)
+
+⚙️  SPO/Iagon:
+  /spo - SPO/Iagon operations (create, status, multi-cloud)
 
 ☁️  Cloud Services:
   /aws - AWS services
@@ -1082,6 +1094,498 @@ All commands: ${availableCommands}`;
           output: `Failed to delete todo: ${error instanceof Error ? error.message : 'Unknown error'}`,
           error: error instanceof Error ? error.message : 'Unknown error',
         };
+      }
+    });
+
+    // Trophy commands
+    this.registerCommand('trophy', async (parsed, context) => {
+      if (!context.userId) {
+        return {
+          success: false,
+          output: 'You must be logged in to use trophy commands.',
+          error: 'User not authenticated',
+        };
+      }
+
+      const TrophyNFTService = (await import('./TrophyNFTService')).default;
+      const trophyService = TrophyNFTService.getInstance();
+      const subcommand = parsed.args[0];
+
+      switch (subcommand) {
+        case 'allocate':
+          const trophyId = parsed.args[1];
+          const toUserId = parsed.args[2];
+          const fromWallet = parsed.flags.from as string;
+          const toWallet = parsed.flags.to as string;
+
+          if (!trophyId || !toUserId) {
+            return {
+              success: false,
+              output: 'Usage: /trophy allocate <trophy-id> <to-user-id> [--from wallet] [--to wallet]\nExample: /trophy allocate trophy_123 user_456',
+              error: 'Missing trophy ID or user ID',
+            };
+          }
+
+          try {
+            const result = await trophyService.allocateTrophy({
+              trophyId,
+              fromUserId: context.userId,
+              toUserId,
+              fromWallet: fromWallet || 'default',
+              toWallet: toWallet || 'default',
+            });
+
+            if (result.success) {
+              return {
+                success: true,
+                output: `✅ Trophy allocated successfully!\nTrophy: ${trophyId}\nTo: ${toUserId}\nTransaction: ${result.transactionHash}`,
+                terminalOutput: {
+                  type: 'stdout',
+                  content: `Trophy allocated: ${trophyId}`,
+                  timestamp: new Date(),
+                },
+              };
+            }
+            return {
+              success: false,
+              output: result.error || 'Failed to allocate trophy',
+              error: result.error,
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        case 'tip':
+          const tipTrophyId = parsed.args[1];
+          const tipToUserId = parsed.args[2];
+          const tipType = parsed.args[3] as 'send' | 'receive' | 'raid' | 'vote' || 'send';
+
+          if (!tipTrophyId || !tipToUserId) {
+            return {
+              success: false,
+              output: 'Usage: /trophy tip <trophy-id> <to-user-id> [send|receive|raid|vote]\nExample: /trophy tip trophy_123 user_456 raid',
+              error: 'Missing trophy ID or user ID',
+            };
+          }
+
+          try {
+            const result = await trophyService.tipTrophy({
+              trophyId: tipTrophyId,
+              fromUserId: context.userId,
+              toUserId: tipToUserId,
+              fromWallet: 'default',
+              toWallet: 'default',
+              type: tipType,
+            });
+
+            if (result.success) {
+              return {
+                success: true,
+                output: `💝 Trophy tipped successfully!\nType: ${tipType}\nTo: ${tipToUserId}\nTransaction: ${result.transactionHash}`,
+                terminalOutput: {
+                  type: 'stdout',
+                  content: `Trophy tipped: ${tipTrophyId}`,
+                  timestamp: new Date(),
+                },
+              };
+            }
+            return {
+              success: false,
+              output: result.error || 'Failed to tip trophy',
+              error: result.error,
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        case 'trade':
+          const tradeTrophyId = parsed.args[1];
+          const tradeToUserId = parsed.args[2];
+          const tradeType = parsed.args[3] as 'swap' | 'barter' | 'auction' || 'swap';
+
+          if (!tradeTrophyId || !tradeToUserId) {
+            return {
+              success: false,
+              output: 'Usage: /trophy trade <trophy-id> <to-user-id> [swap|barter|auction]\nExample: /trophy trade trophy_123 user_456 swap',
+              error: 'Missing trophy ID or user ID',
+            };
+          }
+
+          try {
+            const result = await trophyService.tradeTrophy({
+              trophyId: tradeTrophyId,
+              fromUserId: context.userId,
+              toUserId: tradeToUserId,
+              fromWallet: 'default',
+              toWallet: 'default',
+              type: tradeType,
+            });
+
+            if (result.success) {
+              return {
+                success: true,
+                output: `🔄 Trophy traded successfully!\nType: ${tradeType}\nTo: ${tradeToUserId}\nTransaction: ${result.transactionHash}`,
+                terminalOutput: {
+                  type: 'stdout',
+                  content: `Trophy traded: ${tradeTrophyId}`,
+                  timestamp: new Date(),
+                },
+              };
+            }
+            return {
+              success: false,
+              output: result.error || 'Failed to trade trophy',
+              error: result.error,
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        case 'leaderboard':
+          const TrophyLeaderboardService = (await import('./TrophyLeaderboardService')).default;
+          const leaderboardService = TrophyLeaderboardService.getInstance();
+          const sortBy = parsed.args[1] as 'trophies' | 'qp' | 'received' | 'allocated' || 'trophies';
+          const limit = parsed.args[2] ? parseInt(parsed.args[2]) : 20;
+
+          try {
+            const leaderboard = await leaderboardService.getTrophyLeaderboard(sortBy, limit);
+
+            if (leaderboard.length === 0) {
+              return {
+                success: true,
+                output: 'No trophy leaderboard data available yet.',
+                terminalOutput: {
+                  type: 'stdout',
+                  content: 'No leaderboard data',
+                  timestamp: new Date(),
+                },
+              };
+            }
+
+            let output = `🏆 Trophy Leaderboard (${sortBy}):\n\n`;
+            leaderboard.forEach((entry) => {
+              output += `${entry.rank}. User: ${entry.userId.substring(0, 8)}...\n`;
+              output += `   Trophies Minted: ${entry.trophiesMinted}\n`;
+              output += `   Trophies Received: ${entry.trophiesReceived}\n`;
+              output += `   Trophies Allocated: ${entry.trophiesAllocated}\n`;
+              output += `   Total QP: ${entry.totalQP}\n`;
+              output += `   QP from Trophies: ${entry.qpFromTrophies}\n\n`;
+            });
+
+            return {
+              success: true,
+              output,
+              terminalOutput: {
+                type: 'stdout',
+                content: output,
+                timestamp: new Date(),
+              },
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Failed to get leaderboard: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        default:
+          return {
+            success: false,
+            output: `Trophy commands:\n  /trophy allocate <id> <user> - Allocate trophy to user\n  /trophy tip <id> <user> [type] - Tip trophy (send/receive/raid/vote)\n  /trophy trade <id> <user> [type] - Trade trophy (swap/barter/auction)\n  /trophy leaderboard [sort] [limit] - Show trophy leaderboard\n\nSort: trophies, qp, received, allocated`,
+            error: 'Unknown subcommand',
+          };
+      }
+    });
+
+    // OAuth leaderboard command
+    this.registerCommand('oauth-leaderboard', async (parsed, context) => {
+      const OAuthLeaderboardService = (await import('./OAuthLeaderboardService')).default;
+      const leaderboardService = OAuthLeaderboardService.getInstance();
+      const limit = parsed.args[0] ? parseInt(parsed.args[0]) : 20;
+
+      try {
+        const leaderboard = await leaderboardService.getOAuthLeaderboard(limit);
+
+        if (leaderboard.length === 0) {
+          return {
+            success: true,
+            output: 'No OAuth leaderboard data available yet.',
+            terminalOutput: {
+              type: 'stdout',
+              content: 'No leaderboard data',
+              timestamp: new Date(),
+            },
+          };
+        }
+
+        let output = `🔗 OAuth Provider Leaderboard (Non-Reset):\n\n`;
+        leaderboard.forEach((entry) => {
+          output += `${entry.rank}. ${entry.provider.providerName}\n`;
+          output += `   Total Connections: ${entry.provider.allTimeConnections}\n`;
+          output += `   Last 24h: ${entry.provider.last24hConnections}\n`;
+          output += `   Last 7d: ${entry.provider.last7dConnections}\n`;
+          output += `   Growth Rate: ${entry.provider.growthRate.toFixed(1)}%\n`;
+          output += `   Percentage: ${entry.provider.percentageOfTotal.toFixed(2)}%\n\n`;
+        });
+
+        return {
+          success: true,
+          output,
+          terminalOutput: {
+            type: 'stdout',
+            content: output,
+            timestamp: new Date(),
+          },
+        };
+      } catch (error) {
+        return {
+          success: false,
+          output: `Failed to get OAuth leaderboard: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        };
+      }
+    });
+
+    // SPO/Iagon commands
+    this.registerCommand('spo', async (parsed, context) => {
+      if (!context.userId) {
+        return {
+          success: false,
+          output: 'You must be logged in to use SPO commands.',
+          error: 'User not authenticated',
+        };
+      }
+
+      const SelfHostingService = (await import('./SelfHostingService')).default;
+      const hostingService = SelfHostingService.getInstance();
+      const subcommand = parsed.args[0];
+
+      switch (subcommand) {
+        case 'create':
+          const name = parsed.args[1];
+          const chain = parsed.args[2] as 'cardano' | 'ergo' | 'iagon' | 'custom' || 'iagon';
+          const walletAddress = parsed.args[3] || parsed.flags.wallet as string;
+          const iagonNodes = parsed.flags['iagon-nodes'] ? parseInt(parsed.flags['iagon-nodes'] as string) : 1; // Minimum 1
+          const iagonBacked = parsed.flags['iagon-backed'] !== false; // Default true
+          const startOwnChain = parsed.flags['start-own'] === true;
+          const ownChainNodes = parsed.flags['own-nodes'] ? parseInt(parsed.flags['own-nodes'] as string) : undefined;
+          const enableCrossChain = parsed.flags['cross-chain'] !== false; // Default true
+
+          if (!name || !walletAddress) {
+            return {
+              success: false,
+              output: 'Usage: /spo create <name> [chain] [wallet] [--iagon-nodes N] [--start-own] [--own-nodes N] [--cross-chain]\n\nExamples:\n  /spo create "My SPO" iagon addr1xxx --iagon-nodes 2\n  /spo create "My Chain" cardano addr1xxx --start-own --own-nodes 2\n\n1+ nodes on Iagon for compute (allow multiple)\n2+ nodes required to start your own chain\nIagon enables cross-chain trading, settling on chain and Cardano',
+              error: 'Missing name or wallet address',
+            };
+          }
+
+          // Validate: Starting own chain requires 2+ nodes
+          if (startOwnChain && (!ownChainNodes || ownChainNodes < 2)) {
+            return {
+              success: false,
+              output: 'Error: Starting your own chain requires 2+ nodes from wallet setup.\nUse --own-nodes 2 or more.',
+              error: 'Insufficient nodes for own chain',
+            };
+          }
+
+          try {
+            const result = await hostingService.createSPOConfig({
+              userId: context.userId,
+              name,
+              chain,
+              walletAddress,
+              iagonNodes, // 1+ nodes on Iagon for compute
+              iagonBacked, // IAG backed by cloud providers (1+ for QP validation)
+              cloudProviders: iagonBacked ? ['aws'] : undefined,
+              startOwnChain, // Can start your own chain with 2+ nodes
+              ownChainNodes, // Minimum 2 nodes required
+              enableCrossChainTrading: enableCrossChain, // Iagon allows trading between chains
+            });
+
+            if (result.success && result.spoConfig) {
+              let output = `✅ SPO/Iagon config created!\n\n`;
+              output += `Name: ${name}\n`;
+              output += `Chain: ${chain}\n`;
+              output += `Iagon Nodes: ${result.spoConfig.iagonNodes} (1+ for compute, allow multiple)\n`;
+              output += `Iagon Backed: ${iagonBacked ? 'Yes' : 'No'}\n`;
+              if (result.spoConfig.ownChainNodes) {
+                output += `Own Chain Nodes: ${result.spoConfig.ownChainNodes} (2+ from wallet setup)\n`;
+              }
+              output += `Decentralization: ${result.spoConfig.decentralizationLevel}\n`;
+              output += `Cross-Chain Trading: ${result.spoConfig.crossChainTrading.enabled ? 'Enabled' : 'Disabled'}\n`;
+              if (result.spoConfig.crossChainTrading.enabled) {
+                output += `Settlement Chains: ${result.spoConfig.crossChainTrading.settlementChains.join(', ')}\n`;
+                output += `Primary Settlement: ${result.spoConfig.crossChainTrading.primarySettlement}\n`;
+              }
+              output += `Status: ${result.spoConfig.status}\n\n`;
+              output += `Each chain is decentralized. With Iagon added, it's even more so!\n`;
+              output += `Iagon allows trading between chains, settling on that chain and Cardano.`;
+
+              return {
+                success: true,
+                output,
+                terminalOutput: {
+                  type: 'stdout',
+                  content: `SPO created: ${name}`,
+                  timestamp: new Date(),
+                },
+              };
+            }
+            return {
+              success: false,
+              output: result.error || 'Failed to create SPO config',
+              error: result.error,
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        case 'status':
+          try {
+            const spoConfig = await hostingService.getSPOConfig(context.userId);
+            if (!spoConfig) {
+              return {
+                success: true,
+                output: 'No SPO/Iagon configuration found. Use /spo create to set one up.',
+                terminalOutput: {
+                  type: 'stdout',
+                  content: 'No SPO config',
+                  timestamp: new Date(),
+                },
+              };
+            }
+
+            let output = `📊 SPO/Iagon Status:\n\n`;
+            output += `Name: ${spoConfig.name}\n`;
+            output += `Chain: ${spoConfig.chain}\n`;
+            output += `Status: ${spoConfig.status}\n`;
+            output += `Iagon Nodes: ${spoConfig.iagonNodes} (1+ for compute, allow multiple)\n`;
+            output += `Iagon Backed: ${spoConfig.iagonBacked ? 'Yes' : 'No'}\n`;
+            if (spoConfig.cloudProviders && spoConfig.cloudProviders.length > 0) {
+              output += `Cloud Providers: ${spoConfig.cloudProviders.join(', ')}\n`;
+            }
+            output += `Can Start Own: ${spoConfig.canStartOwn ? 'Yes' : 'No'}\n`;
+            if (spoConfig.ownChainNodes) {
+              output += `Own Chain Nodes: ${spoConfig.ownChainNodes} (2+ from wallet setup)\n`;
+            }
+            output += `Decentralization Level: ${spoConfig.decentralizationLevel}\n`;
+            output += `Cross-Chain Trading: ${spoConfig.crossChainTrading.enabled ? 'Enabled' : 'Disabled'}\n`;
+            if (spoConfig.crossChainTrading.enabled) {
+              output += `Settlement Chains: ${spoConfig.crossChainTrading.settlementChains.join(', ')}\n`;
+              output += `Primary Settlement: ${spoConfig.crossChainTrading.primarySettlement}\n`;
+            }
+            output += `Registered: ${spoConfig.registeredAt.toLocaleDateString()}\n`;
+
+            return {
+              success: true,
+              output,
+              terminalOutput: {
+                type: 'stdout',
+                content: output,
+                timestamp: new Date(),
+              },
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        case 'multi-cloud':
+          const poolId = parsed.args[1];
+          if (!poolId) {
+            return {
+              success: false,
+              output: 'Usage: /spo multi-cloud <pool-id> [--clouds json]\nExample: /spo multi-cloud pool_123 --clouds \'[{"provider":"aws","walletAddress":"addr1xxx","networks":["cardano","ergo"],"iagonNodes":2}]\'\n\nRun operator from one pool with multiple clouds.\n1+ nodes on Iagon for compute per cloud (allow multiple).\nCan use same or different wallets per cloud.\nEach chain is decentralized, with Iagon added it\'s even more so.',
+              error: 'Missing pool ID',
+            };
+          }
+
+          try {
+            // Parse clouds from flags or args
+            const cloudsJson = parsed.flags.clouds as string || '[]';
+            const clouds = JSON.parse(cloudsJson);
+
+            // Validate: Each cloud should have 1+ Iagon nodes
+            const invalidClouds = clouds.filter((c: any) => !c.iagonNodes || c.iagonNodes < 1);
+            if (invalidClouds.length > 0) {
+              return {
+                success: false,
+                output: 'Error: Each cloud requires 1+ Iagon nodes for compute.\nUse "iagonNodes": 1 or more in cloud configuration.',
+                error: 'Insufficient Iagon nodes',
+              };
+            }
+
+            const result = await hostingService.setupMultiCloudOperator({
+              userId: context.userId,
+              poolId,
+              clouds,
+            });
+
+            if (result.success) {
+              const totalNodes = clouds.reduce((sum: number, c: any) => sum + (c.iagonNodes || 1), 0);
+              const allNetworks = clouds.flatMap((c: any) => c.networks || []);
+              const uniqueNetworks = Array.from(new Set(allNetworks));
+
+              let output = `✅ Multi-cloud operator setup!\n\n`;
+              output += `Pool: ${poolId}\n`;
+              output += `Clouds: ${clouds.length}\n`;
+              output += `Total Iagon Nodes: ${totalNodes} (1+ per cloud, allow multiple)\n`;
+              output += `Networks: ${uniqueNetworks.join(', ')}\n\n`;
+              output += `Each chain is decentralized. With Iagon added, it's even more so!\n`;
+              if (uniqueNetworks.length > 1) {
+                output += `Iagon enables cross-chain trading between ${uniqueNetworks.join(' and ')}, settling on those chains and Cardano.\n`;
+              }
+              output += `Decentralized all the way through!`;
+
+              return {
+                success: true,
+                output,
+                terminalOutput: {
+                  type: 'stdout',
+                  content: `Multi-cloud operator setup: ${poolId}`,
+                  timestamp: new Date(),
+                },
+              };
+            }
+            return {
+              success: false,
+              output: result.error || 'Failed to setup multi-cloud operator',
+              error: result.error,
+            };
+          } catch (error) {
+            return {
+              success: false,
+              output: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              error: error instanceof Error ? error.message : 'Unknown error',
+            };
+          }
+
+        default:
+          return {
+            success: false,
+            output: `SPO/Iagon commands:\n  /spo create <name> [chain] [wallet] - Create SPO/Iagon config\n  /spo status - Show SPO/Iagon status\n  /spo multi-cloud <pool-id> - Setup multi-cloud operator\n\nChains: cardano, ergo, iagon, custom\nRecommended: IAG backed by cloud providers (1+ for QP validation)`,
+            error: 'Unknown subcommand',
+          };
       }
     });
   }

@@ -2,6 +2,7 @@ import TapToolsService from './TapToolsService';
 import DexHunterService from './DexHunterService';
 import BlockfrostService from './BlockfrostService';
 import PlutsTxBuilder from './PlutsTxBuilder';
+import ZKProofService, { ZKProofResult } from './ZKProofService';
 
 export interface ZapPool {
   poolId: string;
@@ -41,6 +42,7 @@ export interface ZapTransaction {
   status: 'pending' | 'confirmed' | 'failed';
   slippage: number;
   priceImpact: number;
+  zkProof?: ZKProofResult; // ZK proof for zap operation
 }
 
 export interface ZapPosition {
@@ -60,8 +62,11 @@ class ZapService {
   private pools: Map<string, ZapPool> = new Map();
   private positions: Map<string, ZapPosition> = new Map();
   private transactions: ZapTransaction[] = [];
+  private zkProofService: ZKProofService;
 
-  private constructor() {}
+  private constructor() {
+    this.zkProofService = ZKProofService.getInstance();
+  }
 
   public static getInstance(): ZapService {
     if (!ZapService.instance) {
@@ -261,6 +266,25 @@ class ZapService {
       // Sign and submit
       const txHash = await txBuilder.signAndSubmitTransaction(combinedTx, walletAddress);
 
+      // Generate ZK proof for zap operation
+      const zkProof = await this.zkProofService.generateZKProof({
+        operationType: 'zap',
+        operationId: txHash,
+        data: {
+          type: 'zap_in',
+          tokenA: tokenIn,
+          tokenB: quote.tokenOut,
+          amountA: swapAmount,
+          amountB: quote.amountOut,
+          poolId: quote.poolId,
+          slippage,
+          priceImpact: quote.priceImpact,
+        },
+        chainsIncluded: ['ada'], // Cardano native
+        enablePrivacy: true,
+        enableBatching: true,
+      });
+
       // Record transaction
       const transaction: ZapTransaction = {
         id: `zap_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -275,7 +299,8 @@ class ZapService {
         txHash,
         status: 'pending',
         slippage,
-        priceImpact: quote.priceImpact
+        priceImpact: quote.priceImpact,
+        zkProof,
       };
 
       this.transactions.push(transaction);

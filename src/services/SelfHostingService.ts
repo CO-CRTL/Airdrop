@@ -61,6 +61,32 @@ export interface Website {
   };
 }
 
+export interface SPOConfig {
+  id: string;
+  name: string;
+  chain: 'cardano' | 'ergo' | 'iagon' | 'custom';
+  poolId?: string;
+  walletAddress: string;
+  stakeAddress?: string;
+  status: 'active' | 'inactive' | 'syncing';
+  // 1+ solution to run a node on Iagon for compute (allow multiple)
+  iagonNodes: number; // Minimum 1, but allow multiple nodes
+  iagonBacked: boolean; // IAG backed by cloud providers (1+ for QP validation)
+  cloudProviders?: CloudProvider[]; // Cloud providers backing Iagon
+  // Can start your own chain with 2+ nodes from when wallet is set up
+  canStartOwn: boolean; // Can start their own chain/SPO
+  ownChainNodes?: number; // Minimum 2 nodes required to start own chain
+  // Each chain is decentralized, with Iagon added it's even more so
+  decentralizationLevel: 'single-chain' | 'iagon-enhanced' | 'multi-chain';
+  // Iagon allows trading between chains, settling on that chain and Cardano
+  crossChainTrading: {
+    enabled: boolean;
+    settlementChains: Array<'cardano' | 'ergo' | 'iagon' | 'custom'>;
+    primarySettlement: 'cardano'; // Cardano is primary settlement chain
+  };
+  registeredAt: Date;
+}
+
 export interface HostingStrategy {
   userId: string;
   primaryHosting: HostingType;
@@ -69,6 +95,7 @@ export interface HostingStrategy {
   aiOptimization: boolean; // Use AI to optimize hosting strategy
   websites: Website[];
   equipment?: SelfHostedConfig[];
+  spoConfig?: SPOConfig; // SPO/Iagon configuration
 }
 
 export interface HostingOptimization {
@@ -429,6 +456,188 @@ class SelfHostingService {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Health check failed',
+      };
+    }
+  }
+
+  /**
+   * Create SPO/Iagon configuration
+   * 
+   * 1+ solution to run a node on Iagon for compute (allow multiple)
+   * Can start your own chain with 2+ nodes from when wallet is set up
+   * Each chain is decentralized, with Iagon added it's even more so
+   * Iagon allows trading between chains, settling on that chain and Cardano
+   */
+  async createSPOConfig(params: {
+    userId: string;
+    name: string;
+    chain: 'cardano' | 'ergo' | 'iagon' | 'custom';
+    walletAddress: string;
+    stakeAddress?: string;
+    iagonNodes?: number; // Minimum 1, but allow multiple nodes
+    iagonBacked?: boolean; // Recommended: IAG backed by cloud providers (1+ for QP validation)
+    cloudProviders?: CloudProvider[]; // Cloud providers backing Iagon
+    startOwnChain?: boolean; // Start your own chain (requires 2+ nodes)
+    ownChainNodes?: number; // Minimum 2 nodes required
+    enableCrossChainTrading?: boolean; // Enable Iagon cross-chain trading
+  }): Promise<{ success: boolean; spoConfig?: SPOConfig; error?: string }> {
+    try {
+      const strategy = await this.getHostingStrategy(params.userId);
+
+      // Validate: Starting own chain requires 2+ nodes
+      if (params.startOwnChain && (!params.ownChainNodes || params.ownChainNodes < 2)) {
+        return {
+          success: false,
+          error: 'Starting your own chain requires 2+ nodes from wallet setup',
+        };
+      }
+
+      // Minimum 1 Iagon node for compute (but allow multiple)
+      const iagonNodes = params.iagonNodes || 1;
+      const iagonBacked = params.iagonBacked ?? true; // Default: IAG backed
+
+      // Determine decentralization level
+      let decentralizationLevel: 'single-chain' | 'iagon-enhanced' | 'multi-chain' = 'single-chain';
+      if (iagonNodes > 0) {
+        decentralizationLevel = 'iagon-enhanced';
+      }
+      if (params.startOwnChain && params.ownChainNodes && params.ownChainNodes >= 2) {
+        decentralizationLevel = 'multi-chain';
+      }
+
+      const spoConfig: SPOConfig = {
+        id: `spo_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        name: params.name,
+        chain: params.chain,
+        walletAddress: params.walletAddress,
+        stakeAddress: params.stakeAddress,
+        status: 'syncing',
+        iagonNodes, // 1+ nodes on Iagon for compute (allow multiple)
+        iagonBacked, // IAG backed by cloud providers (1+ for QP validation)
+        cloudProviders: params.cloudProviders || (iagonBacked ? ['aws'] : []),
+        canStartOwn: params.startOwnChain ?? false,
+        ownChainNodes: params.startOwnChain ? (params.ownChainNodes || 2) : undefined,
+        decentralizationLevel, // Each chain is decentralized, with Iagon added it's even more so
+        crossChainTrading: {
+          enabled: params.enableCrossChainTrading ?? true, // Iagon allows trading between chains
+          settlementChains: ['cardano', params.chain].filter((v, i, a) => a.indexOf(v) === i), // Unique chains
+          primarySettlement: 'cardano', // Cardano is primary settlement chain
+        },
+        registeredAt: new Date(),
+      };
+
+      strategy.spoConfig = spoConfig;
+      await this.saveHostingStrategy(params.userId, strategy);
+
+      // Simulate SPO activation
+      setTimeout(async () => {
+        spoConfig.status = 'active';
+        await this.saveHostingStrategy(params.userId, strategy);
+      }, 5000);
+
+      return { success: true, spoConfig };
+    } catch (error) {
+      console.error('Error creating SPO config:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to create SPO config',
+      };
+    }
+  }
+
+  /**
+   * Get SPO/Iagon configuration
+   */
+  async getSPOConfig(userId: string): Promise<SPOConfig | null> {
+    try {
+      const strategy = await this.getHostingStrategy(userId);
+      return strategy.spoConfig || null;
+    } catch (error) {
+      console.error('Error getting SPO config:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Update SPO/Iagon configuration
+   */
+  async updateSPOConfig(
+    userId: string,
+    updates: Partial<SPOConfig>
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const strategy = await this.getHostingStrategy(userId);
+      if (!strategy.spoConfig) {
+        return { success: false, error: 'SPO config not found' };
+      }
+
+      strategy.spoConfig = { ...strategy.spoConfig, ...updates };
+      await this.saveHostingStrategy(userId, strategy);
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating SPO config:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to update SPO config',
+      };
+    }
+  }
+
+  /**
+   * Run operator from one pool with multiple clouds
+   * Same wallet or different wallets per cloud
+   * Use compute to contribute to multiple networks - decentralized all the way through
+   * 
+   * 1+ solution to run a node on Iagon for compute (allow multiple)
+   * Each chain is decentralized, with Iagon added it's even more so
+   */
+  async setupMultiCloudOperator(params: {
+    userId: string;
+    poolId: string;
+    clouds: Array<{
+      provider: CloudProvider;
+      walletAddress: string; // Can be same or different per cloud
+      networks: string[]; // Networks to contribute to
+      iagonNodes?: number; // Nodes on Iagon for this cloud (1+)
+    }>;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const strategy = await this.getHostingStrategy(params.userId);
+      
+      if (!strategy.spoConfig) {
+        return { success: false, error: 'SPO config required for multi-cloud operator' };
+      }
+
+      // Calculate total Iagon nodes across all clouds (1+ minimum)
+      const totalIagonNodes = params.clouds.reduce((sum, cloud) => sum + (cloud.iagonNodes || 1), 0);
+      
+      // Update SPO config with multi-cloud setup
+      strategy.spoConfig.cloudProviders = params.clouds.map(c => c.provider);
+      strategy.spoConfig.iagonNodes = totalIagonNodes; // Total nodes across all clouds
+      
+      // Enable cross-chain trading if multiple networks
+      const allNetworks = params.clouds.flatMap(c => c.networks);
+      const uniqueNetworks = Array.from(new Set(allNetworks));
+      if (uniqueNetworks.length > 1) {
+        strategy.spoConfig.crossChainTrading = {
+          enabled: true,
+          settlementChains: ['cardano', ...uniqueNetworks].filter((v, i, a) => a.indexOf(v) === i),
+          primarySettlement: 'cardano',
+        };
+        strategy.spoConfig.decentralizationLevel = 'multi-chain';
+      }
+      
+      // Store multi-cloud configuration
+      // In production, would store detailed multi-cloud config
+      await this.saveHostingStrategy(params.userId, strategy);
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error setting up multi-cloud operator:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to setup multi-cloud operator',
       };
     }
   }

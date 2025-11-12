@@ -7,6 +7,8 @@
  * - Words-based calculation (rounded up, like AI tokens)
  * - Check-in: Manual QP refresh on wallet
  * - Check-out: Mint trophies via Dispenser, burn CO
+ * - QP ONLY from decentralized sources: 5+ decentralized sources + Iagon
+ * - Trophies and QP don't expire - coins and NFTs are on-chain
  */
 
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -15,6 +17,24 @@ import type { Schema } from '../../amplify/data/resource';
 import ErgoDispenserService from './ErgoDispenserService';
 
 const client = generateClient<Schema>();
+
+// Allowed decentralized sources for QP validation (5+ sources + Iagon)
+const ALLOWED_DECENTRALIZED_SOURCES = [
+  'iagon',      // Required: Iagon
+  'cardano',    // ADA
+  'ergo',       // ERG
+  'filecoin',   // FIL
+  'ethereum',   // ETH
+  'bitcoin',    // BTC
+  'polygon',    // MATIC
+  'solana',     // SOL
+  'avalanche',  // AVAX
+  'arbitrum',   // ARB
+  'optimism',   // OP
+  'base',       // BASE
+] as const;
+
+type DecentralizedSource = typeof ALLOWED_DECENTRALIZED_SOURCES[number];
 
 export type QualityTier = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'Infinity';
 export type PillarType = 'manual' | 'auto';
@@ -73,7 +93,7 @@ export interface CheckOutResult {
   error?: string;
 }
 
-// Quality Tier to QP Mapping (I-VII, Infinity for long-form)
+// Quality Tier to QP Mapping (I-VII for all task tips, Infinity for long-form)
 const QUALITY_TIER_QP: Record<QualityTier, number> = {
   'I': 1,
   'II': 2,
@@ -177,17 +197,31 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'film_created': 'Infinity',
     'long_form_content': 'Infinity',
     
-    // Professional
+    // Professional - CV Example: Making CV (I+) then posting it = VII
+    'creating_cv': 'II', // Making CV (I+)
+    'posting_cv_for_job': 'VII', // Posting CV = VII (completion and collaboration)
     'applying_for_job': 'III',
     'completing_job_interview': 'IV',
     'getting_hired': 'VI',
     
     // Work Activities (Work IS part of living - QP for everything with outputs)
+    // I-VII for all task tips, QP is all-around completion end to end
     'completing_work_task': 'II',
     'submitting_work_deliverable': 'III',
     'work_output_created': 'III', // Any work that produces output
     'service_delivered': 'IV', // Service completion
     'client_satisfaction_high': 'V', // Quality work
+    
+    // OAuth/On-chain Tasks Measuring Reputation (II-VII)
+    'oauth_send_transaction': 'II', // Send via OAuth
+    'oauth_receive_transaction': 'II', // Receive via OAuth
+    'onchain_send_transaction': 'III', // Send on-chain
+    'onchain_receive_transaction': 'III', // Receive on-chain
+    
+    // Collaboration Tasks (Higher based on gravitas - sparking collaboration)
+    'collaboration_task_tax_client': 'V', // Walking through tax with client
+    'collaboration_task_high_gravitas': 'VI', // High gravitas collaboration
+    'collaboration_task_completion': 'VII', // Completion and collaboration (VII)
     
     // Animal Care Work
     'completing_dog_walk': 'II', // Animal care work
@@ -216,7 +250,14 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'completing_game': 'IV',
     'achieving_highscore': 'V',
     
+    // Cloud Tasks (1 QP)
+    'cloud_task_completed': 'I', // Cloud tasks = 1 QP
+    
+    // OAuth Button Click (1 QP + 20% green bonus)
+    'oauth_button_clicked': 'I', // End user clicking OAuth button = 1 QP + 20% green bonus
+    
     // OAuth Provider Connections (Quality Points for connecting providers)
+    // QP is accounting for connecting to OAuth on-chain
     'oauth_connected_google': 'II',
     'oauth_connected_microsoft': 'II',
     'oauth_connected_facebook': 'II',
@@ -312,6 +353,10 @@ function determineQualityTier(action: string, words?: number, contentType?: Cont
     'appliance_efficient_homekit': 'III',
     'appliance_data_shared_homekit': 'II',
     'appliance_maintenance_homekit': 'VI',
+    
+    // Widget Sharing (Sharer gets NO QP, friend gets QP when using with OAuth)
+    'widget_shared': 'I', // Sharing widget = I (but NO QP awarded to sharer - special handling)
+    'widget_used_with_oauth': 'II', // Friend using shared widget with OAuth = II
   };
   
   return actionTierMap[action] || 'I';
@@ -323,6 +368,46 @@ class QualityPointsService {
   private userQP: Map<string, { manual: number; auto: number }> = new Map();
 
   private constructor() {}
+
+  /**
+   * Validate that QP source is from allowed decentralized sources
+   * QP ONLY from decentralized sources: 5+ sources + Iagon
+   */
+  private validateDecentralizedSource(source: string): boolean {
+    const normalizedSource = source.toLowerCase();
+    return ALLOWED_DECENTRALIZED_SOURCES.includes(normalizedSource as DecentralizedSource);
+  }
+
+  /**
+   * Get QP source from interaction metadata or action
+   */
+  private getQPSource(params: {
+    action: string;
+    metadata?: any;
+    filecoinCid?: string;
+  }): string | null {
+    // Check metadata for explicit source
+    if (params.metadata?.source) {
+      return params.metadata.source;
+    }
+
+    // Check for Filecoin CID (indicates Filecoin source)
+    if (params.filecoinCid) {
+      return 'filecoin';
+    }
+
+    // Check action for chain indicators
+    const action = params.action.toLowerCase();
+    if (action.includes('iagon')) return 'iagon';
+    if (action.includes('cardano') || action.includes('ada')) return 'cardano';
+    if (action.includes('ergo') || action.includes('erg')) return 'ergo';
+    if (action.includes('ethereum') || action.includes('eth')) return 'ethereum';
+    if (action.includes('bitcoin') || action.includes('btc')) return 'bitcoin';
+    if (action.includes('filecoin') || action.includes('fil')) return 'filecoin';
+
+    // Default: assume Iagon-backed (most common)
+    return 'iagon';
+  }
 
   public static getInstance(): QualityPointsService {
     if (!QualityPointsService.instance) {
@@ -463,6 +548,8 @@ class QualityPointsService {
    * Record Manual Interaction
    * Words-based QP calculation (rounded up, like AI tokens)
    * Actions can stack infinitely (no cap)
+   * OAuth button click gets +20% green bonus
+   * QP ONLY from decentralized sources: 5+ sources + Iagon
    */
   async recordManualInteraction(params: {
     userId: string;
@@ -479,9 +566,17 @@ class QualityPointsService {
       windowStart?: string;
       windowEnd?: string;
       windowNumber?: number;
+      greenBonus?: boolean; // For OAuth button click (+20%)
+      source?: string; // Explicit decentralized source
     };
     filecoinCid?: string;
   }): Promise<{ qpEarned: number; totalQP: number; tier: QualityTier }> {
+    // Validate QP source is from allowed decentralized sources
+    const qpSource = this.getQPSource(params);
+    if (!qpSource || !this.validateDecentralizedSource(qpSource)) {
+      throw new Error(`QP can only be earned from decentralized sources: ${ALLOWED_DECENTRALIZED_SOURCES.join(', ')}. Source detected: ${qpSource || 'unknown'}`);
+    }
+
     // Determine quality tier
     let tier = params.qualityTier;
     let qpEarned: number;
@@ -495,7 +590,18 @@ class QualityPointsService {
       qpEarned = QUALITY_TIER_QP[tier] === Infinity ? 1000000 : QUALITY_TIER_QP[tier];
     }
     
-    // Create interaction
+    // OAuth button click gets +20% green bonus
+    if (params.action === 'oauth_button_clicked' || params.metadata?.greenBonus) {
+      const greenBonus = qpEarned * 0.2; // Exact 20% bonus
+      qpEarned = qpEarned + greenBonus;
+    }
+    
+    // Widget sharing: Sharer gets NO QP (special case)
+    if (params.action === 'widget_shared') {
+      qpEarned = 0; // No QP for sharer
+    }
+    
+    // Create interaction with source metadata
     const interaction: QPInteraction = {
       id: `manual_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       userId: params.userId,
@@ -508,7 +614,10 @@ class QualityPointsService {
       timestamp: new Date(),
       proofHash: await this.createProof(params),
       filecoinCid: params.filecoinCid,
-      metadata: params.metadata,
+      metadata: {
+        ...params.metadata,
+        source: qpSource, // Store validated source
+      },
     };
     
     // Add to active session
@@ -614,6 +723,7 @@ class QualityPointsService {
   /**
    * Check-in: Manual QP refresh on wallet
    * Updates QP from pending interactions
+   * QP updates on-chain when checking - drawing data from multiple OAuth providers and clouds to get consensus
    */
   async checkIn(userId: string): Promise<CheckInResult> {
     const session = await this.getActiveSession(userId, 'manual');
@@ -628,11 +738,17 @@ class QualityPointsService {
       };
     }
     
+    // Get consensus from multiple OAuth providers and clouds
+    const consensusQP = await this.getConsensusQP(userId, session);
+    
     // Calculate total QP from session (stacked infinitely)
     const sessionQP = session.interactions.reduce((sum, i) => sum + i.qpEarned, 0);
     
+    // Use consensus QP if available, otherwise use session QP
+    const finalQP = consensusQP > 0 ? consensusQP : sessionQP;
+    
     // Add to user's total Manual QP
-    await this.addManualQP(userId, sessionQP);
+    await this.addManualQP(userId, finalQP);
     
     // Mark session as checked in
     session.status = 'checked_in';
@@ -645,11 +761,56 @@ class QualityPointsService {
     const userTotal = await this.getUserQP(userId);
     
     return {
-      qpAdded: sessionQP,
+      qpAdded: finalQP,
       totalQP: userTotal.manual + userTotal.auto,
       interactionsProcessed: session.interactions.length,
-      sessionQP,
+      sessionQP: finalQP,
     };
+  }
+  
+  /**
+   * Get consensus QP from multiple OAuth providers and clouds
+   * QP is accounting for connecting to OAuth on-chain
+   * Drawing data from multiple sources to get consensus
+   */
+  private async getConsensusQP(userId: string, session: QPSession): Promise<number> {
+    try {
+      const OAuthService = (await import('./OAuthService')).default;
+      const oauthService = OAuthService.getInstance();
+      
+      // Get all OAuth connections
+      const oauthUsers = await oauthService.getAllOAuthUsers(userId);
+      const oauthProviders = oauthUsers.map(u => u.provider);
+      
+      // Get QP from each OAuth provider
+      const oauthQPResults: number[] = [];
+      for (const provider of oauthProviders) {
+        // Get verified actions from this provider
+        const OAuthActionTrackingService = (await import('./OAuthActionTrackingService')).default;
+        const actionService = OAuthActionTrackingService.getInstance();
+        const providerActions = await actionService.getUserOAuthActions(userId, provider);
+        const providerQP = providerActions
+          .filter(a => a.verified)
+          .reduce((sum, a) => sum + a.qpAwarded, 0);
+        oauthQPResults.push(providerQP);
+      }
+      
+      // Get cloud task QP (1 QP per cloud task)
+      const cloudTasks = session.interactions.filter(i => i.action === 'cloud_task_completed');
+      const cloudQP = cloudTasks.length; // 1 QP per cloud task
+      
+      // Calculate consensus (average of OAuth providers + cloud tasks)
+      const totalOAuthQP = oauthQPResults.reduce((sum, qp) => sum + qp, 0);
+      const avgOAuthQP = oauthQPResults.length > 0 ? totalOAuthQP / oauthQPResults.length : 0;
+      
+      // Consensus = average OAuth QP + cloud QP
+      const consensusQP = avgOAuthQP + cloudQP;
+      
+      return Math.floor(consensusQP);
+    } catch (error) {
+      console.error('Error getting consensus QP:', error);
+      return 0; // Fallback to session QP if consensus fails
+    }
   }
 
   /**

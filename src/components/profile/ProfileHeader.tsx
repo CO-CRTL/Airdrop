@@ -17,6 +17,9 @@ import BadgeMintRedirectService from '../../services/BadgeMintRedirectService';
 import ActionSheet from '../ui/ActionSheet';
 import ProfileViewerModal from './ProfileViewerModal';
 import { Platform } from 'react-native';
+import TrophyService from '../../services/TrophyService';
+import TrophyNFTService from '../../services/TrophyNFTService';
+import { useAuth } from '../../context/AuthContext';
 
 interface ProfileHeaderProps {
   user: {
@@ -59,6 +62,9 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const [cycleIndex, setCycleIndex] = React.useState(0);
   const [showActionSheet, setShowActionSheet] = React.useState(false);
   const [showProfileViewer, setShowProfileViewer] = React.useState(false);
+  const [trophies, setTrophies] = React.useState<any[]>([]);
+  const [trophiesReceived, setTrophiesReceived] = React.useState(0);
+  const { user: authUser } = useAuth();
 
   // Build rotating sources from equipped NFT badges
   const nftImageSources = React.useMemo(() => {
@@ -81,6 +87,28 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     }, intervalMs);
     return () => clearInterval(t);
   }, [hovering, nftImageSources, metaBadge]);
+
+  // Load trophies for display
+  React.useEffect(() => {
+    const loadTrophies = async () => {
+      if (!authUser?.userId) return;
+      try {
+        const trophyService = TrophyService.getInstance();
+        const trophyNFTService = TrophyNFTService.getInstance();
+        
+        const userTrophies = await trophyService.getUserTrophies(authUser.userId);
+        const earnedTrophies = userTrophies.filter(t => t.isEarned);
+        setTrophies(earnedTrophies.slice(0, 5)); // Show top 5 trophies
+
+        // Get trophies allocated to this user
+        const allocatedTrophies = trophyNFTService.getTrophiesAllocatedTo(authUser.userId);
+        setTrophiesReceived(allocatedTrophies.length);
+      } catch (error) {
+        console.error('Error loading trophies:', error);
+      }
+    };
+    loadTrophies();
+  }, [authUser?.userId]);
 
   const startEdit = () => {
     setDraftName(user.nickname || '');
@@ -170,6 +198,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             // Provide Ikigai image URI here if available
             overflowImageUri={undefined}
           />
+          {/* Trophies display next to name/medal */}
+          {trophies.length > 0 && (
+            <View style={styles.trophyContainer}>
+              <Ionicons name="trophy" size={16} color="#F59E0B" />
+              <Text style={styles.trophyText}>{trophies.length}</Text>
+              {trophiesReceived > 0 && (
+                <Text style={styles.trophyReceivedText}>+{trophiesReceived}</Text>
+              )}
+            </View>
+          )}
           {user.subscription?.isActive && (
             <View
               style={styles.subscriptionBadge}
@@ -353,6 +391,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#F59E0B',
+    marginLeft: 4,
+  },
+  trophyContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  trophyText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#F59E0B',
+    marginLeft: 4,
+  },
+  trophyReceivedText: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#10B981',
     marginLeft: 4,
   },
   tooltip: {

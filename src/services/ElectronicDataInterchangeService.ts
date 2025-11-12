@@ -2,7 +2,10 @@
  * Electronic Data Interchange (EDI) Service
  * Facilitates business transactions via ERG and ADA networks
  * Supports automated verification via barcodes, devices, and AI/autonomous robots
+ * ZK proofs for all EDI transactions
  */
+
+import ZKProofService, { ZKProofResult } from './ZKProofService';
 
 export interface EDITransaction {
   transactionId: string;
@@ -60,6 +63,7 @@ export interface EDIVerification {
   };
   verified: boolean;
   smartContractExecuted: boolean;
+  zkProof?: ZKProofResult; // ZK proof for EDI verification
   error?: string;
 }
 
@@ -75,8 +79,11 @@ export interface SmartContractTerms {
 class ElectronicDataInterchangeService {
   private static instance: ElectronicDataInterchangeService;
   private transactions: Map<string, EDITransaction> = new Map();
+  private zkProofService: ZKProofService;
 
-  private constructor() {}
+  private constructor() {
+    this.zkProofService = ZKProofService.getInstance();
+  }
 
   public static getInstance(): ElectronicDataInterchangeService {
     if (!ElectronicDataInterchangeService.instance) {
@@ -129,6 +136,29 @@ class ElectronicDataInterchangeService {
 
     // Store transaction
     this.transactions.set(transactionId, transaction);
+    
+    // Generate ZK proof for EDI transaction creation
+    const zkProof = await this.zkProofService.generateZKProof({
+      operationType: 'edi_transaction',
+      operationId: transactionId,
+      data: {
+        type,
+        from,
+        to,
+        network,
+        smartContractAddress,
+        terms,
+      },
+      chainsIncluded: [network],
+      enablePrivacy: true,
+      enableBatching: true,
+    });
+    
+    // Store ZK proof in transaction metadata
+    transaction.metadata = {
+      ...transaction.metadata,
+      zkProofId: zkProof.proofId,
+    };
 
     return transaction;
   }
@@ -190,6 +220,7 @@ class ElectronicDataInterchangeService {
     }
 
     // Update transaction status
+    let zkProof: ZKProofResult | undefined;
     if (verified) {
       transaction.status = smartContractExecuted ? 'completed' : 'verified';
       transaction.verifiedAt = new Date().toISOString();
@@ -197,6 +228,29 @@ class ElectronicDataInterchangeService {
         transaction.completedAt = new Date().toISOString();
       }
       this.transactions.set(transactionId, transaction);
+      
+      // Generate ZK proof for EDI verification
+      zkProof = await this.zkProofService.generateZKProof({
+        operationType: 'edi_verification',
+        operationId: transactionId,
+        data: {
+          transactionType: transaction.type,
+          from: transaction.from,
+          to: transaction.to,
+          network: transaction.network,
+          verified,
+          smartContractExecuted,
+          verificationMethod: transaction.verificationMethod,
+          verificationData: {
+            location: verificationData.location,
+            timestamp: verificationData.timestamp,
+            aiConfidence: verificationData.aiConfidence,
+          },
+        },
+        chainsIncluded: [transaction.network],
+        enablePrivacy: true,
+        enableBatching: true,
+      });
     }
 
     return {
@@ -204,6 +258,7 @@ class ElectronicDataInterchangeService {
       verificationData,
       verified,
       smartContractExecuted,
+      zkProof,
       error: verified ? undefined : 'Verification failed'
     };
   }

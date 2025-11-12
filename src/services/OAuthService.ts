@@ -57,6 +57,36 @@ export default class OAuthService {
     }
   }
 
+  /**
+   * Track OAuth button click (1 QP + 20% green bonus)
+   * End user clicking the OAuth button = 1 QP + 20% green bonus
+   */
+  async trackOAuthButtonClick(userId: string, provider: string): Promise<{ success: boolean; qpEarned: number }> {
+    try {
+      const result = await this.qpService.recordManualInteraction({
+        userId,
+        action: 'oauth_button_clicked',
+        words: 0,
+        qualityTier: 'I', // 1 QP base
+        metadata: {
+          provider,
+          greenBonus: true, // +20% green bonus
+        },
+      });
+
+      return {
+        success: true,
+        qpEarned: result.qpEarned, // 1 QP + 20% = 1.2 QP
+      };
+    } catch (error) {
+      console.error('Error tracking OAuth button click:', error);
+      return {
+        success: false,
+        qpEarned: 0,
+      };
+    }
+  }
+
   public static getInstance(): OAuthService {
     if (!OAuthService.instance) {
       OAuthService.instance = new OAuthService();

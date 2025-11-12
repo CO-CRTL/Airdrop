@@ -1,88 +1,146 @@
 /**
  * Wallet Opt-In Voting Service
  * 
- * Wallet opt-in for voting
- * Opted-in people are counted in the total
- * Inactive after 30 days
- * When active, can allocate to a Leader (essentially a DRep)
- * Leader earns 20% of Py burn when allocated to
- * Keep filling up Leader's pot, they can spend at any speed
- * 1 Py per DRep allocation
- * Anyone can become a DRep
- * Another stream for covering Queues outside Raiding
- * Leaders are Soulbound certificates, can be minted by anyone
- * Encouraged everyone becomes a Leader to ensure 50% vote and never seen before decentralization
- * Ambassador and Leader are ADA names - going with Leader
- * Everyone can be a leader
+ * Voter vs DRep System:
+ * - Voter: Actively carrying their individual vote and making proposals
+ * - DRep: Hands-off but still community-driven approach for busy people, trust the professional, or anyone wanting to participate
  * 
- * NEW REQUIREMENTS:
- * - Must be staking Cardano to vote
- * - Manually opt-in via voting to mint certificate
- * - Certificate confirms right to vote on 30d window
- * - Soulbound certificate expires and you un-frack
- * - Can delete soulbound NFTs from wallet (co-signers might not want this)
- * - Each DRep can only have 1% max voting sway until leader is maxed
- * - Leaders can make queues, anyone can make queues
- * - One leader per delegating wallet for EDI (decentralization)
- * - Delegate on Wallet display of a Leader
- * - Show Leader tag near name
- * - Show info if someone has delegated elsewhere
+ * Certificate System:
+ * - Infinite supply: Wallets can mint as many certificates as they want and send them out
+ * - Certificates can be sent as soulbound to people to get them involved
+ * - Certificate only expires when no voting takes place (not after fixed time)
+ * - Stake must remain active whilst holding the certificate
+ * - Not counted in total until they stake and initially vote
+ * - 30 day (24 hour) window until un-frack enhances participation - making the loop fully self-sustainable
+ * - Certificate NFT has ADA value - receiver gets staking rewards (at no loss, actually a gain)
+ * - Can always burn or utilize the certificate
+ * 
+ * Py Allocation System:
+ * - 1 Py can be allocated to multiple DReps if total allocation equals 1 (e.g., 0.5 + 0.5)
+ * - To split Py, total must equal 1 Py across infinite candidates
+ * - Maxing EUTXO: Can reach 5000 (IAG) x 1500 (ADA EUTXO) DReps with 1 Py a day
+ * - One person can support a whole party and allocate to each favorite accordingly
+ * - Total allocation per wallet/day is never greater than 1 Py
+ * - Can fill a DRep's pot up but won't allocate to anyone else's share - just let them vote for you indefinitely
+ * - Non-custodial Py lock with burn mechanisms and DAO treasury fueling
+ * 
+ * DRep Earnings:
+ * - If wallet has allocated to DRep, 20% goes to DRep once the vote is casted (not on burn)
+ * - DRep pot fills up, can spend at any speed
+ * 
+ * REQUIREMENTS:
+ * - Must be staking Cardano to vote (for platform voting certificate)
+ * - Stake must remain active whilst holding the certificate
+ * - Vote on any proposal to activate participation (with on-chain fee)
+ * - Certificate only expires when no voting takes place
+ * - Certificate is for the DRep (they earn Py so they handle the fee)
+ * - Soulbound items can burn if wallet holder chooses, unless agreed in co-sign as terms
+ * - DReps can make queues, anyone can make queues
+ * - Delegate on Wallet display of a DRep
+ * - Show DRep tag near name
+ * - Hovering over DRep shows proposals collaborated on as a DRep (Voted/certificate)
+ * - Click shows all proposals they're DReps in more detail
+ * - Can earn Py from being active in multiple communities
+ * - Full flexibility: proposals can be created that don't require staking, certificates of any kind
  */
 
 export interface OptedInWallet {
   walletAddress: string;
   optedInAt: string;
   lastActiveAt: string;
+  lastVoteAt?: string; // Last time wallet voted (certificate expires when no voting)
   isActive: boolean;
-  allocatedLeader?: string; // Leader wallet address (one leader per wallet for EDI)
-  totalAllocations: number; // Total Py allocated
+  isCounted: boolean; // Not counted until they stake and initially vote
+  role: 'voter' | 'drep' | 'both'; // Voter: active individual vote, DRep: hands-off delegation
+  dRepAllocations: Map<string, number>; // DRep address -> Py amount (can split 1 Py across multiple)
+  totalAllocationsToday: number; // Total Py allocated today (never > 1)
+  lastAllocationDate: string; // Date of last allocation (for daily reset)
+  totalAllocations: number; // Total Py allocated (historical)
   isStakingCardano: boolean; // Must be staking Cardano to vote
   stakePoolId?: string; // Cardano stake pool ID
-  certificateId?: string; // Leader certificate ID (minted via voting opt-in)
-  certificateExpiresAt?: string; // Certificate expires after 30d window
+  certificates: string[]; // Multiple certificates (infinite supply)
+  activeCertificateId?: string; // Currently active certificate
   hasDelegatedElsewhere?: boolean; // Info if delegated elsewhere
+  pyLocked: number; // Non-custodial Py lock amount
 }
 
-export interface Leader {
+export interface DRep {
   walletAddress: string;
-  certificateId: string; // Soulbound certificate NFT ID
+  certificateId: string; // Soulbound certificate NFT ID (for platform voting in 30d window)
   mintedAt: string;
-  totalAllocations: number; // Total Py allocated to this leader
+  totalAllocations: number; // Total Py allocated to this DRep
   totalEarned: number; // Total Py earned (20% of burns)
   pot: number; // Current pot (can spend at any speed)
   spent: number; // Total spent
   queueCoverage: number; // Queue coverage outside raiding
   isActive: boolean;
   votingSway: number; // Current voting sway percentage (max 1% per DRep)
-  maxVotingSway: number; // Max voting sway (1% until leader is maxed)
-  delegatingWallets: string[]; // Wallets that have delegated to this leader
-  queuesCreated: string[]; // Queue IDs created by this leader
-  canDeleteSoulbound: boolean; // Can delete soulbound NFT (co-signers might not want this)
+  maxVotingSway: number; // Max voting sway (1% - encourages new DReps and opinions)
+  delegatingWallets: string[]; // Wallets that have delegated to this DRep
+  queuesCreated: string[]; // Queue IDs created by this DRep
+  canDeleteSoulbound: boolean; // Can burn soulbound NFT (unless agreed in co-sign as terms)
+  proposalsCollaboratedOn: string[]; // Proposal IDs where DRep collaborated (voted/certificate)
+  proposalsAsDRep: Map<string, DRepProposalInfo>; // Detailed info about proposals where they're DReps
+  communitiesActiveIn: string[]; // Communities where DRep is active (can earn Py from multiple)
+  isPlatformDRep: boolean; // DRep for the platform (not just community)
 }
 
-export interface LeaderCertificate {
+export interface DRepCertificate {
   certificateId: string;
-  walletAddress: string;
-  type: 'leader'; // Soulbound certificate
+  walletAddress: string; // Current holder (can be transferred)
+  originalMinter: string; // Original wallet that minted it
+  type: 'drep' | 'voter'; // DRep or Voter certificate
   mintedAt: string;
-  expiresAt: string; // Certificate expires after 30d window (confirms right to vote)
+  lastVoteAt?: string; // Last time holder voted (certificate expires when no voting)
+  expiresAt?: string; // Only set when no voting takes place (30 day / 24 hour window)
   soulBound: true; // Always soulbound
   canUnFrack: boolean; // Can un-frack when expired
-  canDelete: boolean; // Can delete soulbound NFT (co-signers might not want this)
+  canDelete: boolean; // Can burn soulbound NFT (unless agreed in co-sign as terms)
+  adaValue: number; // ADA value in certificate (receiver gets staking rewards)
+  isActive: boolean; // Active if staking and has voted recently
   metadata: {
-    title: 'Leader Certificate';
-    description: 'Soulbound certificate granting Leader (DRep) status. Everyone can be a leader. It is your job to always have a say.';
-    adaName: 'Leader'; // ADA name
+    title: 'DRep Certificate' | 'Voter Certificate';
+    description: string;
+    adaName: 'DRep' | 'Voter'; // ADA name
   };
   transactionHash: string;
+  transferable: boolean; // Can be sent to others
+}
+
+export interface DRepProposalInfo {
+  proposalId: string;
+  proposalTitle: string;
+  proposalDescription: string;
+  communityId?: string; // Community this proposal belongs to (if any)
+  role: 'voter' | 'certificate_holder' | 'collaborator'; // How DRep participated
+  pyEarned: number; // Py earned from this proposal
+  votedAt?: string; // When DRep voted
+  certificateMintedAt?: string; // When certificate was minted for this proposal
+  isPlatformProposal: boolean; // Is this a platform-level proposal
+  requiresStaking: boolean; // Does this proposal require staking
+  requiresCertificate: boolean; // Does this proposal require certificate
+}
+
+export interface Proposal {
+  proposalId: string;
+  title: string;
+  description: string;
+  proposerWallet: string;
+  communityId?: string; // Community this proposal belongs to (if any)
+  isPlatformProposal: boolean; // Is this a platform-level proposal
+  requiresStaking: boolean; // Does this proposal require staking (full flexibility)
+  requiresCertificate: boolean; // Does this proposal require certificate (full flexibility)
+  createdAt: string;
+  status: 'active' | 'passed' | 'rejected' | 'expired';
+  dRepsInvolved: string[]; // Wallet addresses of DReps involved
 }
 
 export interface PyBurnAllocation {
   burnId: string;
   walletAddress: string;
   pyBurned: number;
-  leaderAllocation?: string; // If allocated to leader
-  leaderEarned: number; // 20% of burn if allocated
+  leaderAllocation?: string; // If allocated to DRep (keeping field name for compatibility)
+  leaderEarned: number; // 20% of burn if allocated to DRep
   timestamp: string;
   transactionHash: string;
 }
@@ -90,15 +148,17 @@ export interface PyBurnAllocation {
 export default class WalletOptInVotingService {
   private static instance: WalletOptInVotingService;
   private optedInWallets: Map<string, OptedInWallet> = new Map();
-  private leaders: Map<string, Leader> = new Map();
-  private certificates: Map<string, LeaderCertificate> = new Map();
+  private dReps: Map<string, DRep> = new Map();
+  private certificates: Map<string, DRepCertificate> = new Map();
+  private proposals: Map<string, Proposal> = new Map(); // All proposals (including flexible ones)
   private pyBurns: Map<string, PyBurnAllocation> = new Map();
   
   private readonly INACTIVITY_THRESHOLD_DAYS = 30;
-  private readonly LEADER_EARN_PERCENTAGE = 0.20; // 20% of Py burn
-  private readonly PY_PER_ALLOCATION = 1; // 1 Py per DRep allocation
-  private readonly MAX_VOTING_SWAY_PERCENT = 0.01; // 1% max voting sway per DRep
-  private readonly CERTIFICATE_VALIDITY_DAYS = 30; // Certificate valid for 30 days
+  private readonly DREP_EARN_PERCENTAGE = 0.20; // 20% of vote goes to DRep when vote is casted
+  private readonly MAX_PY_PER_DAY = 1; // Total allocation per wallet/day is never greater than 1 Py
+  private readonly CERTIFICATE_EXPIRY_DAYS = 30; // Certificate expires after 30 days of no voting
+  private readonly CERTIFICATE_EXPIRY_HOURS = 24; // 24 hour window for un-frack
+  private readonly MAX_EUTXO_DREPS = 5000 * 1500; // 5000 (IAG) x 1500 (ADA EUTXO) max DReps with 1 Py
 
   private constructor() {}
 
@@ -110,9 +170,90 @@ export default class WalletOptInVotingService {
   }
 
   /**
+   * Activate 30d participation by voting on any proposal
+   * Must be staking Cardano to vote
+   * Vote on any proposal to activate 30d participation (with on-chain fee)
+   */
+  async activateParticipationByVoting(
+    walletAddress: string,
+    proposalId: string,
+    transactionHash: string, // On-chain fee transaction hash
+    blockfrostService?: any // BlockfrostService for staking verification
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      // Check if wallet is staking Cardano (required to vote)
+      if (blockfrostService) {
+        const delegation = await blockfrostService.getStakeDelegation(walletAddress);
+        if (!delegation.isDelegated) {
+          return {
+            success: false,
+            error: 'Must be staking Cardano to vote and activate participation',
+          };
+        }
+      }
+
+      // Activate participation - certificate only expires when no voting takes place
+      const now = new Date();
+
+      let wallet = this.optedInWallets.get(walletAddress);
+      if (!wallet) {
+        // Create new opted-in wallet
+        wallet = {
+          walletAddress,
+          optedInAt: now.toISOString(),
+          lastActiveAt: now.toISOString(),
+          lastVoteAt: now.toISOString(),
+          isActive: true,
+          isCounted: true, // Now counted after staking and initial vote
+          role: 'voter',
+          dRepAllocations: new Map(),
+          totalAllocationsToday: 0,
+          lastAllocationDate: now.toISOString().split('T')[0],
+          totalAllocations: 0,
+          isStakingCardano: true,
+          stakePoolId: blockfrostService ? (await blockfrostService.getStakeDelegation(walletAddress)).poolId : undefined,
+          certificates: [],
+          pyLocked: 0,
+        };
+      } else {
+        // Update existing wallet
+        wallet.lastActiveAt = now.toISOString();
+        wallet.lastVoteAt = now.toISOString();
+        wallet.isActive = true;
+        wallet.isStakingCardano = true;
+        wallet.isCounted = true; // Counted after voting
+        if (blockfrostService) {
+          const delegation = await blockfrostService.getStakeDelegation(walletAddress);
+          wallet.stakePoolId = delegation.poolId;
+        }
+      }
+
+      // Update certificate expiration - only expires when no voting takes place
+      if (wallet.activeCertificateId) {
+        const certificate = this.certificates.get(wallet.activeCertificateId);
+        if (certificate) {
+          certificate.lastVoteAt = now.toISOString();
+          certificate.expiresAt = undefined; // Clear expiration - active as long as voting
+          certificate.isActive = true;
+          this.certificates.set(wallet.activeCertificateId, certificate);
+        }
+      }
+
+      this.optedInWallets.set(walletAddress, wallet);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to activate participation',
+      };
+    }
+  }
+
+  /**
    * Opt-in wallet for voting
    * Must be staking Cardano to vote
-   * Manually opt-in via voting to mint certificate
+   * Vote on any proposal to activate 30d participation (with on-chain fee)
    */
   async optInWallet(
     walletAddress: string,
@@ -129,27 +270,43 @@ export default class WalletOptInVotingService {
           };
         }
 
+        const now = new Date();
         const optedIn: OptedInWallet = {
           walletAddress,
-          optedInAt: new Date().toISOString(),
-          lastActiveAt: new Date().toISOString(),
+          optedInAt: now.toISOString(),
+          lastActiveAt: now.toISOString(),
           isActive: true,
+          isCounted: false, // Not counted until they stake and initially vote
+          role: 'voter',
+          dRepAllocations: new Map(),
+          totalAllocationsToday: 0,
+          lastAllocationDate: now.toISOString().split('T')[0],
           totalAllocations: 0,
           isStakingCardano: true,
           stakePoolId: delegation.poolId,
+          certificates: [],
+          pyLocked: 0,
         };
 
         this.optedInWallets.set(walletAddress, optedIn);
         return { success: true };
       } else {
         // Without BlockfrostService, assume staking is verified elsewhere
+        const now = new Date();
         const optedIn: OptedInWallet = {
           walletAddress,
-          optedInAt: new Date().toISOString(),
-          lastActiveAt: new Date().toISOString(),
+          optedInAt: now.toISOString(),
+          lastActiveAt: now.toISOString(),
           isActive: true,
+          isCounted: false, // Not counted until they stake and initially vote
+          role: 'voter',
+          dRepAllocations: new Map(),
+          totalAllocationsToday: 0,
+          lastAllocationDate: now.toISOString().split('T')[0],
           totalAllocations: 0,
           isStakingCardano: true, // Assumed verified
+          certificates: [],
+          pyLocked: 0,
         };
 
         this.optedInWallets.set(walletAddress, optedIn);
@@ -165,21 +322,22 @@ export default class WalletOptInVotingService {
 
   /**
    * Get total opted-in wallets (counted in total)
+   * Not counted until they stake and initially vote
    */
   getTotalOptedIn(): number {
-    return this.optedInWallets.size;
+    return Array.from(this.optedInWallets.values()).filter(w => w.isCounted).length;
   }
 
   /**
    * Get active opted-in wallets
+   * Only counted wallets that are active
    */
   getActiveOptedIn(): OptedInWallet[] {
     const now = new Date();
     const threshold = new Date(now.getTime() - this.INACTIVITY_THRESHOLD_DAYS * 24 * 60 * 60 * 1000);
 
     return Array.from(this.optedInWallets.values()).filter(wallet => {
-      const lastActive = new Date(wallet.lastActiveAt);
-      return lastActive > threshold;
+      return wallet.isCounted && wallet.isActive && new Date(wallet.lastActiveAt) > threshold;
     });
   }
 
@@ -206,217 +364,301 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Mint Leader certificate (Soulbound, anyone can mint)
-   * Manually opt-in via voting to mint certificate
-   * Certificate confirms right to vote on 30d window
-   * Certificate expires and you un-frack
+   * Mint certificate (Soulbound, Infinite Supply)
+   * Wallets can mint as many certificates as they want and send them out
+   * Certificate can be sent as soulbound to people to get them involved
+   * Certificate only expires when no voting takes place
+   * Stake must remain active whilst holding the certificate
+   * Certificate NFT has ADA value - receiver gets staking rewards
    */
-  async mintLeaderCertificate(
+  async mintCertificate(
     walletAddress: string,
     transactionHash: string,
-    canDelete: boolean = true // Can delete soulbound NFT (co-signers might not want this)
-  ): Promise<{ success: boolean; certificate?: LeaderCertificate; error?: string }> {
+    type: 'drep' | 'voter' = 'drep',
+    adaValue: number = 0, // ADA value in certificate (receiver gets staking rewards)
+    canBurn: boolean = true,
+    transferable: boolean = true, // Can be sent to others
+    recipientAddress?: string // If sending to someone else
+  ): Promise<{ success: boolean; certificate?: DRepCertificate; error?: string }> {
     try {
-      // Check wallet is opted-in (must be staking Cardano)
+      // Check wallet is staking Cardano (stake must remain active whilst holding certificate)
       const wallet = this.optedInWallets.get(walletAddress);
       if (!wallet || !wallet.isStakingCardano) {
         return {
           success: false,
-          error: 'Must be opted-in and staking Cardano to mint Leader certificate',
+          error: 'Must be staking Cardano to mint certificate (stake must remain active whilst holding)',
         };
       }
 
-      // Anyone can become a Leader
-      // Encouraged everyone becomes a Leader to ensure 50% vote
-      // Never seen before decentralization
+      const certificateId = `${type}_cert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const now = new Date();
 
-      const certificateId = `leader_cert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + this.CERTIFICATE_VALIDITY_DAYS); // 30d window
-
-      const certificate: LeaderCertificate = {
+      // Certificate only expires when no voting takes place (not after fixed time)
+      const certificate: DRepCertificate = {
         certificateId,
-        walletAddress,
-        type: 'leader',
-        mintedAt: new Date().toISOString(),
-        expiresAt: expiresAt.toISOString(), // Certificate expires after 30d window
-        soulBound: true, // Always soulbound
-        canUnFrack: true, // Can un-frack when expired
-        canDelete, // Can delete soulbound NFT (co-signers might not want this)
+        walletAddress: recipientAddress || walletAddress, // Can be sent to others
+        originalMinter: walletAddress,
+        type,
+        mintedAt: now.toISOString(),
+        lastVoteAt: undefined, // Set when holder votes
+        expiresAt: undefined, // Only set when no voting takes place
+        soulBound: true,
+        canUnFrack: true,
+        canDelete: canBurn,
+        adaValue, // ADA value - receiver gets staking rewards
+        isActive: false, // Active if staking and has voted recently
         metadata: {
-          title: 'Leader Certificate',
-          description: 'Soulbound certificate granting Leader (DRep) status. Everyone can be a leader. It is your job to always have a say. Certificate confirms right to vote on 30d window.',
-          adaName: 'Leader', // ADA name (Ambassador and Leader are ADA names - going with Leader)
+          title: type === 'drep' ? 'DRep Certificate' : 'Voter Certificate',
+          description: type === 'drep' 
+            ? 'Soulbound certificate granting DRep status. Hands-off but still community-driven approach. Certificate only expires when no voting takes place. Stake must remain active whilst holding.'
+            : 'Soulbound certificate granting Voter status. Actively carrying individual vote and making proposals. Certificate only expires when no voting takes place.',
+          adaName: type === 'drep' ? 'DRep' : 'Voter',
         },
         transactionHash,
+        transferable,
       };
 
       this.certificates.set(certificateId, certificate);
 
-      // Update wallet with certificate
-      wallet.certificateId = certificateId;
-      wallet.certificateExpiresAt = expiresAt.toISOString();
+      // Update wallet with certificate (infinite supply - can mint many)
+      if (!wallet.certificates) {
+        wallet.certificates = [];
+      }
+      wallet.certificates.push(certificateId);
+      
+      // If this is for the wallet itself, set as active
+      if (!recipientAddress) {
+        wallet.activeCertificateId = certificateId;
+      }
+
       this.optedInWallets.set(walletAddress, wallet);
 
-      // Create leader record
-      const leader: Leader = {
-        walletAddress,
-        certificateId,
-        mintedAt: new Date().toISOString(),
-        totalAllocations: 0,
-        totalEarned: 0,
-        pot: 0,
-        spent: 0,
-        queueCoverage: 0,
-        isActive: true,
-        votingSway: 0,
-        maxVotingSway: this.MAX_VOTING_SWAY_PERCENT, // 1% max until leader is maxed
-        delegatingWallets: [],
-        queuesCreated: [],
-        canDeleteSoulbound: canDelete,
-      };
-
-      this.leaders.set(walletAddress, leader);
+      // If DRep type, create/update DRep record
+      if (type === 'drep') {
+        const dRepAddress = recipientAddress || walletAddress;
+        let dRep = this.dReps.get(dRepAddress);
+        if (!dRep) {
+          dRep = {
+            walletAddress: dRepAddress,
+            certificateId,
+            mintedAt: now.toISOString(),
+            totalAllocations: 0,
+            totalEarned: 0,
+            pot: 0,
+            spent: 0,
+            queueCoverage: 0,
+            isActive: false,
+            votingSway: 0,
+            maxVotingSway: 0.01,
+            delegatingWallets: [],
+            queuesCreated: [],
+            canDeleteSoulbound: canBurn,
+            proposalsCollaboratedOn: [],
+            proposalsAsDRep: new Map(),
+            communitiesActiveIn: [],
+            isPlatformDRep: true,
+          };
+        } else {
+          dRep.certificateId = certificateId; // Update to latest certificate
+        }
+        this.dReps.set(dRepAddress, dRep);
+      }
 
       return { success: true, certificate };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to mint leader certificate',
+        error: error instanceof Error ? error.message : 'Failed to mint certificate',
       };
     }
   }
 
   /**
-   * Allocate to Leader (when active)
-   * 1 Py per DRep allocation
-   * One leader per delegating wallet for EDI (decentralization)
-   * Each DRep can only have 1% max voting sway until leader is maxed
+   * Allocate Py to DRep(s) with flexible splitting
+   * 1 Py can be allocated to multiple DReps if total allocation equals 1 (e.g., 0.5 + 0.5)
+   * Total allocation per wallet/day is never greater than 1 Py
+   * Can fill a DRep's pot up but won't allocate to anyone else's share
    */
-  async allocateToLeader(
+  async allocateToDRep(
     walletAddress: string,
-    leaderAddress: string,
-    pyAmount: number = this.PY_PER_ALLOCATION
+    allocations: Array<{ dRepAddress: string; pyAmount: number }>, // Can split 1 Py across multiple
+    fillPotOnly: boolean = false // If true, just fill pot without allocation share
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      // Check wallet is opted-in and active
       const wallet = this.optedInWallets.get(walletAddress);
       if (!wallet) {
         return { success: false, error: 'Wallet not opted-in' };
       }
 
-      if (!this.checkIsActive(wallet)) {
-        return { success: false, error: 'Wallet is inactive (30+ days)' };
+      // Check staking is active (stake must remain active whilst holding certificate)
+      if (!wallet.isStakingCardano) {
+        return { success: false, error: 'Stake must remain active whilst holding certificate' };
       }
 
-      // Check certificate is valid (30d window)
-      if (wallet.certificateId) {
-        const certificate = this.certificates.get(wallet.certificateId);
-        if (certificate && new Date(certificate.expiresAt) < new Date()) {
+      // Check certificate is valid (only expires when no voting takes place)
+      if (wallet.activeCertificateId) {
+        const certificate = this.certificates.get(wallet.activeCertificateId);
+        if (certificate && !certificate.isActive) {
           return {
             success: false,
-            error: 'Certificate expired. Please un-frack or mint new certificate.',
+            error: 'Certificate expired (no voting). Please vote to reactivate.',
           };
         }
       }
 
-      // Check leader exists
-      const leader = this.leaders.get(leaderAddress);
-      if (!leader) {
-        return { success: false, error: 'Leader not found' };
-      }
-
-      // Check if wallet already has a leader (one leader per wallet for EDI)
-      if (wallet.allocatedLeader && wallet.allocatedLeader !== leaderAddress) {
-        return {
-          success: false,
-          error: 'Already allocated to another leader. One leader per wallet for decentralization (EDI).',
-        };
-      }
-
-      // Check voting sway limit (1% max per DRep until leader is maxed)
-      const totalVoters = this.getTotalActiveVoters();
-      const currentSway = leader.delegatingWallets.length / totalVoters;
-      if (currentSway >= this.MAX_VOTING_SWAY_PERCENT && leader.votingSway >= leader.maxVotingSway) {
-        return {
-          success: false,
-          error: 'Leader has reached max voting sway (1%). Cannot allocate more until leader is maxed.',
-        };
-      }
-
-      // Allocate Py (1 Py per allocation)
-      wallet.allocatedLeader = leaderAddress;
-      wallet.totalAllocations += pyAmount;
+      const today = new Date().toISOString().split('T')[0];
       
-      // Update leader
-      if (!leader.delegatingWallets.includes(walletAddress)) {
-        leader.delegatingWallets.push(walletAddress);
+      // Reset daily allocation if new day
+      if (wallet.lastAllocationDate !== today) {
+        wallet.totalAllocationsToday = 0;
+        wallet.lastAllocationDate = today;
       }
-      leader.totalAllocations += pyAmount;
-      leader.pot += pyAmount; // Fill up leader's pot
-      leader.votingSway = leader.delegatingWallets.length / totalVoters; // Update voting sway
+
+      // Calculate total allocation amount
+      const totalAllocation = allocations.reduce((sum, a) => sum + a.pyAmount, 0);
+
+      // Check daily limit: Total allocation per wallet/day is never greater than 1 Py
+      if (!fillPotOnly && wallet.totalAllocationsToday + totalAllocation > this.MAX_PY_PER_DAY) {
+        return {
+          success: false,
+          error: `Daily allocation limit exceeded. Maximum ${this.MAX_PY_PER_DAY} Py per day. Already allocated: ${wallet.totalAllocationsToday}`,
+        };
+      }
+
+      // Validate: To split Py, total must equal 1 Py across infinite candidates
+      if (!fillPotOnly && totalAllocation !== 1 && allocations.length > 1) {
+        return {
+          success: false,
+          error: 'To split Py across multiple DReps, total must equal exactly 1 Py',
+        };
+      }
+
+      // Process allocations
+      for (const allocation of allocations) {
+        const dRep = this.dReps.get(allocation.dRepAddress);
+        if (!dRep) {
+          return { success: false, error: `DRep not found: ${allocation.dRepAddress}` };
+        }
+
+        if (fillPotOnly) {
+          // Just fill pot without allocation share
+          dRep.pot += allocation.pyAmount;
+        } else {
+          // Allocate Py share
+          const currentAllocation = wallet.dRepAllocations.get(allocation.dRepAddress) || 0;
+          wallet.dRepAllocations.set(allocation.dRepAddress, currentAllocation + allocation.pyAmount);
+          
+          if (!dRep.delegatingWallets.includes(walletAddress)) {
+            dRep.delegatingWallets.push(walletAddress);
+          }
+          dRep.totalAllocations += allocation.pyAmount;
+          dRep.pot += allocation.pyAmount; // Fill up DRep's pot
+        }
+
+        this.dReps.set(allocation.dRepAddress, dRep);
+      }
+
+      // Update wallet
+      if (!fillPotOnly) {
+        wallet.totalAllocationsToday += totalAllocation;
+        wallet.totalAllocations += totalAllocation;
+        wallet.pyLocked += totalAllocation; // Non-custodial Py lock
+      }
 
       this.optedInWallets.set(walletAddress, wallet);
-      this.leaders.set(leaderAddress, leader);
 
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to allocate to leader',
+        error: error instanceof Error ? error.message : 'Failed to allocate to DRep',
       };
     }
   }
 
   /**
-   * Record Py burn and allocate 20% to Leader
-   * Leader earns 20% of Py burn when allocated to
+   * Record vote and allocate 20% to DRep when vote is casted
+   * If wallet has allocated to DRep, 20% goes to DRep once the vote is casted (not on burn)
+   */
+  async recordVote(params: {
+    walletAddress: string;
+    proposalId: string;
+    voteAmount: number; // Py amount used for vote
+    transactionHash: string;
+  }): Promise<{ success: boolean; dRepEarned?: number; error?: string }> {
+    try {
+      const wallet = this.optedInWallets.get(params.walletAddress);
+      if (!wallet) {
+        return { success: false, error: 'Wallet not found' };
+      }
+
+      // Update last vote time (certificate only expires when no voting takes place)
+      const now = new Date();
+      wallet.lastVoteAt = now.toISOString();
+      wallet.lastActiveAt = now.toISOString();
+
+      // Update certificate - voting keeps it active
+      if (wallet.activeCertificateId) {
+        const certificate = this.certificates.get(wallet.activeCertificateId);
+        if (certificate) {
+          certificate.lastVoteAt = now.toISOString();
+          certificate.expiresAt = undefined; // Clear expiration - active as long as voting
+          certificate.isActive = true;
+          this.certificates.set(wallet.activeCertificateId, certificate);
+        }
+      }
+
+      // Calculate DRep earnings from all allocations
+      let totalDRepEarned = 0;
+      const dRepEarnings: Map<string, number> = new Map();
+
+      // If wallet has allocated to DRep(s), 20% goes to each DRep when vote is casted
+      for (const [dRepAddress, pyAllocated] of wallet.dRepAllocations.entries()) {
+        // Calculate proportional earnings based on allocation share
+        const allocationShare = pyAllocated / wallet.totalAllocations;
+        const dRepEarned = params.voteAmount * this.DREP_EARN_PERCENTAGE * allocationShare;
+        
+        const dRep = this.dReps.get(dRepAddress);
+        if (dRep) {
+          dRep.totalEarned += dRepEarned;
+          dRep.pot += dRepEarned; // Keep filling up DRep's pot
+          totalDRepEarned += dRepEarned;
+          dRepEarnings.set(dRepAddress, dRepEarned);
+          this.dReps.set(dRepAddress, dRep);
+        }
+      }
+
+      this.optedInWallets.set(params.walletAddress, wallet);
+
+      return { success: true, dRepEarned: totalDRepEarned };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to record vote',
+      };
+    }
+  }
+
+  /**
+   * Record Py burn (separate from vote allocation)
    */
   async recordPyBurn(params: {
     walletAddress: string;
     pyBurned: number;
     transactionHash: string;
-  }): Promise<{ success: boolean; leaderEarned?: number; error?: string }> {
+  }): Promise<{ success: boolean; error?: string }> {
     try {
-      const wallet = this.optedInWallets.get(params.walletAddress);
-      if (!wallet || !wallet.allocatedLeader) {
-        // No leader allocation, no earnings
-        const burn: PyBurnAllocation = {
-          burnId: `burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          walletAddress: params.walletAddress,
-          pyBurned: params.pyBurned,
-          timestamp: new Date().toISOString(),
-          transactionHash: params.transactionHash,
-        };
-        this.pyBurns.set(burn.burnId, burn);
-        return { success: true, leaderEarned: 0 };
-      }
-
-      // Calculate leader earnings (20% of burn)
-      const leaderEarned = params.pyBurned * this.LEADER_EARN_PERCENTAGE;
-
-      // Update leader pot
-      const leader = this.leaders.get(wallet.allocatedLeader);
-      if (leader) {
-        leader.totalEarned += leaderEarned;
-        leader.pot += leaderEarned; // Keep filling up leader's pot
-        this.leaders.set(wallet.allocatedLeader, leader);
-      }
-
-      // Record burn
       const burn: PyBurnAllocation = {
         burnId: `burn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         walletAddress: params.walletAddress,
         pyBurned: params.pyBurned,
-        leaderAllocation: wallet.allocatedLeader,
-        leaderEarned,
         timestamp: new Date().toISOString(),
         transactionHash: params.transactionHash,
       };
 
       this.pyBurns.set(burn.burnId, burn);
 
-      return { success: true, leaderEarned };
+      return { success: true };
     } catch (error) {
       return {
         success: false,
@@ -426,27 +668,27 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Leader can spend from pot at any speed
+   * DRep can spend from pot at any speed
    */
-  async leaderSpend(
-    leaderAddress: string,
+  async dRepSpend(
+    dRepAddress: string,
     amount: number,
     purpose: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const leader = this.leaders.get(leaderAddress);
-      if (!leader) {
-        return { success: false, error: 'Leader not found' };
+      const dRep = this.dReps.get(dRepAddress);
+      if (!dRep) {
+        return { success: false, error: 'DRep not found' };
       }
 
-      if (leader.pot < amount) {
+      if (dRep.pot < amount) {
         return { success: false, error: 'Insufficient pot balance' };
       }
 
-      leader.pot -= amount;
-      leader.spent += amount;
+      dRep.pot -= amount;
+      dRep.spent += amount;
 
-      this.leaders.set(leaderAddress, leader);
+      this.dReps.set(dRepAddress, dRep);
 
       return { success: true };
     } catch (error) {
@@ -461,17 +703,17 @@ export default class WalletOptInVotingService {
    * Add queue coverage (another stream for covering Queues outside Raiding)
    */
   async addQueueCoverage(
-    leaderAddress: string,
+    dRepAddress: string,
     coverage: number
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const leader = this.leaders.get(leaderAddress);
-      if (!leader) {
-        return { success: false, error: 'Leader not found' };
+      const dRep = this.dReps.get(dRepAddress);
+      if (!dRep) {
+        return { success: false, error: 'DRep not found' };
       }
 
-      leader.queueCoverage += coverage;
-      this.leaders.set(leaderAddress, leader);
+      dRep.queueCoverage += coverage;
+      this.dReps.set(dRepAddress, dRep);
 
       return { success: true };
     } catch (error) {
@@ -483,17 +725,17 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Get leader by wallet address
+   * Get DRep by wallet address
    */
-  getLeader(walletAddress: string): Leader | undefined {
-    return this.leaders.get(walletAddress);
+  getDRep(walletAddress: string): DRep | undefined {
+    return this.dReps.get(walletAddress);
   }
 
   /**
-   * Get all leaders
+   * Get all DReps
    */
-  getAllLeaders(): Leader[] {
-    return Array.from(this.leaders.values());
+  getAllDReps(): DRep[] {
+    return Array.from(this.dReps.values());
   }
 
   /**
@@ -504,60 +746,62 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Get leader certificate
+   * Get DRep certificate
    */
-  getLeaderCertificate(certificateId: string): LeaderCertificate | undefined {
+  getDRepCertificate(certificateId: string): DRepCertificate | undefined {
     return this.certificates.get(certificateId);
   }
 
   /**
-   * Get leader certificate by wallet
+   * Get DRep certificate by wallet
    */
-  getLeaderCertificateByWallet(walletAddress: string): LeaderCertificate | undefined {
+  getDRepCertificateByWallet(walletAddress: string): DRepCertificate | undefined {
     return Array.from(this.certificates.values()).find(
       cert => cert.walletAddress === walletAddress
     );
   }
 
   /**
-   * Check if wallet is a leader
+   * Check if wallet is a DRep
    */
-  isLeader(walletAddress: string): boolean {
-    return this.leaders.has(walletAddress);
+  isDRep(walletAddress: string): boolean {
+    return this.dReps.has(walletAddress);
   }
 
   /**
    * Get total active voters (for 50% threshold)
+   * Only counts wallets that are counted (staked and voted)
    */
   getTotalActiveVoters(): number {
     return this.getActiveOptedIn().length;
   }
 
   /**
-   * Get leader statistics
+   * Get DRep statistics
    */
-  getLeaderStats(leaderAddress: string): {
-    leader: Leader;
+  getDRepStats(dRepAddress: string): {
+    dRep: DRep;
     allocations: number;
     totalEarned: number;
     pot: number;
     spent: number;
     queueCoverage: number;
   } | null {
-    const leader = this.leaders.get(leaderAddress);
-    if (!leader) return null;
+    const dRep = this.dReps.get(dRepAddress);
+    if (!dRep) return null;
 
+    // Count wallets that have allocated to this DRep
     const allocations = Array.from(this.optedInWallets.values()).filter(
-      w => w.allocatedLeader === leaderAddress
+      w => w.dRepAllocations.has(dRepAddress) && w.dRepAllocations.get(dRepAddress)! > 0
     ).length;
 
     return {
-      leader,
+      dRep,
       allocations,
-      totalEarned: leader.totalEarned,
-      pot: leader.pot,
-      spent: leader.spent,
-      queueCoverage: leader.queueCoverage,
+      totalEarned: dRep.totalEarned,
+      pot: dRep.pot,
+      spent: dRep.spent,
+      queueCoverage: dRep.queueCoverage,
     };
   }
 
@@ -646,10 +890,11 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Delete soulbound NFT from wallet
-   * Co-signers might not want this
+   * Burn soulbound NFT from wallet
+   * Soulbound items can burn if wallet holder chooses
+   * Unless agreed in co-sign as terms
    */
-  async deleteSoulboundNFT(
+  async burnSoulboundNFT(
     walletAddress: string,
     certificateId: string,
     checkCoSigners: boolean = true
@@ -660,17 +905,19 @@ export default class WalletOptInVotingService {
         return { success: false, error: 'Certificate not found or not owned' };
       }
 
+      // Soulbound items can burn if wallet holder chooses
+      // Unless agreed in co-sign as terms
       if (!certificate.canDelete) {
         return {
           success: false,
-          error: 'This soulbound NFT cannot be deleted (co-signers restriction)',
+          error: 'This soulbound NFT cannot be burned (agreed in co-sign as terms)',
         };
       }
 
-      // Check if co-signers exist (co-signers might not want this)
+      // Check if co-signers exist (unless agreed in co-sign as terms)
       if (checkCoSigners) {
         // TODO: Check for co-signers on this certificate
-        // If co-signers exist, might need their approval
+        // If co-signers exist and terms restrict burning, prevent burn
       }
 
       // Delete certificate
@@ -684,41 +931,41 @@ export default class WalletOptInVotingService {
         this.optedInWallets.set(walletAddress, wallet);
       }
 
-      // Update leader
-      const leader = this.leaders.get(walletAddress);
-      if (leader && leader.certificateId === certificateId) {
-        leader.isActive = false; // Leader becomes inactive without certificate
-        this.leaders.set(walletAddress, leader);
+      // Update DRep
+      const dRep = this.dReps.get(walletAddress);
+      if (dRep && dRep.certificateId === certificateId) {
+        dRep.isActive = false; // DRep becomes inactive without certificate
+        this.dReps.set(walletAddress, dRep);
       }
 
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to delete soulbound NFT',
+        error: error instanceof Error ? error.message : 'Failed to burn soulbound NFT',
       };
     }
   }
 
   /**
-   * Create queue (Leaders can make queues, anyone can make queues)
+   * Create queue (DReps can make queues, anyone can make queues)
    */
   async createQueue(params: {
     creatorAddress: string;
     queueName: string;
     queueType: string;
-    isLeader: boolean; // Whether creator is a Leader
+    isDRep: boolean; // Whether creator is a DRep
   }): Promise<{ success: boolean; queueId?: string; error?: string }> {
     try {
-      // Anyone can make queues (not just Leaders)
+      // Anyone can make queues (not just DReps)
       const queueId = `queue_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-      // If creator is a Leader, track it
-      if (params.isLeader) {
-        const leader = this.leaders.get(params.creatorAddress);
-        if (leader) {
-          leader.queuesCreated.push(queueId);
-          this.leaders.set(params.creatorAddress, leader);
+      // If creator is a DRep, track it
+      if (params.isDRep) {
+        const dRep = this.dReps.get(params.creatorAddress);
+        if (dRep) {
+          dRep.queuesCreated.push(queueId);
+          this.dReps.set(params.creatorAddress, dRep);
         }
       }
 
@@ -732,35 +979,89 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Get wallet display info for Leader
-   * Delegate on Wallet display of a Leader
-   * Show Leader tag near name
+   * Get wallet display info for DRep
+   * Delegate on Wallet display of a DRep
+   * Show DRep tag near name
    * Show info if someone has delegated elsewhere
    */
   getWalletDisplayInfo(walletAddress: string): {
-    isLeader: boolean;
-    leaderTag?: string;
-    allocatedLeader?: string;
+    isDRep: boolean;
+    dRepTag?: string;
+    allocatedDRep?: string;
     hasDelegatedElsewhere: boolean;
-    delegatingWallets?: string[]; // If this is a Leader, show who delegated
+    delegatingWallets?: string[]; // If this is a DRep, show who delegated
     votingSway?: number;
     certificateExpiresAt?: string;
+    proposalsCollaboratedOn?: string[]; // For hover display
   } {
     const wallet = this.optedInWallets.get(walletAddress);
-    const leader = this.leaders.get(walletAddress);
+    const dRep = this.dReps.get(walletAddress);
 
-    const isLeader = leader !== undefined;
-    const allocatedLeader = wallet?.allocatedLeader;
+    const isDRep = dRep !== undefined;
+    const allocatedDReps = wallet?.dRepAllocations ? Array.from(wallet.dRepAllocations.keys()) : [];
     const hasDelegatedElsewhere = wallet?.hasDelegatedElsewhere || false;
 
+    // Get certificate expiration (only expires when no voting takes place)
+    let certificateExpiresAt: string | undefined;
+    if (wallet?.activeCertificateId) {
+      const cert = this.certificates.get(wallet.activeCertificateId);
+      if (cert && this.isCertificateExpired(cert.certificateId) && cert.expiresAt) {
+        certificateExpiresAt = cert.expiresAt;
+      }
+    }
+
     return {
-      isLeader,
-      leaderTag: isLeader ? 'Leader' : undefined,
-      allocatedLeader,
+      isDRep,
+      dRepTag: isDRep ? 'DRep' : undefined,
+      allocatedDRep: allocatedDReps.length > 0 ? allocatedDReps[0] : undefined, // First DRep for compatibility
       hasDelegatedElsewhere,
-      delegatingWallets: leader?.delegatingWallets,
-      votingSway: leader?.votingSway,
-      certificateExpiresAt: wallet?.certificateExpiresAt,
+      delegatingWallets: dRep?.delegatingWallets,
+      votingSway: dRep?.votingSway,
+      certificateExpiresAt,
+      proposalsCollaboratedOn: dRep?.proposalsCollaboratedOn || [],
+    };
+  }
+
+  /**
+   * Get proposals collaborated on as a DRep (for hover display)
+   * Hovering over DRep on the wallet display shows proposals collaborated on as a DRep (Voted/certificate)
+   */
+  getDRepProposalsForHover(walletAddress: string): DRepProposalInfo[] {
+    const dRep = this.dReps.get(walletAddress);
+    if (!dRep) return [];
+
+    return Array.from(dRep.proposalsAsDRep.values());
+  }
+
+  /**
+   * Get detailed proposal info for DRep (for click display)
+   * Click shows all proposals they're DReps in more detail
+   * Can earn Py from being active in multiple communities
+   */
+  getDRepProposalsDetailed(walletAddress: string): {
+    proposals: DRepProposalInfo[];
+    totalPyEarned: number;
+    communitiesActiveIn: string[];
+    isPlatformDRep: boolean;
+  } {
+    const dRep = this.dReps.get(walletAddress);
+    if (!dRep) {
+      return {
+        proposals: [],
+        totalPyEarned: 0,
+        communitiesActiveIn: [],
+        isPlatformDRep: false,
+      };
+    }
+
+    const proposals = Array.from(dRep.proposalsAsDRep.values());
+    const totalPyEarned = proposals.reduce((sum, p) => sum + p.pyEarned, 0);
+
+    return {
+      proposals,
+      totalPyEarned,
+      communitiesActiveIn: dRep.communitiesActiveIn,
+      isPlatformDRep: dRep.isPlatformDRep,
     };
   }
 
@@ -772,17 +1073,17 @@ export default class WalletOptInVotingService {
     const wallet = this.optedInWallets.get(walletAddress);
     if (!wallet) return false;
 
-    // Check if wallet has allocated to a leader
-    // If allocatedLeader exists but wallet is also a Leader with delegations,
+    // Check if wallet has allocated to a DRep
+    // If allocatedLeader exists but wallet is also a DRep with delegations,
     // they might have delegated elsewhere
-    const hasAllocatedLeader = wallet.allocatedLeader !== undefined;
-    const isLeader = this.leaders.has(walletAddress);
-    const leader = isLeader ? this.leaders.get(walletAddress) : undefined;
-    const hasDelegations = leader && leader.delegatingWallets.length > 0;
+    const hasAllocatedDRep = wallet.allocatedLeader !== undefined;
+    const isDRep = this.dReps.has(walletAddress);
+    const dRep = isDRep ? this.dReps.get(walletAddress) : undefined;
+    const hasDelegations = dRep && dRep.delegatingWallets.length > 0;
 
-    // If wallet is a Leader with delegations AND has allocated to another leader,
+    // If wallet is a DRep with delegations AND has allocated to another DRep,
     // they have delegated elsewhere
-    if (hasAllocatedLeader && hasDelegations) {
+    if (hasAllocatedDRep && hasDelegations) {
       wallet.hasDelegatedElsewhere = true;
       this.optedInWallets.set(walletAddress, wallet);
       return true;
@@ -792,29 +1093,221 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Get all delegating wallets for a Leader
+   * Get all delegating wallets for a DRep
    */
-  getDelegatingWallets(leaderAddress: string): string[] {
-    const leader = this.leaders.get(leaderAddress);
-    return leader?.delegatingWallets || [];
+  getDelegatingWallets(dRepAddress: string): string[] {
+    const dRep = this.dReps.get(dRepAddress);
+    return dRep?.delegatingWallets || [];
   }
 
   /**
    * Check if certificate is expired
+   * Certificate only expires when no voting takes place (30 days of no voting)
    */
   isCertificateExpired(certificateId: string): boolean {
     const certificate = this.certificates.get(certificateId);
     if (!certificate) return true;
-    return new Date(certificate.expiresAt) < new Date();
+
+    // If certificate has expiration date set, check it
+    if (certificate.expiresAt) {
+      return new Date(certificate.expiresAt) < new Date();
+    }
+
+    // If no expiration date but no last vote, check if 30 days passed
+    if (!certificate.lastVoteAt) {
+      const daysSinceMint = (new Date().getTime() - new Date(certificate.mintedAt).getTime()) / (1000 * 60 * 60 * 24);
+      return daysSinceMint >= this.CERTIFICATE_EXPIRY_DAYS;
+    }
+
+    // Check if 30 days passed since last vote
+    const daysSinceLastVote = (new Date().getTime() - new Date(certificate.lastVoteAt).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSinceLastVote >= this.CERTIFICATE_EXPIRY_DAYS) {
+      // Set expiration date (30 day / 24 hour window for un-frack)
+      const expiresAt = new Date(certificate.lastVoteAt);
+      expiresAt.setDate(expiresAt.getDate() + this.CERTIFICATE_EXPIRY_DAYS);
+      expiresAt.setHours(expiresAt.getHours() + this.CERTIFICATE_EXPIRY_HOURS);
+      certificate.expiresAt = expiresAt.toISOString();
+      certificate.isActive = false;
+      this.certificates.set(certificateId, certificate);
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Transfer certificate to another wallet
+   * Certificate can be sent as soulbound to people to get them involved
+   * Certificate NFT has ADA value - receiver gets staking rewards
+   */
+  async transferCertificate(
+    certificateId: string,
+    fromAddress: string,
+    toAddress: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const certificate = this.certificates.get(certificateId);
+      if (!certificate) {
+        return { success: false, error: 'Certificate not found' };
+      }
+
+      if (certificate.walletAddress !== fromAddress) {
+        return { success: false, error: 'Certificate not owned by sender' };
+      }
+
+      if (!certificate.transferable) {
+        return { success: false, error: 'Certificate is not transferable' };
+      }
+
+      // Update certificate holder
+      certificate.walletAddress = toAddress;
+
+      // Update wallets
+      const fromWallet = this.optedInWallets.get(fromAddress);
+      if (fromWallet) {
+        fromWallet.certificates = fromWallet.certificates.filter(id => id !== certificateId);
+        if (fromWallet.activeCertificateId === certificateId) {
+          fromWallet.activeCertificateId = undefined;
+        }
+        this.optedInWallets.set(fromAddress, fromWallet);
+      }
+
+      const toWallet = this.optedInWallets.get(toAddress);
+      if (toWallet) {
+        if (!toWallet.certificates) {
+          toWallet.certificates = [];
+        }
+        toWallet.certificates.push(certificateId);
+        // Receiver gets staking rewards from ADA value in certificate
+      }
+
+      this.certificates.set(certificateId, certificate);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to transfer certificate',
+      };
+    }
   }
 
   /**
    * Get expired certificates for wallet
    */
-  getExpiredCertificates(walletAddress: string): LeaderCertificate[] {
+  getExpiredCertificates(walletAddress: string): DRepCertificate[] {
     return Array.from(this.certificates.values()).filter(
       cert => cert.walletAddress === walletAddress && this.isCertificateExpired(cert.certificateId)
     );
+  }
+
+  /**
+   * Create flexible proposal (full flexibility)
+   * Proposals can be created that don't require staking, certificates of any kind
+   * This unlocks possibilities and data sets
+   */
+  async createFlexibleProposal(params: {
+    title: string;
+    description: string;
+    proposerWallet: string;
+    communityId?: string;
+    isPlatformProposal?: boolean;
+    requiresStaking?: boolean; // Full flexibility - can be false
+    requiresCertificate?: boolean; // Full flexibility - can be false
+  }): Promise<{ success: boolean; proposalId?: string; error?: string }> {
+    try {
+      const proposalId = `proposal_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+      const proposal: Proposal = {
+        proposalId,
+        title: params.title,
+        description: params.description,
+        proposerWallet: params.proposerWallet,
+        communityId: params.communityId,
+        isPlatformProposal: params.isPlatformProposal ?? false,
+        requiresStaking: params.requiresStaking ?? false, // Full flexibility
+        requiresCertificate: params.requiresCertificate ?? false, // Full flexibility
+        createdAt: new Date().toISOString(),
+        status: 'active',
+        dRepsInvolved: [],
+      };
+
+      this.proposals.set(proposalId, proposal);
+
+      return { success: true, proposalId };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to create flexible proposal',
+      };
+    }
+  }
+
+  /**
+   * Record DRep participation in proposal
+   * DRep can vote, hold certificate, or collaborate
+   * Can earn Py from being active in multiple communities
+   */
+  async recordDRepProposalParticipation(params: {
+    dRepAddress: string;
+    proposalId: string;
+    role: 'voter' | 'certificate_holder' | 'collaborator';
+    pyEarned?: number;
+    communityId?: string;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const dRep = this.dReps.get(params.dRepAddress);
+      if (!dRep) {
+        return { success: false, error: 'DRep not found' };
+      }
+
+      const proposal = this.proposals.get(params.proposalId);
+      if (!proposal) {
+        return { success: false, error: 'Proposal not found' };
+      }
+
+      // Add to proposals collaborated on
+      if (!dRep.proposalsCollaboratedOn.includes(params.proposalId)) {
+        dRep.proposalsCollaboratedOn.push(params.proposalId);
+      }
+
+      // Add detailed proposal info
+      const proposalInfo: DRepProposalInfo = {
+        proposalId: params.proposalId,
+        proposalTitle: proposal.title,
+        proposalDescription: proposal.description,
+        communityId: params.communityId || proposal.communityId,
+        role: params.role,
+        pyEarned: params.pyEarned || 0,
+        votedAt: params.role === 'voter' ? new Date().toISOString() : undefined,
+        certificateMintedAt: params.role === 'certificate_holder' ? new Date().toISOString() : undefined,
+        isPlatformProposal: proposal.isPlatformProposal,
+        requiresStaking: proposal.requiresStaking,
+        requiresCertificate: proposal.requiresCertificate,
+      };
+
+      dRep.proposalsAsDRep.set(params.proposalId, proposalInfo);
+
+      // Track community activity (can earn Py from multiple communities)
+      if (params.communityId && !dRep.communitiesActiveIn.includes(params.communityId)) {
+        dRep.communitiesActiveIn.push(params.communityId);
+      }
+
+      // Add DRep to proposal's involved list
+      if (!proposal.dRepsInvolved.includes(params.dRepAddress)) {
+        proposal.dRepsInvolved.push(params.dRepAddress);
+      }
+
+      this.dReps.set(params.dRepAddress, dRep);
+      this.proposals.set(params.proposalId, proposal);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to record DRep proposal participation',
+      };
+    }
   }
 }
 

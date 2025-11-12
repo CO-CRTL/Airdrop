@@ -9,11 +9,12 @@ export type AccessType = 'ev_charging' | 'door' | 'safe' | 'tv' | 'watch' | 'cus
 export type OAuthProvider = 'google' | 'apple' | 'microsoft' | 'discord' | 'github' | string;
 
 export interface UniversalAccessCard {
-  // On-Chain NFT (0 fees on ERGO)
+  // On-Chain NFT
+  // ADA+IAG is first for security, ERG+IAG is speed
   nftId: string;
   policyId: string;
   walletAddress: string;
-  chain: 'ergo' | 'cardano'; // ERGO primary (0 fees), Cardano backup
+  chain: 'ergo' | 'cardano'; // Cardano (ADA+IAG) for security, ERGO (ERG+IAG) for speed
   
   // Physical Device Support
   deviceType: AccessDeviceType;
@@ -40,11 +41,29 @@ export interface UniversalAccessCard {
   };
   
   // OAuth Multi-Provider Consensus
+  // OAuth is tied to the product most of the time, but people can make their own with the device
+  // Similar to storing your seedphrase on the device
   oauthRequirement: {
     providers: OAuthProvider[];
     requiredCount: number; // e.g., 2 out of 3
     consensusMethod: 'majority' | 'all' | 'any';
     fallbackEnabled: boolean;
+    deviceBased?: boolean; // Device-based OAuth (like seedphrase storage)
+    deviceOAuthData?: string; // Encrypted OAuth data stored on device
+  };
+  
+  // Mobile Wallet Integration
+  mobileWallet: {
+    applePay?: {
+      added: boolean;
+      passId?: string;
+      addedAt?: Date;
+    };
+    googlePay?: {
+      added: boolean;
+      passId?: string;
+      addedAt?: Date;
+    };
   };
   
   // Metadata

@@ -862,6 +862,239 @@ const schema = a.schema({
     .authorization((allow) => [
       allow.owner().identityClaim('userId'),
     ]),
+
+  // Bazaar Auction System
+  BazaarAuction: a
+    .model({
+      id: a.string().required(),
+      auctionType: a.enum(['single', 'bulk']),
+      chain: a.enum(['cardano', 'ergo']),
+      sellerAddress: a.string().required(),
+      
+      // Single auction fields
+      assetId: a.string(),
+      policyId: a.string(),
+      
+      // Bulk auction fields
+      assetIds: a.string().array(),
+      itemCount: a.integer(),
+      
+      // Auction settings
+      startingBid: a.float().required(),
+      currentBid: a.float(),
+      currency: a.string().required(),
+      minRaise: a.float(),
+      minRaiseEnabled: a.boolean().default(false),
+      
+      // Timer settings
+      timeAfterFirstBid: a.integer(),
+      isEndless: a.boolean().default(false),
+      endsAt: a.datetime(),
+      firstBidAt: a.datetime(),
+      
+      // Status
+      status: a.enum(['pending', 'active', 'ended', 'cancelled']),
+      endedBy: a.enum(['seller', 'timeout', 'purchase']),
+      
+      // EUTXO
+      offerUtxoId: a.string(),
+      txHash: a.string(),
+      
+      createdAt: a.datetime().required(),
+      startedAt: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index('status'),
+      index('sellerAddress'),
+      index('chain'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+      allow.owner(),
+    ]),
+
+  BazaarAuctionBid: a
+    .model({
+      id: a.string().required(),
+      auctionId: a.string().required(),
+      bidderAddress: a.string().required(),
+      bidAmount: a.float().required(),
+      currency: a.string().required(),
+      txHash: a.string().required(),
+      bidUtxoId: a.string(),
+      isLeading: a.boolean().default(false),
+      bidAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('auctionId'),
+      index('bidderAddress'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+      allow.owner(),
+    ]),
+
+  BazaarAuctionWatchlist: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      auctionId: a.string().required(),
+      addedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('auctionId'),
+    ])
+    .authorization((allow) => [
+      allow.owner(),
+    ]),
+
+  // TM (Trade Market) Prediction System
+  TMPrediction: a
+    .model({
+      id: a.string().required(),
+      creatorId: a.string().required(),
+      creatorAddress: a.string().required(),
+      
+      // Prediction details
+      title: a.string().required(),
+      description: a.string().required(),
+      category: a.enum(['bazaar', 'raids', 'platform_stats', 'analytics', 'custom']),
+      subcategory: a.string(),
+      
+      // Prediction parameters
+      predictionType: a.enum(['numeric', 'boolean', 'range', 'categorical']),
+      targetMetric: a.string().required(), // e.g., "bazaar_volume_24h", "raid_completion_rate"
+      targetValue: a.json(), // The predicted value
+      targetDate: a.datetime().required(), // When prediction resolves
+      
+      // Terms for matching
+      stakeAmount: a.float().required(),
+      stakeCurrency: a.string().required(),
+      odds: a.json(), // e.g., { for: 1.5, against: 2.0 } or custom terms
+      terms: a.string(), // Custom terms description
+      
+      // Listing status (can be listed like NFT)
+      listingType: a.enum(['none', 'floor', 'auction', 'barter']),
+      listingPrice: a.float(),
+      listingCurrency: a.string(),
+      isListed: a.boolean().default(false),
+      
+      // Matching status
+      status: a.enum(['pending', 'matched', 'active', 'resolved', 'cancelled']),
+      matchedAt: a.datetime(),
+      matchedWith: a.string(), // Other prediction ID or user ID
+      
+      // Resolution
+      resolvedAt: a.datetime(),
+      resolutionValue: a.json(),
+      creatorWon: a.boolean(),
+      payoutTxHash: a.string(),
+      
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('creatorId'),
+      index('status'),
+      index('category'),
+      index('targetDate'),
+      index('isListed'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+      allow.owner(),
+    ]),
+
+  TMPredictionMatch: a
+    .model({
+      id: a.string().required(),
+      predictionId: a.string().required(),
+      matchedPredictionId: a.string(), // If matched with another prediction
+      matcherId: a.string().required(),
+      matcherAddress: a.string().required(),
+      
+      // Match terms
+      stakeAmount: a.float().required(),
+      stakeCurrency: a.string().required(),
+      side: a.enum(['for', 'against']), // Taking for or against the prediction
+      
+      // Status
+      status: a.enum(['pending', 'active', 'resolved', 'cancelled']),
+      matchedAt: a.datetime().required(),
+      
+      // Resolution
+      resolvedAt: a.datetime(),
+      winnerId: a.string(),
+      payoutAmount: a.float(),
+      payoutTxHash: a.string(),
+    })
+    .secondaryIndexes((index) => [
+      index('predictionId'),
+      index('matcherId'),
+      index('status'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+      allow.owner(),
+    ]),
+
+  TMPredictionWatchlist: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      predictionId: a.string().required(),
+      addedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('predictionId'),
+    ])
+    .authorization((allow) => [
+      allow.owner(),
+    ]),
+
+  // Wallet Display Layout System
+  WalletDisplayLayout: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      layoutName: a.string(),
+      isDefault: a.boolean().default(false),
+      
+      // Component layout configuration
+      components: a.json().required(), // Array of component configs with position, size, data level
+      
+      // Layout metadata
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('isDefault'),
+    ])
+    .authorization((allow) => [
+      allow.owner(),
+    ]),
+
+  // Platform Analytics Data (for predictions and display)
+  PlatformAnalytics: a
+    .model({
+      id: a.string().required(),
+      metricType: a.string().required(), // e.g., 'bazaar_volume', 'raid_stats', 'user_activity'
+      metricName: a.string().required(),
+      value: a.json().required(),
+      timestamp: a.datetime().required(),
+      period: a.enum(['hourly', 'daily', 'weekly', 'monthly']),
+      metadata: a.json(),
+    })
+    .secondaryIndexes((index) => [
+      index('metricType'),
+      index('timestamp'),
+      index('period'),
+    ])
+    .authorization((allow) => [
+      allow.publicApiKey().to(['read']),
+    ]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

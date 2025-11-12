@@ -3,7 +3,10 @@
  * Supports all bridges + allows users to add their own custom bridges
  * Chains stay on their native chain (no burn/sweep)
  * Chains can plug themselves in and people add it if they want
+ * ZK proofs for all bridge transactions
  */
+
+import ZKProofService, { ZKProofResult } from './ZKProofService';
 
 export interface ChainBridge {
   id: string;
@@ -67,6 +70,7 @@ export interface BridgeTransaction {
   estimatedTime?: string;
   createdAt: string;
   completedAt?: string;
+  zkProof?: ZKProofResult; // ZK proof for bridge verification
 }
 
 class MultiChainBridgeService {
@@ -75,9 +79,11 @@ class MultiChainBridgeService {
   private connections: Map<string, BridgeConnection> = new Map();
   private transactions: Map<string, BridgeTransaction> = new Map();
   private customBridges: Map<string, ChainBridge> = new Map(); // User-added bridges
+  private zkProofService: ZKProofService;
 
   private constructor() {
     this.initializeDefaultBridges();
+    this.zkProofService = ZKProofService.getInstance();
   }
 
   public static getInstance(): MultiChainBridgeService {
@@ -527,7 +533,7 @@ class MultiChainBridgeService {
       // This would interact with the actual bridge protocol (Rosen, Wanchain, etc.)
       await this.executeBridge(transaction);
 
-      // Update to completed
+      // Update to completed (ZK proof already added in executeBridge)
       transaction.status = 'completed';
       transaction.completedAt = new Date().toISOString();
       this.transactions.set(transactionId, transaction);
@@ -549,6 +555,27 @@ class MultiChainBridgeService {
     // 3. Update transaction hash
     await new Promise(resolve => setTimeout(resolve, 2000));
     transaction.transactionHash = `tx_${transaction.id}_${Date.now()}`;
+    
+    // Generate ZK proof for bridge verification
+    const zkProof = await this.zkProofService.generateZKProof({
+      operationType: 'bridge',
+      operationId: transaction.id,
+      data: {
+        fromChain: transaction.fromChain,
+        toChain: transaction.toChain,
+        fromAsset: transaction.fromAsset,
+        toAsset: transaction.toAsset,
+        fromAmount: transaction.fromAmount,
+        toAmount: transaction.toAmount,
+        bridgeId: transaction.bridgeId,
+        transactionHash: transaction.transactionHash,
+      },
+      chainsIncluded: [transaction.fromChain, transaction.toChain],
+      enablePrivacy: true,
+      enableBatching: true,
+    });
+    
+    transaction.zkProof = zkProof;
   }
 
   /**

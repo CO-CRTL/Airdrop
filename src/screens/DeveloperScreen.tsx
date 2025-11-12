@@ -6,6 +6,9 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
 import Terminal from '../components/terminal/Terminal';
+import IagonSection from '../components/developer/IagonSection';
+import ReposSection from '../components/developer/ReposSection';
+import COSection from '../components/developer/COSection';
 
 const DeveloperScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -101,6 +104,23 @@ const DeveloperScreen: React.FC = () => {
       </View>
       <ScrollView>
         <View style={styles.section}>
+          {/* Iagon Section with CO underneath */}
+          <IagonSection
+            onCOPress={() => {
+              // Navigate to CO page or show CO details
+              Alert.alert('CO', 'CO balance and details');
+            }}
+          />
+
+          {/* Repos Section - Next to Iagon */}
+          <ReposSection
+            onRepoPress={(repo) => {
+              Linking.openURL(repo.url).catch(() => {
+                Alert.alert('Error', 'Could not open repository');
+              });
+            }}
+          />
+
           <View style={styles.card}>
             <Text style={styles.title}>Remove Your Data Online</Text>
             <Text>Protect your privacy & remove personal data from the internet</Text>

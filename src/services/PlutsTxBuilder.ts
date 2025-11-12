@@ -1,5 +1,6 @@
 import ErgoBlockchainService from './ErgoBlockchainService';
 import { TransactionContextCapture } from '../utils/TransactionContextCapture';
+import ZKProofService, { ZKProofResult } from './ZKProofService';
 
 export interface BuildTxParams {
   fromAddress: string;
@@ -37,10 +38,15 @@ export interface ErgoTxParams {
  */
 class PlutsTxBuilder {
   private static instance: PlutsTxBuilder;
+  private zkProofService: ZKProofService;
 
   public static getInstance(): PlutsTxBuilder {
     if (!PlutsTxBuilder.instance) PlutsTxBuilder.instance = new PlutsTxBuilder();
     return PlutsTxBuilder.instance;
+  }
+
+  private constructor() {
+    this.zkProofService = ZKProofService.getInstance();
   }
 
   /**

@@ -3,9 +3,11 @@
  * Supports Coinbase, Binance, Kraken, KuCoin, DEXHunter, Wanchain
  * Platform-specific availability and proper API integration
  * IAG support for all chains (default scaling solution)
+ * ZK proofs for all swap operations
  */
 
 import IAGSettlementService from './IAGSettlementService';
+import ZKProofService, { ZKProofResult } from './ZKProofService';
 
 export interface SwapProvider {
   id: string;
@@ -62,6 +64,7 @@ export interface SwapExecutionResult {
   routedThroughIAG: boolean;
   estimatedCost: number;
   actualCost: number;
+  zkProof?: ZKProofResult; // ZK proof for swap verification
   error?: string;
 }
 
@@ -69,10 +72,12 @@ class ComprehensiveSwapService {
   private static instance: ComprehensiveSwapService;
   private providers: Map<string, SwapProvider> = new Map();
   private iagSettlementService: typeof IAGSettlementService;
+  private zkProofService: ZKProofService;
 
   private constructor() {
     this.initializeProviders();
     this.iagSettlementService = IAGSettlementService.getInstance();
+    this.zkProofService = ZKProofService.getInstance();
   }
 
   public static getInstance(): ComprehensiveSwapService {
@@ -1004,6 +1009,24 @@ class ComprehensiveSwapService {
         );
 
         if (iagSwapResult.success) {
+          // Generate ZK proof for swap verification
+          const zkProof = await this.zkProofService.generateZKProof({
+            operationType: 'swap',
+            operationId: iagSwapResult.settlementHash || iagSwapResult.iagTransactionHash || `swap_${Date.now()}`,
+            data: {
+              provider: providerId,
+              fromToken,
+              toToken,
+              fromAmount: amount.toString(),
+              toAmount: quote.toAmount,
+              routedThroughIAG: true,
+              settlementChain,
+            },
+            chainsIncluded: [this.getChainFromToken(fromToken), this.getChainFromToken(toToken)],
+            enablePrivacy: true,
+            enableBatching: true,
+          });
+
           return {
             success: true,
             transactionHash: iagSwapResult.settlementHash,
@@ -1017,6 +1040,7 @@ class ComprehensiveSwapService {
             routedThroughIAG: true,
             estimatedCost: iagSwapResult.estimatedCost,
             actualCost: iagSwapResult.actualCost,
+            zkProof,
           };
         } else {
           return {
@@ -1037,6 +1061,23 @@ class ComprehensiveSwapService {
         // In production, this would call the provider's swap API directly
         const transactionHash = `swap_${providerId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         
+        // Generate ZK proof for direct swap
+        const zkProof = await this.zkProofService.generateZKProof({
+          operationType: 'swap_direct',
+          operationId: transactionHash,
+          data: {
+            provider: providerId,
+            fromToken,
+            toToken,
+            fromAmount: amount.toString(),
+            toAmount: quote.toAmount,
+            routedThroughIAG: false,
+          },
+          chainsIncluded: [this.getChainFromToken(fromToken), this.getChainFromToken(toToken)],
+          enablePrivacy: true,
+          enableBatching: true,
+        });
+        
         return {
           success: true,
           transactionHash,
@@ -1048,6 +1089,7 @@ class ComprehensiveSwapService {
           routedThroughIAG: false,
           estimatedCost: parseFloat(quote.fees.replace('%', '')) * amount / 100,
           actualCost: parseFloat(quote.fees.replace('%', '')) * amount / 100,
+          zkProof,
         };
       }
     } catch (error) {
