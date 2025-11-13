@@ -19,6 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import RepoSyncService, { ConnectedRepo } from '../../services/RepoSyncService';
+import RepoTradingModal from './RepoTradingModal';
+import RepoCertificateService from '../../services/RepoCertificateService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface ReposSectionProps {
@@ -31,6 +33,8 @@ const ReposSection: React.FC<ReposSectionProps> = ({ onRepoPress }) => {
   const [repos, setRepos] = useState<ConnectedRepo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isGitHubConnected, setIsGitHubConnected] = useState(false);
+  const [showTradingModal, setShowTradingModal] = useState(false);
+  const [selectedRepo, setSelectedRepo] = useState<ConnectedRepo | null>(null);
 
   useEffect(() => {
     if (user?.userId) {
@@ -240,6 +244,19 @@ const ReposSection: React.FC<ReposSectionProps> = ({ onRepoPress }) => {
                     Fork
                   </Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.repoActionButton, { backgroundColor: '#F59E0B' + '20' }]}
+                  onPress={() => {
+                    setSelectedRepo(repo);
+                    setShowTradingModal(true);
+                  }}
+                >
+                  <Ionicons name="cash-outline" size={16} color="#F59E0B" />
+                  <Text style={[styles.repoActionText, { color: '#F59E0B' }]}>
+                    Trade
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           ))}
@@ -250,7 +267,24 @@ const ReposSection: React.FC<ReposSectionProps> = ({ onRepoPress }) => {
         <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}>
           💡 Fork repos to start your own site. Changes sync via voting (50%+ for 7 days).
         </Text>
+        <Text style={[styles.footerText, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          💰 List repos for sale, barter, or auction. Certificates control permissions.
+        </Text>
       </View>
+
+      {showTradingModal && selectedRepo && (
+        <RepoTradingModal
+          visible={showTradingModal}
+          onClose={() => {
+            setShowTradingModal(false);
+            setSelectedRepo(null);
+          }}
+          repo={selectedRepo}
+          onListed={() => {
+            // Refresh listings or show success
+          }}
+        />
+      )}
     </View>
   );
 };
@@ -352,6 +386,7 @@ const styles = StyleSheet.create({
   repoActions: {
     flexDirection: 'row',
     gap: 8,
+    flexWrap: 'wrap',
   },
   repoActionButton: {
     flex: 1,
@@ -380,4 +415,5 @@ const styles = StyleSheet.create({
 });
 
 export default ReposSection;
+
 

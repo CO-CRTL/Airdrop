@@ -26,6 +26,7 @@ import AnalyticsService, { DataSource, UserCustomization, BlockchainAnalytics, C
 import AdvertsDirectoryService from '../services/AdvertsDirectoryService';
 import PrivacySettingsService from '../services/PrivacySettingsService';
 import WorldBankService, { WorldBankCountryData, WorldBankTimeSeries } from '../services/WorldBankService';
+import UniversalComponentHeader from '../components/common/UniversalComponentHeader';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -206,7 +207,18 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
       {/* Cross-Platform Stats */}
       {crossPlatformStats && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Cross-Platform Activity</Text>
+          <UniversalComponentHeader
+            title="Your Cross-Platform Activity"
+            itemId="cross_platform_activity"
+            itemType="analytics"
+            metadata={{
+              totalMinutesWatched: crossPlatformStats.totalMinutesWatched,
+              totalMinutesListened: crossPlatformStats.totalMinutesListened,
+              totalAirdropsDispensed: crossPlatformStats.totalAirdropsDispensed,
+              totalTransactions: crossPlatformStats.totalTransactions,
+            }}
+            showActions={[true, true, true, true, true, true, true, true]}
+          />
           <View style={styles.activityGrid}>
             <View style={styles.activityCard}>
               <Ionicons name="play-circle" size={20} color="#FF0000" />
@@ -234,7 +246,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
       {/* Global Trends Chart */}
       <View style={styles.chartSection}>
-        <Text style={styles.sectionTitle}>Global Activity Trends</Text>
+        <UniversalComponentHeader
+          title="Global Activity Trends"
+          itemId="global_activity_trends"
+          itemType="analytics"
+          metadata={{}}
+          showActions={[true, true, true, true, true, true, true, true]}
+        />
         <LineChart
           data={{
             labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
@@ -259,7 +277,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
       {/* Global Stats by Country (clickable chips) */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Global Stats by Country</Text>
+        <UniversalComponentHeader
+          title="Global Stats by Country"
+          itemId="global_stats_by_country"
+          itemType="analytics"
+          metadata={{}}
+          showActions={[true, true, true, true, true, true, true, true]}
+        />
         <View style={styles.countryChips}>
           {['Global', 'US', 'EU', 'India', 'Australia', 'Japan', 'Brazil', 'UK'].map(country => (
             <TouchableOpacity 
@@ -320,7 +344,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
       {/* Country Selector */}
       <View style={styles.countrySelector}>
-        <Text style={styles.sectionTitle}>Select Country</Text>
+        <UniversalComponentHeader
+          title="Select Country"
+          itemId="select_country"
+          itemType="analytics"
+          metadata={{}}
+          showActions={[true, true, true, true, true, true, true, true]}
+        />
         <View style={styles.countryChips}>
           {['US', 'GB', 'CN', 'IN', 'DE', 'JP', 'FR', 'CA', 'AU', 'BR'].map(country => (
             <TouchableOpacity
@@ -347,11 +377,18 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
         .filter(d => d.countryCode === selectedCountry)
         .map(data => (
           <View key={data.countryCode} style={styles.blockchainCard}>
-            <View style={styles.blockchainHeader}>
-              <Ionicons name="flag" size={24} color="#14B8A6" />
-              <Text style={styles.blockchainTitle}>{data.countryName}</Text>
-              <Text style={styles.statLabel}>{data.year}</Text>
-            </View>
+            <UniversalComponentHeader
+              title={data.countryName}
+              subtitle={`${data.countryCode} • ${data.year}`}
+              itemId={`country_${data.countryCode}_${data.year}`}
+              itemType="custom"
+              metadata={{
+                countryCode: data.countryCode,
+                countryName: data.countryName,
+                year: data.year,
+              }}
+              showActions={[true, true, true, true, true, true, true, true]}
+            />
 
             <View style={styles.metricRow}>
               <View style={styles.metricItem}>
@@ -563,7 +600,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
   const renderSocialTab = () => (
     <ScrollView style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Social Media Analytics</Text>
+      <UniversalComponentHeader
+        title="Social Media Analytics"
+        itemId="social_media_analytics"
+        itemType="analytics"
+        metadata={{}}
+        showActions={[true, true, true, true, true, true, true, true]}
+      />
       
       {/* Social Platform Cards */}
       {dataSources.filter(source => source.category === 'social').map(source => (
@@ -650,7 +693,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionTitle}>Gaming & Live Streaming</Text>
+      <UniversalComponentHeader
+        title="Gaming & Live Streaming"
+        itemId="gaming_live_streaming"
+        itemType="analytics"
+        metadata={{}}
+        showActions={[true, true, true, true, true, true, true, true]}
+      />
       
       {/* Platform Stats */}
       {dataSources.filter(s => s.category === 'gaming').map(source => (
@@ -688,7 +737,13 @@ const AnalyticsScreen: React.FC<AnalyticsScreenProps> = () => {
 
       {/* Quests & Achievements Across Platform */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quests & Achievements</Text>
+        <UniversalComponentHeader
+          title="Quests & Achievements"
+          itemId="quests_achievements"
+          itemType="analytics"
+          metadata={{}}
+          showActions={[true, true, true, true, true, true, true, true]}
+        />
         <View style={styles.financeCard}>
           <View style={styles.financeHeader}>
             <Ionicons name="trophy" size={24} color="#F59E0B" />

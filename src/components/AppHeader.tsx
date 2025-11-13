@@ -27,6 +27,7 @@ import ParentalGuidanceModal from './ParentalGuidanceModal';
 import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
+import QuickActionsSettings from './settings/QuickActionsSettings';
 import NotificationBell from './notifications/NotificationBell';
 import CommandModal from './CommandModal';
 import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
@@ -78,6 +79,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showDriveModal, setShowDriveModal] = useState(false);
   const [showContentPreferencesModal, setShowContentPreferencesModal] = useState(false);
   const [showBackgroundPlaybackSettings, setShowBackgroundPlaybackSettings] = useState(false);
+  const [showQuickActionsSettings, setShowQuickActionsSettings] = useState(false);
   const [showCommandModal, setShowCommandModal] = useState(false);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
@@ -1245,6 +1247,15 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={styles.settingOptionText}>Background Playback</Text>
                     <Ionicons name="chevron-forward" size={20} color="#6B7280" />
                   </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowQuickActionsSettings(true)}
+                  >
+                    <Ionicons name="apps-outline" size={24} color="#3154A5" />
+                    <Text style={styles.settingOptionText}>Quick Actions</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
                   
                   <TouchableOpacity 
                     style={styles.settingOption}
@@ -1707,6 +1718,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       <BackgroundPlaybackSettingsModal
         visible={showBackgroundPlaybackSettings}
         onClose={() => setShowBackgroundPlaybackSettings(false)}
+      />
+
+      {/* Quick Actions Settings Modal */}
+      <QuickActionsSettings
+        visible={showQuickActionsSettings}
+        onClose={() => setShowQuickActionsSettings(false)}
       />
 
       {/* Language Selector Modal */}

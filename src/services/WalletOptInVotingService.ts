@@ -1,13 +1,17 @@
 /**
  * Wallet Opt-In Voting Service
  * 
- * Voter vs DRep System:
- * - Voter: Actively carrying their individual vote and making proposals
- * - DRep: Hands-off but still community-driven approach for busy people, trust the professional, or anyone wanting to participate
+ * Caster vs CORep System (to distinguish from Cardano DReps/Ambassadors):
+ * - Caster (Voter): Actively carrying their individual vote and making proposals
+ * - CORep (DRep): Hands-off but still community-driven approach for busy people, trust the professional, or anyone wanting to participate
+ * 
+ * Note: We use "Caster" and "CORep" to distinguish from Cardano's DRep and Ambassador system
  * 
  * Certificate System:
  * - Infinite supply: Wallets can mint as many certificates as they want and send them out
  * - Certificates can be sent as soulbound to people to get them involved
+ * - Certificate timer only goes down once activated (first vote)
+ * - Certificates can stack - you can un-frack any amount of certificates if willing to pay the fee
  * - Certificate only expires when no voting takes place (not after fixed time)
  * - Stake must remain active whilst holding the certificate
  * - Not counted in total until they stake and initially vote
@@ -18,7 +22,9 @@
  * Py Allocation System:
  * - 1 Py can be allocated to multiple DReps if total allocation equals 1 (e.g., 0.5 + 0.5)
  * - To split Py, total must equal 1 Py across infinite candidates
- * - Maxing EUTXO: Can reach 5000 (IAG) x 1500 (ADA EUTXO) DReps with 1 Py a day
+ * - Capacity: Iagon 5000 TPS, ADA 1500 tx bundled per block
+ * - Iagon settles 5000 transactions and can verify back on Cardano in bulk
+ * - Capacity scales with Iagon, ERG, and ADA growth (exact numbers may vary)
  * - One person can support a whole party and allocate to each favorite accordingly
  * - Total allocation per wallet/day is never greater than 1 Py
  * - Can fill a DRep's pot up but won't allocate to anyone else's share - just let them vote for you indefinitely
@@ -51,7 +57,7 @@ export interface OptedInWallet {
   lastVoteAt?: string; // Last time wallet voted (certificate expires when no voting)
   isActive: boolean;
   isCounted: boolean; // Not counted until they stake and initially vote
-  role: 'voter' | 'drep' | 'both'; // Voter: active individual vote, DRep: hands-off delegation
+  role: 'caster' | 'corep' | 'both'; // Caster: active individual vote, CORep: hands-off delegation (distinguished from Cardano DReps)
   dRepAllocations: Map<string, number>; // DRep address -> Py amount (can split 1 Py across multiple)
   totalAllocationsToday: number; // Total Py allocated today (never > 1)
   lastAllocationDate: string; // Date of last allocation (for daily reset)
@@ -91,6 +97,7 @@ export interface DRepCertificate {
   originalMinter: string; // Original wallet that minted it
   type: 'drep' | 'voter'; // DRep or Voter certificate
   mintedAt: string;
+  activatedAt?: string; // When certificate was first used (timer starts here)
   lastVoteAt?: string; // Last time holder voted (certificate expires when no voting)
   expiresAt?: string; // Only set when no voting takes place (30 day / 24 hour window)
   soulBound: true; // Always soulbound
@@ -98,6 +105,7 @@ export interface DRepCertificate {
   canDelete: boolean; // Can burn soulbound NFT (unless agreed in co-sign as terms)
   adaValue: number; // ADA value in certificate (receiver gets staking rewards)
   isActive: boolean; // Active if staking and has voted recently
+  timerStarted: boolean; // Timer only goes down once activated
   metadata: {
     title: 'DRep Certificate' | 'Voter Certificate';
     description: string;
@@ -158,7 +166,10 @@ export default class WalletOptInVotingService {
   private readonly MAX_PY_PER_DAY = 1; // Total allocation per wallet/day is never greater than 1 Py
   private readonly CERTIFICATE_EXPIRY_DAYS = 30; // Certificate expires after 30 days of no voting
   private readonly CERTIFICATE_EXPIRY_HOURS = 24; // 24 hour window for un-frack
-  private readonly MAX_EUTXO_DREPS = 5000 * 1500; // 5000 (IAG) x 1500 (ADA EUTXO) max DReps with 1 Py
+  // Iagon: 5000 TPS (transactions per second)
+  // ADA: 1500 transactions bundled per block
+  // Iagon settles 5000 transactions and can verify back on Cardano in bulk
+  // Capacity scales with Iagon, ERG, and ADA growth (exact numbers may vary)
 
   private constructor() {}
 
@@ -229,9 +240,15 @@ export default class WalletOptInVotingService {
       }
 
       // Update certificate expiration - only expires when no voting takes place
+      // Activate timer on first vote
       if (wallet.activeCertificateId) {
         const certificate = this.certificates.get(wallet.activeCertificateId);
         if (certificate) {
+          // Activate timer on first vote
+          if (!certificate.timerStarted) {
+            certificate.timerStarted = true;
+            certificate.activatedAt = now.toISOString();
+          }
           certificate.lastVoteAt = now.toISOString();
           certificate.expiresAt = undefined; // Clear expiration - active as long as voting
           certificate.isActive = true;
@@ -394,12 +411,15 @@ export default class WalletOptInVotingService {
       const now = new Date();
 
       // Certificate only expires when no voting takes place (not after fixed time)
+      // Timer only goes down once activated (first vote)
+      // Certificates can stack - you can un-frack multiple at once
       const certificate: DRepCertificate = {
         certificateId,
         walletAddress: recipientAddress || walletAddress, // Can be sent to others
         originalMinter: walletAddress,
         type,
         mintedAt: now.toISOString(),
+        activatedAt: undefined, // Set when first used (timer starts)
         lastVoteAt: undefined, // Set when holder votes
         expiresAt: undefined, // Only set when no voting takes place
         soulBound: true,
@@ -407,11 +427,12 @@ export default class WalletOptInVotingService {
         canDelete: canBurn,
         adaValue, // ADA value - receiver gets staking rewards
         isActive: false, // Active if staking and has voted recently
+        timerStarted: false, // Timer only goes down once activated
         metadata: {
           title: type === 'drep' ? 'DRep Certificate' : 'Voter Certificate',
           description: type === 'drep' 
-            ? 'Soulbound certificate granting DRep status. Hands-off but still community-driven approach. Certificate only expires when no voting takes place. Stake must remain active whilst holding.'
-            : 'Soulbound certificate granting Voter status. Actively carrying individual vote and making proposals. Certificate only expires when no voting takes place.',
+            ? 'Soulbound certificate granting DRep status. Timer only goes down once activated. Certificates can stack.'
+            : 'Soulbound certificate granting Voter status. Timer only goes down once activated.',
           adaName: type === 'drep' ? 'DRep' : 'Voter',
         },
         transactionHash,
@@ -597,10 +618,15 @@ export default class WalletOptInVotingService {
       wallet.lastVoteAt = now.toISOString();
       wallet.lastActiveAt = now.toISOString();
 
-      // Update certificate - voting keeps it active
+      // Update certificate - voting keeps it active and starts timer if not already started
       if (wallet.activeCertificateId) {
         const certificate = this.certificates.get(wallet.activeCertificateId);
         if (certificate) {
+          // Activate timer on first vote
+          if (!certificate.timerStarted) {
+            certificate.timerStarted = true;
+            certificate.activatedAt = now.toISOString();
+          }
           certificate.lastVoteAt = now.toISOString();
           certificate.expiresAt = undefined; // Clear expiration - active as long as voting
           certificate.isActive = true;
@@ -808,11 +834,12 @@ export default class WalletOptInVotingService {
   /**
    * Un-frack expired certificate
    * Soulbound certificate expires and you un-frack
+   * Fee must be paid for each certificate un-fracked
    */
   async unFrackCertificate(
     walletAddress: string,
     certificateId: string,
-    unFrackService?: any // UnFrackService for un-fracking
+    unFrackService?: any // UnFrackService for un-fracking (handles fee payment)
   ): Promise<{ success: boolean; newCertificateId?: string; error?: string }> {
     try {
       const certificate = this.certificates.get(certificateId);
@@ -820,8 +847,8 @@ export default class WalletOptInVotingService {
         return { success: false, error: 'Certificate not found or not owned' };
       }
 
-      // Check if certificate is expired
-      if (new Date(certificate.expiresAt) >= new Date()) {
+      // Check if certificate is expired (timer must have started)
+      if (!this.isCertificateExpired(certificateId)) {
         return { success: false, error: 'Certificate is not expired yet' };
       }
 
@@ -836,16 +863,18 @@ export default class WalletOptInVotingService {
           return { success: false, error: unFrackResult.error || 'Un-frack failed' };
         }
 
-        // Create new certificate with extended validity
-        const newExpiresAt = new Date();
-        newExpiresAt.setDate(newExpiresAt.getDate() + this.CERTIFICATE_VALIDITY_DAYS);
-
-        const newCertificateId = `leader_cert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        const newCertificate: LeaderCertificate = {
+        // Create new certificate with reset timer
+        const now = new Date();
+        const newCertificateId = `${certificate.type}_cert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const newCertificate: DRepCertificate = {
           ...certificate,
           certificateId: newCertificateId,
-          expiresAt: newExpiresAt.toISOString(),
-          mintedAt: new Date().toISOString(),
+          mintedAt: now.toISOString(),
+          activatedAt: undefined, // Reset - timer starts on first vote
+          lastVoteAt: undefined,
+          expiresAt: undefined,
+          isActive: false,
+          timerStarted: false, // Reset timer
         };
 
         this.certificates.set(newCertificateId, newCertificate);
@@ -853,31 +882,35 @@ export default class WalletOptInVotingService {
         // Update wallet
         const wallet = this.optedInWallets.get(walletAddress);
         if (wallet) {
-          wallet.certificateId = newCertificateId;
-          wallet.certificateExpiresAt = newExpiresAt.toISOString();
+          if (!wallet.certificates) {
+            wallet.certificates = [];
+          }
+          wallet.certificates.push(newCertificateId);
+          // Optionally set as active certificate
+          if (!wallet.activeCertificateId) {
+            wallet.activeCertificateId = newCertificateId;
+          }
           this.optedInWallets.set(walletAddress, wallet);
         }
 
-        // Update leader
-        const leader = this.leaders.get(walletAddress);
-        if (leader) {
-          leader.certificateId = newCertificateId;
-          this.leaders.set(walletAddress, leader);
+        // Update DRep if applicable
+        if (certificate.type === 'drep') {
+          const dRep = this.dReps.get(walletAddress);
+          if (dRep) {
+            dRep.certificateId = newCertificateId;
+            this.dReps.set(walletAddress, dRep);
+          }
         }
 
         return { success: true, newCertificateId };
       } else {
-        // Without UnFrackService, just extend certificate
-        const newExpiresAt = new Date();
-        newExpiresAt.setDate(newExpiresAt.getDate() + this.CERTIFICATE_VALIDITY_DAYS);
-        certificate.expiresAt = newExpiresAt.toISOString();
+        // Without UnFrackService, reset certificate timer
+        certificate.activatedAt = undefined;
+        certificate.lastVoteAt = undefined;
+        certificate.expiresAt = undefined;
+        certificate.isActive = false;
+        certificate.timerStarted = false; // Reset timer
         this.certificates.set(certificateId, certificate);
-
-        const wallet = this.optedInWallets.get(walletAddress);
-        if (wallet) {
-          wallet.certificateExpiresAt = newExpiresAt.toISOString();
-          this.optedInWallets.set(walletAddress, wallet);
-        }
 
         return { success: true, newCertificateId: certificateId };
       }
@@ -885,6 +918,51 @@ export default class WalletOptInVotingService {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to un-frack certificate',
+      };
+    }
+  }
+
+  /**
+   * Un-frack multiple certificates at once
+   * You can un-frack any amount of certificates if willing to pay the fee for each
+   * No limit on quantity - fee must be paid for each certificate un-fracked
+   */
+  async unFrackMultipleCertificates(
+    walletAddress: string,
+    certificateIds: string[],
+    unFrackService?: any // UnFrackService handles fee payment for each certificate
+  ): Promise<{ success: boolean; unFrackedCount?: number; newCertificateIds?: string[]; error?: string }> {
+    try {
+      let unFrackedCount = 0;
+      const newCertificateIds: string[] = [];
+
+      for (const certificateId of certificateIds) {
+        const certificate = this.certificates.get(certificateId);
+        if (!certificate || certificate.walletAddress !== walletAddress) {
+          continue;
+        }
+
+        if (!this.isCertificateExpired(certificateId)) {
+          continue; // Not expired, skip
+        }
+
+        // Un-frack certificate (rejuvenate or mint fresh)
+        const result = await this.unFrackCertificate(walletAddress, certificateId, unFrackService);
+        if (result.success && result.newCertificateId) {
+          unFrackedCount++;
+          newCertificateIds.push(result.newCertificateId);
+        }
+      }
+
+      return {
+        success: true,
+        unFrackedCount,
+        newCertificateIds,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to un-frack multiple certificates',
       };
     }
   }
@@ -925,9 +1003,11 @@ export default class WalletOptInVotingService {
 
       // Update wallet
       const wallet = this.optedInWallets.get(walletAddress);
-      if (wallet && wallet.certificateId === certificateId) {
-        wallet.certificateId = undefined;
-        wallet.certificateExpiresAt = undefined;
+      if (wallet) {
+        wallet.certificates = wallet.certificates.filter(id => id !== certificateId);
+        if (wallet.activeCertificateId === certificateId) {
+          wallet.activeCertificateId = undefined;
+        }
         this.optedInWallets.set(walletAddress, wallet);
       }
 
@@ -1102,34 +1182,37 @@ export default class WalletOptInVotingService {
 
   /**
    * Check if certificate is expired
+   * Certificate timer only goes down once activated (first vote)
+   * Certificates can stack - you can un-frack any amount if willing to pay the fee
    * Certificate only expires when no voting takes place (30 days of no voting)
    */
   isCertificateExpired(certificateId: string): boolean {
     const certificate = this.certificates.get(certificateId);
     if (!certificate) return true;
 
+    // Timer only starts once activated (first vote)
+    if (!certificate.timerStarted || !certificate.activatedAt) {
+      return false; // Not expired if timer hasn't started
+    }
+
     // If certificate has expiration date set, check it
     if (certificate.expiresAt) {
       return new Date(certificate.expiresAt) < new Date();
     }
 
-    // If no expiration date but no last vote, check if 30 days passed
-    if (!certificate.lastVoteAt) {
-      const daysSinceMint = (new Date().getTime() - new Date(certificate.mintedAt).getTime()) / (1000 * 60 * 60 * 24);
-      return daysSinceMint >= this.CERTIFICATE_EXPIRY_DAYS;
-    }
-
-    // Check if 30 days passed since last vote
-    const daysSinceLastVote = (new Date().getTime() - new Date(certificate.lastVoteAt).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysSinceLastVote >= this.CERTIFICATE_EXPIRY_DAYS) {
-      // Set expiration date (30 day / 24 hour window for un-frack)
-      const expiresAt = new Date(certificate.lastVoteAt);
-      expiresAt.setDate(expiresAt.getDate() + this.CERTIFICATE_EXPIRY_DAYS);
-      expiresAt.setHours(expiresAt.getHours() + this.CERTIFICATE_EXPIRY_HOURS);
-      certificate.expiresAt = expiresAt.toISOString();
-      certificate.isActive = false;
-      this.certificates.set(certificateId, certificate);
-      return true;
+    // Check if 30 days passed since last vote (timer only counts down after activation)
+    if (certificate.lastVoteAt) {
+      const daysSinceLastVote = (new Date().getTime() - new Date(certificate.lastVoteAt).getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceLastVote >= this.CERTIFICATE_EXPIRY_DAYS) {
+        // Set expiration date (30 day / 24 hour window for un-frack)
+        const expiresAt = new Date(certificate.lastVoteAt);
+        expiresAt.setDate(expiresAt.getDate() + this.CERTIFICATE_EXPIRY_DAYS);
+        expiresAt.setHours(expiresAt.getHours() + this.CERTIFICATE_EXPIRY_HOURS);
+        certificate.expiresAt = expiresAt.toISOString();
+        certificate.isActive = false;
+        this.certificates.set(certificateId, certificate);
+        return true;
+      }
     }
 
     return false;

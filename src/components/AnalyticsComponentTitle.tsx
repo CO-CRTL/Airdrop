@@ -1,20 +1,23 @@
 /**
  * Analytics Component Title
- * - Shows component title with information icon (ⓘ)
- * - Clicking icon shows related predictions
+ * - Shows component title with Universal Component Header
+ * - Includes all universal action buttons
  * - Can be disabled in settings
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import PredictionIconButton from './PredictionIconButton';
+import UniversalComponentHeader from './common/UniversalComponentHeader';
 
 interface AnalyticsComponentTitleProps {
   title: string;
   componentId: string;
   dataSource: string;
   showPredictionIcon?: boolean; // Can be disabled in settings
+  metadata?: {
+    [key: string]: any;
+  };
 }
 
 const AnalyticsComponentTitle: React.FC<AnalyticsComponentTitleProps> = ({
@@ -22,16 +25,30 @@ const AnalyticsComponentTitle: React.FC<AnalyticsComponentTitleProps> = ({
   componentId,
   dataSource,
   showPredictionIcon = true,
+  metadata = {},
 }) => {
   const { theme } = useTheme();
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
-      {showPredictionIcon && (
-        <PredictionIconButton componentId={componentId} dataSource={dataSource} />
-      )}
-    </View>
+    <UniversalComponentHeader
+      title={title}
+      itemId={componentId}
+      itemType="analytics"
+      metadata={{
+        dataSource,
+        ...metadata,
+      }}
+      showActions={[
+        true, // AI Reference
+        true, // Copy
+        true, // Mint
+        showPredictionIcon, // Prediction Market (can be disabled)
+        true, // Info
+        true, // Donate
+        true, // Send Message
+        true, // Share
+      ]}
+    />
   );
 };
 

@@ -462,9 +462,9 @@ class IagonMultiChainService {
       const result = await this.executeIagonCommand(hostConfig, {
         command: 'store',
         chain,
-        fileName,
+          fileName,
         fileData: typeof fileData === 'string' ? fileData : fileData.toString('base64'),
-        nodeId,
+          nodeId,
       });
       
       if (!result.success) {
@@ -677,9 +677,9 @@ class IagonMultiChainService {
       const result = await this.executeIagonCommand(config.hostConfig, {
         command: 'message',
         chain: selectedChain,
-        fromUserId: userId,
-        toUserId,
-        message,
+          fromUserId: userId,
+          toUserId,
+          message,
       });
       
       if (!result.success) {

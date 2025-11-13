@@ -13,6 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import AnalyticsService, { AnalyticsData } from '../services/AnalyticsService';
 import ChainSelectionService from '../services/ChainSelectionService';
 import AddressList from './AddressList';
+import UniversalComponentHeader from './common/UniversalComponentHeader';
 
 interface AnalyticsDashboardProps {
   mnemonic?: string;
@@ -336,6 +337,20 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
   return (
     <View style={styles.container}>
+      {/* Universal Header */}
+      <UniversalComponentHeader
+        title="Analytics Dashboard"
+        subtitle={`${analytics.totalAddresses} addresses • ${analytics.numberOfChains} chains`}
+        itemId="analytics_dashboard"
+        itemType="analytics"
+        metadata={{
+          totalAddresses: analytics.totalAddresses,
+          numberOfChains: analytics.numberOfChains,
+          totalValueUSD: analytics.totalValueUSD,
+        }}
+        showActions={[true, true, true, true, true, true, true, true]}
+      />
+      
       {/* View Selector */}
       <View style={[styles.viewSelector, { backgroundColor: theme.colors.background }]}>
         <TouchableOpacity

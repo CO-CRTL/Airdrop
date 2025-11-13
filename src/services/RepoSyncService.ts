@@ -266,8 +266,8 @@ class RepoSyncService {
 
         for (const repo of targetRepos) {
           try {
-            // Sync changes to repo
-            await this.syncChangesToRepo(repo, change);
+            // Sync changes to repo (with certificate permission check)
+            await this.syncChangesToRepo(repo, change, proposal.proposerWallet);
             syncedRepos.push(repo.id);
             
             // Update last synced time
@@ -302,11 +302,29 @@ class RepoSyncService {
 
   /**
    * Sync changes to a specific repo
+   * Checks certificate permissions before allowing push
    */
   private async syncChangesToRepo(
     repo: ConnectedRepo,
-    change: RepoChangeProposal['changes'][0]
+    change: RepoChangeProposal['changes'][0],
+    proposerWallet?: string
   ): Promise<void> {
+    // Check certificate permissions if certificate system is enabled
+    if (proposerWallet) {
+      const RepoCertificateService = (await import('./RepoCertificateService')).default;
+      const certService = RepoCertificateService.getInstance();
+      
+      const permissionCheck = await certService.canPerformAction(
+        repo.id,
+        proposerWallet,
+        'push'
+      );
+
+      if (!permissionCheck.allowed) {
+        throw new Error(`Push not allowed: ${permissionCheck.reason || 'Certificate required'}`);
+      }
+    }
+
     // Implementation: Sync changes to GitHub repo
     // This would:
     // 1. Create/update branch if needed
@@ -418,4 +436,5 @@ class RepoSyncService {
 }
 
 export default RepoSyncService.getInstance();
+
 

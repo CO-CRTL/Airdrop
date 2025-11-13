@@ -2,17 +2,17 @@
  * UniversalComponentHeader - Universal header component with action buttons
  * 
  * Features:
- * - ? (with circle) AI reference
+ * - I (with circle) Information/README reference
  * - © Copy button
  * - ® Real Minting
  * - ™ Prediction market
- * - ℹ Information on minted back ups
+ * - ℹ (with circle) Information on minted back ups
  * - $ (with circle) Donate button
  * - ℠ Send message (QR, Airdrop, Link)
  * - <Share icon> Universal share button
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -22,12 +22,15 @@ import {
   TextInput,
   Alert,
   Share,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import UniversalActionButtonService from '../../services/UniversalActionButtonService';
+import QuickActionsPreferencesService from '../../services/QuickActionsPreferencesService';
 
 export interface UniversalHeaderProps {
   title?: string;
@@ -67,17 +70,43 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
   onDonate,
   onSendMessage,
   onShare,
-  showActions = [true, true, true, true, true, true, true, true], // All actions shown by default
+  showActions, // If not provided, load from user preferences
 }) => {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const actionService = UniversalActionButtonService.getInstance();
   const universalActions = actionService.getUniversalActions();
   const [showAIModal, setShowAIModal] = useState(false);
   const [showMintModal, setShowMintModal] = useState(false);
   const [showDonateModal, setShowDonateModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [donateAmount, setDonateAmount] = useState('');
   const [messageText, setMessageText] = useState('');
+  const [actionVisibility, setActionVisibility] = useState<boolean[]>(
+    showActions || [true, true, true, true, true, true, true, true]
+  );
+  const dropdownRef = useRef<View>(null);
+
+  // Load user preferences if showActions not provided
+  useEffect(() => {
+    if (!showActions && user?.userId) {
+      loadActionPreferences();
+    }
+  }, [user?.userId, showActions]);
+
+  const loadActionPreferences = async () => {
+    if (!user?.userId) return;
+    try {
+      const visibility = await QuickActionsPreferencesService.getActionVisibilityArray(user.userId);
+      setActionVisibility(visibility);
+    } catch (error) {
+      console.error('Error loading action preferences:', error);
+    }
+  };
+
+  // Use provided showActions or loaded preferences
+  const effectiveShowActions = showActions || actionVisibility;
 
   const handleCopy = async (text: string) => {
     try {
@@ -198,20 +227,30 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
       )}
 
       <View style={styles.actionsContainer}>
-        {/* ? (with circle) AI Reference */}
-        {showActions[0] && (
+        {/* I (with circle) AI Reference - First */}
+        {effectiveShowActions[0] && (
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
             onPress={handleAIRef}
           >
             <View style={[styles.circleIcon, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.circleText}>?</Text>
+              <Text style={styles.circleText}>I</Text>
             </View>
           </TouchableOpacity>
         )}
 
-        {/* © Copy Button */}
-        {showActions[1] && (
+        {/* Share Icon - Second */}
+        {effectiveShowActions[7] && (
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
+            onPress={handleShare}
+          >
+            <Ionicons name="share-outline" size={20} color={theme.colors.text} />
+          </TouchableOpacity>
+        )}
+
+        {/* © Copy Button - Third (shows after I) */}
+        {effectiveShowActions[1] && (
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
             onPress={() => {
@@ -225,66 +264,107 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
           </TouchableOpacity>
         )}
 
-        {/* ® Real Minting */}
-        {showActions[2] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleMint}
-          >
-            <Text style={[styles.iconText, { color: theme.colors.text }]}>®</Text>
-          </TouchableOpacity>
-        )}
+        {/* Dropdown Button - > V */}
+        {(effectiveShowActions[3] || effectiveShowActions[2] || effectiveShowActions[4] || 
+          effectiveShowActions[5] || effectiveShowActions[6]) && (
+          <View style={styles.dropdownContainer} ref={dropdownRef}>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.dropdownButton, { backgroundColor: theme.colors.background }]}
+              onPress={() => setShowDropdown(!showDropdown)}
+            >
+              <Text style={[styles.iconText, { color: theme.colors.text }]}>›</Text>
+              <Text style={[styles.iconText, { color: theme.colors.text, marginLeft: 2 }]}>V</Text>
+            </TouchableOpacity>
 
-        {/* ™ Prediction Market */}
-        {showActions[3] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handlePrediction}
-          >
-            <Text style={[styles.iconText, { color: theme.colors.text }]}>™</Text>
-          </TouchableOpacity>
-        )}
+            {/* Dropdown Menu */}
+            {showDropdown && (
+              <>
+                <TouchableWithoutFeedback onPress={() => setShowDropdown(false)}>
+                  <View style={styles.dropdownOverlay} />
+                </TouchableWithoutFeedback>
+                <View style={[styles.dropdownMenu, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+                {/* ™ Prediction Market */}
+                {effectiveShowActions[3] && (
+                  <TouchableOpacity
+                    style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
+                    onPress={() => {
+                      handlePrediction();
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>™ Prediction Market</Text>
+                  </TouchableOpacity>
+                )}
 
-        {/* ℹ Information */}
-        {showActions[4] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleInfo}
-          >
-            <Text style={[styles.iconText, { color: theme.colors.text }]}>ℹ</Text>
-          </TouchableOpacity>
-        )}
+                {/* ® Real Minting */}
+                {effectiveShowActions[2] && (
+                  <TouchableOpacity
+                    style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
+                    onPress={() => {
+                      handleMint();
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>® Real Minting</Text>
+                  </TouchableOpacity>
+                )}
 
-        {/* $ (with circle) Donate */}
-        {showActions[5] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleDonate}
-          >
-            <View style={[styles.circleIcon, { backgroundColor: theme.colors.success }]}>
-              <Text style={styles.circleText}>$</Text>
-            </View>
-          </TouchableOpacity>
-        )}
+                {/* ℹ Information on minted back ups */}
+                {effectiveShowActions[4] && (
+                  <TouchableOpacity
+                    style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
+                    onPress={() => {
+                      handleInfo();
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <View style={styles.dropdownItemContent}>
+                      <View style={[styles.circleIconSmall, { backgroundColor: theme.colors.primary }]}>
+                        <Text style={styles.circleTextSmall}>ℹ</Text>
+                      </View>
+                      <Text style={[styles.dropdownItemText, { color: theme.colors.text, marginLeft: 8 }]}>
+                        Information on minted back ups
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
 
-        {/* ℠ Send Message */}
-        {showActions[6] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleSendMessage}
-          >
-            <Text style={[styles.iconText, { color: theme.colors.text }]}>℠</Text>
-          </TouchableOpacity>
-        )}
+                {/* $ (with circle) Donate */}
+                {effectiveShowActions[5] && (
+                  <TouchableOpacity
+                    style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
+                    onPress={() => {
+                      handleDonate();
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <View style={styles.dropdownItemContent}>
+                      <View style={[styles.circleIconSmall, { backgroundColor: theme.colors.success }]}>
+                        <Text style={styles.circleTextSmall}>$</Text>
+                      </View>
+                      <Text style={[styles.dropdownItemText, { color: theme.colors.text, marginLeft: 8 }]}>
+                        Donate
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
 
-        {/* Share Icon */}
-        {showActions[7] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleShare}
-          >
-            <Ionicons name="share-outline" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
+                {/* ℠ Send Message */}
+                {effectiveShowActions[6] && (
+                  <TouchableOpacity
+                    style={styles.dropdownItem}
+                    onPress={() => {
+                      handleSendMessage();
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>℠ Send Message</Text>
+                  </TouchableOpacity>
+                )}
+                </View>
+              </>
+            )}
+          </View>
         )}
       </View>
 
@@ -526,6 +606,62 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
+  },
+  dropdownContainer: {
+    position: 'relative',
+    zIndex: 1000,
+  },
+  dropdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dropdownOverlay: {
+    position: 'absolute',
+    top: -1000,
+    left: -1000,
+    right: -1000,
+    bottom: -1000,
+    zIndex: 999,
+  },
+  dropdownMenu: {
+    position: 'absolute',
+    top: 45,
+    right: 0,
+    minWidth: 200,
+    borderRadius: 8,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+    zIndex: 1001,
+    paddingVertical: 4,
+  },
+  dropdownItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  dropdownItemContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  circleIconSmall: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  circleTextSmall: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
 });
 

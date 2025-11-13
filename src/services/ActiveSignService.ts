@@ -15,6 +15,7 @@ import MultiChainWalletService from './MultiChainWalletService';
 import FairAirdropQueueService from './FairAirdropQueueService';
 import PlutsTxBuilder from './PlutsTxBuilder';
 import WindowsHighscoreService from './WindowsHighscoreService';
+import CustomQueueService from './CustomQueueService';
 
 export interface ActiveSignSession {
   userId: string;
@@ -266,16 +267,38 @@ class ActiveSignService {
       }
 
       // Add to airdrop queue (starts at FRONT) with multi-chain addresses
-      const queueService = FairAirdropQueueService.getInstance();
-      const queueResult = await queueService.addToQueue(
-        userId,
-        session.cardanoAddress,
-        session.ergoAddress,
-        session.btcAddress,
-        tokensRequested,
-        session.windowsScore,
-        session.preferredChain
-      );
+      // Check user's local main queue first, then global main queue, then default
+      const customQueueService = CustomQueueService.getInstance();
+      let queueResult: { success: boolean; queuePosition: number; message: string };
+
+      // Check user's local main queue preference first
+      const localMainQueue = customQueueService.getLocalMainQueue(userId);
+      const effectiveMainQueue = localMainQueue || (customQueueService.isCustomQueueMain() ? customQueueService.getMainQueueId() : null);
+
+      if (effectiveMainQueue) {
+        // Use custom queue as main queue
+        queueResult = await customQueueService.addToMainQueue(
+          userId,
+          session.cardanoAddress,
+          session.ergoAddress,
+          session.btcAddress,
+          tokensRequested,
+          session.windowsScore,
+          session.preferredChain
+        );
+      } else {
+        // Use default FairAirdropQueueService
+        const queueService = FairAirdropQueueService.getInstance();
+        queueResult = await queueService.addToQueue(
+          userId,
+          session.cardanoAddress,
+          session.ergoAddress,
+          session.btcAddress,
+          tokensRequested,
+          session.windowsScore,
+          session.preferredChain
+        );
+      }
 
       if (!queueResult.success) {
         return { success: false, pyEarned: 0, queuePosition: -1, message: queueResult.message };
@@ -303,7 +326,12 @@ class ActiveSignService {
       }
 
       // Update online status in queue
-      await queueService.updateOnlineStatus(userId, true);
+      if (customQueueService.isCustomQueueMain()) {
+        await customQueueService.updateMainQueueOnlineStatus(userId, true);
+      } else {
+        const queueService = FairAirdropQueueService.getInstance();
+        await queueService.updateOnlineStatus(userId, true);
+      }
 
       return {
         success: true,
@@ -319,6 +347,74 @@ class ActiveSignService {
     } catch (error) {
       console.error('Error signing Active:', error);
       return { success: false, pyEarned: 0, queuePosition: -1, message: 'Failed to sign Active' };
+    }
+  }
+
+  /**
+   * Sign Active with custom queue integration
+   * Allows users to sign Active and include their custom queue entries
+   */
+  public async signActiveWithCustomQueue(
+    userId: string,
+    secretSignature: string,
+    customQueueIds: string[],
+    tokensRequested: string[] = ['PY']
+  ): Promise<{
+    success: boolean;
+    pyEarned: number;
+    queuePosition: number;
+    customQueuesSigned: number;
+    message: string;
+  }> {
+    try {
+      // First, do the normal Active sign
+      const activeSignResult = await this.signActive(userId, secretSignature, tokensRequested);
+      
+      if (!activeSignResult.success) {
+        return {
+          success: false,
+          pyEarned: 0,
+          queuePosition: -1,
+          customQueuesSigned: 0,
+          message: activeSignResult.message,
+        };
+      }
+
+      // Then, sign custom queues to main queue
+      const customQueueService = CustomQueueService.getInstance();
+      let queuesSigned = 0;
+
+      for (const queueId of customQueueIds) {
+        const signResult = await customQueueService.signToMainQueue(queueId, userId);
+        if (signResult.success) {
+          queuesSigned++;
+          
+          // Get the custom queue entry to apply buffs/shares
+          const entry = await customQueueService.getEntryForMainSign(queueId, userId);
+          if (entry) {
+            // Apply custom queue buffs to main queue position if needed
+            // This could adjust the user's position based on their custom queue entry
+            // For now, we just track that they're signed
+          }
+        }
+      }
+
+      return {
+        success: true,
+        pyEarned: activeSignResult.pyEarned,
+        queuePosition: activeSignResult.queuePosition,
+        customQueuesSigned: queuesSigned,
+        message: `Active signed! Earned ${activeSignResult.pyEarned} PY and signed ${queuesSigned} custom queue(s) to main queue.`,
+      };
+    } catch (error) {
+      console.error('Error signing Active with custom queue:', error);
+      return {
+        success: false,
+        pyEarned: 0,
+        queuePosition: -1,
+        customQueuesSigned: 0,
+        message: 'Failed to sign Active with custom queue',
+      };
     }
   }
 
