@@ -288,16 +288,16 @@ class ActiveSignService {
         );
       } else {
         // Use default FairAirdropQueueService
-        const queueService = FairAirdropQueueService.getInstance();
+      const queueService = FairAirdropQueueService.getInstance();
         queueResult = await queueService.addToQueue(
-          userId,
-          session.cardanoAddress,
-          session.ergoAddress,
-          session.btcAddress,
-          tokensRequested,
-          session.windowsScore,
-          session.preferredChain
-        );
+        userId,
+        session.cardanoAddress,
+        session.ergoAddress,
+        session.btcAddress,
+        tokensRequested,
+        session.windowsScore,
+        session.preferredChain
+      );
       }
 
       if (!queueResult.success) {
@@ -330,7 +330,7 @@ class ActiveSignService {
         await customQueueService.updateMainQueueOnlineStatus(userId, true);
       } else {
         const queueService = FairAirdropQueueService.getInstance();
-        await queueService.updateOnlineStatus(userId, true);
+      await queueService.updateOnlineStatus(userId, true);
       }
 
       return {

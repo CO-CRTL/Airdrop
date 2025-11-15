@@ -54,8 +54,7 @@ class MobileRedirectService {
       'swap': `${this.WEB_BASE_URL}/swap`,
       'trading': `${this.WEB_BASE_URL}/wallet?tab=portfolio`,
       'advanced-wallet': `${this.WEB_BASE_URL}/wallet`,
-      'web': `${this.WEB_BASE_URL}/web`,
-      'api-docs': `${this.WEB_BASE_URL}/api-docs`
+      'web': `${this.WEB_BASE_URL}/web`
     };
 
     let url = baseUrls[feature.toLowerCase()] || `${this.WEB_BASE_URL}/wallet`;
@@ -140,8 +139,7 @@ class MobileRedirectService {
       'swap': 'Token Swap',
       'trading': 'Trading',
       'advanced-wallet': 'Advanced Wallet',
-      'web': 'Web Interface',
-      'api-docs': 'API Documentation'
+      'web': 'Web Interface'
     };
 
     return displayNames[feature.toLowerCase()] || 'This Feature';

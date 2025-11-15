@@ -82,6 +82,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showQuickActionsSettings, setShowQuickActionsSettings] = useState(false);
   const [showCommandModal, setShowCommandModal] = useState(false);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
+  const [showHostingModal, setShowHostingModal] = useState(false);
   const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
@@ -547,42 +548,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <Ionicons name="sparkles-outline" size={18} color="#6B7280" />
           </TouchableOpacity>
         </View>
-        {/* Network Latency Indicator - Clickable to refresh */}
+        {/* Network Latency Indicator - Clickable to show hosting info */}
         <TouchableOpacity
-          onPress={async () => {
-            // Manual refresh on tap
-            const startTime = performance.now();
-            try {
-              const controller = new AbortController();
-              const timeoutId = setTimeout(() => controller.abort(), 5000);
-              
-              try {
-                await fetch('https://www.google.com/favicon.ico', {
-                  method: 'HEAD',
-                  cache: 'no-cache',
-                  signal: controller.signal,
-                });
-                clearTimeout(timeoutId);
-              } catch (fetchError) {
-                clearTimeout(timeoutId);
-                throw fetchError;
-              }
-              
-              const endTime = performance.now();
-              const latency = Math.round(endTime - startTime);
-              setNetworkLatency(latency);
-              
-              if (latency < 200) {
-                setLatencyStatus('good');
-              } else if (latency < 500) {
-                setLatencyStatus('medium');
-              } else {
-                setLatencyStatus('poor');
-              }
-            } catch (error) {
-              console.error('Error refreshing latency:', error);
-            }
-          }}
+          onPress={() => setShowHostingModal(true)}
           activeOpacity={0.7}
         >
           {networkLatency !== null ? (
@@ -715,6 +683,67 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             userId={user.userId}
           />
         )}
+
+        {/* Hosting Info Modal */}
+        <Modal
+          visible={showHostingModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowHostingModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.hostingModalContent}>
+              <View style={styles.hostingModalHeader}>
+                <Ionicons name="server-outline" size={24} color="#3154A5" />
+                <Text style={styles.hostingModalTitle}>Host Your Own Site</Text>
+                <TouchableOpacity
+                  onPress={() => setShowHostingModal(false)}
+                  style={styles.hostingModalClose}
+                >
+                  <Ionicons name="close" size={24} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+              
+              <Text style={styles.hostingModalText}>
+                Host your own Collab site{' '}
+                <Text
+                  style={styles.hostingModalLink}
+                  onPress={() => {
+                    setShowHostingModal(false);
+                    try {
+                      navigation.navigate('Developer' as never);
+                    } catch (error) {
+                      console.error('Error navigating to Developer:', error);
+                    }
+                  }}
+                >
+                  here
+                </Text>
+                ! Or ask the AI how to set your own Coindex up!
+              </Text>
+              
+              <Text style={styles.hostingModalSubtext}>
+                Learn APIs, install dependencies, Amplify, and all that fun stuff to become a full stack dev. Like a mini itch.io game for anyone to do, but pays!
+              </Text>
+
+              <TouchableOpacity
+                style={styles.hostingModalButton}
+                onPress={() => {
+                  setShowHostingModal(false);
+                  try {
+                    navigation.navigate('Developer' as never);
+                  } catch (error) {
+                    console.error('Error navigating to Developer:', error);
+                  }
+                }}
+              >
+                <Ionicons name="code-slash" size={20} color="#fff" />
+                <Text style={styles.hostingModalButtonText}>Go to REPO Stack</Text>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
 
       {/* Info Modal - Streamlined Getting Started Guide */}
@@ -1894,7 +1923,65 @@ const styles = StyleSheet.create({
     padding: 24,
     width: '90%',
     maxWidth: 400,
-    maxHeight: '80%',
+  },
+  hostingModalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    width: '90%',
+    maxWidth: 420,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  hostingModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 12 as any,
+  },
+  hostingModalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    flex: 1,
+  },
+  hostingModalClose: {
+    padding: 4,
+  },
+  hostingModalText: {
+    fontSize: 16,
+    color: '#374151',
+    lineHeight: 24,
+    marginBottom: 12,
+  },
+  hostingModalLink: {
+    color: '#3154A5',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  hostingModalSubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  hostingModalButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3154A5',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    gap: 8 as any,
+  },
+  hostingModalButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   modalTitle: {
     fontSize: 20,

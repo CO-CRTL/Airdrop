@@ -18,6 +18,7 @@ import ESGService, { ESGScore } from '../services/ESGService';
 import EVChargingService from '../services/EVChargingService';
 import { EVChargingPoint } from '../types/evCharging';
 import EVChargingPointCard from '../components/EVChargingPointCard';
+import ReviewBadgesWeb from '../components/travel/ReviewBadgesWeb';
 
 // Utility functions for debouncing and throttling
 const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
@@ -551,6 +552,17 @@ const EnhancedMapsScreen: React.FC = () => {
             >
               View Event
             </a>
+          )}
+          {/* TripAdvisor and Trustpilot Reviews */}
+          {item.reviews && (item.reviews.tripadvisor || item.reviews.trustpilot) && (
+            <div onClick={(e) => e.stopPropagation()}>
+              <ReviewBadgesWeb
+                reviews={item.reviews}
+                locationName={item.name}
+                locationAddress={item.location?.address}
+                compact={true}
+              />
+            </div>
           )}
         </div>
       </div>

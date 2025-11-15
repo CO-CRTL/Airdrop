@@ -39,6 +39,7 @@ import {
 import { ChargingRoute, EVChargingPoint } from '../types/evCharging';
 import TripWidgetComponent from '../components/travel/TripWidget';
 import EVChargingPointCard from '../components/EVChargingPointCard';
+import ReviewBadges from '../components/travel/ReviewBadges';
 import * as Linking from 'expo-linking';
 
 const { width } = Dimensions.get('window');
@@ -1007,6 +1008,16 @@ const TravelScreen: React.FC = () => {
                           {fav.notes && (
                             <Text style={[styles.favoriteNotes, { color: theme.textSecondary }]}>{fav.notes}</Text>
                           )}
+                          {fav.location.reviews && (fav.location.reviews.tripadvisor || fav.location.reviews.trustpilot) && (
+                            <View style={styles.reviewBadgesContainer}>
+                              <ReviewBadges
+                                reviews={fav.location.reviews}
+                                locationName={fav.location.name}
+                                locationAddress={fav.location.address}
+                                compact={true}
+                              />
+                            </View>
+                          )}
                         </View>
                         <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
                       </TouchableOpacity>
@@ -1106,6 +1117,16 @@ const TravelScreen: React.FC = () => {
                             <Text style={[styles.wantToGoDate, { color: theme.textSecondary }]}>
                               Target: {new Date(place.targetDate).toLocaleDateString()}
                             </Text>
+                          )}
+                          {place.location.reviews && (place.location.reviews.tripadvisor || place.location.reviews.trustpilot) && (
+                            <View style={styles.reviewBadgesContainer}>
+                              <ReviewBadges
+                                reviews={place.location.reviews}
+                                locationName={place.location.name}
+                                locationAddress={place.location.address}
+                                compact={true}
+                              />
+                            </View>
                           )}
                         </View>
                         <View style={styles.wantToGoActions}>
@@ -1234,6 +1255,16 @@ const TravelScreen: React.FC = () => {
                           <Text style={[styles.visitedDate, { color: theme.textSecondary }]}>
                             {new Date(visited.visitedDate).toLocaleDateString()}
                           </Text>
+                          {visited.location.reviews && (visited.location.reviews.tripadvisor || visited.location.reviews.trustpilot) && (
+                            <View style={styles.reviewBadgesContainer}>
+                              <ReviewBadges
+                                reviews={visited.location.reviews}
+                                locationName={visited.location.name}
+                                locationAddress={visited.location.address}
+                                compact={true}
+                              />
+                            </View>
+                          )}
                         </View>
                         <TouchableOpacity
                           onPress={() => {
@@ -2107,6 +2138,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontStyle: 'italic',
     marginTop: 4,
+  },
+  reviewBadgesContainer: {
+    marginTop: 8,
   },
   journeyHeader: {
     flexDirection: 'row',

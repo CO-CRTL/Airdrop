@@ -31,10 +31,8 @@ import TimeScreen from '../screens/TimeScreen';
 import GamingOAuthScreen from '../screens/GamingOAuthScreen';
 import CatalystScreen from '../screens/CatalystScreen';
 import EnhancedWebScreen from '../screens/EnhancedWebScreen';
-import APIDocumentationScreen from '../screens/APIDocumentationScreen';
 import WebOnlySwapScreen from '../screens/WebOnlySwapScreen';
 import WebOnlyWebScreen from '../screens/WebOnlyWebScreen';
-import WebOnlyAPIDocsScreen from '../screens/WebOnlyAPIDocsScreen';
 import EnhancedMapsScreen from '../screens/EnhancedMapsScreen';
 import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
 import WeatherScreen from '../screens/WeatherScreen';
@@ -137,15 +135,13 @@ const MainNavigator = () => {
     if (Platform.OS === 'web') {
       baseScreens.push(
         { name: 'Swap', component: SwapScreen },
-        { name: 'Web', component: EnhancedWebScreen },
-        { name: 'APIDocs', component: APIDocumentationScreen, options: { title: 'API Docs' } }
+        { name: 'Web', component: EnhancedWebScreen }
       );
     } else {
       // Mobile: Show web-only screens with redirect functionality
       baseScreens.push(
         { name: 'Swap', component: WebOnlySwapScreen },
-        { name: 'Web', component: WebOnlyWebScreen },
-        { name: 'APIDocs', component: WebOnlyAPIDocsScreen, options: { title: 'API Docs' } }
+        { name: 'Web', component: WebOnlyWebScreen }
       );
     }
 
@@ -218,8 +214,6 @@ const MainNavigator = () => {
               iconName = focused ? 'flame' : 'flame-outline';
             } else if (route.name === 'Web') {
               iconName = focused ? 'globe' : 'globe-outline';
-            } else if (route.name === 'APIDocs') {
-              iconName = focused ? 'document-text' : 'document-text-outline';
             } else if (route.name === 'Camera') {
               iconName = focused ? 'camera' : 'camera-outline';
             } else if (route.name === 'Marketing') {

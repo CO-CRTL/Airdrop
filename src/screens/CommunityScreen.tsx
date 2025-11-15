@@ -8,7 +8,6 @@ import CommunityOAuthRegistryService, { CommunityOAuthProvider } from '../servic
 type CommunityTab = 'SHOUTOUTS' | 'OAUTH+';
 
 const sources = [
-  { label: 'API Docs', url: 'https://example.com/api-docs' },
   { label: 'Security & Terms', url: 'https://example.com/security' },
   { label: 'Extension', url: 'https://chrome.google.com/webstore' },
 ];

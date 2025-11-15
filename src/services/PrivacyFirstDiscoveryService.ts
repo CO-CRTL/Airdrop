@@ -4,6 +4,8 @@
  * Clear privacy warnings and risk education
  */
 
+import { ReviewData } from '../types/travel';
+
 export interface PrivacyLevel {
   id: 'incognito' | 'vicinity' | 'exact';
   name: string;
@@ -42,6 +44,7 @@ export interface DiscoveryData {
     rating?: number;
     url?: string;
   };
+  reviews?: ReviewData; // TripAdvisor and Trustpilot reviews
 }
 
 class PrivacyFirstDiscoveryService {

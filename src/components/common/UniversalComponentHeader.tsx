@@ -278,9 +278,9 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
 
             {/* Dropdown Menu */}
             {showDropdown && (
-              <>
+              <View style={styles.dropdownWrapper}>
                 <TouchableWithoutFeedback onPress={() => setShowDropdown(false)}>
-                  <View style={styles.dropdownOverlay} />
+                  <View style={styles.dropdownBackdrop} />
                 </TouchableWithoutFeedback>
                 <View style={[styles.dropdownMenu, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                 {/* ™ Prediction Market */}
@@ -362,7 +362,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                   </TouchableOpacity>
                 )}
                 </View>
-              </>
+              </View>
             )}
           </View>
         )}
@@ -615,12 +615,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  dropdownOverlay: {
+  dropdownWrapper: {
     position: 'absolute',
-    top: -1000,
-    left: -1000,
-    right: -1000,
-    bottom: -1000,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1000,
+  },
+  dropdownBackdrop: {
+    position: 'absolute',
+    top: -10000,
+    left: -10000,
+    right: -10000,
+    bottom: -10000,
     zIndex: 999,
   },
   dropdownMenu: {

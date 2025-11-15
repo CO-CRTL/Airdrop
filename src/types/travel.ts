@@ -3,6 +3,19 @@
  * Unified travel management with trip planning, favorites, and OAuth integration
  */
 
+export interface ReviewData {
+  tripadvisor?: {
+    rating: number;
+    reviewCount: number;
+    url?: string;
+  };
+  trustpilot?: {
+    rating: number;
+    reviewCount: number;
+    url?: string;
+  };
+}
+
 export interface TravelLocation {
   id: string;
   name: string;
@@ -19,6 +32,7 @@ export interface TravelLocation {
   rating?: number;
   provider?: string; // OAuth provider if synced
   providerId?: string; // ID from OAuth provider
+  reviews?: ReviewData; // TripAdvisor and Trustpilot reviews
 }
 
 export interface FlightBooking {

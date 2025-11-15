@@ -45,6 +45,28 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'Apple Sign in and services',
     recommended: true,
   },
+  // 💰 PARENT PROVIDERS - Ramp (Parent Provider)
+  {
+    id: 'ramp',
+    name: 'Ramp',
+    displayName: 'Ramp',
+    tier: 'safe',
+    icon: 'card',
+    color: '#00D4AA',
+    description: 'Ramp Parent Provider - Crypto on-ramp services',
+    recommended: true,
+  },
+  // ☁️ PAY-AS-YOU-GO SERVICES - Nunet
+  {
+    id: 'nunet',
+    name: 'Nunet',
+    displayName: 'Nunet',
+    tier: 'safe',
+    icon: 'server',
+    color: '#6366F1',
+    description: 'Nunet pay-as-you-go compute (pay from tokens in wallet) - https://gitlab.com/nunet/open-api',
+    recommended: true,
+  },
   // 📧 EMAIL PROVIDERS - Connected to OAuth Partners
   {
     id: 'gmail',

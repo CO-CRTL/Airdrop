@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import ReviewBadgesWeb from '../components/travel/ReviewBadgesWeb';
+import { ReviewData } from '../types/travel';
 
 interface Location {
   id: string;
@@ -12,6 +14,7 @@ interface Location {
   phone?: string;
   hours?: string;
   website?: string;
+  reviews?: ReviewData; // TripAdvisor and Trustpilot reviews
 }
 
 interface Route {
@@ -365,6 +368,18 @@ const MapsScreen: React.FC = () => {
                             </div>
                           )}
                         </div>
+
+                        {/* TripAdvisor and Trustpilot Reviews */}
+                        {location.reviews && (location.reviews.tripadvisor || location.reviews.trustpilot) && (
+                          <div className="mt-3">
+                            <ReviewBadgesWeb
+                              reviews={location.reviews}
+                              locationName={location.name}
+                              locationAddress={location.address}
+                              compact={false}
+                            />
+                          </div>
+                        )}
 
                         {/* Route Information */}
                         {route && (
