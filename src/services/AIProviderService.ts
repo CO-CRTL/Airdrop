@@ -25,7 +25,9 @@ export type AIProvider =
   // New AI Providers
   | 'qwen' | 'lama' | 'kimi'
   // Key-based Login Providers
-  | 'iagon' | 'talos_ai' | 'filecoin';
+  | 'iagon' | 'talos_ai' | 'filecoin'
+  // Cloud AI Platforms
+  | 'palantir';
 
 export interface AIProviderConfig {
   providerId: AIProvider;
@@ -493,6 +495,17 @@ class AIProviderService {
       apiKeyName: 'Node Key',
       apiKeyPlaceholder: 'Enter Filecoin node key...',
       helpUrl: 'https://filecoin.io/docs',
+    },
+    {
+      providerId: 'palantir',
+      name: 'Palantir Foundry',
+      category: 'cloud',
+      description: 'Data pipelines, analytics, and model training platform',
+      website: 'https://www.palantir.com/foundry',
+      requiresApiKey: true,
+      apiKeyName: 'API Key',
+      apiKeyPlaceholder: 'Enter Palantir Foundry API key...',
+      helpUrl: 'https://www.palantir.com/docs/foundry/api',
     },
   ];
 

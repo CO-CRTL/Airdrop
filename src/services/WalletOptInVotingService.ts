@@ -78,7 +78,7 @@ export interface DRep {
   totalEarned: number; // Total Py earned (20% of burns)
   pot: number; // Current pot (can spend at any speed)
   spent: number; // Total spent
-  queueCoverage: number; // Queue coverage outside raiding
+  queueCoverage: number; // Queue coverage outside raiding content
   isActive: boolean;
   votingSway: number; // Current voting sway percentage (max 1% per DRep)
   maxVotingSway: number; // Max voting sway (1% - encourages new DReps and opinions)
@@ -726,7 +726,7 @@ export default class WalletOptInVotingService {
   }
 
   /**
-   * Add queue coverage (another stream for covering Queues outside Raiding)
+   * Add queue coverage (another stream for covering Queues outside Raiding content)
    */
   async addQueueCoverage(
     dRepAddress: string,

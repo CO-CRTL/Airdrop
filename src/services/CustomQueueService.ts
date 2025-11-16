@@ -39,6 +39,13 @@ export interface CustomQueue {
   // Integration
   integratedWithMainQueue: boolean;
   mainQueueSignId?: string; // ID when signed to main queue
+  
+  // AI Restrictions
+  aiCannotJoin: boolean; // AI cannot join this queue
+  
+  // 24-Hour Restriction
+  mainQueue24hRestriction: boolean; // Main queue: each wallet can only join once every 24 hours
+  otherQueuesCanDisable24h: boolean; // Other queues can turn off 24h restriction
 }
 
 export interface QueueRequirement {
@@ -323,7 +330,8 @@ class CustomQueueService {
     queueId: string,
     userId: string,
     walletAddress: string,
-    gameData?: any
+    gameData?: any,
+    isAI: boolean = false // Check if joining as AI
   ): Promise<{ success: boolean; entryId?: string; error?: string }> {
     try {
       const queue = this.queues.get(queueId);
@@ -334,6 +342,29 @@ class CustomQueueService {
       if (!queue.isActive) {
         return { success: false, error: 'Queue is not active' };
       }
+
+      // Check AI restriction: AI cannot join if aiCannotJoin is true
+      if (isAI && queue.aiCannotJoin) {
+        return { success: false, error: 'AI cannot join this queue' };
+      }
+
+      // Check 24-hour restriction for main queue
+      if (queue.mainQueue24hRestriction) {
+        const lastJoin = await this.getLastJoinTime(queueId, walletAddress);
+        if (lastJoin) {
+          const hoursSinceLastJoin = (Date.now() - lastJoin.getTime()) / (1000 * 60 * 60);
+          if (hoursSinceLastJoin < 24) {
+            return {
+              success: false,
+              error: `Main queue: Each wallet can only join once every 24 hours. Last join: ${Math.ceil(24 - hoursSinceLastJoin)} hours ago`,
+            };
+          }
+        }
+      }
+
+      // Other queues can disable 24h restriction
+      // If otherQueuesCanDisable24h is true and this is not main queue, skip 24h check
+      // (Main queue check already done above)
 
       // Check if already in queue
       const entries = this.queueEntries.get(queueId) || [];
@@ -396,6 +427,9 @@ class CustomQueueService {
       this.queueEntries.set(queueId, entries);
       await this.saveEntries();
 
+      // Record join time for 24h restriction
+      await this.recordJoinTime(queueId, walletAddress);
+
       // Record mint activity for King of the Hill
       await this.recordQueueMint(queueId, walletAddress);
 
@@ -407,6 +441,27 @@ class CustomQueueService {
         error: error instanceof Error ? error.message : 'Failed to join queue',
       };
     }
+  }
+
+  /**
+   * Get last join time for wallet in queue (for 24h restriction)
+   */
+  private async getLastJoinTime(queueId: string, walletAddress: string): Promise<Date | null> {
+    const entries = this.queueEntries.get(queueId) || [];
+    const walletEntries = entries.filter(e => e.walletAddress === walletAddress);
+    if (walletEntries.length === 0) return null;
+
+    // Get most recent entry (active or inactive)
+    const sorted = walletEntries.sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime());
+    return sorted[0].joinedAt;
+  }
+
+  /**
+   * Record join time for 24h restriction tracking
+   */
+  private async recordJoinTime(queueId: string, walletAddress: string): Promise<void> {
+    // Join time is already recorded in entry.joinedAt
+    // This method can be extended for additional tracking if needed
   }
 
   /**

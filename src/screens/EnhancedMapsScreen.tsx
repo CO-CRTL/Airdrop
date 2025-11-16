@@ -19,6 +19,9 @@ import EVChargingService from '../services/EVChargingService';
 import { EVChargingPoint } from '../types/evCharging';
 import EVChargingPointCard from '../components/EVChargingPointCard';
 import ReviewBadgesWeb from '../components/travel/ReviewBadgesWeb';
+import MapPulseService, { PulseSource, PulseVisualization } from '../services/MapPulseService';
+import { useAuth } from '../context/UnifiedAuthContext';
+import OAuthService from '../services/OAuthService';
 
 // Utility functions for debouncing and throttling
 const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
@@ -76,7 +79,14 @@ const EnhancedMapsScreen: React.FC = () => {
   const socialLocationService = SocialLocationService.getInstance();
   const esgService = ESGService.getInstance();
   const evChargingService = EVChargingService.getInstance();
+  const mapPulseService = MapPulseService.getInstance();
+  const { user } = useAuth();
   const mapRef = useRef<HTMLDivElement>(null);
+  
+  // Pulse visualization state
+  const [pulses, setPulses] = useState<PulseSource[]>([]);
+  const [pulseVisualization, setPulseVisualization] = useState<PulseVisualization | null>(null);
+  const [showPulses, setShowPulses] = useState(true);
   
   // ESG state
   const [esgScores, setEsgScores] = useState<ESGScore[]>([]);
@@ -117,16 +127,51 @@ const EnhancedMapsScreen: React.FC = () => {
       if (showChargingPoints && currentLocation) {
         loadChargingPoints();
       }
+      if (showPulses && user?.userId) {
+        loadPulses();
+      }
     } else if (currentMapMode === 'vicinity') {
       loadVicinityData();
       if (currentLocation) {
         loadESGScores();
         if (showChargingPoints) {
           loadChargingPoints();
+        }
+      }
+      if (showPulses && user?.userId) {
+        loadPulses();
       }
     }
+  }, [currentMapMode, currentLocation, showChargingPoints, showPulses, user?.userId]);
+
+  // Load pulse visualization
+  const loadPulses = async () => {
+    if (!user?.userId) return;
+    try {
+      // Get user's OAuth providers
+      const oauthService = OAuthService.getInstance();
+      const oauthProviders = await oauthService.getConnectedProviders(user.userId);
+      
+      // Get OAuth data center pulses
+      const oauthPulses = await mapPulseService.getOAuthDataCenterPulses(user.userId, oauthProviders);
+      
+      // Get chain pulses (Cardano, Ergo)
+      const chainPulses = await mapPulseService.getChainPulses(['cardano', 'ergo']);
+      
+      // Get operator pulses (placeholder - would get from actual operators)
+      const operatorPulses = await mapPulseService.getOperatorPulses(['iagon', 'nunet']);
+      
+      // Combine all pulses
+      const allPulses = [...oauthPulses, ...chainPulses, ...operatorPulses];
+      setPulses(allPulses);
+      
+      // Create combined energy visualization
+      const visualization = mapPulseService.combinePulses(allPulses);
+      setPulseVisualization(visualization);
+    } catch (error) {
+      console.error('Error loading pulses:', error);
     }
-  }, [currentMapMode, currentLocation, showChargingPoints]);
+  };
 
   // Load ESG scores for companies in view
   const loadESGScores = async () => {

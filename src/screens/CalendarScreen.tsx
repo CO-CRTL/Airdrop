@@ -19,6 +19,8 @@ import OutlookEmailService, { OutlookCalendarEvent } from '../services/OutlookEm
 import ZoomCalendarService, { ZoomCalendarEvent } from '../services/ZoomCalendarService';
 import NotionCalendarService, { NotionCalendarEvent } from '../services/NotionCalendarService';
 import AirtableCalendarService, { AirtableCalendarEvent } from '../services/AirtableCalendarService';
+import SavingStateIndicator from '../components/SavingStateIndicator';
+import SavingStateOverlay from '../components/SavingStateOverlay';
 
 interface CalendarEvent {
   id: string;
@@ -59,8 +61,9 @@ interface CalendarScreenProps {}
 
 const CalendarScreen: React.FC<CalendarScreenProps> = () => {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [previewEvents, setPreviewEvents] = useState<CalendarEvent[]>([]); // For non-logged-in users
   const [providers, setProviders] = useState<CalendarProvider[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('month');
@@ -68,6 +71,7 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventModal, setShowEventModal] = useState(false);
   const [showProviderModal, setShowProviderModal] = useState(false);
+  const [showSaveOverlay, setShowSaveOverlay] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [newEvent, setNewEvent] = useState({
     title: '',
@@ -442,7 +446,15 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
         isOnline: false
       };
 
-      setEvents(prev => [...prev, event]);
+      if (isAuthenticated) {
+        // Save to actual calendar
+        setEvents(prev => [...prev, event]);
+      } else {
+        // Preview mode - store in memory
+        setPreviewEvents(prev => [...prev, event]);
+        setShowSaveOverlay(true);
+      }
+      
       setShowEventModal(false);
       setNewEvent({
         title: '',
@@ -458,6 +470,13 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
       Alert.alert('Error', 'Failed to create event');
     }
   };
+
+  const handleLogin = () => {
+    setShowSaveOverlay(false);
+    // Trigger login modal from AppHeader
+  };
+
+  const displayEvents = isAuthenticated ? events : [...events, ...previewEvents];
 
   const handleDeleteEvent = async (eventId: string) => {
     try {
@@ -711,6 +730,14 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Calendar" />
       
+      {!isAuthenticated && (
+        <SavingStateIndicator 
+          onLogin={handleLogin}
+          message="Log in to save your calendar events"
+          showFullBanner={true}
+        />
+      )}
+      
       {/* View Mode Selector */}
       <View style={[styles.viewModeContainer, { backgroundColor: theme.colors.surface }]}>
         {(['day', 'week', 'month'] as const).map((mode) => (
@@ -771,11 +798,11 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
-        ) : events.length > 0 ? (
+        ) : displayEvents.length > 0 ? (
           <ScrollView
             contentContainerStyle={styles.eventsList}
           >
-            {events.map((item) => (
+            {displayEvents.map((item) => (
               <View key={item.id}>
                 {renderEvent({ item })}
               </View>
@@ -796,6 +823,12 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
 
       {/* Modals */}
       {renderEventModal()}
+      
+      <SavingStateOverlay
+        visible={showSaveOverlay}
+        onLogin={handleLogin}
+        message="Log in to save your calendar events"
+      />
     </SafeAreaView>
   );
 };

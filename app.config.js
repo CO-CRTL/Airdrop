@@ -61,7 +61,57 @@ export default {
       ],
     },
     web: {
-      bundler: "metro"
+      bundler: "metro",
+      favicon: "./assets/favicon.png",
+      name: "COHW - Community Open Hardware Wallet",
+      shortName: "COHW",
+      scope: "/",
+      themeColor: "#ffffff",
+      backgroundColor: "#ffffff",
+      display: "standalone",
+      orientation: "portrait",
+      startUrl: "/",
+      manifest: {
+        name: "COHW - Community Open Hardware Wallet",
+        short_name: "COHW",
+        description: "Community Open Hardware Wallet - Decentralized wallet and blockchain infrastructure",
+        start_url: "/",
+        display: "standalone",
+        background_color: "#ffffff",
+        theme_color: "#ffffff",
+        orientation: "portrait",
+        icons: [
+          {
+            src: "./assets/BalanceDashboard/trueCOlogo.png",
+            sizes: [96, 128, 192, 256, 384, 512],
+            type: "image/png",
+            purpose: "any maskable"
+          },
+          {
+            src: "./assets/icon.png",
+            sizes: [96, 128, 192, 256, 384, 512],
+            type: "image/png",
+            purpose: "any maskable"
+          }
+        ],
+        categories: ["finance", "utilities", "productivity"],
+        shortcuts: [
+          {
+            name: "Wallet",
+            short_name: "Wallet",
+            description: "Access your wallet",
+            url: "/wallet",
+            icons: [{ src: "./assets/icon.png", sizes: "96x96" }]
+          },
+          {
+            name: "Feed",
+            short_name: "Feed",
+            description: "View your feed",
+            url: "/feed",
+            icons: [{ src: "./assets/icon.png", sizes: "96x96" }]
+          }
+        ]
+      }
     },
     plugins: [
       "expo-font",

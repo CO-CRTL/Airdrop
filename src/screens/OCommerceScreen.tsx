@@ -11,9 +11,11 @@ import ExternalRedirectService from '../services/ExternalRedirectService';
 import UnifiedMarketplaceCard from '../components/market/UnifiedMarketplaceCard';
 import ProductAISalesGuideService, { type ProductInsight } from '../services/ProductAISalesGuideService';
 import UnifiedLoyaltyPointsMinting from '../components/shop/UnifiedLoyaltyPointsMinting';
+import DomainShopService from '../services/DomainShopService';
+import RobotService from '../services/RobotService';
 import { getCurrentUser } from 'aws-amplify/auth';
 
-type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty';
+type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty' | 'domains' | 'robots';
 
 const OCommerceScreen: React.FC = () => {
   const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
@@ -277,7 +279,9 @@ const OCommerceScreen: React.FC = () => {
         { id: 'home', name: 'Home & Garden', icon: 'home' },
         { id: 'sports', name: 'Sports', icon: 'football' },
         { id: 'books', name: 'Books', icon: 'book' },
-        { id: 'toys', name: 'Toys', icon: 'game-controller' }
+        { id: 'toys', name: 'Toys', icon: 'game-controller' },
+        { id: 'domains', name: 'Domains', icon: 'globe' },
+        { id: 'robots', name: 'Robots', icon: 'construct' }
       ].map((tab) => (
         <TouchableOpacity
           key={tab.id}
@@ -675,6 +679,41 @@ const OCommerceScreen: React.FC = () => {
               <Text style={styles.loyaltyLoadingText}>Loading...</Text>
             </View>
           )}
+        </View>
+      ) : activeTab === 'domains' ? (
+        <View style={styles.tabContent}>
+          <Text style={styles.sectionTitle}>GoDaddy Domains</Text>
+          <Text style={styles.sectionDescription}>
+            Search and purchase domains. OAuth required for purchase.
+          </Text>
+          <TouchableOpacity
+            style={[styles.searchButton, { backgroundColor: '#3154A5' }]}
+            onPress={() => Alert.alert('Domains', 'Domain search coming soon. GoDaddy OAuth required.')}
+          >
+            <Ionicons name="search" size={20} color="#FFF" />
+            <Text style={styles.searchButtonText}>Search Domains</Text>
+          </TouchableOpacity>
+        </View>
+      ) : activeTab === 'robots' ? (
+        <View style={styles.tabContent}>
+          <Text style={styles.sectionTitle}>Robots</Text>
+          <Text style={styles.sectionDescription}>
+            Robot Vacuums, Humanoids, Alexas, Google Nest, Dog Robots
+          </Text>
+          {RobotService.getInstance().getRobotTypes().map((robotType) => (
+            <TouchableOpacity
+              key={robotType.type}
+              style={[styles.robotCard, { backgroundColor: '#FFFFFF' }]}
+              onPress={() => Alert.alert(robotType.name, robotType.description)}
+            >
+              <Text style={styles.robotIcon}>{robotType.icon}</Text>
+              <View style={styles.robotInfo}>
+                <Text style={styles.robotName}>{robotType.name}</Text>
+                <Text style={styles.robotDescription}>{robotType.description}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+            </TouchableOpacity>
+          ))}
         </View>
       ) : (
         /* Products/Tickets List */

@@ -59,6 +59,8 @@ export type MainTabParamList = {
   Travel: undefined;
   Custom: undefined;
   CustomPageBuilder: { pageId?: string } | undefined;
+  Creative: undefined;
+  CloudCompute: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

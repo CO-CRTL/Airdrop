@@ -10,20 +10,34 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import PaymentFlowService, { UnifiedWallet } from '../services/PaymentFlowService';
+import OAuthService from '../services/OAuthService';
 
 const UnifiedWalletDisplay: React.FC = () => {
   const { theme } = useTheme();
   const { user } = useAuth();
   const [wallet, setWallet] = useState<UnifiedWallet | null>(null);
   const [loading, setLoading] = useState(false);
+  const [oauthProviders, setOauthProviders] = useState<string[]>([]);
 
   const paymentFlowService = PaymentFlowService;
+  const oauthService = OAuthService.getInstance();
 
   useEffect(() => {
     if (user) {
       loadWallet();
+      loadOAuthProviders();
     }
   }, [user]);
+
+  const loadOAuthProviders = async () => {
+    if (!user?.userId) return;
+    try {
+      const providers = await oauthService.getConnectedProviders(user.userId);
+      setOauthProviders(providers);
+    } catch (error) {
+      console.error('Error loading OAuth providers:', error);
+    }
+  };
 
   const loadWallet = async () => {
     if (!user) return;
@@ -90,6 +104,29 @@ const UnifiedWalletDisplay: React.FC = () => {
           <Text style={[styles.cloudFunds, { color: theme.colors.primary }]}>
             Cloud Funds: ${wallet.cloudFunds.toFixed(2)}
           </Text>
+        </View>
+
+        {/* OAuth Providers */}
+        <View style={styles.balanceCard}>
+          <Text style={[styles.balanceLabel, { color: theme.colors.textSecondary }]}>
+            Connected OAuth Providers
+          </Text>
+          {oauthProviders.length > 0 ? (
+            <View style={styles.oauthList}>
+              {oauthProviders.map((provider) => (
+                <View key={provider} style={styles.oauthItem}>
+                  <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
+                  <Text style={[styles.oauthText, { color: theme.colors.text }]}>
+                    {provider.charAt(0).toUpperCase() + provider.slice(1)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.noOAuthText, { color: theme.colors.textSecondary }]}>
+              No OAuth providers connected. Connect OAuth to access cloud features.
+            </Text>
+          )}
         </View>
       </View>
     </ScrollView>

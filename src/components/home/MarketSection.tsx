@@ -23,7 +23,7 @@ import UnifiedMarketplaceCard from '../market/UnifiedMarketplaceCard';
 import OAuthService from '../../services/OAuthService';
 import { Alert } from 'react-native';
 
-type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud';
+type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud' | 'collab';
 type AllTabMode = 'crypto';
 type NavigationProp = any;
 
@@ -61,6 +61,7 @@ const MarketSection: React.FC = () => {
   const [marketplaceItems, setMarketplaceItems] = useState<MarketplaceItem[]>([]);
   const [marketplaceFavorites, setMarketplaceFavorites] = useState<Set<string>>(new Set());
   const [stripeBridgeLoading, setStripeBridgeLoading] = useState(false);
+  const [cloudSortBy, setCloudSortBy] = useState<'revenue' | 'networkSize'>('networkSize');
 
   useEffect(() => {
     loadMarketData();
@@ -924,11 +925,16 @@ const MarketSection: React.FC = () => {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'collab' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('collab')}
+          >
+              <Text style={[styles.settingButtonText, activeTab === 'collab' && styles.settingButtonTextActive]}>
+            COLLAB
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
               style={[styles.settingButton, activeTab === 'cloud' && styles.settingButtonActive]}
-              onPress={() => {
-                // Navigate to Cloud Compute screen
-                navigation.navigate('CloudCompute');
-              }}
+              onPress={() => handleTabChange('cloud')}
           >
               <Text style={[styles.settingButtonText, activeTab === 'cloud' && styles.settingButtonTextActive]}>
             CLOUD
@@ -1165,6 +1171,31 @@ const MarketSection: React.FC = () => {
               />
             ))}
           </ScrollView>
+        ) : activeTab === 'collab' ? (
+          <CollabList currentSiteId={user?.siteId} />
+        ) : activeTab === 'cloud' ? (
+          <View style={styles.cloudTabContainer}>
+            {/* Toggle: $ Made <-> Network Size (PB) */}
+            <View style={styles.cloudToggle}>
+              <TouchableOpacity
+                style={[styles.toggleButton, cloudSortBy === 'revenue' && styles.toggleButtonActive]}
+                onPress={() => setCloudSortBy('revenue')}
+              >
+                <Text style={[styles.toggleButtonText, cloudSortBy === 'revenue' && styles.toggleButtonTextActive]}>
+                  $ Made
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleButton, cloudSortBy === 'networkSize' && styles.toggleButtonActive]}
+                onPress={() => setCloudSortBy('networkSize')}
+              >
+                <Text style={[styles.toggleButtonText, cloudSortBy === 'networkSize' && styles.toggleButtonTextActive]}>
+                  Network Size (PB)
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <CloudList sortBy={cloudSortBy} />
+          </View>
         ) : currentData.length > 0 ? (
           <>
             {/* Stocks mode removed */}
@@ -1401,6 +1432,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#3154A5',
+  },
+  toggleButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  cloudTabContainer: {
+    flex: 1,
+  },
+  cloudToggle: {
+    flexDirection: 'row',
+    padding: 12,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
   },
   toggleStatusText: {
     fontSize: 11,

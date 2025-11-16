@@ -2,11 +2,12 @@
  * UniversalComponentHeader - Universal header component with action buttons
  * 
  * Features:
- * - I (with circle) Information/README reference
+ * - ™ BARTER symbol
+ * - ? (with circle) AI reference (can swap models if NuNet balance available)
  * - © Copy button
  * - ® Real Minting
- * - ™ Prediction market
- * - ℹ (with circle) Information on minted back ups
+ * - °✩ Prediction Market
+ * - 𝓲 /ℹ Information on minted back ups
  * - $ (with circle) Donate button
  * - ℠ Send message (QR, Airdrop, Link)
  * - <Share icon> Universal share button
@@ -23,6 +24,7 @@ import {
   Alert,
   Share,
   TouchableWithoutFeedback,
+  ScrollView,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
@@ -31,6 +33,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import UniversalActionButtonService from '../../services/UniversalActionButtonService';
 import QuickActionsPreferencesService from '../../services/QuickActionsPreferencesService';
+import AIChatService from '../../services/AIChatService';
+import CredentialMintingService from '../../services/CredentialMintingService';
+import AIPromptService, { AIPrompt, ResponseMode } from '../../services/AIPromptService';
+import AIModelManagementService from '../../services/AIModelManagementService';
+import NunetService from '../../services/NunetService';
 
 export interface UniversalHeaderProps {
   title?: string;
@@ -76,10 +83,20 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
   const { user } = useAuth();
   const actionService = UniversalActionButtonService.getInstance();
   const universalActions = actionService.getUniversalActions();
-  const [showAIModal, setShowAIModal] = useState(false);
+  const [showAIChat, setShowAIChat] = useState(false);
+  const [aiPrompt, setAIPrompt] = useState('');
+  const [aiResponse, setAIResponse] = useState('');
+  const [selectedPrompt, setSelectedPrompt] = useState<AIPrompt | null>(null);
+  const [showPromptSelector, setShowPromptSelector] = useState(false);
+  const [showResponseModeSelector, setShowResponseModeSelector] = useState(false);
+  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
+  const promptService = AIPromptService.getInstance();
   const [showMintModal, setShowMintModal] = useState(false);
+  const [showHistoricMinting, setShowHistoricMinting] = useState(false);
+  const [showPredictionModal, setShowPredictionModal] = useState(false);
   const [showDonateModal, setShowDonateModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [donateAmount, setDonateAmount] = useState('');
   const [messageText, setMessageText] = useState('');
@@ -87,6 +104,12 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
     showActions || [true, true, true, true, true, true, true, true]
   );
   const dropdownRef = useRef<View>(null);
+  const [showModelSelector, setShowModelSelector] = useState(false);
+  const [availableModels, setAvailableModels] = useState<any[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('claude');
+  const [nunetBalance, setNunetBalance] = useState(0);
+  const modelService = AIModelManagementService.getInstance();
+  const nunetService = NunetService.getInstance();
 
   // Load user preferences if showActions not provided
   useEffect(() => {
@@ -94,6 +117,34 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
       loadActionPreferences();
     }
   }, [user?.userId, showActions]);
+
+  // Load available AI models and NuNet balance
+  useEffect(() => {
+    if (user?.userId) {
+      loadAIModels();
+      loadNunetBalance();
+    }
+  }, [user?.userId]);
+
+  const loadAIModels = async () => {
+    if (!user?.userId) return;
+    try {
+      const models = await modelService.getAvailableModels(user.userId);
+      setAvailableModels(models);
+    } catch (error) {
+      console.error('Error loading AI models:', error);
+    }
+  };
+
+  const loadNunetBalance = async () => {
+    if (!user?.userId) return;
+    try {
+      const balance = await nunetService.getBalance(user.userId);
+      setNunetBalance(balance);
+    } catch (error) {
+      console.error('Error loading NuNet balance:', error);
+    }
+  };
 
   const loadActionPreferences = async () => {
     if (!user?.userId) return;
@@ -160,15 +211,149 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
     if (onAIRef) {
       onAIRef();
     } else {
-      setShowAIModal(true);
+      // If user has NuNet balance, show model selector first
+      if (nunetBalance > 0 && availableModels.length > 2) {
+        setShowModelSelector(true);
+      } else {
+        // Turn component into AI chat (no terminal)
+        const defaultPrompt = promptService.getDefaultPrompt();
+        setSelectedPrompt(defaultPrompt);
+        setAIPrompt(defaultPrompt.prompt);
+        setShowAIChat(true);
+      }
     }
   };
 
-  const handleMint = () => {
+  const handleModelSelect = async (modelId: string) => {
+    setSelectedModel(modelId);
+    setShowModelSelector(false);
+    // Turn component into AI chat with selected model
+    const defaultPrompt = promptService.getDefaultPrompt();
+    setSelectedPrompt(defaultPrompt);
+    setAIPrompt(defaultPrompt.prompt);
+    setShowAIChat(true);
+    // The AI chat will use the selected model
+  };
+
+  const handleAILongPress = () => {
+    // Press and hold: show response mode selector
+    setShowResponseModeSelector(true);
+  };
+
+  const handleAIPressIn = () => {
+    const timer = setTimeout(() => {
+      handleAILongPress();
+    }, 500); // 500ms long press
+    setLongPressTimer(timer);
+  };
+
+  const handleAIPressOut = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      setLongPressTimer(null);
+    }
+  };
+
+  const handleAIChatSend = async (message: string, responseMode?: ResponseMode) => {
+    if (!user?.userId) return;
+    
+    try {
+      const aiService = AIChatService.getInstance();
+      // Get or create session for this component
+      let session = await aiService.getSessionByChatId(user.userId, `component_${itemId}`);
+      
+      if (!session) {
+        const createResult = await aiService.createSession(user.userId, {
+          name: `${title || 'Component'} AI Chat`,
+          context: JSON.stringify({ itemId, itemType, metadata }),
+        });
+        if (createResult.success && createResult.session) {
+          session = createResult.session;
+        } else {
+          throw new Error('Failed to create AI session');
+        }
+      }
+
+      // Apply response mode if selected
+      let finalMessage = message;
+      if (responseMode) {
+        if (responseMode.source === 'creative' && responseMode.projectId) {
+          // Resume from creative project
+          finalMessage = `Resume from project ${responseMode.projectId}: ${message}`;
+        } else if (responseMode.source === 'drive') {
+          // Use drive response template
+          finalMessage = `[Drive Response Mode] ${message}`;
+        }
+      }
+      
+      const result = await aiService.sendMessage(user.userId, session.id, finalMessage);
+      
+      if (result.success && result.response) {
+        setAIResponse(result.response);
+        if (!selectedPrompt) {
+          setAIPrompt(''); // Clear prompt after sending if no prompt selected
+        }
+      }
+    } catch (error) {
+      console.error('Error sending AI message:', error);
+      Alert.alert('Error', 'Failed to send message to AI');
+    }
+  };
+
+  const handlePromptSelect = (prompt: AIPrompt) => {
+    setSelectedPrompt(prompt);
+    setAIPrompt(prompt.prompt);
+    setShowPromptSelector(false);
+  };
+
+  const handleResponseModeSelect = (mode: ResponseMode) => {
+    setShowResponseModeSelector(false);
+    if (aiPrompt) {
+      handleAIChatSend(aiPrompt, mode);
+    }
+  };
+
+  const handleCopyFromAI = () => {
+    // Copy from AI prompt or response
+    const textToCopy = aiPrompt || aiResponse || metadata.address || metadata.txHash || itemId || '';
+    if (textToCopy) {
+      handleCopy(textToCopy);
+    }
+  };
+
+  const handleMint = async () => {
     if (onMint) {
       onMint();
     } else {
-      setShowMintModal(true);
+      // Make present data on-chain
+      if (!user?.userId) {
+        Alert.alert('Authentication Required', 'Please log in to mint on-chain');
+        return;
+      }
+
+      try {
+        const mintService = CredentialMintingService.getInstance();
+        const result = await mintService.mintCredential({
+          policyId: metadata.policyId || `policy_${itemId}`,
+          recipientWallet: metadata.address || user.walletAddress || '',
+          credentialData: {
+            name: title || 'Minted Data',
+            description: subtitle || 'On-chain minted data',
+            metadata: metadata,
+            timestamp: new Date().toISOString(),
+          },
+        });
+
+        if (result.success) {
+          Alert.alert('Success', `Data minted on-chain!\nTX: ${result.transactionHash}`);
+          setShowMintModal(false);
+        } else {
+          Alert.alert('Error', result.error || 'Failed to mint on-chain');
+        }
+      } catch (error) {
+        console.error('Error minting:', error);
+        Alert.alert('Error', 'Failed to mint data on-chain');
+      }
     }
   };
 
@@ -184,16 +369,22 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
     if (onSendMessage) {
       onSendMessage();
     } else {
+      // In-platform sharing
       setShowMessageModal(true);
     }
+  };
+
+  const handleUniversalShare = () => {
+    // Universal share button - Airdrop, QR, Link
+    setShowShareModal(true);
   };
 
   const handlePrediction = () => {
     if (onPrediction) {
       onPrediction();
     } else {
-      // Navigate to prediction creation
-      Alert.alert('Prediction Market', 'Create a prediction for this item');
+      // Predictions based on future trading of that data set
+      setShowPredictionModal(true);
     }
   };
 
@@ -201,13 +392,8 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
     if (onInfo) {
       onInfo();
     } else {
-      // Show information modal
-      Alert.alert(
-        'Information',
-        metadata.mintedBackups
-          ? `Minted Backups: ${metadata.mintedBackups.length}`
-          : 'No additional information available'
-      );
+      // Show historic data of minting for record of sources
+      setShowHistoricMinting(true);
     }
   };
 
@@ -227,38 +413,35 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
       )}
 
       <View style={styles.actionsContainer}>
-        {/* I (with circle) AI Reference - First */}
+        {/* ? (with circle) AI Reference - Turns component to AI chat (press and hold for response mode) */}
         {effectiveShowActions[0] && (
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
             onPress={handleAIRef}
+            onPressIn={handleAIPressIn}
+            onPressOut={handleAIPressOut}
           >
             <View style={[styles.circleIcon, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.circleText}>I</Text>
+              <Text style={styles.circleText}>?</Text>
             </View>
           </TouchableOpacity>
         )}
 
-        {/* Share Icon - Second */}
+        {/* Share Icon - Universal share button (Airdrop, QR, Link) */}
         {effectiveShowActions[7] && (
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleShare}
+            onPress={handleUniversalShare}
           >
             <Ionicons name="share-outline" size={20} color={theme.colors.text} />
           </TouchableOpacity>
         )}
 
-        {/* © Copy Button - Third (shows after I) */}
+        {/* © Copy Button - Gets info from box or AI prompt */}
         {effectiveShowActions[1] && (
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={() => {
-              const textToCopy = metadata.address || metadata.txHash || metadata.assetId || itemId || '';
-              if (textToCopy) {
-                handleCopy(textToCopy);
-              }
-            }}
+            onPress={handleCopyFromAI}
           >
             <Text style={[styles.iconText, { color: theme.colors.text }]}>©</Text>
           </TouchableOpacity>
@@ -283,7 +466,20 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                   <View style={styles.dropdownBackdrop} />
                 </TouchableWithoutFeedback>
                 <View style={[styles.dropdownMenu, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-                {/* ™ Prediction Market */}
+                {/* ™ BARTER symbol */}
+                {effectiveShowActions[3] && (
+                  <TouchableOpacity
+                    style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
+                    onPress={() => {
+                      // Handle bartering
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>™ BARTER</Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* °✩ Prediction Market */}
                 {effectiveShowActions[3] && (
                   <TouchableOpacity
                     style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
@@ -292,7 +488,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                       setShowDropdown(false);
                     }}
                   >
-                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>™ Prediction Market</Text>
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>°✩ Prediction Market</Text>
                   </TouchableOpacity>
                 )}
 
@@ -309,7 +505,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                   </TouchableOpacity>
                 )}
 
-                {/* ℹ Information on minted back ups */}
+                {/* 𝓲 /ℹ Information on minted back ups */}
                 {effectiveShowActions[4] && (
                   <TouchableOpacity
                     style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
@@ -323,7 +519,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                         <Text style={styles.circleTextSmall}>ℹ</Text>
                       </View>
                       <Text style={[styles.dropdownItemText, { color: theme.colors.text, marginLeft: 8 }]}>
-                        Information on minted back ups
+                        𝓲 Information on minted back ups
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -349,7 +545,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                   </TouchableOpacity>
                 )}
 
-                {/* ℠ Send Message */}
+                {/* ℠ In-platform sharing */}
                 {effectiveShowActions[6] && (
                   <TouchableOpacity
                     style={styles.dropdownItem}
@@ -358,7 +554,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                       setShowDropdown(false);
                     }}
                   >
-                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>℠ Send Message</Text>
+                    <Text style={[styles.dropdownItemText, { color: theme.colors.text }]}>℠ In-Platform Sharing</Text>
                   </TouchableOpacity>
                 )}
                 </View>
@@ -368,41 +564,344 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
         )}
       </View>
 
-      {/* AI Reference Modal */}
-      <Modal visible={showAIModal} animationType="slide" transparent>
+      {/* AI Chat Modal */}
+      <Modal visible={showAIChat} animationType="slide" transparent={false}>
+        <View style={[styles.modalOverlay, styles.fullScreenModal]}>
+          <View style={[styles.modalContent, styles.fullScreenContent, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>AI Chat</Text>
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  style={styles.promptButton}
+                  onPress={() => setShowPromptSelector(true)}
+                >
+                  <Ionicons name="bulb" size={20} color={theme.colors.primary} />
+                  <Text style={[styles.promptButtonText, { color: theme.colors.primary }]}>
+                    {selectedPrompt?.name || 'Prompts'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.closeButton}
+                  onPress={() => {
+                    setShowAIChat(false);
+                    setAIPrompt('');
+                    setAIResponse('');
+                    setSelectedPrompt(null);
+                  }}
+                >
+                  <Ionicons name="close" size={24} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.chatContainer}>
+              <View style={styles.chatMessages}>
+                {aiResponse && (
+                  <View style={[styles.messageBubble, styles.aiMessage]}>
+                    <Text style={styles.messageText}>{aiResponse}</Text>
+                  </View>
+                )}
+              </View>
+              <View style={styles.chatInput}>
+                <TextInput
+                  style={[styles.input, styles.chatTextInput, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
+                  value={aiPrompt}
+                  onChangeText={setAIPrompt}
+                  placeholder={selectedPrompt?.prompt || "Ask AI about this item..."}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={[styles.sendButton, { backgroundColor: theme.colors.primary }]}
+                  onPress={() => handleAIChatSend(aiPrompt)}
+                >
+                  <Ionicons name="send" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Prompt Selector Modal */}
+      <Modal visible={showPromptSelector} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.promptModal, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Select Prompt</Text>
+              <TouchableOpacity onPress={() => setShowPromptSelector(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.promptList}>
+              {promptService.getAllPrompts().map(prompt => (
+                <TouchableOpacity
+                  key={prompt.id}
+                  style={[styles.promptItem, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handlePromptSelect(prompt)}
+                >
+                  <Text style={[styles.promptItemName, { color: theme.colors.text }]}>{prompt.name}</Text>
+                  <Text style={[styles.promptItemText, { color: theme.colors.textSecondary }]}>{prompt.prompt}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Response Mode Selector Modal (Press and Hold) */}
+      <Modal visible={showResponseModeSelector} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.promptModal, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Response Mode</Text>
+              <TouchableOpacity onPress={() => setShowResponseModeSelector(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.promptList}>
+              {/* Creative Quick Resume (Last 4) */}
+              <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>Creative Quick Resume</Text>
+              {promptService.getCreativeQuickResume().map(mode => (
+                <TouchableOpacity
+                  key={mode.id}
+                  style={[styles.promptItem, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handleResponseModeSelect(mode)}
+                >
+                  <Ionicons name="brush" size={20} color={theme.colors.primary} />
+                  <View style={styles.promptItemContent}>
+                    <Text style={[styles.promptItemName, { color: theme.colors.text }]}>{mode.name}</Text>
+                    <Text style={[styles.promptItemText, { color: theme.colors.textSecondary }]}>{mode.description}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+
+              {/* Drive Response Modes */}
+              <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginTop: 16 }]}>Drive</Text>
+              {promptService.getDriveResponseModes().length > 0 ? (
+                promptService.getDriveResponseModes().map(mode => (
+                  <TouchableOpacity
+                    key={mode.id}
+                    style={[styles.promptItem, { backgroundColor: theme.colors.background }]}
+                    onPress={() => handleResponseModeSelect(mode)}
+                  >
+                    <Ionicons name="folder" size={20} color={theme.colors.primary} />
+                    <View style={styles.promptItemContent}>
+                      <Text style={[styles.promptItemName, { color: theme.colors.text }]}>{mode.name}</Text>
+                      <Text style={[styles.promptItemText, { color: theme.colors.textSecondary }]}>{mode.description}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              ) : (
+                <TouchableOpacity
+                  style={[styles.promptItem, styles.addButton, { backgroundColor: theme.colors.background }]}
+                  onPress={() => {
+                    // Navigate to add response mode
+                    setShowResponseModeSelector(false);
+                  }}
+                >
+                  <Ionicons name="add-circle" size={24} color={theme.colors.primary} />
+                  <Text style={[styles.promptItemName, { color: theme.colors.primary }]}>Add Response Mode</Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Mint Modal - Make present data on-chain */}
+      <Modal visible={showMintModal} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>AI Reference</Text>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>® Mint Data On-Chain</Text>
             <Text style={[styles.modalText, { color: theme.colors.textSecondary }]}>
-              AI-powered insights and analysis for this item.
+              Mint the current data as an on-chain asset.
             </Text>
             <TouchableOpacity
               style={[styles.modalButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowAIModal(false)}
+              onPress={handleMint}
             >
-              <Text style={styles.modalButtonText}>Close</Text>
+              <Text style={styles.modalButtonText}>Mint On-Chain</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.cancelButton, { backgroundColor: theme.colors.error }]}
+              onPress={() => setShowMintModal(false)}
+            >
+              <Text style={styles.modalButtonText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Mint Modal */}
-      <Modal visible={showMintModal} animationType="slide" transparent>
+      {/* Historic Minting Data Modal */}
+      <Modal visible={showHistoricMinting} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.largeModal, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>ℹ Historic Minting Data</Text>
+              <TouchableOpacity onPress={() => setShowHistoricMinting(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.historicScroll}>
+              {metadata.mintedBackups && metadata.mintedBackups.length > 0 ? (
+                metadata.mintedBackups.map((backup: any, index: number) => (
+                  <View key={index} style={[styles.historicItem, { borderBottomColor: theme.colors.border }]}>
+                    <Text style={[styles.historicTitle, { color: theme.colors.text }]}>Mint #{index + 1}</Text>
+                    <Text style={[styles.historicText, { color: theme.colors.textSecondary }]}>
+                      TX Hash: {backup.txHash || 'N/A'}
+                    </Text>
+                    <Text style={[styles.historicText, { color: theme.colors.textSecondary }]}>
+                      Source: {backup.source || 'N/A'}
+                    </Text>
+                    <Text style={[styles.historicText, { color: theme.colors.textSecondary }]}>
+                      Date: {backup.timestamp ? new Date(backup.timestamp).toLocaleString() : 'N/A'}
+                    </Text>
+                  </View>
+                ))
+              ) : (
+                <Text style={[styles.modalText, { color: theme.colors.textSecondary }]}>
+                  No historic minting data available.
+                </Text>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* AI Model Selector Modal - Shows when NuNet balance available */}
+      <Modal visible={showModelSelector} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Real Minting</Text>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Select AI Model</Text>
+              <TouchableOpacity onPress={() => setShowModelSelector(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
             <Text style={[styles.modalText, { color: theme.colors.textSecondary }]}>
-              Mint a new asset based on this item.
+              Choose an AI model for analysis. NuNet balance: {nunetBalance.toFixed(2)}
+            </Text>
+            <ScrollView style={styles.modelList}>
+              {availableModels.map((model) => (
+                <TouchableOpacity
+                  key={model.id}
+                  style={[
+                    styles.modelItem,
+                    selectedModel === model.id && { backgroundColor: theme.colors.primary + '20' },
+                    { borderBottomColor: theme.colors.border }
+                  ]}
+                  onPress={() => handleModelSelect(model.id)}
+                >
+                  <Text style={[styles.modelName, { color: theme.colors.text }]}>
+                    {model.name}
+                  </Text>
+                  {model.defaultFor && (
+                    <Text style={[styles.modelDefault, { color: theme.colors.textSecondary }]}>
+                      Default for {model.defaultFor}
+                    </Text>
+                  )}
+                  {model.balance !== undefined && (
+                    <Text style={[styles.modelBalance, { color: theme.colors.primary }]}>
+                      Balance: {model.balance.toFixed(2)}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.cancelButton, { backgroundColor: theme.colors.error }]}
+              onPress={() => setShowModelSelector(false)}
+            >
+              <Text style={styles.modalButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Prediction Modal - Based on future trading */}
+      <Modal visible={showPredictionModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>°✩ Prediction Market</Text>
+            <Text style={[styles.modalText, { color: theme.colors.textSecondary }]}>
+              Create predictions based on future trading of this data set.
             </Text>
             <TouchableOpacity
               style={[styles.modalButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowMintModal(false)}
+              onPress={() => {
+                // Navigate to prediction creation
+                setShowPredictionModal(false);
+                // TODO: Navigate to prediction screen with item context
+              }}
             >
-              <Text style={styles.modalButtonText}>Mint</Text>
+              <Text style={styles.modalButtonText}>Create Prediction</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.modalButton, styles.cancelButton, { backgroundColor: theme.colors.error }]}
-              onPress={() => setShowMintModal(false)}
+              onPress={() => setShowPredictionModal(false)}
+            >
+              <Text style={styles.modalButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Universal Share Modal - In-App, Airdrop, QR, Link */}
+      <Modal visible={showShareModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Share</Text>
+            <View style={styles.shareOptions}>
+              <TouchableOpacity
+                style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
+                onPress={() => {
+                  // Share within application
+                  if (onShare) {
+                    onShare('in-app');
+                  }
+                  setShowShareModal(false);
+                }}
+              >
+                <Ionicons name="share-social" size={24} color="#FFFFFF" />
+                <Text style={styles.shareOptionText}>In-App</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
+                onPress={() => {
+                  // Generate Airdrop
+                  handleShare();
+                  setShowShareModal(false);
+                }}
+              >
+                <Ionicons name="gift" size={24} color="#FFFFFF" />
+                <Text style={styles.shareOptionText}>Airdrop</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
+                onPress={() => {
+                  // Generate QR Code
+                  handleShare();
+                  setShowShareModal(false);
+                }}
+              >
+                <Ionicons name="qr-code" size={24} color="#FFFFFF" />
+                <Text style={styles.shareOptionText}>QR Code</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
+                onPress={() => {
+                  // Generate Link
+                  handleShare();
+                  setShowShareModal(false);
+                }}
+              >
+                <Ionicons name="link" size={24} color="#FFFFFF" />
+                <Text style={styles.shareOptionText}>Link</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={[styles.modalButton, styles.cancelButton, { backgroundColor: theme.colors.error }]}
+              onPress={() => setShowShareModal(false)}
             >
               <Text style={styles.modalButtonText}>Cancel</Text>
             </TouchableOpacity>
@@ -670,6 +1169,193 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  fullScreenModal: {
+    flex: 1,
+  },
+  fullScreenContent: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 0,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modeToggle: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#E5E7EB',
+  },
+  modeButtonActive: {
+    backgroundColor: '#3154A5',
+  },
+  modeButtonText: {
+    color: '#6B7280',
+    fontWeight: '600',
+  },
+  modeButtonTextActive: {
+    color: '#FFFFFF',
+  },
+  closeButton: {
+    padding: 8,
+  },
+  chatContainer: {
+    flex: 1,
+  },
+  chatMessages: {
+    flex: 1,
+    marginBottom: 16,
+  },
+  messageBubble: {
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  aiMessage: {
+    backgroundColor: '#F3F4F6',
+    alignSelf: 'flex-start',
+  },
+  messageText: {
+    fontSize: 14,
+  },
+  chatInput: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  chatTextInput: {
+    flex: 1,
+    minHeight: 40,
+  },
+  sendButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  largeModal: {
+    width: '95%',
+    maxHeight: '80%',
+  },
+  historicScroll: {
+    maxHeight: 400,
+  },
+  historicItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    marginBottom: 8,
+  },
+  historicTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  historicText: {
+    fontSize: 12,
+    marginBottom: 2,
+  },
+  shareOptions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  shareOption: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    gap: 8,
+  },
+  shareOptionText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  promptButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  promptButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  modelList: {
+    maxHeight: 300,
+    marginBottom: 12,
+  },
+  modelItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+  },
+  modelName: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  modelDefault: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  modelBalance: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  promptModal: {
+    width: '90%',
+    maxHeight: '80%',
+  },
+  promptList: {
+    maxHeight: 400,
+  },
+  promptItem: {
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  promptItemContent: {
+    flex: 1,
+  },
+  promptItemName: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  promptItemText: {
+    fontSize: 12,
+  },
+  addButton: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    borderStyle: 'dashed',
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+    textTransform: 'uppercase',
   },
 });
 

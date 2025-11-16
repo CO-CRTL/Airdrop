@@ -50,6 +50,7 @@ import CustomPageBuilderScreen from '../screens/CustomPageBuilderScreen';
 import PredictionScreen from '../screens/PredictionScreen';
 import VotingScreen from '../screens/VotingScreen';
 import CloudComputeScreen from '../screens/CloudComputeScreen';
+import CreativeScreen from '../screens/CreativeScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -77,8 +78,34 @@ const MainNavigator = () => {
     );
   }
 
-  // If not connected, only show Landing screen
+  // Show navigation for all users - fully interactive even without login
+  // Navigation state resets when app closes without login
+  const getAvailableScreensForAll = () => {
+    return [
+      { name: 'Landing', component: HomeScreen },
+      { name: 'Work', component: WorkScreen, options: { title: 'Work' } },
+      { name: 'Funding', component: FundingScreen, options: { title: 'Funding' } },
+      { name: 'Message', component: EnhancedMessageScreen, options: { title: 'Messages' } },
+      { name: 'Time', component: TimeScreen, options: { title: 'Time' } },
+      { name: 'Maps', component: EnhancedMapsScreen, options: { title: 'Maps' } },
+      { name: 'Weather', component: WeatherScreen, options: { title: 'Weather' } },
+      { name: 'News', component: NewsScreen, options: { title: 'News' } },
+      { name: 'Health', component: HealthScreen, options: { title: 'Health' } },
+      { name: 'Travel', component: TravelScreen, options: { title: 'Travel' } },
+      { name: 'Custom', component: CustomScreen, options: { title: 'Custom' } },
+      { name: 'CustomPageBuilder', component: CustomPageBuilderScreen, options: { title: 'Custom Page Builder' } },
+      { name: 'Feed', component: FeedScreen },
+      { name: 'Settings', component: SettingsScreen },
+      { name: 'Calendar', component: CalendarScreen },
+      { name: 'Voting', component: VotingScreen, options: { title: 'Voting' } },
+      { name: 'Prediction', component: PredictionScreen, options: { title: 'Predictions' } },
+    ];
+  };
+
+  // If not connected, show navigation with all screens (state resets on app close)
   if (!isConnected) {
+    const availableScreens = getAvailableScreensForAll();
+    
     return (
       <Tab.Navigator
         screenOptions={({ route }: { route: { name: keyof MainTabParamList } }) => ({
@@ -88,6 +115,36 @@ const MainNavigator = () => {
 
             if (route.name === 'Landing') {
               iconName = focused ? 'rocket' : 'rocket-outline';
+            } else if (route.name === 'Work') {
+              iconName = focused ? 'briefcase' : 'briefcase-outline';
+            } else if (route.name === 'Funding') {
+              iconName = focused ? 'wallet' : 'wallet-outline';
+            } else if (route.name === 'Message') {
+              iconName = focused ? 'server' : 'server-outline';
+            } else if (route.name === 'Feed') {
+              iconName = focused ? 'grid' : 'grid-outline';
+            } else if (route.name === 'Settings') {
+              iconName = focused ? 'settings' : 'settings-outline';
+            } else if (route.name === 'Time') {
+              iconName = focused ? 'calendar' : 'calendar-outline';
+            } else if (route.name === 'Maps') {
+              iconName = focused ? 'map' : 'map-outline';
+            } else if (route.name === 'Weather') {
+              iconName = focused ? 'partly-sunny' : 'partly-sunny-outline';
+            } else if (route.name === 'News') {
+              iconName = focused ? 'newspaper' : 'newspaper-outline';
+            } else if (route.name === 'Health') {
+              iconName = focused ? 'heart' : 'heart-outline';
+            } else if (route.name === 'Travel') {
+              iconName = focused ? 'airplane' : 'airplane-outline';
+            } else if (route.name === 'Custom') {
+              iconName = focused ? 'grid' : 'grid-outline';
+            } else if (route.name === 'Calendar') {
+              iconName = focused ? 'calendar' : 'calendar-outline';
+            } else if (route.name === 'Voting') {
+              iconName = focused ? 'checkmark-circle' : 'checkmark-circle-outline';
+            } else if (route.name === 'Prediction') {
+              iconName = focused ? 'trending-up' : 'trending-up-outline';
             }
 
             return <Ionicons name={iconName} size={size} color={color} />;
@@ -99,7 +156,14 @@ const MainNavigator = () => {
           },
         })}
       >
-        <Tab.Screen name="Landing" component={HomeScreen} />
+        {availableScreens.map((screen) => (
+          <Tab.Screen 
+            key={screen.name}
+            name={screen.name as keyof MainTabParamList} 
+            component={screen.component} 
+            options={screen.options}
+          />
+        ))}
       </Tab.Navigator>
     );
   }
@@ -129,6 +193,8 @@ const MainNavigator = () => {
       { name: 'Prediction', component: PredictionScreen, options: { title: 'Predictions' } },
       { name: 'Voting', component: VotingScreen, options: { title: 'Voting' } },
       { name: 'Property', component: PropertyScreen, options: { title: 'Property' } },
+      { name: 'Creative', component: CreativeScreen, options: { title: 'Creative' } },
+      { name: 'CloudCompute', component: CloudComputeScreen, options: { title: 'Cloud Compute' } },
     ];
 
     // Add web-only screens for connected users
@@ -228,6 +294,10 @@ const MainNavigator = () => {
               iconName = focused ? 'grid' : 'grid-outline';
             } else if (route.name === 'CustomPageBuilder') {
               iconName = focused ? 'create' : 'create-outline';
+            } else if (route.name === 'Creative') {
+              iconName = focused ? 'sparkles' : 'sparkles-outline';
+            } else if (route.name === 'CloudCompute') {
+              iconName = focused ? 'cloud' : 'cloud-outline';
             }
 
             return <Ionicons name={iconName} size={size} color={color} />;

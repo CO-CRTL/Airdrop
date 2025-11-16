@@ -13,6 +13,8 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import CustomPageService from '../services/CustomPageService';
 import { CustomPage } from '../types/customPages';
 import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
+import SavingStateIndicator from '../components/SavingStateIndicator';
+import SavingStateOverlay from '../components/SavingStateOverlay';
 
 interface CustomScreenProps {
   navigation?: any;
@@ -20,13 +22,34 @@ interface CustomScreenProps {
 
 const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [customPages, setCustomPages] = useState<CustomPage[]>([]);
   const [selectedPage, setSelectedPage] = useState<CustomPage | null>(null);
+  const [showSaveOverlay, setShowSaveOverlay] = useState(false);
+  const [previewPages, setPreviewPages] = useState<CustomPage[]>([]); // For non-logged-in users
 
   useEffect(() => {
     if (user?.userId) {
       loadCustomPages();
+    } else {
+      // Allow preview mode - create temporary pages in memory
+      if (previewPages.length === 0) {
+        // Create a default preview page
+        const previewPage: CustomPage = {
+          id: 'preview-1',
+          userId: 'preview',
+          name: 'My Custom Page',
+          description: 'Log in to save your changes',
+          icon: 'grid',
+          widgets: [],
+          order: 0,
+          isLocked: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        setPreviewPages([previewPage]);
+        setSelectedPage(previewPage);
+      }
     }
   }, [user?.userId]);
 
@@ -40,32 +63,58 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
   };
 
   const handleCreatePage = () => {
+    if (!isAuthenticated) {
+      setShowSaveOverlay(true);
+      return;
+    }
     navigation?.navigate('CustomPageBuilder', { pageId: null });
   };
 
   const handleEditPage = (page: CustomPage) => {
+    if (!isAuthenticated) {
+      setShowSaveOverlay(true);
+      return;
+    }
     navigation?.navigate('CustomPageBuilder', { pageId: page.id });
+  };
+
+  const handleLogin = () => {
+    setShowSaveOverlay(false);
+    // Trigger login modal from AppHeader
+    // The navigation will handle showing login
   };
 
   const handlePageSelect = (page: CustomPage) => {
     setSelectedPage(page);
   };
 
-  if (!selectedPage && customPages.length === 0) {
+  const displayPages = isAuthenticated ? customPages : previewPages;
+  const displaySelectedPage = isAuthenticated ? selectedPage : (previewPages[0] || null);
+
+  if (!displaySelectedPage && displayPages.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <GlobalClaudeSearchBar screenName="Custom" />
+        {!isAuthenticated && (
+          <SavingStateIndicator 
+            onLogin={handleLogin}
+            message="Log in to save your custom pages"
+            showFullBanner={true}
+          />
+        )}
         <View style={styles.emptyState}>
           <Ionicons name="grid-outline" size={64} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
-            No Custom Pages Yet
+            {isAuthenticated ? 'No Custom Pages Yet' : 'Create Your Custom Page'}
           </Text>
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-            Create your first custom page to get started
+            {isAuthenticated 
+              ? 'Create your first custom page to get started'
+              : 'Explore and design your custom page. Log in to save your work.'}
           </Text>
           <TouchableOpacity
             style={[styles.createButton, { backgroundColor: theme.colors.primary }]}
-            onPress={handleCreatePage}
+            onPress={() => navigation?.navigate('CustomPageBuilder')}
           >
             <Ionicons name="add-circle" size={20} color={theme.colors.background} />
             <Text style={[styles.createButtonText, { color: theme.colors.background }]}>
@@ -85,6 +134,11 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
         </View>
+        <SavingStateOverlay
+          visible={showSaveOverlay}
+          onLogin={handleLogin}
+          message="Log in to save your custom page"
+        />
       </View>
     );
   }
@@ -92,6 +146,14 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <GlobalClaudeSearchBar screenName="Custom" />
+      
+      {!isAuthenticated && (
+        <SavingStateIndicator 
+          onLogin={handleLogin}
+          message="Log in to save"
+          showFullBanner={true}
+        />
+      )}
       
       {/* Header */}
       <View
@@ -103,7 +165,7 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
         <Text style={[styles.headerTitle, { color: theme.colors.text }]}>Custom Pages</Text>
         <TouchableOpacity
           style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
-          onPress={handleCreatePage}
+          onPress={() => navigation?.navigate('CustomPageBuilder')}
         >
           <Ionicons name="add" size={20} color={theme.colors.background} />
         </TouchableOpacity>
@@ -118,25 +180,25 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
           ]}
         >
           <ScrollView>
-            {customPages.map((page) => (
+            {displayPages.map((page) => (
               <TouchableOpacity
                 key={page.id}
                 style={[
                   styles.pageItem,
                   {
                     backgroundColor:
-                      selectedPage?.id === page.id
+                      displaySelectedPage?.id === page.id
                         ? theme.colors.primary + '20'
                         : 'transparent',
                   },
                 ]}
-                onPress={() => handlePageSelect(page)}
+                onPress={() => setSelectedPage(page)}
               >
                 <Ionicons
                   name={(page.icon as any) || 'grid'}
                   size={20}
                   color={
-                    selectedPage?.id === page.id ? theme.colors.primary : theme.colors.text
+                    displaySelectedPage?.id === page.id ? theme.colors.primary : theme.colors.text
                   }
                 />
                 <Text
@@ -144,7 +206,7 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
                     styles.pageItemText,
                     {
                       color:
-                        selectedPage?.id === page.id
+                        displaySelectedPage?.id === page.id
                           ? theme.colors.primary
                           : theme.colors.text,
                     },
@@ -158,7 +220,7 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
           </ScrollView>
           <TouchableOpacity
             style={[styles.newPageButton, { borderColor: theme.colors.border }]}
-            onPress={handleCreatePage}
+            onPress={() => navigation?.navigate('CustomPageBuilder')}
           >
             <Ionicons name="add-circle-outline" size={20} color={theme.colors.primary} />
             <Text style={[styles.newPageText, { color: theme.colors.primary }]}>
@@ -169,22 +231,22 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
 
         {/* Page preview/content */}
         <View style={styles.pageContent}>
-          {selectedPage && (
+          {displaySelectedPage && (
             <>
               <View style={styles.pageHeader}>
                 <View>
                   <Text style={[styles.pageTitle, { color: theme.colors.text }]}>
-                    {selectedPage.name}
+                    {displaySelectedPage.name}
                   </Text>
-                  {selectedPage.description && (
+                  {displaySelectedPage.description && (
                     <Text style={[styles.pageDescription, { color: theme.colors.textSecondary }]}>
-                      {selectedPage.description}
+                      {displaySelectedPage.description}
                     </Text>
                   )}
                 </View>
                 <TouchableOpacity
                   style={[styles.editButton, { backgroundColor: theme.colors.primary }]}
-                  onPress={() => handleEditPage(selectedPage)}
+                  onPress={() => navigation?.navigate('CustomPageBuilder', { pageId: displaySelectedPage.id })}
                 >
                   <Ionicons name="create" size={18} color={theme.colors.background} />
                   <Text style={[styles.editButtonText, { color: theme.colors.background }]}>
@@ -193,7 +255,7 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
               <ScrollView style={styles.widgetsPreview}>
-                {selectedPage.widgets.length === 0 ? (
+                {displaySelectedPage.widgets.length === 0 ? (
                   <View style={styles.emptyWidgets}>
                     <Ionicons
                       name="grid-outline"
@@ -206,8 +268,8 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
                   </View>
                 ) : (
                   <Text style={[styles.widgetsCount, { color: theme.colors.textSecondary }]}>
-                    {selectedPage.widgets.length} widget
-                    {selectedPage.widgets.length !== 1 ? 's' : ''}
+                    {displaySelectedPage.widgets.length} widget
+                    {displaySelectedPage.widgets.length !== 1 ? 's' : ''}
                   </Text>
                 )}
               </ScrollView>
@@ -215,6 +277,12 @@ const CustomScreen: React.FC<CustomScreenProps> = ({ navigation }) => {
           )}
         </View>
       </View>
+      
+      <SavingStateOverlay
+        visible={showSaveOverlay}
+        onLogin={handleLogin}
+        message="Log in to save your custom page"
+      />
     </View>
   );
 };

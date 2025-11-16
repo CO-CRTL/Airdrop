@@ -218,12 +218,27 @@ const proTheme: Theme = {
   },
 };
 
+export type OverlayType = 'none' | 'liquid' | 'rainbow';
+export type OverlayColorPalette = 'blue' | 'purple' | 'green' | 'custom';
+
+export interface OverlaySettings {
+  enabled: boolean;
+  type: OverlayType;
+  colorPalette: OverlayColorPalette;
+  customColors?: string[];
+  stackPosition: number; // Position in overlay stack (0 = bottom, higher = top)
+}
+
 interface ThemeContextType {
   theme: Theme;
   isDark: boolean;
   themeMode: 'light' | 'dark' | 'pro';
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark' | 'pro') => void;
+  overlaySettings: OverlaySettings;
+  setOverlaySettings: (settings: OverlaySettings) => void;
+  setOverlayType: (type: OverlayType) => void;
+  setOverlayColorPalette: (palette: OverlayColorPalette) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -243,9 +258,16 @@ interface ThemeProviderProps {
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'pro'>('light');
   const [isLoading, setIsLoading] = useState(true);
+  const [overlaySettings, setOverlaySettingsState] = useState<OverlaySettings>({
+    enabled: false,
+    type: 'none',
+    colorPalette: 'blue',
+    stackPosition: 0,
+  });
 
   useEffect(() => {
     loadTheme();
+    loadOverlaySettings();
   }, []);
 
   const loadTheme = async () => {
@@ -264,11 +286,31 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     }
   };
 
+  const loadOverlaySettings = async () => {
+    try {
+      const saved = await AsyncStorage.getItem('overlaySettings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setOverlaySettingsState(parsed);
+      }
+    } catch (error) {
+      console.error('Error loading overlay settings:', error);
+    }
+  };
+
   const saveTheme = async (theme: 'light' | 'dark' | 'pro') => {
     try {
       await AsyncStorage.setItem('theme', theme);
     } catch (error) {
       console.error('Error saving theme:', error);
+    }
+  };
+
+  const saveOverlaySettings = async (settings: OverlaySettings) => {
+    try {
+      await AsyncStorage.setItem('overlaySettings', JSON.stringify(settings));
+    } catch (error) {
+      console.error('Error saving overlay settings:', error);
     }
   };
 
@@ -281,6 +323,28 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const setTheme = (theme: 'light' | 'dark' | 'pro') => {
     setThemeMode(theme);
     saveTheme(theme);
+  };
+
+  const setOverlaySettings = (settings: OverlaySettings) => {
+    setOverlaySettingsState(settings);
+    saveOverlaySettings(settings);
+  };
+
+  const setOverlayType = (type: OverlayType) => {
+    const newSettings = {
+      ...overlaySettings,
+      type,
+      enabled: type !== 'none',
+    };
+    setOverlaySettings(newSettings);
+  };
+
+  const setOverlayColorPalette = (palette: OverlayColorPalette) => {
+    const newSettings = {
+      ...overlaySettings,
+      colorPalette: palette,
+    };
+    setOverlaySettings(newSettings);
   };
 
   const isDark = themeMode === 'dark' || themeMode === 'pro';
@@ -296,7 +360,17 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, isDark, themeMode, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ 
+      theme, 
+      isDark, 
+      themeMode, 
+      toggleTheme, 
+      setTheme,
+      overlaySettings,
+      setOverlaySettings,
+      setOverlayType,
+      setOverlayColorPalette,
+    }}>
       {children}
     </ThemeContext.Provider>
   );

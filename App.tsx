@@ -34,6 +34,10 @@ import ReviewPromptWrapper from './src/components/ReviewPromptWrapper';
 import TimeoutOverlayWrapper from './src/components/TimeoutOverlayWrapper';
 // Import theme sync component
 import ThemeSync from './src/components/ThemeSync';
+// Import overlay renderer
+import OverlayRenderer from './src/components/OverlayRenderer';
+// Import PWA install prompt wrapper
+import PWAInstallPromptWrapper from './src/components/PWAInstallPromptWrapper';
 
 // Error Boundary Component
 interface ErrorBoundaryState {
@@ -230,6 +234,8 @@ export default function App() {
                   </NavigationContainer>
                   <ReviewPromptWrapper />
                   <TimeoutOverlayWrapper />
+                  <OverlayRenderer />
+                  <PWAInstallPromptWrapper />
                 </PhishingProtectionProvider>
               </AuthProvider>
             </EpochProvider>

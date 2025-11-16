@@ -1,7 +1,7 @@
 /**
  * Queue Coverage Service
  * 
- * Another stream for covering Queues outside Raiding
+ * Another stream for covering Queues outside Raiding content
  * Leaders can provide queue coverage
  * Tracks coverage provided by leaders
  */
@@ -34,7 +34,7 @@ export default class QueueCoverageService {
   }
 
   /**
-   * Provide queue coverage (outside Raiding)
+   * Provide queue coverage (outside Raiding content)
    */
   async provideQueueCoverage(params: {
     leaderAddress: string;

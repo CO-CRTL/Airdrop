@@ -6,6 +6,7 @@ import PlayButton from '../components/PlayButton';
 import MarketSection from '../components/home/MarketSection';
 import SettingsModal from '../components/SettingsModal';
 import MiningSystemService from '../services/MiningSystemService';
+import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 
 const HomeScreen: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
@@ -42,6 +43,10 @@ const HomeScreen: React.FC = () => {
       />
       <ScrollView style={styles.content}>
         <PlayButton onLoginRequired={handleLoginRequired} />
+        
+        {/* Main Queue Display - Show for all users (works with public APIs) */}
+        <CompactQueueDisplay currentUserId={user?.userId} />
+        
         <MarketSection />
       </ScrollView>
       

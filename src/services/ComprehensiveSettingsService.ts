@@ -159,6 +159,10 @@ export interface MintAutomationSettings {
   costLimit: number;
 }
 
+export interface PWASettings {
+  showInstallPrompt: boolean; // User preference to show/hide installation prompt
+}
+
 export interface UserSettings {
   userId: string;
   pageSettings: { [pageId: string]: PageSpecificSettings };
@@ -172,6 +176,7 @@ export interface UserSettings {
   downloadFileType: string; // Standard file formats for open integration
   freeToggle: boolean; // FREE toggle - only show PLAY when enough ADA/ERG
   mintAutomation?: MintAutomationSettings; // Automation settings for mintable analytics
+  pwa?: PWASettings; // PWA installation prompt settings
   lastUpdated: string;
 }
 
@@ -427,6 +432,18 @@ export default class ComprehensiveSettingsService {
       });
     }
 
+    // Search PWA/installation settings
+    if (queryLower.includes('pwa') || queryLower.includes('install') || queryLower.includes('app') || 
+        queryLower.includes('taskbar') || queryLower.includes('favorite') || queryLower.includes('bookmark') ||
+        queryLower.includes('auto-launch') || queryLower.includes('autolaunch')) {
+      results.push({
+        pageId: 'global',
+        section: 'App Installation',
+        setting: 'Installation Prompt',
+        description: 'Configure PWA installation prompt (pin to taskbar, add to favorites, auto-launch)',
+      });
+    }
+
     return { results };
   }
 
@@ -510,6 +527,9 @@ export default class ComprehensiveSettingsService {
       chartProvider: 'tradingview',
       downloadFileType: 'standard', // Using standard file formats for open integration
       freeToggle: false,
+      pwa: {
+        showInstallPrompt: true, // Default to showing prompt
+      },
       lastUpdated: new Date().toISOString(),
     };
   }

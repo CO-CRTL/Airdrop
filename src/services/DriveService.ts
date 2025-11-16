@@ -25,6 +25,7 @@ import UniversalFileStorageService from './UniversalFileStorageService';
 import OAuthFileConverterService from './OAuthFileConverterService';
 import AdobeFigmaDriveService from './AdobeFigmaDriveService';
 import IagonMultiChainService, { IagonChain } from './IagonMultiChainService';
+import DecentralizedStorageService from './DecentralizedStorageService';
 
 class DriveService {
   private static instance: DriveService;
@@ -314,14 +315,17 @@ class DriveService {
 
   /**
    * Upload a file
+   * Free roam with decentralized storage (no Stack restriction)
+   * Asks for login across all providers when uploading
    */
   public async uploadFile(
     userId: string,
     name: string,
     content: string,
     mimeType: string,
-    size: number
-  ): Promise<{ success: boolean; fileId?: string; error?: string }> {
+    size: number,
+    storageProviders?: ('filecoin' | 'arweave' | 'iota' | 'nunet' | 'iagon')[] // Optional: specify providers
+  ): Promise<{ success: boolean; fileId?: string; storageUrls?: string[]; error?: string }> {
     try {
       const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
@@ -352,7 +356,7 @@ class DriveService {
         lastAccessedAt: new Date(),
       };
 
-      // Save file
+      // Save file locally
       const existingFiles = await this.getDriveFiles(userId);
       const updatedFiles = [...existingFiles, file];
       await AsyncStorage.setItem(
@@ -360,13 +364,43 @@ class DriveService {
         JSON.stringify(updatedFiles)
       );
 
-      // Record activity
-      await this.recordActivity(userId, fileId, 'file', 'created', `Uploaded file: ${name}`);
+      // Upload to decentralized storage (free roam - no Stack restriction)
+      const storageService = DecentralizedStorageService.getInstance();
+      const providers = storageProviders || ['filecoin', 'arweave', 'iota', 'nunet', 'iagon'];
+      
+      try {
+        const storageResults = await storageService.uploadToStorage({
+          userId,
+          fileName: name,
+          fileContent: content,
+          mimeType,
+          providers: providers as any,
+        });
 
-      // Update storage
-      await this.updateDriveStorage(userId);
+        const storageUrls = storageResults
+          .filter(r => r.success && r.url)
+          .map(r => r.url!);
 
-      return { success: true, fileId };
+        // Record activity
+        await this.recordActivity(userId, fileId, 'file', 'created', `Uploaded file: ${name} to decentralized storage`);
+
+        // Update storage
+        await this.updateDriveStorage(userId);
+
+        return { success: true, fileId, storageUrls };
+      } catch (storageError) {
+        // If storage upload fails (e.g., needs auth), still save locally
+        // The error message will indicate which providers need login
+        console.warn('Decentralized storage upload failed:', storageError);
+        await this.recordActivity(userId, fileId, 'file', 'created', `Uploaded file: ${name} (local only - storage auth required)`);
+        await this.updateDriveStorage(userId);
+        
+        return {
+          success: true,
+          fileId,
+          error: storageError instanceof Error ? storageError.message : 'Storage upload requires authentication',
+        };
+      }
     } catch (error) {
       console.error('Error uploading file:', error);
       return { success: false, error: 'Failed to upload file' };

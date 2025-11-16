@@ -11,6 +11,7 @@ import {
   Alert,
   Linking,
   FlatList,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -94,6 +95,7 @@ const ComprehensiveSettingsScreen: React.FC = () => {
         - Chart Provider selection
         - Download file type
         - FREE toggle mode
+        - PWA Installation (pin to taskbar, add to favorites, auto-launch)
 
         Provide a helpful response about what settings might match their query.`;
 
@@ -482,6 +484,37 @@ const ComprehensiveSettingsScreen: React.FC = () => {
             />
           </View>
         </View>
+
+        {/* PWA Installation Prompt Settings (Web Only) */}
+        {Platform.OS === 'web' && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              App Installation
+            </Text>
+            <View style={styles.settingRow}>
+              <View style={styles.settingInfo}>
+                <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+                  Show Installation Prompt
+                </Text>
+                <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+                  Show prompt to install COHW as an app (pin to taskbar, add to favorites, auto-launch)
+                </Text>
+              </View>
+              <Switch
+                value={settings.pwa?.showInstallPrompt ?? true}
+                onValueChange={async (value) => {
+                  await settingsService.updateSettings(user!.userId, {
+                    pwa: {
+                      showInstallPrompt: value,
+                    },
+                  });
+                  await loadSettings();
+                }}
+                trackColor={{ false: '#767577', true: theme.colors.primary }}
+              />
+            </View>
+          </View>
+        )}
 
         {/* Camera Settings */}
         {(selectedPage === 'ALL' || selectedPage === 'Camera') && (

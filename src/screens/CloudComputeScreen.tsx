@@ -5,13 +5,15 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from '../components/AppHeader';
 import EDIDiagramCard from '../components/edi/EDIDiagramCard';
 import DecentralizationCompass from '../components/compass/DecentralizationCompass';
 import EdinburghDecentralisationIndexService, { EDIScore } from '../services/EdinburghDecentralisationIndexService';
+import { useAuth } from '../context/UnifiedAuthContext';
+import OAuthService from '../services/OAuthService';
 
 export interface CloudProvider {
   id: string;
@@ -36,11 +38,27 @@ const CloudComputeScreen: React.FC = () => {
   const [providers, setProviders] = useState<CloudProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<CloudProvider | null>(null);
   const [loading, setLoading] = useState(true);
+  const [oauthProviders, setOauthProviders] = useState<string[]>([]);
+  const { user } = useAuth();
   const ediService = EdinburghDecentralisationIndexService;
+  const oauthService = OAuthService.getInstance();
 
   useEffect(() => {
     loadProviders();
-  }, []);
+    if (user?.userId) {
+      loadOAuthProviders();
+    }
+  }, [user?.userId]);
+
+  const loadOAuthProviders = async () => {
+    if (!user?.userId) return;
+    try {
+      const providers = await oauthService.getConnectedProviders(user.userId);
+      setOauthProviders(providers);
+    } catch (error) {
+      console.error('Error loading OAuth providers:', error);
+    }
+  };
 
   const loadProviders = async () => {
     setLoading(true);
@@ -249,6 +267,29 @@ const CloudComputeScreen: React.FC = () => {
           <Text style={styles.subtitle}>
             Total Compute: {formatPB(providers.reduce((sum, p) => sum + p.computeProcessing, 0))}
           </Text>
+          {oauthProviders.length > 0 && (
+            <View style={styles.oauthSection}>
+              <Text style={styles.oauthTitle}>Connected OAuth Providers:</Text>
+              <View style={styles.oauthList}>
+                {oauthProviders.map((provider) => (
+                  <View key={provider} style={styles.oauthItem}>
+                    <Ionicons name="checkmark-circle" size={16} color="#00D4AA" />
+                    <Text style={styles.oauthText}>
+                      {provider.charAt(0).toUpperCase() + provider.slice(1)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+          {oauthProviders.length === 0 && user?.userId && (
+            <View style={styles.oauthWarning}>
+              <Ionicons name="information-circle" size={20} color="#FF6B35" />
+              <Text style={styles.oauthWarningText}>
+                Connect OAuth providers to access cloud features
+              </Text>
+            </View>
+          )}
         </View>
 
         {providers.map(provider => (

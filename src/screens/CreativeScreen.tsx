@@ -1,0 +1,999 @@
+/**
+ * Creative Screen
+ * Build, deploy, and sell on-chain AI models
+ * Integrates with Palantir for data pipelines and training
+ */
+
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Modal,
+  Switch
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/UnifiedAuthContext';
+import PalantirIntegrationService from '../services/PalantirIntegrationService';
+import ModelBuilderService, { ModelConfig, ModelType, Blockchain } from '../services/ModelBuilderService';
+import ModelMarketplaceService from '../services/ModelMarketplaceService';
+import ModelExecutionService from '../services/ModelExecutionService';
+import AIModelManagementService from '../services/AIModelManagementService';
+import DecentralizedStorageService from '../services/DecentralizedStorageService';
+
+type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts';
+
+const CreativeScreen: React.FC = () => {
+  const { theme } = useTheme();
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<Tab>('build');
+  const [loading, setLoading] = useState(false);
+
+  // Build tab state
+  const [modelName, setModelName] = useState('');
+  const [modelDescription, setModelDescription] = useState('');
+  const [modelType, setModelType] = useState<ModelType>('crypto_analytics');
+  const [blockchain, setBlockchain] = useState<Blockchain>('cardano');
+  const [usePalantir, setUsePalantir] = useState(false);
+
+  // Palantir tab state
+  const [palantirApiKey, setPalantirApiKey] = useState('');
+  const [palantirWorkspace, setPalantirWorkspace] = useState('');
+  const [isPalantirConnected, setIsPalantirConnected] = useState(false);
+
+  // Marketplace tab state
+  const [listings, setListings] = useState<any[]>([]);
+  const [myModels, setMyModels] = useState<any[]>([]);
+
+  // Animations tab state (Lottie files + Adobe suite)
+  const [lottieFiles, setLottieFiles] = useState<any[]>([]);
+  const [adobeTools, setAdobeTools] = useState<string[]>(['Photoshop', 'Illustrator', 'After Effects', 'Premiere Pro']);
+
+  // Layouts tab state (doesn't save state - similar to Custom screen)
+  const [tempLayouts, setTempLayouts] = useState<any[]>([]); // In-memory only, doesn't persist
+  const [showLayoutEditor, setShowLayoutEditor] = useState(false);
+  const [newLayoutName, setNewLayoutName] = useState('');
+  const [newLayoutPurpose, setNewLayoutPurpose] = useState('');
+  const [showSaveOverlay, setShowSaveOverlay] = useState(false);
+
+  const modelService = AIModelManagementService.getInstance();
+  const storageService = DecentralizedStorageService.getInstance();
+
+  const palantirService = PalantirIntegrationService;
+  const modelBuilder = ModelBuilderService;
+  const marketplace = ModelMarketplaceService;
+  const executionService = ModelExecutionService;
+
+  useEffect(() => {
+    if (user?.userId) {
+      checkPalantirConnection();
+      loadMyModels();
+      loadMarketplace();
+    }
+  }, [user?.userId]);
+
+  const checkPalantirConnection = () => {
+    if (user?.userId) {
+      const config = palantirService.getConfig(user.userId);
+      setIsPalantirConnected(!!config);
+    }
+  };
+
+  const loadMyModels = () => {
+    if (user?.userId) {
+      const models = modelBuilder.getUserModels(user.userId);
+      setMyModels(models);
+    }
+  };
+
+  const loadMarketplace = () => {
+    const activeListings = marketplace.getActiveListings();
+    setListings(activeListings);
+  };
+
+  const handleConnectPalantir = async () => {
+    if (!palantirApiKey || !palantirWorkspace) {
+      Alert.alert('Error', 'Please enter API key and workspace ID');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await palantirService.connectPalantir(
+        user?.userId || '',
+        palantirApiKey,
+        palantirWorkspace
+      );
+
+      if (result.success) {
+        setIsPalantirConnected(true);
+        Alert.alert('Success', 'Connected to Palantir Foundry!');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to connect');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to connect to Palantir');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBuildModel = async () => {
+    if (!modelName || !modelDescription) {
+      Alert.alert('Error', 'Please fill in all required fields');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const config: ModelConfig = {
+        name: modelName,
+        description: modelDescription,
+        type: modelType,
+        inputSchema: {
+          fields: [
+            { name: 'input', type: 'number', required: true }
+          ]
+        },
+        outputSchema: {
+          fields: [
+            { name: 'output', type: 'number', required: false }
+          ]
+        }
+      };
+
+      let palantirTrainingId: string | undefined;
+      if (usePalantir && isPalantirConnected) {
+        // Start training in Palantir
+        const training = await palantirService.startModelTraining(
+          user?.userId || '',
+          {
+            modelName,
+            modelType,
+            dataPipelineId: 'default_pipeline',
+            hyperparameters: {}
+          }
+        );
+
+        if (training.success && training.training) {
+          palantirTrainingId = training.training.trainingId;
+        }
+      }
+
+      const result = await modelBuilder.buildAndDeployModel(
+        user?.userId || '',
+        config,
+        blockchain,
+        usePalantir,
+        palantirTrainingId
+      );
+
+      if (result.success && result.model) {
+        Alert.alert(
+          'Success!',
+          `Model deployed on ${blockchain}!\nContract: ${result.model.contractAddress.substring(0, 20)}...`
+        );
+        setModelName('');
+        setModelDescription('');
+        loadMyModels();
+      } else {
+        Alert.alert('Error', result.error || 'Failed to deploy model');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to build model');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleListModelForSale = async (modelId: string) => {
+    Alert.prompt(
+      'List Model for Sale',
+      'Enter price in ADA:',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'List',
+          onPress: async (price) => {
+            if (!price) return;
+
+            const result = await marketplace.listModelForSale(
+              user?.userId || '',
+              modelId,
+              { ada: parseFloat(price) },
+              'multi_use',
+              'Access to on-chain AI model',
+              ['Transaction analysis', 'Crypto analytics'],
+              100,
+              1000 // 1000 uses per key
+            );
+
+            if (result.success) {
+              Alert.alert('Success', 'Model listed for sale!');
+              loadMarketplace();
+            } else {
+              Alert.alert('Error', result.error || 'Failed to list model');
+            }
+          }
+        }
+      ],
+      'plain-text'
+    );
+  };
+
+  const renderBuildTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
+          🚀 Build On-Chain AI Model
+        </Text>
+        <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
+          Create AI models that run fully on-chain and can interact with transactions
+        </Text>
+
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Model Name</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
+            value={modelName}
+            onChangeText={setModelName}
+            placeholder="e.g., Crypto Price Predictor"
+            placeholderTextColor={theme.colors.textSecondary}
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Description</Text>
+          <TextInput
+            style={[styles.input, styles.textArea, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
+            value={modelDescription}
+            onChangeText={setModelDescription}
+            placeholder="Describe what your model does..."
+            placeholderTextColor={theme.colors.textSecondary}
+            multiline
+            numberOfLines={4}
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Model Type</Text>
+          <View style={styles.typeGrid}>
+            {(['crypto_analytics', 'transaction_analyzer', 'market_predictor'] as ModelType[]).map((type) => (
+              <TouchableOpacity
+                key={type}
+                style={[
+                  styles.typeButton,
+                  {
+                    backgroundColor: modelType === type ? theme.colors.primary : theme.colors.background,
+                    borderColor: theme.colors.border
+                  }
+                ]}
+                onPress={() => setModelType(type)}
+              >
+                <Text style={[
+                  styles.typeButtonText,
+                  { color: modelType === type ? theme.colors.background : theme.colors.text }
+                ]}>
+                  {type.replace('_', ' ')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: theme.colors.text }]}>Blockchain</Text>
+          <View style={styles.blockchainRow}>
+            <TouchableOpacity
+              style={[
+                styles.blockchainButton,
+                {
+                  backgroundColor: blockchain === 'cardano' ? theme.colors.primary : theme.colors.background,
+                  borderColor: theme.colors.border
+                }
+              ]}
+              onPress={() => setBlockchain('cardano')}
+            >
+              <Text style={[
+                styles.blockchainButtonText,
+                { color: blockchain === 'cardano' ? theme.colors.background : theme.colors.text }
+              ]}>
+                Cardano
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.blockchainButton,
+                {
+                  backgroundColor: blockchain === 'ergo' ? theme.colors.primary : theme.colors.background,
+                  borderColor: theme.colors.border
+                }
+              ]}
+              onPress={() => setBlockchain('ergo')}
+            >
+              <Text style={[
+                styles.blockchainButtonText,
+                { color: blockchain === 'ergo' ? theme.colors.background : theme.colors.text }
+              ]}>
+                Ergo (0 fees)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <View style={styles.switchRow}>
+            <Text style={[styles.label, { color: theme.colors.text }]}>Use Palantir for Training</Text>
+            <Switch
+              value={usePalantir}
+              onValueChange={setUsePalantir}
+              disabled={!isPalantirConnected}
+              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+            />
+          </View>
+          {!isPalantirConnected && (
+            <Text style={[styles.hint, { color: theme.colors.textSecondary }]}>
+              Connect Palantir in the Palantir tab first
+            </Text>
+          )}
+        </View>
+
+        <TouchableOpacity
+          style={[styles.buildButton, { backgroundColor: theme.colors.primary }]}
+          onPress={handleBuildModel}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color={theme.colors.background} />
+          ) : (
+            <>
+              <Ionicons name="rocket" size={20} color={theme.colors.background} />
+              <Text style={[styles.buildButtonText, { color: theme.colors.background }]}>
+                Build & Deploy Model
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+
+  const renderPalantirTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
+          🔗 Palantir Foundry Integration
+        </Text>
+        <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
+          Connect to Palantir for data pipelines and model training
+        </Text>
+
+        {isPalantirConnected ? (
+          <View style={styles.connectedStatus}>
+            <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+            <Text style={[styles.connectedText, { color: theme.colors.text }]}>
+              Connected to Palantir Foundry
+            </Text>
+            <TouchableOpacity
+              style={[styles.disconnectButton, { backgroundColor: theme.colors.error }]}
+              onPress={() => {
+                palantirService.disconnectPalantir(user?.userId || '');
+                setIsPalantirConnected(false);
+              }}
+            >
+              <Text style={styles.disconnectButtonText}>Disconnect</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.colors.text }]}>API Key</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
+                value={palantirApiKey}
+                onChangeText={setPalantirApiKey}
+                placeholder="Enter Palantir Foundry API key"
+                placeholderTextColor={theme.colors.textSecondary}
+                secureTextEntry
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.label, { color: theme.colors.text }]}>Workspace ID</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text, borderColor: theme.colors.border }]}
+                value={palantirWorkspace}
+                onChangeText={setPalantirWorkspace}
+                placeholder="Enter workspace ID"
+                placeholderTextColor={theme.colors.textSecondary}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.connectButton, { backgroundColor: theme.colors.primary }]}
+              onPress={handleConnectPalantir}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={theme.colors.background} />
+              ) : (
+                <Text style={[styles.connectButtonText, { color: theme.colors.background }]}>
+                  Connect to Palantir
+                </Text>
+              )}
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    </ScrollView>
+  );
+
+  const renderMarketplaceTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+        Available Models
+      </Text>
+      {listings.map((listing) => (
+        <View key={listing.listingId} style={[styles.listingCard, { backgroundColor: theme.colors.surface }]}>
+          <Text style={[styles.listingName, { color: theme.colors.text }]}>
+            {listing.model.config.name}
+          </Text>
+          <Text style={[styles.listingDescription, { color: theme.colors.textSecondary }]}>
+            {listing.model.config.description}
+          </Text>
+          <View style={styles.listingFooter}>
+            <Text style={[styles.listingPrice, { color: theme.colors.primary }]}>
+              {listing.price.ada ? `${listing.price.ada} ADA` : `${listing.price.erg} ERG`}
+            </Text>
+            <TouchableOpacity
+              style={[styles.buyButton, { backgroundColor: theme.colors.primary }]}
+              onPress={() => Alert.alert('Purchase', 'Purchase flow coming soon')}
+            >
+              <Text style={styles.buyButtonText}>Buy Key</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ))}
+    </ScrollView>
+  );
+
+  const renderAnimationsTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Lottie Files</Text>
+        <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+          Off-chain animation files. Upload and manage Lottie animations.
+        </Text>
+        <TouchableOpacity
+          style={[styles.uploadButton, { backgroundColor: theme.colors.primary }]}
+          onPress={() => Alert.alert('Upload', 'Lottie file upload coming soon')}
+        >
+          <Ionicons name="add-circle-outline" size={20} color="#FFF" />
+          <Text style={styles.uploadButtonText}>Upload Lottie File</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Adobe Suite</Text>
+        <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+          Access Adobe creative tools for animations and design.
+        </Text>
+        <View style={styles.toolsGrid}>
+          {adobeTools.map((tool) => (
+            <TouchableOpacity
+              key={tool}
+              style={[styles.toolCard, { backgroundColor: theme.colors.surface }]}
+              onPress={() => Alert.alert(tool, `Open ${tool}`)}
+            >
+              <Ionicons name="brush-outline" size={24} color={theme.colors.primary} />
+              <Text style={[styles.toolName, { color: theme.colors.text }]}>{tool}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  const renderLayoutsTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Temp Layouts</Text>
+        <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+          Design temp layouts - play around but doesn't save state (similar to Custom). Log in to save. Use for directed opinions and analysis.
+        </Text>
+        <TouchableOpacity
+          style={[styles.uploadButton, { backgroundColor: theme.colors.primary }]}
+          onPress={() => setShowLayoutEditor(true)}
+        >
+          <Ionicons name="create-outline" size={20} color="#FFF" />
+          <Text style={styles.uploadButtonText}>Create New Layout</Text>
+        </TouchableOpacity>
+      </View>
+
+      {tempLayouts.length > 0 && (
+        <View style={styles.section}>
+          {tempLayouts.map((layout) => (
+            <TouchableOpacity
+              key={layout.id}
+              style={[styles.layoutCard, { backgroundColor: theme.colors.surface }]}
+              onPress={() => Alert.alert('Layout', `Use layout: ${layout.name}`)}
+            >
+              <Text style={[styles.layoutName, { color: theme.colors.text }]}>{layout.name}</Text>
+              <Text style={[styles.layoutPurpose, { color: theme.colors.textSecondary }]}>
+                {layout.purpose}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {/* Layout Editor Modal */}
+      <Modal visible={showLayoutEditor} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Create Temp Layout</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
+              placeholder="Layout Name"
+              value={newLayoutName}
+              onChangeText={setNewLayoutName}
+            />
+            <TextInput
+              style={[styles.input, styles.textArea, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
+              placeholder="Purpose (e.g., directed opinions, wallet analysis)"
+              value={newLayoutPurpose}
+              onChangeText={setNewLayoutPurpose}
+              multiline
+            />
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: theme.colors.primary }]}
+              onPress={async () => {
+                if (!newLayoutName || !newLayoutPurpose) {
+                  Alert.alert('Error', 'Please fill all fields');
+                  return;
+                }
+                
+                // If not logged in, just add to temp state (doesn't save)
+                if (!user?.userId) {
+                  const tempId = `temp_${Date.now()}`;
+                  setTempLayouts([...tempLayouts, { id: tempId, name: newLayoutName, purpose: newLayoutPurpose }]);
+                  setShowLayoutEditor(false);
+                  setNewLayoutName('');
+                  setNewLayoutPurpose('');
+                  Alert.alert('Layout Created', 'Layout created in memory. Log in to save permanently.');
+                  return;
+                }
+
+                // If logged in, save to service
+                const result = await modelService.createTempLayout(user.userId, {
+                  name: newLayoutName,
+                  description: `Layout for ${newLayoutPurpose}`,
+                  purpose: newLayoutPurpose,
+                  model: 'claude',
+                  config: {},
+                });
+                if (result.success) {
+                  setTempLayouts([...tempLayouts, { id: result.layoutId, name: newLayoutName, purpose: newLayoutPurpose }]);
+                  setShowLayoutEditor(false);
+                  setNewLayoutName('');
+                  setNewLayoutPurpose('');
+                }
+              }}
+            >
+              <Text style={styles.modalButtonText}>
+                {user?.userId ? 'Save Layout' : 'Create (Temp)'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: theme.colors.error }]}
+              onPress={() => {
+                setShowLayoutEditor(false);
+                setNewLayoutName('');
+                setNewLayoutPurpose('');
+              }}
+            >
+              <Text style={styles.modalButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+
+  const renderMyModelsTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+        My Models
+      </Text>
+      {myModels.map((model) => (
+        <View key={model.modelId} style={[styles.modelCard, { backgroundColor: theme.colors.surface }]}>
+          <Text style={[styles.modelName, { color: theme.colors.text }]}>
+            {model.config.name}
+          </Text>
+          <Text style={[styles.modelDescription, { color: theme.colors.textSecondary }]}>
+            {model.config.description}
+          </Text>
+          <View style={styles.modelMeta}>
+            <Text style={[styles.modelChain, { color: theme.colors.textSecondary }]}>
+              {model.blockchain.toUpperCase()}
+            </Text>
+            <Text style={[styles.modelUsage, { color: theme.colors.textSecondary }]}>
+              {model.usageCount} uses
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.listButton, { backgroundColor: theme.colors.primary }]}
+            onPress={() => handleListModelForSale(model.modelId)}
+          >
+            <Text style={styles.listButtonText}>List for Sale</Text>
+          </TouchableOpacity>
+        </View>
+      ))}
+    </ScrollView>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
+          Creative - On-Chain AI
+        </Text>
+        <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}>
+          Build, deploy, and sell AI models
+        </Text>
+      </View>
+
+      <View style={[styles.tabs, { backgroundColor: theme.colors.surface }]}>
+        {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts'] as Tab[]).map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            style={[
+              styles.tab,
+              activeTab === tab && { borderBottomColor: theme.colors.primary, borderBottomWidth: 2 }
+            ]}
+            onPress={() => setActiveTab(tab)}
+          >
+            <Text style={[
+              styles.tabText,
+              { color: activeTab === tab ? theme.colors.primary : theme.colors.textSecondary }
+            ]}>
+              {tab.replace('_', ' ')}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {activeTab === 'build' && renderBuildTab()}
+      {activeTab === 'palantir' && renderPalantirTab()}
+      {activeTab === 'marketplace' && renderMarketplaceTab()}
+      {activeTab === 'my_models' && renderMyModelsTab()}
+      {activeTab === 'animations' && renderAnimationsTab()}
+      {activeTab === 'layouts' && renderLayoutsTab()}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    padding: 20,
+    paddingTop: 60,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+  },
+  tabs: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  tab: {
+    flex: 1,
+    padding: 16,
+    alignItems: 'center',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  tabContent: {
+    flex: 1,
+    padding: 16,
+  },
+  card: {
+    padding: 20,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  cardTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  cardDescription: {
+    fontSize: 14,
+    marginBottom: 20,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  typeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  typeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  typeButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  blockchainRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  blockchainButton: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  blockchainButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  hint: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  buildButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 8,
+    gap: 8,
+    marginTop: 8,
+  },
+  buildButtonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  connectedStatus: {
+    alignItems: 'center',
+    padding: 20,
+  },
+  connectedText: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  disconnectButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  disconnectButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  connectButton: {
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  connectButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  listingCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  listingName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  listingDescription: {
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  listingFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  listingPrice: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  buyButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  buyButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  modelCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  modelName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  modelDescription: {
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  modelMeta: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 12,
+  },
+  modelChain: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  modelUsage: {
+    fontSize: 12,
+  },
+  listButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  listButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  section: {
+    padding: 16,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  sectionDescription: {
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  uploadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    gap: 8,
+  },
+  uploadButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  toolsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  toolCard: {
+    width: '48%',
+    padding: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolName: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  layoutCard: {
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  layoutName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  layoutPurpose: {
+    fontSize: 14,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '90%',
+    padding: 20,
+    borderRadius: 12,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  modalButton: {
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  modalButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+});
+
+export default CreativeScreen;
+

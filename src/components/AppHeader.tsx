@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import navigationDefault from '@react-navigation/native';
@@ -28,6 +28,7 @@ import EnhancedDriveModal from './EnhancedDriveModal';
 import ContentPreferencesModal from './ContentPreferencesModal';
 import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
 import QuickActionsSettings from './settings/QuickActionsSettings';
+import AdvancedOverlaySettings from './settings/AdvancedOverlaySettings';
 import NotificationBell from './notifications/NotificationBell';
 import CommandModal from './CommandModal';
 import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
@@ -60,7 +61,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const navigation = (navigationDefault as any).useNavigation?.() ?? { navigate: () => {}, goBack: () => {} };
   const { isAuthenticated, user } = useAuth();
-  const { theme, themeMode, setTheme } = useTheme();
+  const { theme, themeMode, setTheme, overlaySettings, setOverlayType, setOverlayColorPalette } = useTheme();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showWalletConnectionModal, setShowWalletConnectionModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
@@ -83,6 +84,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showCommandModal, setShowCommandModal] = useState(false);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [showHostingModal, setShowHostingModal] = useState(false);
+  const [showAdvancedOverlaySettings, setShowAdvancedOverlaySettings] = useState(false);
   const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
@@ -134,11 +136,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       if (!isMounted) return;
 
       try {
+        setIsNetworkLoading(true);
         // Get current network state if not provided
         const netInfo = state || await NetInfo.fetch();
         
         if (!netInfo.isConnected) {
           setNetworkLatency(null);
+          setIsNetworkLoading(false);
           return;
         }
 
@@ -186,6 +190,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               }
             }
             
+            setIsNetworkLoading(false);
             return;
           }
         }
@@ -230,6 +235,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           if (estimatedLatency !== null) {
             setNetworkLatency(estimatedLatency);
           }
+          setIsNetworkLoading(false);
         } else {
           // Fallback: estimate from connection type
           const typeLatency: { [key: string]: number } = {
@@ -251,10 +257,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           } else {
             setLatencyStatus('poor');
           }
+          setIsNetworkLoading(false);
         }
       } catch (error) {
         console.error('Error getting network info:', error);
         setNetworkLatency(null);
+        setIsNetworkLoading(false);
       }
     };
 
@@ -553,7 +561,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           onPress={() => setShowHostingModal(true)}
           activeOpacity={0.7}
         >
-          {networkLatency !== null ? (
+          {isNetworkLoading ? (
+            <View style={[styles.latencyIndicator, styles.latencyLoading]}>
+              <ActivityIndicator size="small" color="#6B7280" />
+            </View>
+          ) : networkLatency !== null ? (
             <View style={[
               styles.latencyIndicator,
               latencyStatus === 'good' && styles.latencyGood,
@@ -576,7 +588,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             </View>
           ) : (
             <View style={[styles.latencyIndicator, styles.latencyLoading]}>
-              <Ionicons name="sync-outline" size={14} color="#6B7280" />
+              <Ionicons name="wifi-outline" size={14} color="#6B7280" />
               <Text style={styles.latencyTextLoading}>--ms</Text>
             </View>
           )}
@@ -1221,7 +1233,45 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text style={[styles.settingOptionText, themeMode !== 'pro' && styles.settingOptionTextInactive]}>Pro</Text>
                     {themeMode === 'pro' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
                   </TouchableOpacity>
+                  
+                  {/* Liquid Overlay Option */}
+                  <TouchableOpacity 
+                    style={[styles.settingOption, overlaySettings.type === 'liquid' && styles.settingOptionActive]}
+                    onPress={() => {
+                      // Toggle: if already liquid, disable overlay; otherwise enable liquid
+                      setOverlayType(overlaySettings.type === 'liquid' ? 'none' : 'liquid');
+                    }}
+                  >
+                    <Ionicons name="water" size={24} color={overlaySettings.type === 'liquid' ? "#3B82F6" : "#6B7280"} />
+                    <Text style={[styles.settingOptionText, overlaySettings.type !== 'liquid' && styles.settingOptionTextInactive]}>Liquid</Text>
+                    {overlaySettings.type === 'liquid' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
+                  </TouchableOpacity>
+                  
+                  {/* Rainbow Overlay Option */}
+                  <TouchableOpacity 
+                    style={[styles.settingOption, overlaySettings.type === 'rainbow' && styles.settingOptionActive]}
+                    onPress={() => {
+                      // Toggle: if already rainbow, disable overlay; otherwise enable rainbow
+                      setOverlayType(overlaySettings.type === 'rainbow' ? 'none' : 'rainbow');
+                    }}
+                  >
+                    <Ionicons name="rainy" size={24} color={overlaySettings.type === 'rainbow' ? "#8B5CF6" : "#6B7280"} />
+                    <Text style={[styles.settingOptionText, overlaySettings.type !== 'rainbow' && styles.settingOptionTextInactive]}>Rainbow</Text>
+                    {overlaySettings.type === 'rainbow' && <Ionicons name="checkmark-circle" size={24} color="#10B981" />}
+                  </TouchableOpacity>
                 </View>
+                
+                {/* Advanced Overlay Settings Link */}
+                {(overlaySettings.type === 'liquid' || overlaySettings.type === 'rainbow') && (
+                  <TouchableOpacity 
+                    style={styles.settingOption}
+                    onPress={() => setShowAdvancedOverlaySettings(true)}
+                  >
+                    <Ionicons name="settings-outline" size={20} color="#6B7280" />
+                    <Text style={styles.settingOptionText}>Advanced Overlay Settings</Text>
+                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                  </TouchableOpacity>
+                )}
               </View>
 
               {/* Language Section */}
@@ -1753,6 +1803,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       <QuickActionsSettings
         visible={showQuickActionsSettings}
         onClose={() => setShowQuickActionsSettings(false)}
+      />
+      
+      <AdvancedOverlaySettings
+        visible={showAdvancedOverlaySettings}
+        onClose={() => setShowAdvancedOverlaySettings(false)}
       />
 
       {/* Language Selector Modal */}

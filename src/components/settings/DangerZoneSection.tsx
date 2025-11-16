@@ -28,10 +28,11 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
   const [showSeedPhrase, setShowSeedPhrase] = useState(false);
   const [seedWords, setSeedWords] = useState<string[]>([]);
   const [revealedWordIndex, setRevealedWordIndex] = useState<number | null>(null);
-  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | null>(null);
+  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | 'password-pins' | 'oauth' | 'password-flows' | 'collabs' | null>(null);
   const [showTOTPSetup, setShowTOTPSetup] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [checkingTOTP, setCheckingTOTP] = useState(true);
+  const [showSecurityTips, setShowSecurityTips] = useState(false);
   const settingsService = ComprehensiveSettingsService.getInstance();
 
   useEffect(() => {
@@ -160,10 +161,90 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
       </View>
 
       <Text style={[styles.dangerDescription, { color: theme.colors.textSecondary }]}>
-        These settings are protected and require password verification
+        These settings are protected and require password verification. Each button requires password input.
       </Text>
 
-      {/* AI Power Toggles */}
+      {/* Security Tips */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => setShowSecurityTips(!showSecurityTips)}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="shield" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Security Tips
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Best practices for securing your account
+            </Text>
+          </View>
+        </View>
+        <Ionicons
+          name={showSecurityTips ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={theme.colors.textSecondary}
+        />
+      </TouchableOpacity>
+
+      {showSecurityTips && (
+        <View style={[styles.securityTipsContainer, { backgroundColor: theme.colors.background }]}>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
+            • Never share your seed phrase with anyone
+          </Text>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
+            • Use strong, unique passwords for each service
+          </Text>
+          <Text style={[[styles.securityTip, { color: theme.colors.text }]}>
+            • Enable 2FA on all accounts
+          </Text>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
+            • Regularly review connected OAuth providers
+          </Text>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
+            • Keep your recovery phrases in a secure location
+          </Text>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
+            • Be cautious of phishing attempts
+          </Text>
+        </View>
+      )}
+
+      {/* Password Input Box in Middle */}
+      <View style={[styles.passwordInputContainer, { borderColor: '#EF4444' }]}>
+        <TextInput
+          style={[styles.passwordInputBox, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
+          secureTextEntry
+          placeholder="Password/PIN"
+          placeholderTextColor={theme.colors.textSecondary}
+          value={password}
+          onChangeText={setPassword}
+        />
+      </View>
+
+      {/* Password/Pins */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => {
+          setPasswordPurpose('password-pins');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="keypad" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Password/Pins
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Manage passwords and PINs
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Seed-Export */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
         onPress={() => handleDangerZoneAction('ai')}
