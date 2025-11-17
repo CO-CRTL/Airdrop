@@ -24,6 +24,9 @@ import ComprehensiveSettingsService, {
 } from '../services/ComprehensiveSettingsService';
 import ClaudeAIService from '../services/ClaudeAIService';
 import DangerZoneSection from './settings/DangerZoneSection';
+import CrossPlatformDownloadsSection from './settings/CrossPlatformDownloadsSection';
+import ImmutableSection from './settings/ImmutableSection';
+import SmartContractsSection from './settings/SmartContractsSection';
 
 interface SearchResult {
   pageId: ScreenType | 'global';
@@ -186,285 +189,11 @@ const ComprehensiveSettingsScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Display filtered settings based on selectedPage */}
-        {selectedPage === 'ALL' ? (
-          <>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              All Settings
-            </Text>
-            <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
-              Use the filter dropdown or AI search to find specific settings
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              {settings.pageSettings[selectedPage]?.pageName || selectedPage} Settings
-            </Text>
-            
-            {/* Page Name Editor */}
-            <View style={styles.section}>
-              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                Page Name
-              </Text>
-              <TextInput
-                style={[
-                  styles.textInput,
-                  { backgroundColor: theme.colors.surface, color: theme.colors.text },
-                ]}
-                value={settings.pageSettings[selectedPage]?.pageName || selectedPage}
-                onChangeText={async (text) => {
-                  await settingsService.updatePageName(user!.userId, selectedPage, text);
-                  await loadSettings();
-                }}
-                placeholder="Enter custom page name"
-              />
-            </View>
+        {/* 1. Downloads */}
+        <CrossPlatformDownloadsSection />
 
-            {/* OAuth Configurations for this page */}
-            <View style={styles.section}>
-              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                OAuth Configurations
-              </Text>
-              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                Configure OAuth providers and features for this page
-              </Text>
-            </View>
-
-            {/* Wallet Display Options */}
-            <View style={styles.section}>
-              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                Wallet Display Options
-              </Text>
-              <View style={styles.settingRow}>
-                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                  Show On-chain
-                </Text>
-                <Switch
-                  value={settings.pageSettings[selectedPage]?.walletDisplay.showOnChain ?? true}
-                  onValueChange={async (value) => {
-                    await settingsService.updatePageSettings(user!.userId, selectedPage, {
-                      walletDisplay: {
-                        ...settings.pageSettings[selectedPage]?.walletDisplay,
-                        showOnChain: value,
-                      },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-              <View style={styles.settingRow}>
-                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                  Show Off-chain
-                </Text>
-                <Switch
-                  value={settings.pageSettings[selectedPage]?.walletDisplay.showOffChain ?? true}
-                  onValueChange={async (value) => {
-                    await settingsService.updatePageSettings(user!.userId, selectedPage, {
-                      walletDisplay: {
-                        ...settings.pageSettings[selectedPage]?.walletDisplay,
-                        showOffChain: value,
-                      },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-              <View style={styles.settingRow}>
-                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                  Show Badges Always (even when not equipped)
-                </Text>
-                <Switch
-                  value={settings.pageSettings[selectedPage]?.walletDisplay.showBadgesAlways ?? true}
-                  onValueChange={async (value) => {
-                    await settingsService.updatePageSettings(user!.userId, selectedPage, {
-                      walletDisplay: {
-                        ...settings.pageSettings[selectedPage]?.walletDisplay,
-                        showBadgesAlways: value,
-                      },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-            </View>
-          </>
-        )}
-
-        {/* Global Settings (shown when ALL or specific page) */}
-        {(selectedPage === 'ALL' || selectedPage === 'Wallet') && (
-          <>
-            {/* Wallet Display Settings */}
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                Wallet Display
-              </Text>
-              <View style={styles.settingRow}>
-                <View style={styles.settingInfo}>
-                  <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                    On-chain Visible
-                  </Text>
-                  <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                    Show on-chain balances
-                  </Text>
-                </View>
-                <Switch
-                  value={settings.walletDisplay.onChain.visible}
-                  onValueChange={async (value) => {
-                    await settingsService.updateSettings(user!.userId, {
-                      walletDisplay: {
-                        ...settings.walletDisplay,
-                        onChain: { ...settings.walletDisplay.onChain, visible: value },
-                      },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-              <View style={styles.settingRow}>
-                <View style={styles.settingInfo}>
-                  <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                    Off-chain Visible
-                  </Text>
-                  <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                    Show off-chain balances
-                  </Text>
-                </View>
-                <Switch
-                  value={settings.walletDisplay.offChain.visible}
-                  onValueChange={async (value) => {
-                    await settingsService.updateSettings(user!.userId, {
-                      walletDisplay: {
-                        ...settings.walletDisplay,
-                        offChain: { ...settings.walletDisplay.offChain, visible: value },
-                      },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-            </View>
-
-            {/* Call Settings */}
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                Call Settings
-              </Text>
-              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                Control who can call you and via which platforms
-              </Text>
-              
-              <View style={styles.settingRow}>
-                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                  Who Can Call
-                </Text>
-                <View style={styles.callOptions}>
-                  {(['friends', 'anyone', 'none'] as CallPermission[]).map(option => (
-                    <TouchableOpacity
-                      key={option}
-                      style={[
-                        styles.callOption,
-                        {
-                          backgroundColor:
-                            settings.callSettings.whoCanCall === option
-                              ? theme.colors.primary
-                              : theme.colors.surface,
-                        },
-                      ]}
-                      onPress={async () => {
-                        await settingsService.updateSettings(user!.userId, {
-                          callSettings: { ...settings.callSettings, whoCanCall: option },
-                        });
-                        await loadSettings();
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: settings.callSettings.whoCanCall === option ? '#fff' : theme.colors.text,
-                        }}
-                      >
-                        {option.charAt(0).toUpperCase() + option.slice(1)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              <View style={styles.settingRow}>
-                <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                  Show Calls on Wallet
-                </Text>
-                <Switch
-                  value={settings.callSettings.showOnWallet}
-                  onValueChange={async (value) => {
-                    await settingsService.updateSettings(user!.userId, {
-                      callSettings: { ...settings.callSettings, showOnWallet: value },
-                    });
-                    await loadSettings();
-                  }}
-                />
-              </View>
-            </View>
-          </>
-        )}
-
-        {/* Chart Selection */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            Chart Provider
-          </Text>
-          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-            Choose chart provider for coin pages
-          </Text>
-          <View style={styles.chartOptions}>
-            {(['tradingview', 'coingecko', 'custom'] as ChartProvider[]).map(provider => (
-              <TouchableOpacity
-                key={provider}
-                style={[
-                  styles.chartOption,
-                  {
-                    backgroundColor:
-                      settings.chartProvider === provider
-                        ? theme.colors.primary
-                        : theme.colors.surface,
-                  },
-                ]}
-                onPress={async () => {
-                  await settingsService.updateSettings(user!.userId, {
-                    chartProvider: provider,
-                  });
-                  await loadSettings();
-                }}
-              >
-                <Text
-                  style={{
-                    color: settings.chartProvider === provider ? '#fff' : theme.colors.text,
-                  }}
-                >
-                  {provider.charAt(0).toUpperCase() + provider.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Download File Type */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            File Integration
-          </Text>
-          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-            Using standard file formats for open integration without friction
-          </Text>
-          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary, fontStyle: 'italic' }]}>
-            {settings.downloadFileType === 'standard' 
-              ? 'Standard formats enabled for seamless integration'
-              : settings.downloadFileType}
-          </Text>
-        </View>
-
-        {/* FREE Toggle */}
-        <View style={styles.section}>
+        {/* 2. FREE */}
+        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
           <View style={styles.settingRow}>
             <View style={styles.settingInfo}>
               <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
@@ -485,130 +214,77 @@ const ComprehensiveSettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* PWA Installation Prompt Settings (Web Only) */}
-        {Platform.OS === 'web' && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              App Installation
+        {/* 3. CALL */}
+        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            CALL
+          </Text>
+          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+            Control who can call you and via which platforms
+          </Text>
+          
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
+              Who Can Call
             </Text>
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                  Show Installation Prompt
-                </Text>
-                <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                  Show prompt to install COHW as an app (pin to taskbar, add to favorites, auto-launch)
-                </Text>
-              </View>
-              <Switch
-                value={settings.pwa?.showInstallPrompt ?? true}
-                onValueChange={async (value) => {
-                  await settingsService.updateSettings(user!.userId, {
-                    pwa: {
-                      showInstallPrompt: value,
+            <View style={styles.callOptions}>
+              {(['friends', 'anyone', 'none'] as CallPermission[]).map(option => (
+                <TouchableOpacity
+                  key={option}
+                  style={[
+                    styles.callOption,
+                    {
+                      backgroundColor:
+                        settings.callSettings.whoCanCall === option
+                          ? theme.colors.primary
+                          : theme.colors.background,
                     },
-                  });
-                  await loadSettings();
-                }}
-                trackColor={{ false: '#767577', true: theme.colors.primary }}
-              />
+                  ]}
+                  onPress={async () => {
+                    await settingsService.updateSettings(user!.userId, {
+                      callSettings: { ...settings.callSettings, whoCanCall: option },
+                    });
+                    await loadSettings();
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: settings.callSettings.whoCanCall === option ? '#fff' : theme.colors.text,
+                    }}
+                  >
+                    {option.charAt(0).toUpperCase() + option.slice(1)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
-        )}
 
-        {/* Camera Settings */}
-        {(selectedPage === 'ALL' || selectedPage === 'Camera') && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Camera Settings
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
+              Show Calls on Wallet
             </Text>
-            <View style={styles.settingRow}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                Instagram Stickers
-              </Text>
-              <Switch
-                value={settings.cameraSettings.instagramStickers}
-                onValueChange={async (value) => {
-                  await settingsService.updateSettings(user!.userId, {
-                    cameraSettings: { ...settings.cameraSettings, instagramStickers: value },
-                  });
-                  await loadSettings();
-                }}
-              />
-            </View>
-            <View style={styles.settingRow}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                Snapchat Lenses
-              </Text>
-              <Switch
-                value={settings.cameraSettings.snapchatLenses}
-                onValueChange={async (value) => {
-                  await settingsService.updateSettings(user!.userId, {
-                    cameraSettings: { ...settings.cameraSettings, snapchatLenses: value },
-                  });
-                  await loadSettings();
-                }}
-              />
-            </View>
-            <View style={styles.settingRow}>
-              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-                All Features Enabled
-              </Text>
-              <Switch
-                value={settings.cameraSettings.allFeaturesEnabled}
-                onValueChange={async (value) => {
-                  await settingsService.updateSettings(user!.userId, {
-                    cameraSettings: { ...settings.cameraSettings, allFeaturesEnabled: value },
-                  });
-                  await loadSettings();
-                }}
-              />
-            </View>
-          </View>
-        )}
-
-        {/* Terms of Service */}
-        <TouchableOpacity
-          style={styles.linkRow}
-          onPress={() => Linking.openURL('https://your-terms-url.com')}
-        >
-          <Text style={[styles.linkText, { color: theme.colors.primary }]}>
-            Terms of Service
-          </Text>
-        </TouchableOpacity>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}>
-            Version 1.0.0
-          </Text>
-          <View style={styles.footerLinks}>
-            <TouchableOpacity onPress={() => Linking.openURL('https://reactnative.dev')}>
-              <Text style={[styles.footerLink, { color: theme.colors.primary }]}>
-                React Native
-              </Text>
-            </TouchableOpacity>
-            <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}> • </Text>
-            <TouchableOpacity onPress={() => Linking.openURL('https://harmoniclabs.io')}>
-              <Text style={[styles.footerLink, { color: theme.colors.primary }]}>
-                Harmonic Labs
-              </Text>
-            </TouchableOpacity>
-            <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}> • </Text>
-            <TouchableOpacity onPress={() => Linking.openURL('https://plu-ts.io')}>
-              <Text style={[styles.footerLink, { color: theme.colors.primary }]}>Plu-ts</Text>
-            </TouchableOpacity>
-            <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}> • </Text>
-            <TouchableOpacity onPress={() => Linking.openURL('https://expo.dev')}>
-              <Text style={[styles.footerLink, { color: theme.colors.primary }]}>Expo</Text>
-            </TouchableOpacity>
+            <Switch
+              value={settings.callSettings.showOnWallet}
+              onValueChange={async (value) => {
+                await settingsService.updateSettings(user!.userId, {
+                  callSettings: { ...settings.callSettings, showOnWallet: value },
+                });
+                await loadSettings();
+              }}
+            />
           </View>
         </View>
 
-        {/* Danger Zone */}
+        {/* 4. IMMUTIBLE */}
+        <ImmutableSection />
+
+        {/* 5. SMART CONTRACTS */}
+        <SmartContractsSection />
+
+        {/* 6. Danger Zone */}
         <DangerZoneSection settings={settings} onUpdate={loadSettings} />
 
-        {/* Log Out */}
+        {/* 7. Log Out */}
         <TouchableOpacity
           style={[styles.logoutButton, { backgroundColor: '#EF4444' }]}
           onPress={handleLogout}

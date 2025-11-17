@@ -45,3 +45,4 @@ const PWAInstallPromptWrapper: React.FC = () => {
 
 export default PWAInstallPromptWrapper;
 
+

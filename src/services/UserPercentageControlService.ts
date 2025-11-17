@@ -144,3 +144,4 @@ class UserPercentageControlService {
 
 export default UserPercentageControlService.getInstance();
 
+

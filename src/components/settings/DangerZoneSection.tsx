@@ -195,7 +195,7 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
           <Text style={[styles.securityTip, { color: theme.colors.text }]}>
             • Use strong, unique passwords for each service
           </Text>
-          <Text style={[[styles.securityTip, { color: theme.colors.text }]}>
+          <Text style={[styles.securityTip, { color: theme.colors.text }]}>
             • Enable 2FA on all accounts
           </Text>
           <Text style={[styles.securityTip, { color: theme.colors.text }]}>
@@ -247,32 +247,13 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
       {/* Seed-Export */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
-        onPress={() => handleDangerZoneAction('ai')}
-      >
-        <View style={styles.dangerItemInfo}>
-          <Ionicons name="flash" size={20} color={theme.colors.text} />
-          <View style={styles.dangerItemTextContainer}>
-            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
-              AI Power Toggles
-            </Text>
-            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
-              Configure AI power levels and advanced settings
-            </Text>
-          </View>
-        </View>
-        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
-      </TouchableOpacity>
-
-      {/* Seed Reveal */}
-      <TouchableOpacity
-        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
         onPress={handleExportSeed}
       >
         <View style={styles.dangerItemInfo}>
           <Ionicons name="key" size={20} color={theme.colors.text} />
           <View style={styles.dangerItemTextContainer}>
             <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
-              Export Seed Phrase
+              Seed-Export
             </Text>
             <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
               View your wallet recovery phrase
@@ -282,16 +263,19 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
       </TouchableOpacity>
 
-      {/* Compute Solutions */}
+      {/* Compute solutions */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
-        onPress={() => handleDangerZoneAction('compute')}
+        onPress={() => {
+          setPasswordPurpose('compute');
+          setShowPasswordModal(true);
+        }}
       >
         <View style={styles.dangerItemInfo}>
           <Ionicons name="server" size={20} color={theme.colors.text} />
           <View style={styles.dangerItemTextContainer}>
             <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
-              Compute Solutions
+              Compute solutions
             </Text>
             <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
               Configure cloud compute and backup providers
@@ -301,19 +285,88 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
       </TouchableOpacity>
 
-      {/* Keys (ENV/AI) */}
+      {/* Running/Joined Collabs */}
+      <TouchableOpacity
+        style={styles.dangerItem}
+        onPress={() => {
+          setPasswordPurpose('collabs');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="people" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Running/Joined Collabs
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Manage running and joined collaborations
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Env/Keys - Input/manage */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
-        onPress={() => handleDangerZoneAction('keys')}
+        onPress={() => {
+          setPasswordPurpose('keys');
+          setShowPasswordModal(true);
+        }}
       >
         <View style={styles.dangerItemInfo}>
           <Ionicons name="keypad" size={20} color={theme.colors.text} />
           <View style={styles.dangerItemTextContainer}>
             <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
-              Keys (ENV/AI)
+              Env/Keys - Input/manage
             </Text>
             <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
               Manage API keys and environment variables
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* OAuth (Add/remove) */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => {
+          setPasswordPurpose('oauth');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="key" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              OAuth (Add/remove)
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Manage OAuth connections
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Password (Flows/Co-signing) */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => {
+          setPasswordPurpose('password-flows');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="git-branch" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Password (Flows/Co-signing)
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Configure password flows and co-signing
             </Text>
           </View>
         </View>
@@ -617,6 +670,32 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontStyle: 'italic',
     marginBottom: 8,
+  },
+  passwordInputContainer: {
+    marginVertical: 24,
+    padding: 16,
+    borderWidth: 2,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  passwordInputBox: {
+    width: '100%',
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+  },
+  securityTipsContainer: {
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    gap: 8,
+  },
+  securityTip: {
+    fontSize: 14,
+    lineHeight: 20,
   },
 });
 

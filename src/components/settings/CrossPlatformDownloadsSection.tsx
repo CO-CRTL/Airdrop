@@ -28,7 +28,6 @@ const CrossPlatformDownloadsSection: React.FC = () => {
       url: 'https://play.google.com/store/apps/details?id=cohw',
       available: Platform.OS === 'android',
     },
-    },
     {
       id: 'desktop',
       name: 'Desktop Downloads',

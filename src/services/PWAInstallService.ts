@@ -275,3 +275,4 @@ class PWAInstallService {
 
 export default PWAInstallService;
 
+

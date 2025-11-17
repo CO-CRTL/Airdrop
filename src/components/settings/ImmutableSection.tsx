@@ -109,56 +109,88 @@ const ImmutableSection: React.FC = () => {
         Shows 2 (Online/Expired) x 6 icons and timers
       </Text>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollView}>
-        <View style={styles.itemsContainer}>
-          {items.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.itemCard,
-                { backgroundColor: theme.colors.background },
-                item.status === 'expired' && styles.expiredCard,
-              ]}
-            >
+      {/* Online Row */}
+      <View style={styles.rowContainer}>
+        <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Online</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollView}>
+          <View style={styles.itemsContainer}>
+            {items.filter(item => item.status === 'online').map((item) => (
               <View
+                key={item.id}
                 style={[
-                  styles.statusIndicator,
-                  {
-                    backgroundColor:
-                      item.status === 'online' ? '#10B981' : '#EF4444',
-                  },
-                ]}
-              />
-              <Ionicons
-                name={item.icon}
-                size={32}
-                color={item.status === 'online' ? theme.colors.primary : theme.colors.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.itemName,
-                  { color: theme.colors.text },
-                  item.status === 'expired' && styles.expiredText,
-                ]}
-                numberOfLines={2}
-              >
-                {item.name}
-              </Text>
-              <Text
-                style={[
-                  styles.timer,
-                  {
-                    color:
-                      item.status === 'online' ? '#10B981' : '#EF4444',
-                  },
+                  styles.itemCard,
+                  { backgroundColor: theme.colors.background },
                 ]}
               >
-                {formatTimer(item)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+                <View
+                  style={[
+                    styles.statusIndicator,
+                    { backgroundColor: '#10B981' },
+                  ]}
+                />
+                <Ionicons
+                  name={item.icon}
+                  size={32}
+                  color={theme.colors.primary}
+                />
+                <Text
+                  style={[styles.itemName, { color: theme.colors.text }]}
+                  numberOfLines={2}
+                >
+                  {item.name}
+                </Text>
+                <Text style={[styles.timer, { color: '#10B981' }]}>
+                  {formatTimer(item)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+
+      {/* Expired Row */}
+      <View style={styles.rowContainer}>
+        <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Expired</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollView}>
+          <View style={styles.itemsContainer}>
+            {items.filter(item => item.status === 'expired').map((item) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.itemCard,
+                  { backgroundColor: theme.colors.background },
+                  styles.expiredCard,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statusIndicator,
+                    { backgroundColor: '#EF4444' },
+                  ]}
+                />
+                <Ionicons
+                  name={item.icon}
+                  size={32}
+                  color={theme.colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.itemName,
+                    { color: theme.colors.text },
+                    styles.expiredText,
+                  ]}
+                  numberOfLines={2}
+                >
+                  {item.name}
+                </Text>
+                <Text style={[styles.timer, { color: '#EF4444' }]}>
+                  {formatTimer(item)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
     </View>
   );
 };
@@ -178,6 +210,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 16,
     lineHeight: 20,
+  },
+  rowContainer: {
+    marginBottom: 16,
+  },
+  rowTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    marginLeft: 16,
   },
   scrollView: {
     marginHorizontal: -16,
