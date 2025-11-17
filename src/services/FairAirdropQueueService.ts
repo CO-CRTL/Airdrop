@@ -174,6 +174,16 @@ class FairAirdropQueueService {
       status.queueLength = queue.length;
       await this.saveQueueStatus(status);
 
+      // Record join time in QueueTimerService
+      const queueTimerService = await import('./QueueTimerService').then(m => m.default.getInstance());
+      await queueTimerService.recordJoinTime(
+        'main_queue_default',
+        'Main Queue',
+        cardanoAddress,
+        true, // This is main queue
+        false // Not allocated
+      );
+
       return {
         success: true,
         queuePosition: newEntry.queuePosition,

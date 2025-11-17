@@ -26,6 +26,11 @@ import ModelMarketplaceService from '../services/ModelMarketplaceService';
 import ModelExecutionService from '../services/ModelExecutionService';
 import AIModelManagementService from '../services/AIModelManagementService';
 import DecentralizedStorageService from '../services/DecentralizedStorageService';
+import OnChainModelTrainingService from '../services/OnChainModelTrainingService';
+import AIFleetManagementService from '../services/AIFleetManagementService';
+import WalletInvestigationService from '../services/WalletInvestigationService';
+import CrossChainDataAccessService from '../services/CrossChainDataAccessService';
+import OnChainKeyRefreshService from '../services/OnChainKeyRefreshService';
 
 type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts';
 
@@ -64,6 +69,11 @@ const CreativeScreen: React.FC = () => {
 
   const modelService = AIModelManagementService.getInstance();
   const storageService = DecentralizedStorageService.getInstance();
+  const trainingService = OnChainModelTrainingService;
+  const fleetService = AIFleetManagementService;
+  const investigationService = WalletInvestigationService;
+  const crossChainService = CrossChainDataAccessService;
+  const keyRefreshService = OnChainKeyRefreshService;
 
   const palantirService = PalantirIntegrationService;
   const modelBuilder = ModelBuilderService;

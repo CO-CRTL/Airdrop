@@ -10,7 +10,7 @@ import AWSCredentialsService from './AWSCredentialsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin' | 'huawei';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'moneta' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin' | 'huawei';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -1582,6 +1582,135 @@ export default class OAuthService {
   // ========================================
   // LAUNCH PROVIDERS - PHASE 2 & 3
   // ========================================
+
+  /**
+   * Sign in with Moneta (Parent OAuth Provider for USDM)
+   */
+  async signInWithMoneta(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithMonetaWeb();
+      } else {
+        return await this.signInWithMonetaMobile();
+      }
+    } catch (error: any) {
+      console.error('Moneta Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Moneta sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMonetaWeb(): Promise<OAuthResult> {
+    try {
+      const clientId = Constants.expoConfig?.extra?.MONETA_CLIENT_ID;
+      if (!clientId) {
+        throw new Error('Moneta Client ID not configured');
+      }
+
+      const redirectUri = `${window.location.origin}/auth/moneta/callback`;
+      const scope = 'openid profile email usdm_mint';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://moneta.io/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      const popup = window.open(authUrl, 'moneta-auth', 'width=500,height=600,scrollbars=yes,resizable=yes');
+      if (!popup) {
+        throw new Error('Failed to open Moneta authentication window');
+      }
+
+      const authCode = await this.waitForPopupResult(popup, 'moneta-auth');
+      if (!authCode) {
+        throw new Error('Moneta authentication was cancelled');
+      }
+
+      const userInfo = await this.exchangeMonetaCodeForUserInfo(authCode);
+      if (userInfo) {
+        const walletResult = await this.onboarderService.getOrCreateOnboarderWallet('moneta', userInfo.id, '0000');
+        
+        if (!walletResult.success || !walletResult.credentials) {
+          return {
+            success: false,
+            error: walletResult.error || 'Failed to create wallet'
+          };
+        }
+
+        return {
+          success: true,
+          user: {
+            id: userInfo.id,
+            provider: 'moneta',
+            walletAddress: walletResult.credentials.address,
+            walletManaged: true,
+            requiresPin: false,
+            onboarderCredentials: walletResult.credentials
+          }
+        };
+      } else {
+        return {
+          success: false,
+          error: 'Failed to get user information from Moneta'
+        };
+      }
+    } catch (error: any) {
+      console.error('Moneta Web Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Moneta sign in failed'
+      };
+    }
+  }
+
+  private async signInWithMonetaMobile(): Promise<OAuthResult> {
+    try {
+      // Redirect to web for Moneta authentication
+      const Linking = require('expo-linking');
+      const clientId = Constants.expoConfig?.extra?.MONETA_CLIENT_ID;
+      const redirectUri = Linking.createURL('/auth/moneta/callback');
+      const scope = 'openid profile email usdm_mint';
+      const state = this.generateRandomState();
+      
+      const authUrl = `https://moneta.io/oauth/authorize?` +
+        `client_id=${clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${state}`;
+
+      await Linking.openURL(authUrl);
+      
+      return {
+        success: false,
+        error: 'Please complete authentication in browser'
+      };
+    } catch (error: any) {
+      console.error('Moneta Mobile Signin error:', error);
+      return {
+        success: false,
+        error: error.message || 'Moneta mobile sign in failed'
+      };
+    }
+  }
+
+  private async exchangeMonetaCodeForUserInfo(authCode: string): Promise<any> {
+    try {
+      // In production, this would exchange the code for user info via Moneta API
+      // For now, return mock data
+      return {
+        id: 'moneta_' + Date.now(),
+        name: 'Moneta User'
+      };
+    } catch (error) {
+      console.error('Error exchanging Moneta code:', error);
+      throw error;
+    }
+  }
 
   /**
    * Sign in with Stripe

@@ -6,7 +6,7 @@
  * Keep favorite for later
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import ChainSelectionService from '../../services/ChainSelectionService';
 import QueueFavoriteService from '../../services/QueueFavoriteService';
+import QueueTimerService from '../../services/QueueTimerService';
+import CustomQueueService from '../../services/CustomQueueService';
 import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface PlayButtonChainDropdownProps {
@@ -34,14 +36,25 @@ const PlayButtonChainDropdown: React.FC<PlayButtonChainDropdownProps> = ({
   const { user } = useAuth();
   const [selectedChain, setSelectedChain] = useState<string>('ada+iag');
   const [favoriteQueues, setFavoriteQueues] = useState<any[]>([]);
+  const [queueTimers, setQueueTimers] = useState<Map<string, any>>(new Map());
   const [loading, setLoading] = useState(false);
 
   const chainService = ChainSelectionService.getInstance();
   const queueService = QueueFavoriteService.getInstance();
+  const queueTimerService = QueueTimerService.getInstance();
+  const customQueueService = CustomQueueService.getInstance();
 
   React.useEffect(() => {
     if (visible && user?.userId) {
       loadData();
+      loadQueueTimers();
+      
+      // Refresh timers every second
+      const timerInterval = setInterval(() => {
+        loadQueueTimers();
+      }, 1000);
+      
+      return () => clearInterval(timerInterval);
     }
   }, [visible, user?.userId]);
 
@@ -61,6 +74,52 @@ const PlayButtonChainDropdown: React.FC<PlayButtonChainDropdownProps> = ({
       console.error('Error loading chain dropdown data:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadQueueTimers = async () => {
+    try {
+      if (!user?.userId) return;
+      
+      // Get user's wallet address (would need to get from user context or wallet service)
+      // For now, we'll get timers for all queues
+      const timersMap = new Map();
+      
+      // Get main queue timer
+      const mainQueueId = customQueueService.getMainQueueId();
+      if (mainQueueId) {
+        const mainQueue = customQueueService.getQueue(mainQueueId);
+        if (mainQueue) {
+          // Get user's entry to find wallet address
+          const entries = customQueueService.getQueueEntries(mainQueueId);
+          const userEntry = entries.find(e => e.userId === user.userId);
+          if (userEntry) {
+            const timer = await queueTimerService.getQueueTimer(mainQueueId, userEntry.walletAddress);
+            if (timer) {
+              timersMap.set(mainQueueId, timer);
+            }
+          }
+        }
+      }
+      
+      // Get timers for favorite queues
+      for (const queue of favoriteQueues) {
+        const queueData = customQueueService.getQueue(queue.queueId);
+        if (queueData) {
+          const entries = customQueueService.getQueueEntries(queue.queueId);
+          const userEntry = entries.find(e => e.userId === user.userId);
+          if (userEntry) {
+            const timer = await queueTimerService.getQueueTimer(queue.queueId, userEntry.walletAddress);
+            if (timer) {
+              timersMap.set(queue.queueId, timer);
+            }
+          }
+        }
+      }
+      
+      setQueueTimers(timersMap);
+    } catch (error) {
+      console.error('Error loading queue timers:', error);
     }
   };
 
@@ -171,28 +230,43 @@ const PlayButtonChainDropdown: React.FC<PlayButtonChainDropdownProps> = ({
                 <Text style={styles.sectionSubtitle}>
                   Deselect if funds or supporting issues - keep for later
                 </Text>
-                {favoriteQueues.map((queue) => (
-                  <View key={queue.queueId} style={styles.queueItem}>
-                    <View style={styles.queueInfo}>
-                      <Text style={styles.queueName}>{queue.queueName}</Text>
-                      <Ionicons name="star" size={16} color="#F59E0B" />
+                {favoriteQueues.map((queue) => {
+                  const timer = queueTimers.get(queue.queueId);
+                  return (
+                    <View key={queue.queueId} style={styles.queueItem}>
+                      <View style={styles.queueInfo}>
+                        <View style={styles.queueHeader}>
+                          <Text style={styles.queueName}>{queue.queueName}</Text>
+                          <Ionicons name="star" size={16} color="#F59E0B" />
+                        </View>
+                        {timer && (
+                          <View style={styles.timerRow}>
+                            <Ionicons name="time-outline" size={14} color={timer.isReady ? "#10B981" : "#6B7280"} />
+                            <Text style={[styles.timerText, timer.isReady && styles.timerTextReady]}>
+                              {timer.isReady 
+                                ? 'Ready' 
+                                : queueTimerService.formatTimeRemaining(timer.timeRemainingMs)}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.queueActions}>
+                        <TouchableOpacity
+                          style={styles.deselectButton}
+                          onPress={() => handleDeselectQueue(queue.queueId, 'funds')}
+                        >
+                          <Text style={styles.deselectButtonText}>Deselect (Funds)</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.deselectButton}
+                          onPress={() => handleDeselectQueue(queue.queueId, 'supporting_issues')}
+                        >
+                          <Text style={styles.deselectButtonText}>Deselect (Issues)</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                    <View style={styles.queueActions}>
-                      <TouchableOpacity
-                        style={styles.deselectButton}
-                        onPress={() => handleDeselectQueue(queue.queueId, 'funds')}
-                      >
-                        <Text style={styles.deselectButtonText}>Deselect (Funds)</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.deselectButton}
-                        onPress={() => handleDeselectQueue(queue.queueId, 'supporting_issues')}
-                      >
-                        <Text style={styles.deselectButtonText}>Deselect (Issues)</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
           </ScrollView>
@@ -279,15 +353,34 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   queueInfo: {
+    flex: 1,
+    marginBottom: 8,
+  },
+  queueHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   queueName: {
     fontSize: 14,
     fontWeight: '600',
     color: '#111827',
+  },
+  timerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  timerText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  timerTextReady: {
+    color: '#10B981',
+    fontWeight: '600',
   },
   queueActions: {
     flexDirection: 'row',

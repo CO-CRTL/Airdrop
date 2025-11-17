@@ -28,6 +28,22 @@ const CoinDetailScreen: React.FC = () => {
 
   useEffect(() => {
     const run = async () => {
+      // Check if USDM or DJED and redirect if needed
+      const symbol = (coinData?.symbol || coinId || '').toUpperCase();
+      if (symbol === 'USDM') {
+        const requiresRedirect = await redirectService.requiresRedirect('USDM');
+        if (requiresRedirect) {
+          await redirectService.handleUSDMRedirect('buy');
+          return;
+        }
+      } else if (symbol === 'DJED') {
+        const requiresRedirect = await redirectService.requiresRedirect('DJED');
+        if (requiresRedirect) {
+          await redirectService.handleDJEDRedirect('buy');
+          return;
+        }
+      }
+
       setLoading(true);
       try {
         if (sourceTab === 'all') {

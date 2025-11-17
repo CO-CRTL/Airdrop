@@ -14,6 +14,16 @@ export interface OAuthProviderConfig {
 export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
   // 🔐 PARENT OAUTH PROVIDERS
   {
+    id: 'moneta',
+    name: 'Moneta',
+    displayName: 'Moneta',
+    tier: 'safe',
+    icon: 'cash',
+    color: '#00D4AA',
+    description: 'Moneta Parent OAuth - USDM stablecoin minting and management',
+    recommended: true,
+  },
+  {
     id: 'ramp',
     name: 'Ramp',
     displayName: 'Ramp',

@@ -102,7 +102,7 @@ class ComprehensiveSwapService {
       defaultToken: 'SNEK',
       rating: 4.8,
       features: ['Native Cardano', 'Low fees', 'Advanced trading', 'Liquidity pools', 'Off-Platform Option'],
-      supportedTokens: ['CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'SUNDAE', 'ADA'],
+      supportedTokens: ['CO', 'PY', 'SNEK', 'HOSKY', 'MIN', 'SUNDAE', 'ADA', 'USDM', 'DJED', 'SHEN'],
       oauthSupported: false,
       apiEndpoint: 'https://dhapi.io',
       isReferral: false
@@ -120,7 +120,7 @@ class ComprehensiveSwapService {
       defaultToken: 'CO',
       rating: 4.6,
       features: ['Yield farming', 'Liquidity pools', 'Cardano native'],
-      supportedTokens: ['CO', 'PY', 'ADA', 'MIN'],
+      supportedTokens: ['CO', 'PY', 'ADA', 'MIN', 'USDM', 'DJED', 'SHEN'],
       oauthSupported: false,
       apiEndpoint: 'https://api.saturnswap.io',
       referralCode: 'YOUR_REFERRAL_CODE',
@@ -160,7 +160,7 @@ class ComprehensiveSwapService {
       defaultToken: 'FUN',
       rating: 4.6,
       features: ['Community focused', 'FUN token', 'Simple interface'],
-      supportedTokens: ['FUN', 'CO', 'PY', 'ADA'],
+      supportedTokens: ['FUN', 'CO', 'PY', 'ADA', 'USDM', 'DJED', 'SHEN'],
       oauthSupported: false,
       apiEndpoint: 'https://api.snek.fun',
       referralCode: 'YOUR_REFERRAL_CODE',
@@ -180,7 +180,7 @@ class ComprehensiveSwapService {
       defaultToken: 'ERG',
       rating: 4.8,
       features: ['Native ERGO DEX', 'Cardano support', 'Low fees', 'Liquidity pools', 'ERG_PY/ERG_CO trading'],
-      supportedTokens: ['ERG', 'ERG_PY', 'ERG_CO', 'ADA', 'USDT', 'USDC'],
+      supportedTokens: ['ERG', 'ERG_PY', 'ERG_CO', 'ADA', 'USDT', 'USDC', 'USDM', 'DJED', 'SHEN'],
       oauthSupported: false,
       apiEndpoint: 'https://api.ergoplatform.com/api/v1'
     });

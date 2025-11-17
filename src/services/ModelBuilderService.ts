@@ -9,6 +9,7 @@ import PalantirIntegrationService, { PalantirModelTraining } from './PalantirInt
 
 export type ModelType = 'classification' | 'regression' | 'clustering' | 'nlp' | 'crypto_analytics' | 'transaction_analyzer' | 'market_predictor';
 export type Blockchain = 'cardano' | 'ergo';
+export type DeploymentTarget = 'wallet_layer' | 'blockchain_layer' | 'both';
 
 export interface ModelConfig {
   name: string;
@@ -36,7 +37,9 @@ export interface OnChainModel {
   userId: string;
   config: ModelConfig;
   blockchain: Blockchain;
+  deploymentTarget: DeploymentTarget;
   contractAddress: string;
+  walletLayerAddress?: string; // For wallet layer deployment
   txHash: string;
   deployedAt: Date;
   status: 'deployed' | 'active' | 'paused' | 'deprecated';
@@ -44,6 +47,7 @@ export interface OnChainModel {
   accuracy?: number;
   usageCount: number;
   revenue: number; // In ADA or ERG
+  validatedByNetwork: boolean; // Validated by solutions backing network
   metadata: {
     version: string;
     modelSize: number; // bytes
@@ -97,7 +101,8 @@ class ModelBuilderService {
     config: ModelConfig,
     blockchain: Blockchain,
     usePalantir: boolean = false,
-    palantirTrainingId?: string
+    palantirTrainingId?: string,
+    deploymentTarget: DeploymentTarget = 'blockchain_layer'
   ): Promise<ModelDeploymentResult> {
     try {
       // If using Palantir, get training results
@@ -118,13 +123,14 @@ class ModelBuilderService {
       // Generate model ID
       const modelId = `model_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-      // Deploy smart contract on blockchain
+      // Deploy smart contract on blockchain or wallet layer
       const deployment = await this.deployModelContract(
         userId,
         modelId,
         config,
         blockchain,
-        training
+        training,
+        deploymentTarget
       );
 
       if (!deployment.success) {
@@ -140,7 +146,9 @@ class ModelBuilderService {
         userId,
         config,
         blockchain,
+        deploymentTarget,
         contractAddress: deployment.contractAddress!,
+        walletLayerAddress: deployment.walletLayerAddress,
         txHash: deployment.txHash!,
         deployedAt: new Date(),
         status: 'deployed',
@@ -148,6 +156,7 @@ class ModelBuilderService {
         accuracy: training?.accuracy,
         usageCount: 0,
         revenue: 0,
+        validatedByNetwork: false, // Will be validated by network
         metadata: {
           version: '1.0.0',
           modelSize: this.estimateModelSize(config),
@@ -170,36 +179,112 @@ class ModelBuilderService {
   }
 
   /**
-   * Deploy model as smart contract on blockchain
+   * Deploy model as smart contract on blockchain or wallet layer
    */
   private async deployModelContract(
     userId: string,
     modelId: string,
     config: ModelConfig,
     blockchain: Blockchain,
-    training?: PalantirModelTraining
+    training?: PalantirModelTraining,
+    deploymentTarget: DeploymentTarget = 'blockchain_layer'
   ): Promise<{
     success: boolean;
     contractAddress?: string;
+    walletLayerAddress?: string;
     txHash?: string;
     gasEstimate?: number;
     error?: string;
   }> {
     try {
-      if (blockchain === 'cardano') {
-        return await this.deployOnCardano(userId, modelId, config, training);
-      } else if (blockchain === 'ergo') {
-        return await this.deployOnErgo(userId, modelId, config, training);
+      let result: {
+        success: boolean;
+        contractAddress?: string;
+        walletLayerAddress?: string;
+        txHash?: string;
+        gasEstimate?: number;
+        error?: string;
+      };
+
+      // Deploy to blockchain layer if needed
+      if (deploymentTarget === 'blockchain_layer' || deploymentTarget === 'both') {
+        if (blockchain === 'cardano') {
+          result = await this.deployOnCardano(userId, modelId, config, training);
+        } else if (blockchain === 'ergo') {
+          result = await this.deployOnErgo(userId, modelId, config, training);
+        } else {
+          return {
+            success: false,
+            error: 'Unsupported blockchain'
+          };
+        }
+
+        if (!result.success) {
+          return result;
+        }
       }
 
-      return {
-        success: false,
-        error: 'Unsupported blockchain'
-      };
+      // Deploy to wallet layer if needed (CIP-30 security)
+      if (deploymentTarget === 'wallet_layer' || deploymentTarget === 'both') {
+        const walletLayerResult = await this.deployOnWalletLayer(userId, modelId, config, blockchain);
+        if (walletLayerResult.success) {
+          result = {
+            ...result!,
+            walletLayerAddress: walletLayerResult.walletLayerAddress,
+            txHash: walletLayerResult.txHash || result?.txHash
+          };
+        }
+      }
+
+      return result || { success: false, error: 'Deployment target not specified' };
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Deployment failed'
+      };
+    }
+  }
+
+  /**
+   * Deploy model on wallet layer (CIP-30 security)
+   */
+  private async deployOnWalletLayer(
+    userId: string,
+    modelId: string,
+    config: ModelConfig,
+    blockchain: Blockchain
+  ): Promise<{
+    success: boolean;
+    walletLayerAddress?: string;
+    txHash?: string;
+    error?: string;
+  }> {
+    try {
+      // Wallet layer deployment uses CIP-30 for security
+      // Model runs in wallet context with wallet permissions
+      // Settlement returns to Cardano for governance
+
+      const walletLayerAddress = `wallet_${modelId}_${blockchain}`;
+      
+      // In production, this would:
+      // 1. Use CIP-30 wallet API to deploy model
+      // 2. Model runs with wallet permissions
+      // 3. All operations validated by wallet
+      // 4. Settlement transactions return to Cardano
+
+      const txHash = `0x${Math.random().toString(16).substr(2, 64)}`;
+
+      console.log(`Deploying model ${modelId} on wallet layer at ${walletLayerAddress}`);
+
+      return {
+        success: true,
+        walletLayerAddress,
+        txHash
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Wallet layer deployment failed'
       };
     }
   }

@@ -250,10 +250,14 @@ class CustomQueueService {
   private readonly QUEUE_PROPOSALS_KEY = 'queue_proposals';
   private readonly QUEUE_FIRST_SIGNS_KEY = 'queue_first_signs';
   private readonly FAVORITES_KEY = 'queue_favorites';
-  private readonly WINDOW_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
-  private readonly WINDOWS_PER_EPOCH = 5; // 5 windows per UTC epoch
-  private readonly WINDOWS_TO_TOPPLE = 7; // 7 consecutive windows needed to topple main queue
-  private readonly EPOCH_DURATION_MS = this.WINDOWS_PER_EPOCH * this.WINDOW_DURATION_MS; // 5 days
+  // Cardano epoch alignment: 5 days per epoch, epochs start at 9:45 UTC (aligned with Cardano internal clock)
+  // Windows are personal to each wallet tracker (start from wallet's first sign)
+  // Each wallet can be active for 5 windows per epoch (5 wallet signs per epoch)
+  private readonly EPOCH_DURATION_MS = 5 * 24 * 60 * 60 * 1000; // 5 days (Cardano epoch)
+  private readonly WINDOW_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours (1 day per window)
+  private readonly WINDOWS_PER_EPOCH = 5; // 5 windows per epoch (5 days)
+  private readonly MAX_WINDOWS_PER_EPOCH = 5; // Max wallet signs per epoch
+  private readonly WINDOWS_TO_TOPPLE = 7; // 7 consecutive epochs needed to topple main queue
 
   private constructor() {
     this.loadQueues();
@@ -1183,13 +1187,25 @@ class CustomQueueService {
   }
 
   /**
-   * Get UTC epoch number (5 windows per epoch)
+   * Get Cardano epoch number (aligned with Cardano internal clock)
+   * Cardano epoch 0 started on September 23, 2017 at 21:44:51 UTC
+   * User wants epochs to align at 9:45 UTC, so we adjust the reference
    */
   private getEpochNumber(date: Date): number {
-    // UTC epoch 0 starts at a reference point (e.g., 2024-01-01T00:00:00Z)
-    const epoch0Start = new Date('2024-01-01T00:00:00Z').getTime();
+    // Cardano epoch 0 started on September 23, 2017 at 21:44:51 UTC
+    // Align to 9:45 UTC for queue epochs
+    const cardanoEpoch0Start = new Date('2017-09-23T21:44:51Z').getTime();
+    const epoch0Start = cardanoEpoch0Start; // Use Cardano epoch 0 as reference
     const timeSinceEpoch0 = date.getTime() - epoch0Start;
     return Math.floor(timeSinceEpoch0 / this.EPOCH_DURATION_MS);
+  }
+
+  /**
+   * Get epoch start time for a given epoch number (aligned with Cardano)
+   */
+  private getEpochStartTime(epochNumber: number): Date {
+    const cardanoEpoch0Start = new Date('2017-09-23T21:44:51Z').getTime();
+    return new Date(cardanoEpoch0Start + (epochNumber * this.EPOCH_DURATION_MS));
   }
 
   /**

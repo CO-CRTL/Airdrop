@@ -27,6 +27,8 @@ import DangerZoneSection from './settings/DangerZoneSection';
 import CrossPlatformDownloadsSection from './settings/CrossPlatformDownloadsSection';
 import ImmutableSection from './settings/ImmutableSection';
 import SmartContractsSection from './settings/SmartContractsSection';
+import AddOAuthSection from './settings/AddOAuthSection';
+import AlgoSection from './settings/AlgoSection';
 
 interface SearchResult {
   pageId: ScreenType | 'global';
@@ -281,10 +283,16 @@ const ComprehensiveSettingsScreen: React.FC = () => {
         {/* 5. SMART CONTRACTS */}
         <SmartContractsSection />
 
-        {/* 6. Danger Zone */}
+        {/* 6. ADD OAUTH */}
+        <AddOAuthSection onOAuthAdded={loadSettings} />
+
+        {/* 7. ALGO */}
+        <AlgoSection />
+
+        {/* 8. Danger Zone */}
         <DangerZoneSection settings={settings} onUpdate={loadSettings} />
 
-        {/* 7. Log Out */}
+        {/* 9. Log Out */}
         <TouchableOpacity
           style={[styles.logoutButton, { backgroundColor: '#EF4444' }]}
           onPress={handleLogout}

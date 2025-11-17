@@ -28,7 +28,7 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
   const [showSeedPhrase, setShowSeedPhrase] = useState(false);
   const [seedWords, setSeedWords] = useState<string[]>([]);
   const [revealedWordIndex, setRevealedWordIndex] = useState<number | null>(null);
-  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | 'password-pins' | 'oauth' | 'password-flows' | 'collabs' | null>(null);
+  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | 'password-pins' | 'oauth' | 'password-flows' | 'collabs' | 'iagon' | null>(null);
   const [showTOTPSetup, setShowTOTPSetup] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [checkingTOTP, setCheckingTOTP] = useState(true);
@@ -133,6 +133,35 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
       } else {
         // Setup TOTP
         setShowTOTPSetup(true);
+      }
+      setPasswordPurpose(null);
+    } else if (passwordPurpose === 'iagon') {
+      // IAGON backup action
+      setShowPasswordModal(false);
+      setPassword('');
+      try {
+        const SelfHostingService = (await import('../../services/SelfHostingService')).default;
+        const hostingService = SelfHostingService.getInstance();
+        
+        // Get user's wallet address (would need to be passed or retrieved)
+        // For now, show alert to navigate to Operator tab
+        Alert.alert(
+          'IAGON Backup',
+          'Navigate to the Operator tab in Wallet to backup with IAGON SPO on Cardano.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Go to Operator', 
+              onPress: () => {
+                // Navigation would be handled by parent component
+                // This is a placeholder - actual navigation should be passed as prop
+              }
+            }
+          ]
+        );
+      } catch (error) {
+        console.error('Error setting up IAGON backup:', error);
+        Alert.alert('Error', 'Failed to setup IAGON backup');
       }
       setPasswordPurpose(null);
     } else {
@@ -263,6 +292,28 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
       </TouchableOpacity>
 
+      {/* Password (Flows/Co-signing) */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => {
+          setPasswordPurpose('password-flows');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="git-branch" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Password (Flows/Co-signing)
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Configure password flows and co-signing
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
       {/* Compute solutions */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
@@ -287,7 +338,7 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
 
       {/* Running/Joined Collabs */}
       <TouchableOpacity
-        style={styles.dangerItem}
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
         onPress={() => {
           setPasswordPurpose('collabs');
           setShowPasswordModal(true);
@@ -329,7 +380,7 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
       </TouchableOpacity>
 
-      {/* OAuth (Add/remove) */}
+      {/* OAuth (Add/remove) and Backups */}
       <TouchableOpacity
         style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
         onPress={() => {
@@ -341,10 +392,10 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
           <Ionicons name="key" size={20} color={theme.colors.text} />
           <View style={styles.dangerItemTextContainer}>
             <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
-              OAuth (Add/remove)
+              OAuth (Add/remove) and Backups
             </Text>
             <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
-              Manage OAuth connections
+              Manage OAuth connections and account backups. First OAuth is your backup OAuth. Recommended: 3+ providers.
             </Text>
           </View>
         </View>

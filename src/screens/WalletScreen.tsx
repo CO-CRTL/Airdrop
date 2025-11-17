@@ -68,6 +68,7 @@ import ProfileGridPanel from '../components/wallet/ProfileGridPanel';
 import WalletProviderService, { WalletId } from '../services/WalletProviderService';
 import CrossScreenLivestreamService from '../services/CrossScreenLivestreamService';
 import CheckTab from '../components/wallet/CheckTab';
+import OperatorTab from '../components/wallet/OperatorTab';
 
 // Import new Py system components
 import PyBalanceDisplay from '../components/PyBalanceDisplay';
@@ -79,7 +80,7 @@ import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
 import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
 import SnekBurnStats from '../components/credits/SnekBurnStats';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'utilities' | 'check';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'utilities' | 'check' | 'operator';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -983,7 +984,12 @@ const WalletScreen: React.FC = () => {
             />
           </View>
         );
-      
+      case 'operator':
+        return (
+          <View style={styles.tabContent}>
+            <OperatorTab walletAddress={claimingAddress || ''} />
+          </View>
+        );
       default:
         return renderPortfolioTab();
     }

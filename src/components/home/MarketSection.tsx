@@ -633,7 +633,38 @@ const MarketSection: React.FC = () => {
         data = cnaTokens; // Use CNAs for FUN tab (Snek.fun coins)
         break;
       case 'stocks':
-        data = []; // Empty for now - will show coming soon
+        // Include USDM and DJED in stocks tab
+        data = [
+          {
+            id: 'usdm',
+            symbol: 'USDM',
+            name: 'USDM Stablecoin',
+            marketCap: 0,
+            price: 1.0,
+            change24h: 0,
+            isStablecoin: true,
+            redirectToWeb: true, // Redirect to web if not signed up to Moneta
+          },
+          {
+            id: 'djed',
+            symbol: 'DJED',
+            name: 'DJED Stablecoin',
+            marketCap: 0,
+            price: 1.0,
+            change24h: 0,
+            isStablecoin: true,
+            redirectToWeb: true, // Redirect to web if not signed up to Moneta
+          },
+          {
+            id: 'shen',
+            symbol: 'SHEN',
+            name: 'SHEN Reserve Token',
+            marketCap: 0,
+            price: 0,
+            change24h: 0,
+            isStablecoin: false,
+          },
+        ];
         break;
       case 'ticker':
         data = []; // TICKER tab will show TickerVotingPage

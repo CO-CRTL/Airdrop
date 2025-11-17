@@ -13,6 +13,15 @@ interface CoinCardProps {
   onToggleFavorite: (coinId: string) => void;
   showCOStats?: boolean;
   currentTab?: 'all' | 'co' | 'py' | 'fun' | 'stocks';
+  // Validator stats (for coins that require validators)
+  validatorStats?: {
+    qp?: number; // Quality points
+    nativeTokens?: number;
+    hashrate?: number;
+    mempool?: number;
+    validatedBlocks?: number;
+    pools?: number;
+  };
 }
 
 const CoinCard: React.FC<CoinCardProps> = ({ 
@@ -21,7 +30,8 @@ const CoinCard: React.FC<CoinCardProps> = ({
   isFavorite = false,
   onToggleFavorite,
   showCOStats = false,
-  currentTab = 'all'
+  currentTab = 'all',
+  validatorStats
 }) => {
   const { isAuthenticated, user } = useAuth();
   const [isTicked, setIsTicked] = useState(false);
@@ -355,6 +365,50 @@ const CoinCard: React.FC<CoinCardProps> = ({
           </View>
         </View>
       )}
+
+      {/* Validator Stats Row (for coins that require validators) - shown next to advanced price and chart data */}
+      {validatorStats && (validatorStats.qp !== undefined || validatorStats.nativeTokens !== undefined || 
+        validatorStats.hashrate !== undefined || validatorStats.mempool !== undefined || 
+        validatorStats.validatedBlocks !== undefined || validatorStats.pools !== undefined) && (
+        <View style={styles.validatorStatsContainer}>
+          {validatorStats.qp !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="star-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>QP: {formatNumber(validatorStats.qp)}</Text>
+            </View>
+          )}
+          {validatorStats.nativeTokens !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="cube-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>Tokens: {formatNumber(validatorStats.nativeTokens)}</Text>
+            </View>
+          )}
+          {validatorStats.hashrate !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="flash-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>Hash: {formatHashrate(validatorStats.hashrate)}</Text>
+            </View>
+          )}
+          {validatorStats.mempool !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="layers-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>Mempool: {formatNumber(validatorStats.mempool)}</Text>
+            </View>
+          )}
+          {validatorStats.validatedBlocks !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="checkmark-circle-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>Blocks: {formatNumber(validatorStats.validatedBlocks)}</Text>
+            </View>
+          )}
+          {validatorStats.pools !== undefined && (
+            <View style={styles.validatorStat}>
+              <Ionicons name="water-outline" size={10} color="#6B7280" />
+              <Text style={styles.validatorStatText}>Pools: {formatNumber(validatorStats.pools)}</Text>
+            </View>
+          )}
+        </View>
+      )}
     </TouchableOpacity>
   );
 };
@@ -396,6 +450,14 @@ function formatADA(v: number) {
   if (v >= 1000000) return `${(v / 1000000).toFixed(2)}M`;
   if (v >= 1000) return `${(v / 1000).toFixed(2)}K`;
   return v.toFixed(2);
+}
+
+function formatHashrate(v: number) {
+  if (v >= 1000000000000) return `${(v / 1000000000000).toFixed(2)}TH/s`;
+  if (v >= 1000000000) return `${(v / 1000000000).toFixed(2)}GH/s`;
+  if (v >= 1000000) return `${(v / 1000000).toFixed(2)}MH/s`;
+  if (v >= 1000) return `${(v / 1000).toFixed(2)}KH/s`;
+  return `${v.toFixed(2)}H/s`;
 }
 
 const styles = StyleSheet.create({
@@ -566,6 +628,25 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: '#111827',
     fontWeight: '600',
+  },
+  validatorStatsContainer: {
+    position: 'absolute',
+    bottom: 4,
+    right: 8,
+    flexDirection: 'row',
+    gap: 8 as any,
+    flexWrap: 'wrap',
+    maxWidth: '60%',
+  },
+  validatorStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3 as any,
+  },
+  validatorStatText: {
+    fontSize: 8,
+    color: '#6B7280',
+    fontWeight: '500',
   },
 });
 

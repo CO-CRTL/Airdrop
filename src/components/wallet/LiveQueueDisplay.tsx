@@ -11,6 +11,8 @@ import LiveQueueService from '../../services/LiveQueueService';
 import { LiveQueueEntry } from '../../services/LiveQueueService';
 import LiveAirdropsDisplay from '../LiveAirdropsDisplay';
 import AirdropVisualizationBar from '../AirdropVisualizationBar';
+import QueueTimerService from '../../services/QueueTimerService';
+import { MainQueueTimerStatus } from '../../services/QueueTimerService';
 
 interface LiveQueueDisplayProps {
   currentUserId?: string;
@@ -22,6 +24,11 @@ interface QueueTooltipState {
   position: { x: number; y: number };
   entry: LiveQueueEntry | null;
   details: any;
+  timerInfo?: {
+    timeRemaining: string;
+    exactTime: string;
+    isReady: boolean;
+  };
 }
 
 const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRefresh }) => {
@@ -36,18 +43,22 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
     entry: null,
     details: null
   });
+  const [mainQueueTimerStatus, setMainQueueTimerStatus] = useState<MainQueueTimerStatus | null>(null);
 
   const liveQueueService = LiveQueueService.getInstance();
+  const queueTimerService = QueueTimerService.getInstance();
 
   useEffect(() => {
     checkSecretSignStatus();
     loadQueueData();
+    loadMainQueueTimer();
     
     // Auto-refresh every 5 seconds
     const interval = setInterval(() => {
       if (liveQueueService.needsRefresh()) {
         loadQueueData();
       }
+      loadMainQueueTimer();
     }, 5000);
 
     return () => clearInterval(interval);
@@ -69,6 +80,27 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
       console.error('Error loading queue data:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMainQueueTimer = async () => {
+    try {
+      if (!currentUserId) return;
+      // Get wallet address from queue data or user context
+      const queueData = await liveQueueService.getLiveQueue(currentUserId);
+      const userEntry = queueData.entries.find((e: LiveQueueEntry) => e.isCurrentUser);
+      if (userEntry) {
+        const walletAddress = userEntry.preferredChain === 'ergo' ? userEntry.ergoAddress : userEntry.cardanoAddress;
+        const status = await queueTimerService.getMainQueueTimerStatus(walletAddress);
+        setMainQueueTimerStatus(status);
+      } else {
+        // User not in queue yet, but we can still check timer status
+        // Try to get wallet from user context or set default status
+        const status = await queueTimerService.getMainQueueTimerStatus('');
+        setMainQueueTimerStatus(status);
+      }
+    } catch (error) {
+      console.error('Error loading main queue timer:', error);
     }
   };
 
@@ -95,12 +127,35 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
   const handleWalletHover = async (entry: LiveQueueEntry, event: any) => {
     const { pageX, pageY } = event.nativeEvent;
     const details = await liveQueueService.getWalletDetails(entry.userId);
+    
+    // Get timer info for this queue entry
+    let timerInfo = undefined;
+    try {
+      const walletAddress = entry.preferredChain === 'ergo' ? entry.ergoAddress : entry.cardanoAddress;
+      const customQueueService = await import('../../services/CustomQueueService').then(m => m.default.getInstance());
+      const mainQueueId = customQueueService.getMainQueueId();
+      
+      // Check if this is main queue or get queue ID
+      const queueId = mainQueueId || 'main_queue_default';
+      const timer = await queueTimerService.getQueueTimer(queueId, walletAddress);
+      
+      if (timer) {
+        timerInfo = {
+          timeRemaining: queueTimerService.formatTimeRemaining(timer.timeRemainingMs),
+          exactTime: queueTimerService.formatExactTimeRemaining(timer.timeRemainingMs),
+          isReady: timer.isReady
+        };
+      }
+    } catch (error) {
+      console.error('Error getting timer info:', error);
+    }
 
     setTooltip({
       visible: true,
       position: { x: pageX, y: pageY },
       entry,
-      details
+      details,
+      timerInfo
     });
 
     // Auto-hide after 5 seconds
@@ -174,13 +229,28 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
         </TouchableOpacity>
       </View>
 
-      {/* Your Position Highlight */}
+      {/* Your Position Highlight with Timer */}
       {queueData.isUserInQueue && queueData.userPosition !== -1 && (
         <View style={styles.userPositionCard}>
           <Ionicons name="pulse" size={20} color="#10B981" />
-          <Text style={styles.userPositionText}>
-            Your Position: <Text style={styles.userPositionNumber}>#{queueData.userPosition}</Text> / {queueData.totalPlayers}
-          </Text>
+          <View style={styles.userPositionInfo}>
+            <Text style={styles.userPositionText}>
+              Your Position: <Text style={styles.userPositionNumber}>#{queueData.userPosition}</Text> / {queueData.totalPlayers}
+            </Text>
+            {mainQueueTimerStatus && (
+              <View style={styles.timerContainer}>
+                {mainQueueTimerStatus.isReady ? (
+                  <View style={[styles.rainbowIndicator, { backgroundColor: queueTimerService.getRainbowColor(mainQueueTimerStatus.rainbowColorIndex) }]}>
+                    <Text style={styles.timerText}>Main Queue Ready</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.timerText}>
+                    Timer: {queueTimerService.formatTimeRemaining(mainQueueTimerStatus.timeRemainingMs)}
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
         </View>
       )}
 
@@ -248,6 +318,14 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
             <Text style={styles.tooltipLabel}>Position:</Text>
             <Text style={styles.tooltipValue}>#{tooltip.details.position}</Text>
           </View>
+          {tooltip.timerInfo && (
+            <View style={styles.tooltipSection}>
+              <Text style={styles.tooltipLabel}>Queue Timer:</Text>
+              <Text style={styles.tooltipValue}>
+                {tooltip.timerInfo.exactTime}
+              </Text>
+            </View>
+          )}
           <View style={styles.tooltipSection}>
             <Text style={styles.tooltipLabel}>Cardano:</Text>
             <Text style={styles.tooltipValue} numberOfLines={1}>
@@ -357,6 +435,9 @@ const createStyles = (theme: any) => StyleSheet.create({
     marginBottom: 16,
     gap: 8
   },
+  userPositionInfo: {
+    flex: 1
+  },
   userPositionText: {
     fontSize: 16,
     fontWeight: '600',
@@ -366,6 +447,20 @@ const createStyles = (theme: any) => StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#10B981'
+  },
+  timerContainer: {
+    marginTop: 4
+  },
+  timerText: {
+    fontSize: 12,
+    color: '#10B981',
+    fontWeight: '500'
+  },
+  rainbowIndicator: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    alignSelf: 'flex-start'
   },
   queueList: {
     maxHeight: 400
