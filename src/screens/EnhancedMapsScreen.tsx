@@ -22,6 +22,7 @@ import ReviewBadgesWeb from '../components/travel/ReviewBadgesWeb';
 import MapPulseService, { PulseSource, PulseVisualization } from '../services/MapPulseService';
 import { useAuth } from '../context/UnifiedAuthContext';
 import OAuthService from '../services/OAuthService';
+import HistoricalArchiveService from '../services/HistoricalArchiveService';
 
 // Utility functions for debouncing and throttling
 const debounce = <T extends (...args: any[]) => any>(func: T, wait: number): ((...args: Parameters<T>) => void) => {
@@ -80,6 +81,7 @@ const EnhancedMapsScreen: React.FC = () => {
   const esgService = ESGService.getInstance();
   const evChargingService = EVChargingService.getInstance();
   const mapPulseService = MapPulseService.getInstance();
+  const historicalArchiveService = HistoricalArchiveService.getInstance();
   const { user } = useAuth();
   const mapRef = useRef<HTMLDivElement>(null);
   
@@ -90,6 +92,10 @@ const EnhancedMapsScreen: React.FC = () => {
   
   // ESG state
   const [esgScores, setEsgScores] = useState<ESGScore[]>([]);
+  
+  // Historical archives state
+  const [historicalArchives, setHistoricalArchives] = useState<any[]>([]);
+  const [showArchiveMarkers, setShowArchiveMarkers] = useState(true);
 
   // Map provider state
   const [currentMapProvider, setCurrentMapProvider] = useState<MapProvider>('waze');
@@ -108,6 +114,10 @@ const EnhancedMapsScreen: React.FC = () => {
   const [chargingPoints, setChargingPoints] = useState<EVChargingPoint[]>([]);
   const [selectedChargingPoint, setSelectedChargingPoint] = useState<EVChargingPoint | null>(null);
   const [showChargingPoints, setShowChargingPoints] = useState(true);
+
+  // Lights state (for map visualization)
+  const [showLights, setShowLights] = useState(true);
+  const [mapLights, setMapLights] = useState<Array<{ id: string; lat: number; lng: number; intensity: number; color: string }>>([]);
 
   // Privacy state
   const [privacyStatus, setPrivacyStatus] = useState(discoveryService.getPrivacyStatus());
@@ -130,6 +140,12 @@ const EnhancedMapsScreen: React.FC = () => {
       if (showPulses && user?.userId) {
         loadPulses();
       }
+      if (showLights && currentLocation) {
+        loadMapLights();
+      }
+      if (showArchiveMarkers && currentLocation) {
+        loadHistoricalArchives();
+      }
     } else if (currentMapMode === 'vicinity') {
       loadVicinityData();
       if (currentLocation) {
@@ -141,8 +157,11 @@ const EnhancedMapsScreen: React.FC = () => {
       if (showPulses && user?.userId) {
         loadPulses();
       }
+      if (showLights && currentLocation) {
+        loadMapLights();
+      }
     }
-  }, [currentMapMode, currentLocation, showChargingPoints, showPulses, user?.userId]);
+  }, [currentMapMode, currentLocation, showChargingPoints, showPulses, showLights, user?.userId]);
 
   // Load pulse visualization
   const loadPulses = async () => {
@@ -182,6 +201,25 @@ const EnhancedMapsScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Error loading ESG scores:', error);
+    }
+  };
+
+  // Load map lights (city lights, infrastructure, etc.)
+  const loadMapLights = async () => {
+    try {
+      if (!currentLocation) return;
+      
+      // Generate lights based on location (city lights, infrastructure, etc.)
+      // In production, this would come from a real data source
+      const lights = [
+        { id: 'light1', lat: currentLocation.lat + 0.01, lng: currentLocation.lng + 0.01, intensity: 0.8, color: '#FFD700' },
+        { id: 'light2', lat: currentLocation.lat - 0.01, lng: currentLocation.lng + 0.01, intensity: 0.6, color: '#FFA500' },
+        { id: 'light3', lat: currentLocation.lat + 0.01, lng: currentLocation.lng - 0.01, intensity: 0.7, color: '#FFFF00' },
+        { id: 'light4', lat: currentLocation.lat - 0.01, lng: currentLocation.lng - 0.01, intensity: 0.9, color: '#FFD700' },
+      ];
+      setMapLights(lights);
+    } catch (error) {
+      console.error('Error loading map lights:', error);
     }
   };
 
@@ -255,6 +293,31 @@ const EnhancedMapsScreen: React.FC = () => {
       console.error('Error loading world map:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadHistoricalArchives = async () => {
+    if (!currentLocation) return;
+    try {
+      // Load archives near current location (with privacy - no exact coordinates exposed)
+      const archives = await historicalArchiveService.getArchivesByLocation({
+        lat: currentLocation.lat,
+        lng: currentLocation.lng,
+        radius: 50, // 50km radius
+      });
+      // Round coordinates to protect privacy (show general area only)
+      const privacySafeArchives = archives.map(arch => ({
+        ...arch,
+        location: {
+          ...arch.location,
+          // Round to ~1km precision to protect exact location
+          lat: Math.round(arch.location.lat * 100) / 100,
+          lng: Math.round(arch.location.lng * 100) / 100,
+        },
+      }));
+      setHistoricalArchives(privacySafeArchives);
+    } catch (error) {
+      console.error('Error loading historical archives:', error);
     }
   };
 
@@ -817,6 +880,64 @@ const EnhancedMapsScreen: React.FC = () => {
                   )}
                 </div>
                 
+                {/* Historical Archive Markers */}
+                {showArchiveMarkers && historicalArchives.length > 0 && (
+                  <div className="mb-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-lg font-semibold text-gray-700">Historical Archives</h3>
+                      <button
+                        onClick={() => setShowArchiveMarkers(!showArchiveMarkers)}
+                        className="text-sm text-blue-600 hover:text-blue-800"
+                      >
+                        {showArchiveMarkers ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {historicalArchives.map((archive) => (
+                        <div
+                          key={archive.id}
+                          className="bg-white border border-gray-200 rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+                          onClick={() => {
+                            // Show archive details without exposing exact location
+                            alert(`Archive: ${archive.title}\n\n${archive.description || 'No description'}\n\nBy: ${archive.minterName}\n\nLocation: General area (privacy protected)`);
+                          }}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Ionicons name="document-text" size={16} color="#3154A5" />
+                                <h4 className="font-medium text-gray-900">{archive.title}</h4>
+                              </div>
+                              {archive.description && (
+                                <p className="text-sm text-gray-600 mb-2 line-clamp-2">
+                                  {archive.description}
+                                </p>
+                              )}
+                              <div className="flex items-center gap-4 text-xs text-gray-500">
+                                <span className="flex items-center gap-1">
+                                  <Ionicons name="person" size={12} />
+                                  {archive.minterName}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Ionicons name="eye" size={12} />
+                                  {archive.viewCount} views
+                                </span>
+                                {archive.onChainTxHash && (
+                                  <span className="flex items-center gap-1 text-green-600">
+                                    <Ionicons name="checkmark-circle" size={12} />
+                                    On-chain
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Country Holiday Cards */}
                 {worldLocations.filter(loc => loc.type === 'country').length > 0 && (
                   <div className="mt-4">
@@ -901,6 +1022,23 @@ const EnhancedMapsScreen: React.FC = () => {
                     name={showChargingPoints ? 'eye' : 'eye-off'} 
                     size={18} 
                     color={showChargingPoints ? '#3B82F6' : '#6B7280'} 
+                  />
+                </button>
+              </div>
+              {/* Lights Toggle */}
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <Ionicons name="bulb" size={20} color="#FFD700" />
+                  Map Lights ({mapLights.length})
+                </h3>
+                <button
+                  onClick={() => setShowLights(!showLights)}
+                  className={`p-1 rounded ${showLights ? 'bg-yellow-100' : 'bg-gray-100'}`}
+                >
+                  <Ionicons 
+                    name={showLights ? 'eye' : 'eye-off'} 
+                    size={18} 
+                    color={showLights ? '#FFD700' : '#6B7280'} 
                   />
                 </button>
               </div>

@@ -22,6 +22,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import OAuthService from '../services/OAuthService';
 import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
+import AlgoPresetService from '../services/AlgoPresetService';
 
 interface OAuthHeaderDropdownProps {
   visible: boolean;
@@ -34,6 +35,8 @@ const OAuthHeaderDropdown: React.FC<OAuthHeaderDropdownProps> = ({ visible, onCl
   const [connectedProviders, setConnectedProviders] = useState<Set<string>>(new Set());
   const [providerStates, setProviderStates] = useState<Map<string, boolean>>(new Map());
   const [showConnectModal, setShowConnectModal] = useState<string | null>(null);
+  const [showAlgoPresets, setShowAlgoPresets] = useState(false);
+  const algoPresetService = AlgoPresetService.getInstance();
 
   useEffect(() => {
     if (visible && user) {
@@ -148,9 +151,18 @@ const OAuthHeaderDropdown: React.FC<OAuthHeaderDropdownProps> = ({ visible, onCl
           >
             <View style={styles.header}>
               <Text style={[styles.title, { color: theme.colors.text }]}>OAuth Providers</Text>
-              <TouchableOpacity onPress={onClose}>
-                <Ionicons name="close" size={24} color={theme.colors.text} />
-              </TouchableOpacity>
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  style={[styles.algoButton, { backgroundColor: theme.colors.primary }]}
+                  onPress={() => setShowAlgoPresets(true)}
+                >
+                  <Ionicons name="options" size={18} color="#FFFFFF" />
+                  <Text style={styles.algoButtonText}>ALGO</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={onClose}>
+                  <Ionicons name="close" size={24} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <ScrollView style={styles.providersList}>
@@ -243,6 +255,100 @@ const OAuthHeaderDropdown: React.FC<OAuthHeaderDropdownProps> = ({ visible, onCl
           </View>
         </View>
       </Modal>
+
+      {/* ALGO Presets Modal */}
+      <Modal visible={showAlgoPresets} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.algoModal, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.algoHeader}>
+              <Text style={[styles.algoTitle, { color: theme.colors.text }]}>Quick ALGO Presets</Text>
+              <TouchableOpacity onPress={() => setShowAlgoPresets(false)}>
+                <Ionicons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.algoPresetsList}>
+              <Text style={[styles.algoSectionTitle, { color: theme.colors.textSecondary }]}>
+                Apply Weighting from Settings
+              </Text>
+              <TouchableOpacity
+                style={[styles.algoPresetItem, { backgroundColor: theme.colors.background }]}
+                onPress={async () => {
+                  // Apply current settings weights
+                  Alert.alert('Applied', 'Current ALGO settings from Settings applied');
+                  setShowAlgoPresets(false);
+                }}
+              >
+                <Ionicons name="settings" size={20} color={theme.colors.primary} />
+                <View style={styles.algoPresetInfo}>
+                  <Text style={[styles.algoPresetName, { color: theme.colors.text }]}>
+                    Use Settings ALGO
+                  </Text>
+                  <Text style={[styles.algoPresetDesc, { color: theme.colors.textSecondary }]}>
+                    Apply the weighting configured in Settings
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+
+              <Text style={[styles.algoSectionTitle, { color: theme.colors.textSecondary }]}>
+                Quick Presets
+              </Text>
+              {['balanced', 'focused', 'diversified'].map(presetId => {
+                const preset = algoPresetService.getPreset(presetId);
+                if (!preset) return null;
+
+                return (
+                  <TouchableOpacity
+                    key={presetId}
+                    style={[styles.algoPresetItem, { backgroundColor: theme.colors.background }]}
+                    onPress={async () => {
+                      const providers = Array.from(connectedProviders);
+                      const weights = algoPresetService.calculatePresetWeights(presetId, providers);
+                      await algoPresetService.applyPreset(user?.userId || '', presetId, providers);
+                      Alert.alert('Applied', `${preset.name} preset applied`);
+                      setShowAlgoPresets(false);
+                    }}
+                  >
+                    <Ionicons name="flash" size={20} color={theme.colors.primary} />
+                    <View style={styles.algoPresetInfo}>
+                      <Text style={[styles.algoPresetName, { color: theme.colors.text }]}>
+                        {preset.name}
+                      </Text>
+                      <Text style={[styles.algoPresetDesc, { color: theme.colors.textSecondary }]}>
+                        {preset.description}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+                  </TouchableOpacity>
+                );
+              })}
+
+              <Text style={[styles.algoSectionTitle, { color: theme.colors.textSecondary }]}>
+                Page-Specific ALGOs
+              </Text>
+              <TouchableOpacity
+                style={[styles.algoPresetItem, { backgroundColor: theme.colors.background }]}
+                onPress={() => {
+                  Alert.alert('Page ALGOs', 'Create premade ALGO for this page');
+                  // TODO: Navigate to page ALGO creator
+                }}
+              >
+                <Ionicons name="document-text" size={20} color={theme.colors.primary} />
+                <View style={styles.algoPresetInfo}>
+                  <Text style={[styles.algoPresetName, { color: theme.colors.text }]}>
+                    Create Page ALGO
+                  </Text>
+                  <Text style={[styles.algoPresetDesc, { color: theme.colors.textSecondary }]}>
+                    Set custom ALGO for this page
+                  </Text>
+                </View>
+                <Ionicons name="add-circle" size={20} color={theme.colors.primary} />
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 };
@@ -325,6 +431,74 @@ const styles = StyleSheet.create({
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  algoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    gap: 4,
+  },
+  algoButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  algoModal: {
+    width: '90%',
+    maxWidth: 400,
+    maxHeight: '80%',
+    borderRadius: 12,
+  },
+  algoHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  algoTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  algoPresetsList: {
+    maxHeight: 500,
+  },
+  algoSectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    marginTop: 16,
+    marginBottom: 8,
+    marginHorizontal: 16,
+  },
+  algoPresetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 8,
+    gap: 12,
+  },
+  algoPresetInfo: {
+    flex: 1,
+  },
+  algoPresetName: {
+    fontSize: 16,
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  algoPresetDesc: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   title: {
     fontSize: 18,

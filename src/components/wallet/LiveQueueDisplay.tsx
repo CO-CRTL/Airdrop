@@ -314,18 +314,70 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
       {tooltip.visible && tooltip.entry && tooltip.details && (
         <View style={[styles.tooltip, { left: tooltip.position.x, top: tooltip.position.y }]}>
           <Text style={styles.tooltipTitle}>Wallet Details</Text>
+          
+          {/* Visual Queue Position Bar */}
+          {tooltip.details.position > 0 && queueData.totalPlayers > 0 && (
+            <View style={styles.tooltipSection}>
+              <View style={styles.queuePositionBarContainer}>
+                <View style={styles.queuePositionBar}>
+                  <View
+                    style={[
+                      styles.queuePositionFill,
+                      {
+                        width: `${(tooltip.details.position / queueData.totalPlayers) * 100}%`,
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.queuePositionMarker,
+                      {
+                        left: `${((tooltip.details.position - 1) / queueData.totalPlayers) * 100}%`,
+                      },
+                    ]}
+                  >
+                    <View style={styles.queuePositionDot} />
+                    <Text style={styles.queuePositionLabel}>
+                      #{tooltip.details.position}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.queuePositionLabels}>
+                  <Text style={styles.queuePositionLabelText}>Start</Text>
+                  <Text style={styles.queuePositionLabelText}>End</Text>
+                </View>
+              </View>
+            </View>
+          )}
+
           <View style={styles.tooltipSection}>
             <Text style={styles.tooltipLabel}>Position:</Text>
-            <Text style={styles.tooltipValue}>#{tooltip.details.position}</Text>
+            <Text style={styles.tooltipValue}>#{tooltip.details.position} / {queueData.totalPlayers}</Text>
           </View>
+          
           {tooltip.timerInfo && (
             <View style={styles.tooltipSection}>
               <Text style={styles.tooltipLabel}>Queue Timer:</Text>
               <Text style={styles.tooltipValue}>
                 {tooltip.timerInfo.exactTime}
               </Text>
+              {tooltip.timerInfo.timeRemainingMs > 0 && (
+                <View style={styles.timerProgressContainer}>
+                  <View style={styles.timerProgressBar}>
+                    <View
+                      style={[
+                        styles.timerProgressFill,
+                        {
+                          width: `${((24 * 60 * 60 * 1000 - tooltip.timerInfo.timeRemainingMs) / (24 * 60 * 60 * 1000)) * 100}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              )}
             </View>
           )}
+          
           <View style={styles.tooltipSection}>
             <Text style={styles.tooltipLabel}>Cardano:</Text>
             <Text style={styles.tooltipValue} numberOfLines={1}>
@@ -551,6 +603,73 @@ const createStyles = (theme: any) => StyleSheet.create({
     fontSize: 12,
     color: theme.colors.text,
     fontFamily: 'monospace'
+  },
+  queuePositionBarContainer: {
+    marginTop: 8,
+    marginBottom: 4
+  },
+  queuePositionBar: {
+    height: 24,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    position: 'relative',
+    overflow: 'visible',
+    borderWidth: 1,
+    borderColor: theme.colors.border
+  },
+  queuePositionFill: {
+    height: '100%',
+    backgroundColor: theme.colors.primary + '40',
+    borderRadius: 12,
+    position: 'absolute',
+    left: 0,
+    top: 0
+  },
+  queuePositionMarker: {
+    position: 'absolute',
+    top: -8,
+    transform: [{ translateX: -8 }],
+    alignItems: 'center'
+  },
+  queuePositionDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: theme.colors.primary,
+    borderWidth: 2,
+    borderColor: '#FFFFFF'
+  },
+  queuePositionLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginTop: 2,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: 4,
+    borderRadius: 4
+  },
+  queuePositionLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4
+  },
+  queuePositionLabelText: {
+    fontSize: 10,
+    color: theme.colors.textSecondary
+  },
+  timerProgressContainer: {
+    marginTop: 8
+  },
+  timerProgressBar: {
+    height: 6,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 3,
+    overflow: 'hidden'
+  },
+  timerProgressFill: {
+    height: '100%',
+    backgroundColor: theme.colors.primary,
+    borderRadius: 3
   }
 });
 

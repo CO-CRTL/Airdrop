@@ -18,6 +18,7 @@ export type WidgetType =
   | 'music' 
   | 'gaming' 
   | 'social' 
+  | 'algo-settings'
   | 'custom';
 
 export interface WidgetPosition {
@@ -101,6 +102,23 @@ export interface CustomPage {
   order: number;
   createdAt: Date;
   updatedAt: Date;
+  // Danger zone integration
+  hasDangerZone?: boolean;
+  coSignersOnly?: boolean; // Private custom widget screens (co-signers only)
+  requiresPassword?: boolean;
+  requiresCredentials?: boolean;
+  credentialType?: 'password' | 'pin' | 'biometric' | 'wallet_signature';
+  walletAddresses?: string[]; // Specific wallets that can access
+  // Navigation
+  canNavigateTo?: string[]; // Page IDs that can be navigated to from this page
+  navigationType?: 'folder' | 'individual';
+  // Taskbar icon
+  taskbarIcon?: {
+    icon: string;
+    label: string;
+    type: 'folder' | 'individual';
+    saved: boolean; // Disappears when you leave unless you save
+  };
 }
 
 export interface NavigationSlot {

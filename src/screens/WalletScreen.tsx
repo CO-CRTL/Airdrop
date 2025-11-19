@@ -10,6 +10,7 @@ import {
   Modal,
   TouchableOpacity,
   Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,6 +30,7 @@ import UnFrackTab from '../components/unfrack/UnFrackTab';
 import ProfileViewsService from '../services/ProfileViewsService';
 import DispenserPriceComparisonSection from '../components/dispenser/DispenserPriceComparisonSection';
 import UniversalAccessCardManager from '../components/UniversalAccessCardManager';
+import EDICalculator from '../components/dispenser/EDICalculator';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { MainTabParamList } from '../navigation/types';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -80,7 +82,7 @@ import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
 import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
 import SnekBurnStats from '../components/credits/SnekBurnStats';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'utilities' | 'check' | 'operator';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'showcase' | 'temp' | 'utilities' | 'check' | 'operator';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
@@ -125,6 +127,9 @@ const WalletScreen: React.FC = () => {
   const [coAdaPrice, setCoAdaPrice] = useState<number>(0);
   const [coErgPrice, setCoErgPrice] = useState<number>(0);
   
+  // EDI Calculator state
+  const [showEDICalculator, setShowEDICalculator] = useState(false);
+
   // Py window popup states
   const [showPyWindow, setShowPyWindow] = useState(false);
   const [pyWindowData, setPyWindowData] = useState<{
@@ -790,6 +795,25 @@ const WalletScreen: React.FC = () => {
         </>
       )}
 
+      {/* Bridge Access from Dispenser */}
+      <Card title="Bridge Assets">
+        <View style={styles.bridgeContainer}>
+          <Text style={styles.bridgeDescription}>
+            Bridge your assets between different blockchains. Access from Dispenser or Coin Markets.
+          </Text>
+          <TouchableOpacity
+            style={styles.bridgeButton}
+            onPress={() => {
+              setActiveTab('bridge');
+            }}
+          >
+            <Ionicons name="swap-horizontal" size={20} color="#FFFFFF" />
+            <Text style={styles.bridgeButtonText}>Open Bridge</Text>
+          </TouchableOpacity>
+        </View>
+      </Card>
+      <View style={{ height: 16 }} />
+
       {/* Universal Access Cards (0 fees on ERGO) */}
       {claimingAddress && (
         <>
@@ -829,8 +853,44 @@ const WalletScreen: React.FC = () => {
           <View style={{ height: 16 }} />
         </>
       )}
+
+      {/* EDI Calculator */}
+      <View style={{ padding: 16 }}>
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: '#F3F4F6',
+            padding: 16,
+            borderRadius: 8,
+            gap: 12,
+          }}
+          onPress={() => setShowEDICalculator(true)}
+        >
+          <Ionicons name="calculator" size={24} color="#3154A5" />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>
+              EDI Calculator
+            </Text>
+            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>
+              Learn formula, calculate EDI, setup chains
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+        </TouchableOpacity>
+      </View>
       
       <LiveQueueDisplay currentUserId={currentUserId} />
+
+      {/* EDI Calculator Modal */}
+      <EDICalculator
+        visible={showEDICalculator}
+        onClose={() => setShowEDICalculator(false)}
+        onSetupChain={(config) => {
+          console.log('Chain setup config:', config);
+          // TODO: Handle chain setup
+        }}
+      />
     </View>
   );
 
@@ -960,6 +1020,10 @@ const WalletScreen: React.FC = () => {
         );
       case 'display':
         return renderDisplayTab();
+      case 'showcase':
+        return renderShowcaseTab();
+      case 'temp':
+        return renderTempTab();
       case 'utilities':
         return (
           <View style={styles.tabContent}>
@@ -1278,140 +1342,316 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  const renderDisplayTab = () => {
-    // Mock guilds data - in real app, this would come from a service
-    const guilds = [
-      { id: '1', name: 'Cardano Warriors', members: 1250, level: 15, avatar: '🎮' },
-      { id: '2', name: 'Ergo Explorers', members: 890, level: 12, avatar: '⚡' },
-    ];
+  // Display tab state
+  const [userScreens, setUserScreens] = useState<any[]>([]);
+  const [museumWallets, setMuseumWallets] = useState<any[]>([]);
+  const [showBrowse, setShowBrowse] = useState(false);
+  const [showCreateScreen, setShowCreateScreen] = useState(false);
+  const [selectedMuseum, setSelectedMuseum] = useState<string | null>(null);
+  const [displayLoading, setDisplayLoading] = useState(true);
 
+  // Load display data when display tab is active
+  useEffect(() => {
+    if (activeTab === 'display') {
+      loadDisplayData();
+    }
+  }, [activeTab, currentUserId]);
+
+  const loadDisplayData = async () => {
+    try {
+      setDisplayLoading(true);
+      const CustomWidgetScreenService = (await import('../services/CustomWidgetScreenService')).default;
+      
+      if (currentUserId) {
+        const screens = await CustomWidgetScreenService.getUserScreens(currentUserId);
+        setUserScreens(screens);
+      }
+      
+      const museums = await CustomWidgetScreenService.getAllMuseumWallets();
+      setMuseumWallets(museums);
+    } catch (error) {
+      console.error('Error loading display data:', error);
+    } finally {
+      setDisplayLoading(false);
+    }
+  };
+
+  const handleCreateScreen = () => {
+    // Navigate to custom page builder or show create modal
+    navigation.navigate('CustomPageBuilder' as any);
+  };
+
+  const handleBrowseScreens = () => {
+    setShowBrowse(true);
+  };
+
+  const renderShowcaseTab = () => {
+    const ShowcaseTab = require('../components/customWidgetScreens/ShowcaseTab').default;
+    // Showcase only appears when custom widget screens are public or privately shared
+    const hasPublicOrSharedScreens = userScreens.some(s => 
+      s.visibility === 'public' || 
+      s.coSigners.length > 0
+    );
+    
+    if (!hasPublicOrSharedScreens && !userId) {
+      return (
+        <View style={styles.tabContent}>
+          <View style={styles.emptyContainer}>
+            <Ionicons name="grid-outline" size={64} color="#D1D5DB" />
+            <Text style={styles.emptyText}>No Showcase Available</Text>
+            <Text style={styles.emptySubtext}>
+              Showcase only appears when custom widget screens are public or privately shared with you
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    
     return (
       <View style={styles.tabContent}>
-        <Card title="Guilds">
-          <View style={styles.guildsContainer}>
-            {guilds.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Ionicons name="people-outline" size={64} color="#D1D5DB" />
-                <Text style={styles.emptyText}>No guilds yet</Text>
-                <Text style={styles.emptySubtext}>Join a guild from the Gaming tab</Text>
-              </View>
-            ) : (
-              guilds.map((guild) => (
-                <TouchableOpacity key={guild.id} style={styles.guildCard}>
-                  <View style={styles.guildHeader}>
-                    <Text style={styles.guildAvatar}>{guild.avatar}</Text>
-                    <View style={styles.guildInfo}>
-                      <Text style={styles.guildName}>{guild.name}</Text>
-                      <Text style={styles.guildDetails}>
-                        Level {guild.level} • {guild.members.toLocaleString()} members
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={20} color="#6B7280" />
-                  </View>
-                </TouchableOpacity>
-              ))
-            )}
-          </View>
-        </Card>
+        <ShowcaseTab userId={userId} />
       </View>
     );
   };
 
-  const renderCreditsTab = () => (
-    <View style={styles.tabContent}>
-      <CreditsDisplayCard
-        userId={currentUserId}
-        onPurchaseCredits={() => setShowCreditPurchaseModal(true)}
-        onViewHistory={() => setShowCreditHistory(true)}
-      />
-      
-      <View style={{ height: 16 }} />
-      
-      <SnekBurnStats
-        onViewDetails={() => {
-          // Navigate to detailed burn stats
-          console.log('View SNEK burn details');
-        }}
-      />
-      
-      <View style={{ height: 16 }} />
-      
-      <Card title="CALLERS Credits System">
-        <View style={styles.creditsContainer}>
-          <Text style={styles.creditsDescription}>
-            CALLERS Credits power all platform services. Use credits for OAuth connections, API calls, Claude AI, and bot integrations beyond the free tier limits.
-          </Text>
-          
-          <View style={styles.creditsHighlight}>
-            <Text style={styles.creditsHighlightText}>
-              💎 $1 = 1,000 CALLERS Credits
-            </Text>
-            <Text style={styles.creditsHighlightSubtext}>
-              Credits never expire • 10% bulk discount on 10,000+ credits
-            </Text>
+  const renderTempTab = () => {
+    const TempTab = require('../components/customWidgetScreens/TempTab').default;
+    // Temp always appears - this is where you can create temp loadouts
+    return (
+      <View style={styles.tabContent}>
+        <TempTab />
+      </View>
+    );
+  };
+
+  const renderDisplayTab = () => {
+
+    if (showBrowse) {
+      const CustomWidgetScreenBrowse = require('../components/customWidgetScreens/CustomWidgetScreenBrowse').default;
+      return (
+        <View style={styles.tabContent}>
+          <View style={styles.browseHeader}>
+            <TouchableOpacity onPress={() => setShowBrowse(false)}>
+              <Ionicons name="arrow-back" size={24} color="#6B7280" />
+            </TouchableOpacity>
+            <Text style={styles.browseTitle}>Browse Screens</Text>
           </View>
-          
-          <View style={styles.paymentMethodsInfo}>
-            <Text style={styles.paymentMethodsTitle}>Payment Methods</Text>
-            <View style={styles.paymentMethodsGrid}>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>🐍</Text>
-                <Text style={styles.paymentMethodName}>SNEK</Text>
-                <Text style={styles.paymentMethodNote}>90% Burn</Text>
-              </View>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>₿</Text>
-                <Text style={styles.paymentMethodName}>BTC+</Text>
-                <Text style={styles.paymentMethodNote}>WANCHAIN</Text>
-              </View>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>₳</Text>
-                <Text style={styles.paymentMethodName}>ADA</Text>
-                <Text style={styles.paymentMethodNote}>Direct</Text>
-              </View>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>💵</Text>
-                <Text style={styles.paymentMethodName}>USDM</Text>
-                <Text style={styles.paymentMethodNote}>Stable</Text>
-              </View>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>💎</Text>
-                <Text style={styles.paymentMethodName}>PY</Text>
-                <Text style={styles.paymentMethodNote}>Native</Text>
-              </View>
-              <View style={styles.paymentMethodItem}>
-                <Text style={styles.paymentMethodIcon}>💳</Text>
-                <Text style={styles.paymentMethodName}>Cards</Text>
-                <Text style={styles.paymentMethodNote}>$10 Min</Text>
-              </View>
-            </View>
-          </View>
-          
-          <View style={styles.freeTierInfo}>
-            <Text style={styles.freeTierTitle}>Free Tier Limits</Text>
-            <View style={styles.freeTierGrid}>
-              <View style={styles.freeTierItem}>
-                <Text style={styles.freeTierService}>OAuth</Text>
-                <Text style={styles.freeTierLimit}>50/s</Text>
-              </View>
-              <View style={styles.freeTierItem}>
-                <Text style={styles.freeTierService}>API</Text>
-                <Text style={styles.freeTierLimit}>10/s</Text>
-              </View>
-              <View style={styles.freeTierItem}>
-                <Text style={styles.freeTierService}>Claude</Text>
-                <Text style={styles.freeTierLimit}>2/day</Text>
-              </View>
-              <View style={styles.freeTierItem}>
-                <Text style={styles.freeTierService}>Bots</Text>
-                <Text style={styles.freeTierLimit}>10/day</Text>
-              </View>
-            </View>
+          <CustomWidgetScreenBrowse
+            onSelectScreen={(screen) => {
+              // Navigate to screen view
+              setShowBrowse(false);
+            }}
+            onCopyScreen={(screen) => {
+              loadDisplayData();
+              setShowBrowse(false);
+            }}
+            onCreateNew={handleCreateScreen}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.tabContent}>
+        {/* Header Actions */}
+        <View style={styles.displayHeader}>
+          <Text style={styles.displayTitle}>Custom Widget Screens</Text>
+          <View style={styles.displayActions}>
+            <TouchableOpacity
+              style={styles.addButton}
+              onPress={handleBrowseScreens}
+            >
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Text style={styles.addButtonText}>Browse</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.addButton, { marginLeft: 8, backgroundColor: '#10B981' }]}
+              onPress={handleCreateScreen}
+            >
+              <Ionicons name="create" size={20} color="#FFFFFF" />
+              <Text style={styles.addButtonText}>Create</Text>
+            </TouchableOpacity>
           </View>
         </View>
-      </Card>
-    </View>
-  );
+
+        {displayLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#3154A5" />
+          </View>
+        ) : (
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {/* Museum Wallets Section */}
+            {museumWallets.length > 0 && (
+              <Card title="Museum Wallets">
+                <View style={styles.museumWalletsContainer}>
+                  {museumWallets.map((museum) => (
+                    <TouchableOpacity
+                      key={museum.id}
+                      style={styles.museumCard}
+                      onPress={() => setSelectedMuseum(museum.id)}
+                    >
+                      <View style={styles.museumHeader}>
+                        <Ionicons name="library" size={24} color="#3154A5" />
+                        <View style={styles.museumInfo}>
+                          <Text style={styles.museumName}>{museum.name}</Text>
+                          {museum.description && (
+                            <Text style={styles.museumDescription} numberOfLines={2}>
+                              {museum.description}
+                            </Text>
+                          )}
+                          <Text style={styles.museumRooms}>
+                            {museum.rooms.length} {museum.rooms.length === 1 ? 'room' : 'rooms'}
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </Card>
+            )}
+
+            {/* Museum Room Navigation (if museum selected) */}
+            {selectedMuseum && (
+              <Card title="Museum Rooms">
+                {(() => {
+                  const museum = museumWallets.find(m => m.id === selectedMuseum);
+                  if (!museum) return null;
+                  
+                  return (
+                    <View style={styles.roomsContainer}>
+                      {museum.mainHallScreenId && (
+                        <TouchableOpacity
+                          style={styles.roomCard}
+                          onPress={() => {
+                            // Navigate to main hall screen
+                            console.log('Navigate to main hall:', museum.mainHallScreenId);
+                          }}
+                        >
+                          <Ionicons name="home" size={24} color="#3154A5" />
+                          <Text style={styles.roomName}>Main Hall</Text>
+                          <Text style={styles.roomDescription}>Overview</Text>
+                        </TouchableOpacity>
+                      )}
+                      {museum.rooms.map((room: any) => (
+                        <TouchableOpacity
+                          key={room.id}
+                          style={styles.roomCard}
+                          onPress={() => {
+                            // Navigate to room screen
+                            console.log('Navigate to room:', room.screenId);
+                          }}
+                        >
+                          <Ionicons name="cube" size={24} color="#3154A5" />
+                          <Text style={styles.roomName}>{room.name}</Text>
+                          {room.description && (
+                            <Text style={styles.roomDescription}>{room.description}</Text>
+                          )}
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  );
+                })()}
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => setSelectedMuseum(null)}
+                >
+                  <Ionicons name="arrow-back" size={16} color="#6B7280" />
+                  <Text style={styles.backButtonText}>Back to Museums</Text>
+                </TouchableOpacity>
+              </Card>
+            )}
+
+            {/* User's Custom Widget Screens */}
+            <Card title="My Custom Widget Screens">
+              <View style={styles.screensContainer}>
+                {userScreens.length === 0 ? (
+                  <View style={styles.emptyContainer}>
+                    <Ionicons name="grid-outline" size={64} color="#D1D5DB" />
+                    <Text style={styles.emptyText}>No custom screens yet</Text>
+                    <Text style={styles.emptySubtext}>
+                      Create your own or browse and copy from others
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.emptyActionButton}
+                      onPress={handleBrowseScreens}
+                    >
+                      <Text style={styles.emptyActionButtonText}>Browse Screens</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  userScreens.map((screen) => (
+                    <TouchableOpacity
+                      key={screen.id}
+                      style={styles.screenCard}
+                      onPress={() => {
+                        // Navigate to screen view/edit
+                        console.log('Navigate to screen:', screen.id);
+                      }}
+                    >
+                      <View style={styles.screenCardHeader}>
+                        <View style={styles.screenCardInfo}>
+                          <Text style={styles.screenCardName}>{screen.name}</Text>
+                          {screen.description && (
+                            <Text style={styles.screenCardDescription} numberOfLines={2}>
+                              {screen.description}
+                            </Text>
+                          )}
+                          <View style={styles.screenCardMeta}>
+                            <View style={styles.screenCardMetaItem}>
+                              <Ionicons name="pricetag" size={14} color="#6B7280" />
+                              <Text style={styles.screenCardMetaText}>{screen.category}</Text>
+                            </View>
+                            {screen.visibility === 'public' && (
+                              <View style={styles.screenCardMetaItem}>
+                                <Ionicons name="globe" size={14} color="#10B981" />
+                                <Text style={[styles.screenCardMetaText, { color: '#10B981' }]}>
+                                  Public
+                                </Text>
+                              </View>
+                            )}
+                            {screen.coSigners.length > 0 && (
+                              <View style={styles.screenCardMetaItem}>
+                                <Ionicons name="people" size={14} color="#3154A5" />
+                                <Text style={styles.screenCardMetaText}>
+                                  {screen.coSigners.length} co-signer{screen.coSigners.length !== 1 ? 's' : ''}
+                                </Text>
+                              </View>
+                            )}
+                            {screen.trophies.length > 0 && (
+                              <View style={styles.screenCardMetaItem}>
+                                <Ionicons name="trophy" size={14} color="#F59E0B" />
+                                <Text style={[styles.screenCardMetaText, { color: '#F59E0B' }]}>
+                                  {screen.trophies.length}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+                      </View>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </View>
+            </Card>
+          </ScrollView>
+        )}
+      </View>
+    );
+  };
+
+  const renderCreditsTab = () => {
+    const KeysTab = require('../components/wallet/KeysTab').default;
+    return (
+      <View style={styles.tabContent}>
+        <KeysTab
+          onPurchaseCredits={() => setShowCreditPurchaseModal(true)}
+          onViewHistory={() => setShowCreditHistory(true)}
+        />
+      </View>
+    );
+  };
 
   const renderBridgeTab = () => (
     <View style={styles.tabContent}>
@@ -2185,6 +2425,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 8,
   },
+  documentsNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+  },
+  documentsNoteText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#6B7280',
+    lineHeight: 16,
+  },
   // CALLERS Credits styles
   creditsContainer: {
     padding: 16,
@@ -2393,6 +2648,187 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     marginTop: 8,
+  },
+  // Display tab styles
+  displayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    paddingBottom: 8,
+  },
+  displayTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  displayActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  addButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  browseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    paddingBottom: 8,
+    gap: 12,
+  },
+  browseTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  museumWalletsContainer: {
+    padding: 16,
+  },
+  museumCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  museumHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  museumInfo: {
+    flex: 1,
+  },
+  museumName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  museumDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  museumRooms: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  roomsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    padding: 16,
+  },
+  roomCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    width: '48%',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  roomName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  roomDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginTop: 8,
+    gap: 8,
+  },
+  backButtonText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  screensContainer: {
+    padding: 16,
+  },
+  screenCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  screenCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  screenCardInfo: {
+    flex: 1,
+  },
+  screenCardName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  screenCardDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  screenCardMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  screenCardMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  screenCardMetaText: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  emptyActionButton: {
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 16,
+  },
+  emptyActionButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 14,
   },
 });
 

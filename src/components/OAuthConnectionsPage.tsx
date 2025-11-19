@@ -31,13 +31,48 @@ const OAuthConnectionsPage: React.FC<OAuthConnectionsPageProps> = ({
   const [canAddProvider, setCanAddProvider] = useState(false);
   const [lastAddedDate, setLastAddedDate] = useState<string | null>(null);
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  const [providerTrophies, setProviderTrophies] = useState<Record<string, number>>({});
+  const [providerQP, setProviderQP] = useState<Record<string, number>>({});
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       loadOAuthStatus();
       checkActiveStatus();
+      loadProviderTrophies();
     }
   }, [visible]);
+
+  const loadProviderTrophies = async () => {
+    try {
+      const TrophyNFTService = (await import('../services/TrophyNFTService')).default;
+      const trophyService = TrophyNFTService.getInstance();
+      const QualityPointsService = (await import('../services/QualityPointsService')).default;
+      const qpService = QualityPointsService.getInstance();
+      
+      const trophies: Record<string, number> = {};
+      const qp: Record<string, number> = {};
+      
+      // Load trophies allocated to each OAuth provider
+      for (const provider of oauthProviders) {
+        if (provider.id !== 'create') {
+          // Get trophies allocated to this provider (as a brand/entity)
+          const providerTrophiesList = trophyService.getTrophiesAllocatedTo(provider.id);
+          trophies[provider.id] = providerTrophiesList.length;
+          
+          // Get QP earned from this provider
+          // This would come from OAuth action tracking
+          const providerQPValue = await (qpService as any).getProviderQP?.(provider.id) || 0;
+          qp[provider.id] = providerQPValue;
+        }
+      }
+      
+      setProviderTrophies(trophies);
+      setProviderQP(qp);
+    } catch (error) {
+      console.error('Error loading provider trophies:', error);
+    }
+  };
 
   const loadOAuthStatus = async () => {
     try {
@@ -198,15 +233,22 @@ const OAuthConnectionsPage: React.FC<OAuthConnectionsPageProps> = ({
   const renderProviderCard = (provider: typeof oauthProviders[0]) => {
     const isConnected = connectedProviders.includes(provider.id);
     const canConnect = isActive && canAddProvider && !isConnected;
+    const trophyCount = providerTrophies[provider.id] || 0;
+    const qpEarned = providerQP[provider.id] || 0;
 
     return (
-      <View
+      <TouchableOpacity
         key={provider.id}
         style={[
           styles.providerCard,
           { backgroundColor: theme.colors.surface },
           isConnected && styles.connectedCard,
         ]}
+        onPress={() => {
+          if (isConnected) {
+            setSelectedProvider(provider.id);
+          }
+        }}
       >
         <View style={styles.providerHeader}>
           <View style={styles.providerInfo}>
@@ -216,14 +258,29 @@ const OAuthConnectionsPage: React.FC<OAuthConnectionsPageProps> = ({
               color={provider.color}
             />
             <View style={styles.providerDetails}>
-              <Text style={[styles.providerName, { color: theme.colors.text }]}>
-                {provider.name}
-              </Text>
+              <View style={styles.providerNameRow}>
+                <Text style={[styles.providerName, { color: theme.colors.text }]}>
+                  {provider.name}
+                </Text>
+                {trophyCount > 0 && (
+                  <View style={[styles.trophyBadge, { backgroundColor: '#F59E0B' + '20' }]}>
+                    <Ionicons name="trophy" size={14} color="#F59E0B" />
+                    <Text style={[styles.trophyCount, { color: '#F59E0B' }]}>
+                      {trophyCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text
                 style={[styles.providerDescription, { color: theme.colors.textSecondary }]}
               >
                 {provider.description}
               </Text>
+              {isConnected && qpEarned > 0 && (
+                <Text style={[styles.providerQP, { color: theme.colors.primary }]}>
+                  QP Earned: {qpEarned}
+                </Text>
+              )}
             </View>
           </View>
           <View style={styles.providerStatus}>
@@ -390,6 +447,85 @@ const OAuthConnectionsPage: React.FC<OAuthConnectionsPageProps> = ({
       onClose={() => setShowRecoveryModal(false)}
       onRecoveryInitiated={handleRecoveryInitiated}
     />
+
+      {/* Provider Details Modal */}
+      {selectedProvider && (() => {
+        const provider = oauthProviders.find(p => p.id === selectedProvider);
+        if (!provider) return null;
+
+        const trophyCount = providerTrophies[selectedProvider] || 0;
+        const qpEarned = providerQP[selectedProvider] || 0;
+
+        return (
+          <Modal
+            visible={true}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setSelectedProvider(null)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={[styles.detailsModal, { backgroundColor: theme.colors.surface }]}>
+                <View style={styles.detailsHeader}>
+                  <View style={styles.detailsProviderInfo}>
+                    <Ionicons name={provider.icon as any} size={32} color={provider.color} />
+                    <Text style={[styles.detailsProviderName, { color: theme.colors.text }]}>
+                      {provider.name}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setSelectedProvider(null)}>
+                    <Ionicons name="close" size={24} color={theme.colors.text} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={styles.detailsContent}>
+                  <View style={styles.detailsSection}>
+                    <Text style={[styles.detailsSectionTitle, { color: theme.colors.text }]}>
+                      Quality Points (QP)
+                    </Text>
+                    <View style={[styles.detailsStatCard, { backgroundColor: theme.colors.background }]}>
+                      <Text style={[styles.detailsStatValue, { color: theme.colors.primary }]}>
+                        {qpEarned.toLocaleString()}
+                      </Text>
+                      <Text style={[styles.detailsStatLabel, { color: theme.colors.textSecondary }]}>
+                        Total QP Earned
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.detailsSection}>
+                    <Text style={[styles.detailsSectionTitle, { color: theme.colors.text }]}>
+                      Trophies Allocated
+                    </Text>
+                    <View style={[styles.detailsStatCard, { backgroundColor: theme.colors.background }]}>
+                      <View style={styles.detailsTrophyRow}>
+                        <Ionicons name="trophy" size={24} color="#F59E0B" />
+                        <Text style={[styles.detailsStatValue, { color: '#F59E0B' }]}>
+                          {trophyCount}
+                        </Text>
+                      </View>
+                      <Text style={[styles.detailsStatLabel, { color: theme.colors.textSecondary }]}>
+                        Trophies allocated to {provider.name}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.detailsSection}>
+                    <Text style={[styles.detailsSectionTitle, { color: theme.colors.text }]}>
+                      Provider Information
+                    </Text>
+                    <Text style={[styles.detailsDescription, { color: theme.colors.textSecondary }]}>
+                      {provider.description}
+                    </Text>
+                    <Text style={[styles.detailsDescription, { color: theme.colors.textSecondary }]}>
+                      Trophies allocated to OAuth providers represent community recognition and support for the platform.
+                    </Text>
+                  </View>
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+        );
+      })()}
     </>
   );
 };

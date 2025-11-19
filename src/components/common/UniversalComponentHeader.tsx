@@ -38,6 +38,7 @@ import CredentialMintingService from '../../services/CredentialMintingService';
 import AIPromptService, { AIPrompt, ResponseMode } from '../../services/AIPromptService';
 import AIModelManagementService from '../../services/AIModelManagementService';
 import NunetService from '../../services/NunetService';
+import RaidButton from '../raiding/RaidButton';
 
 export interface UniversalHeaderProps {
   title?: string;
@@ -746,7 +747,21 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
               {metadata.mintedBackups && metadata.mintedBackups.length > 0 ? (
                 metadata.mintedBackups.map((backup: any, index: number) => (
                   <View key={index} style={[styles.historicItem, { borderBottomColor: theme.colors.border }]}>
-                    <Text style={[styles.historicTitle, { color: theme.colors.text }]}>Mint #{index + 1}</Text>
+                    <View style={styles.historicHeader}>
+                      <Text style={[styles.historicTitle, { color: theme.colors.text }]}>Mint #{index + 1}</Text>
+                      {/* Stars + Raid for Minted Backups */}
+                      <RaidButton
+                        targetId={backup.txHash || `backup_${index}`}
+                        targetType="minted_backup"
+                        targetTitle={`Minted Backup #${index + 1}`}
+                        metadata={{
+                          backupId: backup.txHash,
+                          mintHash: backup.txHash,
+                          chain: backup.chain || 'cardano',
+                          insightValue: backup.insightValue || 'Key point in time data',
+                        }}
+                      />
+                    </View>
                     <Text style={[styles.historicText, { color: theme.colors.textSecondary }]}>
                       TX Hash: {backup.txHash || 'N/A'}
                     </Text>
@@ -755,6 +770,9 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                     </Text>
                     <Text style={[styles.historicText, { color: theme.colors.textSecondary }]}>
                       Date: {backup.timestamp ? new Date(backup.timestamp).toLocaleString() : 'N/A'}
+                    </Text>
+                    <Text style={[styles.insightText, { color: theme.colors.primary }]}>
+                      💎 Once minted on-chain, this backup has value unlocking deeper insights into key points in time
                     </Text>
                   </View>
                 ))
@@ -1261,6 +1279,20 @@ const styles = StyleSheet.create({
   historicText: {
     fontSize: 12,
     marginBottom: 2,
+  },
+  historicHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  insightText: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: 'rgba(49, 84, 165, 0.1)',
+    borderRadius: 4,
   },
   shareOptions: {
     flexDirection: 'row',

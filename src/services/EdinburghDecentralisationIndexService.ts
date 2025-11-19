@@ -6,7 +6,7 @@
 
 export interface EDIScore {
   entityId: string;
-  entityType: 'coin' | 'stock' | 'nft' | 'cloud' | 'subscription' | 'country' | 'chain' | 'activity' | 'business';
+  entityType: 'coin' | 'stock' | 'nft' | 'cloud' | 'subscription' | 'country' | 'chain' | 'activity' | 'business' | 'wallet';
   score: number; // 0-100
   components: {
     governance: number; // Governance decentralization (0-100)
@@ -19,6 +19,40 @@ export interface EDIScore {
   diagram: EDIDiagram;
   lastUpdated: string;
 }
+
+export interface TrueEDIScore {
+  walletEDI: number; // Wallet EDI score (0-100)
+  chainsEDI: number; // Average Chain EDI score (0-100)
+  trueEDI: number; // (Wallet EDI + Chains EDI) / 2
+  ediShape: EDIShape; // 9-color star visualization
+  walletBreakdown: EDIScore['components']; // Wallet component breakdown
+  chainsBreakdown: EDIScore['components']; // Chains component breakdown
+}
+
+export interface EDIShape {
+  // 9-color system from center to corner (like a star)
+  // Colors: Outline (0-1), Purple, Indigo, Blue, Green, Yellow, Orange, Red, Gold, Diamond (Baby blue)
+  // Each quadrant represents one component (governance, infrastructure, ownership, data, network)
+  quadrants: Array<{
+    component: 'governance' | 'infrastructure' | 'ownership' | 'data' | 'network';
+    color: EDIColor;
+    score: number; // 0-100
+    position: { x: number; y: number }; // Position in star
+  }>;
+  centerScore: number; // Overall TRUE EDI score
+}
+
+export type EDIColor = 
+  | 'outline'      // 0-1 (no color)
+  | 'purple'       // 1-11
+  | 'indigo'       // 11-22
+  | 'blue'         // 22-33
+  | 'green'        // 33-44
+  | 'yellow'       // 44-55
+  | 'orange'       // 55-66
+  | 'red'          // 66-77
+  | 'gold'         // 77-88
+  | 'diamond';     // 88-100 (Baby blue)
 
 export interface EDIDiagram {
   nodes: Array<{
@@ -451,6 +485,173 @@ class EdinburghDecentralisationIndexService {
   getCachedEDI(entityId: string, entityType: EDIScore['entityType']): EDIScore | null {
     const cacheKey = `${entityType}_${entityId}`;
     return this.ediCache.get(cacheKey) || null;
+  }
+
+  /**
+   * Calculate TRUE EDI: (Wallet EDI + Chains EDI) / 2
+   * WALLET EDI + CHAINS EDI = TRUE EDI
+   */
+  async calculateTrueEDI(
+    walletAddress: string,
+    chainIds: string[]
+  ): Promise<TrueEDIScore> {
+    // Calculate wallet EDI
+    const walletEDI = await this.calculateEDI(
+      walletAddress,
+      'wallet',
+      await this.getWalletEDIData(walletAddress)
+    );
+
+    // Calculate chains EDI (average of all chains)
+    const chainEDIs = await Promise.all(
+      chainIds.map(chainId =>
+        this.calculateEDI(chainId, 'chain', await this.getChainEDIData(chainId))
+      )
+    );
+
+    const chainsEDI = chainEDIs.length > 0
+      ? chainEDIs.reduce((sum, edi) => sum + edi.score, 0) / chainEDIs.length
+      : 0;
+
+    // TRUE EDI = (Wallet EDI + Chains EDI) / 2
+    const trueEDI = (walletEDI.score + chainsEDI) / 2;
+
+    // Generate EDI shape (9-color star visualization)
+    const ediShape = this.generateEDIShape(trueEDI, walletEDI.components, this.aggregateChainComponents(chainEDIs));
+
+    return {
+      walletEDI: walletEDI.score,
+      chainsEDI,
+      trueEDI,
+      ediShape,
+      walletBreakdown: walletEDI.components,
+      chainsBreakdown: this.aggregateChainComponents(chainEDIs),
+    };
+  }
+
+  /**
+   * Generate EDI shape with 9-color star visualization
+   * Colors from center to corner: Outline, Purple, Indigo, Blue, Green, Yellow, Orange, Red, Gold, Diamond
+   */
+  private generateEDIShape(
+    trueEDI: number,
+    walletComponents: EDIScore['components'],
+    chainComponents: EDIScore['components']
+  ): EDIShape {
+    const components: Array<'governance' | 'infrastructure' | 'ownership' | 'data' | 'network'> = [
+      'governance',
+      'infrastructure',
+      'ownership',
+      'data',
+      'network',
+    ];
+
+    // Calculate position for each quadrant (star shape)
+    const centerX = 50;
+    const centerY = 50;
+    const radius = 40;
+
+    const quadrants = components.map((component, index) => {
+      const angle = (index * 2 * Math.PI) / 5 - Math.PI / 2; // Start from top
+      const walletScore = walletComponents[component];
+      const chainScore = chainComponents[component];
+      const combinedScore = (walletScore + chainScore) / 2;
+
+      // Get color based on score (0-100)
+      const color = this.getEDIColor(combinedScore);
+
+      return {
+        component,
+        color,
+        score: combinedScore,
+        position: {
+          x: centerX + radius * Math.cos(angle),
+          y: centerY + radius * Math.sin(angle),
+        },
+      };
+    });
+
+    return {
+      quadrants,
+      centerScore: trueEDI,
+    };
+  }
+
+  /**
+   * Get EDI color based on score (9-color system)
+   */
+  private getEDIColor(score: number): EDIColor {
+    if (score <= 1) return 'outline';
+    if (score <= 11) return 'purple';
+    if (score <= 22) return 'indigo';
+    if (score <= 33) return 'blue';
+    if (score <= 44) return 'green';
+    if (score <= 55) return 'yellow';
+    if (score <= 66) return 'orange';
+    if (score <= 77) return 'red';
+    if (score <= 88) return 'gold';
+    return 'diamond';
+  }
+
+  /**
+   * Get wallet EDI calculation data
+   */
+  private async getWalletEDIData(walletAddress: string): Promise<EDICalculationData> {
+    // TODO: Fetch actual wallet data
+    // For now, return default data structure
+    return {
+      governanceType: 'dao',
+      votingMechanism: 'on-chain',
+      proposalProcess: 'open',
+      nodeCount: 1,
+      geographicDistribution: 0.5,
+      topHolderPercentage: 50,
+      holderDistribution: 0.5,
+      dataStorageType: 'distributed',
+      networkTopology: 'mesh',
+    };
+  }
+
+  /**
+   * Get chain EDI calculation data
+   */
+  private async getChainEDIData(chainId: string): Promise<EDICalculationData> {
+    // TODO: Fetch actual chain data
+    // For now, return default data structure
+    return {
+      governanceType: 'dao',
+      votingMechanism: 'on-chain',
+      proposalProcess: 'open',
+      nodeCount: 100,
+      geographicDistribution: 0.8,
+      topHolderPercentage: 30,
+      holderDistribution: 0.3,
+      dataStorageType: 'distributed',
+      networkTopology: 'mesh',
+    };
+  }
+
+  /**
+   * Aggregate chain components (average)
+   */
+  private aggregateChainComponents(chainEDIs: EDIScore[]): EDIScore['components'] {
+    if (chainEDIs.length === 0) {
+      return {
+        governance: 0,
+        infrastructure: 0,
+        ownership: 0,
+        data: 0,
+        network: 0,
+      };
+    }
+
+    return {
+      governance: chainEDIs.reduce((sum, edi) => sum + edi.components.governance, 0) / chainEDIs.length,
+      infrastructure: chainEDIs.reduce((sum, edi) => sum + edi.components.infrastructure, 0) / chainEDIs.length,
+      ownership: chainEDIs.reduce((sum, edi) => sum + edi.components.ownership, 0) / chainEDIs.length,
+      data: chainEDIs.reduce((sum, edi) => sum + edi.components.data, 0) / chainEDIs.length,
+      network: chainEDIs.reduce((sum, edi) => sum + edi.components.network, 0) / chainEDIs.length,
+    };
   }
 }
 

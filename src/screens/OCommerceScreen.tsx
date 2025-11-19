@@ -13,9 +13,10 @@ import ProductAISalesGuideService, { type ProductInsight } from '../services/Pro
 import UnifiedLoyaltyPointsMinting from '../components/shop/UnifiedLoyaltyPointsMinting';
 import DomainShopService from '../services/DomainShopService';
 import RobotService from '../services/RobotService';
+import SoftwareShopService from '../services/SoftwareShopService';
 import { getCurrentUser } from 'aws-amplify/auth';
 
-type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty' | 'domains' | 'robots';
+type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty' | 'domains' | 'robots' | 'software' | 'outdoors' | 'materials';
 
 const OCommerceScreen: React.FC = () => {
   const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
@@ -33,6 +34,9 @@ const OCommerceScreen: React.FC = () => {
     new Set(['amazon', 'aliexpress', 'ebay', 'walmart', 'target', 'bestbuy'])
   );
   
+  // Recycled materials toggle
+  const [recycledMaterialsOnly, setRecycledMaterialsOnly] = useState(false);
+  
   // AI Sales Guide
   const [selectedProduct, setSelectedProduct] = useState<ViewOnlyProduct | null>(null);
   const [productInsights, setProductInsights] = useState<ProductInsight | null>(null);
@@ -46,6 +50,7 @@ const OCommerceScreen: React.FC = () => {
   const viewOnlyService = ViewOnlyMarketplaceService.getInstance();
   const redirectService = ExternalRedirectService.getInstance();
   const aiSalesGuideService = ProductAISalesGuideService.getInstance();
+  const softwareShopService = SoftwareShopService.getInstance();
   
   // Load user ID
   useEffect(() => {
@@ -277,9 +282,12 @@ const OCommerceScreen: React.FC = () => {
         { id: 'electronics', name: 'Electronics', icon: 'phone-portrait' },
         { id: 'clothing', name: 'Clothing', icon: 'shirt' },
         { id: 'home', name: 'Home & Garden', icon: 'home' },
+        { id: 'outdoors', name: 'Outdoors & Garden', icon: 'leaf' },
+        { id: 'materials', name: 'Materials', icon: 'cube' },
         { id: 'sports', name: 'Sports', icon: 'football' },
         { id: 'books', name: 'Books', icon: 'book' },
         { id: 'toys', name: 'Toys', icon: 'game-controller' },
+        { id: 'software', name: 'Software', icon: 'apps' },
         { id: 'domains', name: 'Domains', icon: 'globe' },
         { id: 'robots', name: 'Robots', icon: 'construct' }
       ].map((tab) => (
@@ -349,6 +357,28 @@ const OCommerceScreen: React.FC = () => {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      {/* Recycled Materials Toggle */}
+      <View style={styles.recycledToggleContainer}>
+        <TouchableOpacity
+          style={[
+            styles.recycledToggle,
+            recycledMaterialsOnly && styles.recycledToggleActive
+          ]}
+          onPress={() => setRecycledMaterialsOnly(!recycledMaterialsOnly)}
+        >
+          <Ionicons 
+            name={recycledMaterialsOnly ? "leaf" : "leaf-outline"} 
+            size={18} 
+            color={recycledMaterialsOnly ? "#10B981" : "#6B7280"} 
+          />
+          <Text style={[
+            styles.recycledToggleText,
+            recycledMaterialsOnly && styles.recycledToggleTextActive
+          ]}>
+            Recycled Materials Only
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 
@@ -623,8 +653,8 @@ const OCommerceScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* VPN Promo */}
-      {renderVPNSection()}
+      {/* VPN Promo - Only show when not on software tab */}
+      {activeTab !== 'software' && renderVPNSection()}
 
       {/* Tab Filter */}
       {renderTabFilter()}
@@ -693,6 +723,103 @@ const OCommerceScreen: React.FC = () => {
             <Ionicons name="search" size={20} color="#FFF" />
             <Text style={styles.searchButtonText}>Search Domains</Text>
           </TouchableOpacity>
+        </View>
+      ) : activeTab === 'software' ? (
+        <View style={styles.tabContent}>
+          <Text style={styles.sectionTitle}>Software</Text>
+          <Text style={styles.sectionDescription}>
+            Free software products - VPN, Password Managers, Authenticators, and more
+          </Text>
+          
+          {/* VPN Section */}
+          <View style={styles.softwareCategory}>
+            <Text style={styles.categoryTitle}>VPN</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.softwareGrid}>
+              {softwareShopService.getVPNProducts().map((product) => (
+                <TouchableOpacity
+                  key={product.id}
+                  style={styles.softwareCard}
+                  onPress={() => openExternal(product.url)}
+                >
+                  <Ionicons name={product.icon as any} size={32} color="#3154A5" />
+                  <Text style={styles.softwareName}>{product.name}</Text>
+                  <Text style={styles.softwareDescription}>{product.description}</Text>
+                  <View style={styles.freeBadge}>
+                    <Text style={styles.freeBadgeText}>FREE</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Password Managers Section */}
+          <View style={styles.softwareCategory}>
+            <Text style={styles.categoryTitle}>Password Managers</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.softwareGrid}>
+              {softwareShopService.getPasswordManagerProducts().map((product) => (
+                <TouchableOpacity
+                  key={product.id}
+                  style={styles.softwareCard}
+                  onPress={() => openExternal(product.url)}
+                >
+                  <Ionicons name={product.icon as any} size={32} color="#3154A5" />
+                  <Text style={styles.softwareName}>{product.name}</Text>
+                  <Text style={styles.softwareDescription}>{product.description}</Text>
+                  {product.oauthProvider && (
+                    <Text style={styles.oauthHint}>Requires {product.oauthProvider} OAuth</Text>
+                  )}
+                  <View style={styles.freeBadge}>
+                    <Text style={styles.freeBadgeText}>FREE</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Authenticators Section */}
+          <View style={styles.softwareCategory}>
+            <Text style={styles.categoryTitle}>Authenticators</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.softwareGrid}>
+              {softwareShopService.getAuthenticatorProducts().map((product) => (
+                <TouchableOpacity
+                  key={product.id}
+                  style={styles.softwareCard}
+                  onPress={() => openExternal(product.url)}
+                >
+                  <Ionicons name={product.icon as any} size={32} color="#3154A5" />
+                  <Text style={styles.softwareName}>{product.name}</Text>
+                  <Text style={styles.softwareDescription}>{product.description}</Text>
+                  {product.oauthProvider && (
+                    <Text style={styles.oauthHint}>Requires {product.oauthProvider} OAuth</Text>
+                  )}
+                  <View style={styles.freeBadge}>
+                    <Text style={styles.freeBadgeText}>FREE</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Other Software */}
+          <View style={styles.softwareCategory}>
+            <Text style={styles.categoryTitle}>Security & Other Software</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.softwareGrid}>
+              {softwareShopService.getProductsByType('security').concat(softwareShopService.getProductsByType('software')).map((product) => (
+                <TouchableOpacity
+                  key={product.id}
+                  style={styles.softwareCard}
+                  onPress={() => openExternal(product.url)}
+                >
+                  <Ionicons name={product.icon as any} size={32} color="#3154A5" />
+                  <Text style={styles.softwareName}>{product.name}</Text>
+                  <Text style={styles.softwareDescription}>{product.description}</Text>
+                  <View style={styles.freeBadge}>
+                    <Text style={styles.freeBadgeText}>FREE</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
         </View>
       ) : activeTab === 'robots' ? (
         <View style={styles.tabContent}>
@@ -933,6 +1060,34 @@ const styles = StyleSheet.create({
   },
   providerToggleTextActive: {
     color: '#FFFFFF',
+  },
+  recycledToggleContainer: {
+    marginTop: 12,
+    paddingHorizontal: 16,
+  },
+  recycledToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  recycledToggleActive: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#10B981',
+  },
+  recycledToggleText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  recycledToggleTextActive: {
+    color: '#10B981',
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
@@ -1206,6 +1361,64 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     opacity: 0.9,
+  },
+  softwareCategory: {
+    marginBottom: 24,
+  },
+  categoryTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+    paddingHorizontal: 16,
+  },
+  softwareGrid: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  softwareCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    width: 160,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginRight: 12,
+  },
+  softwareName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 8,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  softwareDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 8,
+    lineHeight: 16,
+  },
+  oauthHint: {
+    fontSize: 10,
+    color: '#3154A5',
+    fontStyle: 'italic',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  freeBadge: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    marginTop: 4,
+  },
+  freeBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
   },
   loyaltyContainer: {
     flex: 1,

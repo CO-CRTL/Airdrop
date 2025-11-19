@@ -40,6 +40,7 @@ export interface UserProviderSetup {
   backupProviders: CloudProvider[];
   activeProviders: ProviderConfig[];
   oauthConnections: OAuthProvider[];
+  unlockedOAuthProviders?: string[]; // All OAuth providers unlocked (when Google OAuth is connected)
   manualProviders: CloudProvider[]; // Providers added manually via API keys
   lastSync: Date;
   syncStrategy: 'merge' | 'primary' | 'backup' | 'conflict-resolution';
@@ -170,7 +171,7 @@ class MultiProviderService {
 
   /**
    * Handle OAuth connection and update providers (Option 2 logic)
-   * Google OAuth → adds GCP
+   * Google OAuth → adds GCP and unlocks all other OAuth providers
    * Twitter OAuth → keeps AWS+GCP (no new provider added)
    */
   async handleOAuthConnection(
@@ -182,6 +183,22 @@ class MultiProviderService {
     // Don't add if already connected
     if (setup.oauthConnections.includes(oauthProvider)) {
       return setup;
+    }
+
+    // If Google OAuth is connected, unlock all other OAuth providers
+    // This means users can connect to any OAuth provider after connecting Google
+    const hasGoogleOAuth = oauthProvider === 'google' || setup.oauthConnections.includes('google');
+    if (hasGoogleOAuth) {
+      // Define all available OAuth providers (from OAuthService/OAuthProviderConfig)
+      const allOAuthProviders = [
+        'google', 'microsoft', 'discord', 'github', 'gitbook', 'itch', 'stripe',
+        'paypal', 'shopify', 'square', 'twitter', 'facebook', 'instagram', 'threads',
+        'messenger', 'whatsapp', 'snapchat', 'reddit', 'twitch', 'unity', 'apple',
+        'nordvpn', 'expressvpn', 'protonvpn', 'surfshark', 'mullvad', 'cyberghost',
+        // Add all other OAuth providers that exist in the system
+      ];
+      
+      setup.unlockedOAuthProviders = allOAuthProviders;
     }
 
     // Get providers associated with this OAuth

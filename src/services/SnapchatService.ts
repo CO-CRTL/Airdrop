@@ -355,5 +355,20 @@ export default class SnapchatService {
     const user = await this.getConnectedUser();
     return user?.isConnected || false;
   }
+
+  /**
+   * Sync messages with UnifiedMessagingService
+   */
+  async syncMessagesToUnified(): Promise<{ success: boolean; synced: number }> {
+    try {
+      const messages = await this.getMessages();
+      const unifiedService = (await import('./UnifiedMessagingService')).default.getInstance();
+      const result = await unifiedService.syncSnapchatMessages(messages);
+      return result;
+    } catch (error) {
+      console.error('Error syncing messages to unified service:', error);
+      return { success: false, synced: 0 };
+    }
+  }
 }
 

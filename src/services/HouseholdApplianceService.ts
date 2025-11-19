@@ -31,6 +31,7 @@ export type ApplianceType =
   | 'air_conditioner' 
   | 'smart_plug' 
   | 'solar_panel' 
+  | 'water_generator'
   | 'ev_charger' 
   | 'smart_meter'
   | 'water_heater'

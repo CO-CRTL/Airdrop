@@ -2,19 +2,20 @@
  * SelfHostingService - Comprehensive hosting solution
  * Supports three hosting options:
  * 1. Self-Hosted (Your Own Equipment)
- * 2. Cloud Providers (AWS, GCP, Azure, Huawei Cloud)
+ * 2. Cloud Providers (AWS, GCP, Azure, Huawei Cloud, Oracle Cloud)
  * 3. Iagon (Decentralized Compute)
  * 
  * Education from day 1: Backup strategies, cloud swapping, AI optimization
  * Open marketplace that boosts innovation
  * Huawei Cloud added for Asia market, decentralization, and Cardano/ADA integration
+ * Oracle Cloud added as additional compute solution
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
 export type HostingType = 'self-hosted' | 'cloud' | 'iagon' | 'hybrid';
-export type CloudProvider = 'aws' | 'gcp' | 'azure' | 'huawei';
+export type CloudProvider = 'aws' | 'gcp' | 'azure' | 'huawei' | 'oracle';
 export type WebsiteType = 'static' | 'node' | 'python' | 'docker' | 'php' | 'ruby';
 
 export interface EquipmentSpecs {

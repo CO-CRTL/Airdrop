@@ -351,12 +351,13 @@ class ModelBuilderService {
       // In production, this would:
       // 1. Compile model to ErgoScript
       // 2. Create smart contract with model logic
-      // 3. Deploy to Ergo network (0 fees)
+      // 3. Deploy to Ergo network (Ergo chooses the on-chain fee)
       // 4. Return contract address and tx hash
 
       const contractAddress = `9${modelId.substring(0, 50)}`;
       const txHash = `0x${Math.random().toString(16).substr(2, 64)}`;
-      const gasEstimate = 0; // Ergo has 0 fees
+      // Ergo chooses the on-chain fee based on transaction complexity
+      const gasEstimate = this.calculateErgoFee(config);
 
       // Simulate deployment
       console.log(`Deploying model ${modelId} on Ergo at ${contractAddress}`);
@@ -538,13 +539,31 @@ class ModelBuilderService {
   }
 
   /**
-   * Estimate gas costs
+   * Estimate gas costs for Cardano
    */
   private estimateGas(config: ModelConfig): number {
-    // Rough estimate in lovelaces (Cardano) or nanoErgs (Ergo)
-    const baseGas = 1000000; // 1 ADA / 1 ERG base
+    // Rough estimate in lovelaces (Cardano)
+    const baseGas = 1000000; // 1 ADA base
     const complexity = config.inputSchema.fields.length + config.outputSchema.fields.length;
     return baseGas + (complexity * 100000);
+  }
+
+  /**
+   * Calculate Ergo fee (Ergo chooses the on-chain fee)
+   */
+  private calculateErgoFee(config: ModelConfig): number {
+    // Ergo chooses the on-chain fee based on:
+    // - Transaction size
+    // - Computational complexity
+    // - Network conditions
+    // This is a rough estimate; actual fee is determined by Ergo network
+    
+    const baseFee = 0.001; // Minimum fee in ERG
+    const complexity = config.inputSchema.fields.length + config.outputSchema.fields.length;
+    const sizeMultiplier = this.estimateModelSize(config) / 1000; // Size in KB
+    
+    // Ergo network will determine final fee
+    return baseFee + (complexity * 0.0001) + (sizeMultiplier * 0.0001);
   }
 
   /**

@@ -19,6 +19,7 @@ import OutlookEmailService, { OutlookCalendarEvent } from '../services/OutlookEm
 import ZoomCalendarService, { ZoomCalendarEvent } from '../services/ZoomCalendarService';
 import NotionCalendarService, { NotionCalendarEvent } from '../services/NotionCalendarService';
 import AirtableCalendarService, { AirtableCalendarEvent } from '../services/AirtableCalendarService';
+import PersonalCalendarService from '../services/PersonalCalendarService';
 import SavingStateIndicator from '../components/SavingStateIndicator';
 import SavingStateOverlay from '../components/SavingStateOverlay';
 
@@ -72,6 +73,7 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
   const [showEventModal, setShowEventModal] = useState(false);
   const [showProviderModal, setShowProviderModal] = useState(false);
   const [showSaveOverlay, setShowSaveOverlay] = useState(false);
+  const [showBirthdayModal, setShowBirthdayModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [newEvent, setNewEvent] = useState({
     title: '',
@@ -82,11 +84,17 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
     location: '',
     attendees: ''
   });
+  const [newBirthday, setNewBirthday] = useState({
+    personName: '',
+    birthday: new Date(),
+    showGlobally: false
+  });
 
   const outlookService = OutlookEmailService.getInstance();
   const zoomService = ZoomCalendarService.getInstance();
   const notionService = NotionCalendarService.getInstance();
   const airtableService = AirtableCalendarService.getInstance();
+  const personalCalendarService = PersonalCalendarService.getInstance();
 
   useEffect(() => {
     initializeProviders();
@@ -786,12 +794,20 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
             Events
           </Text>
-          <TouchableOpacity
-            style={[styles.addEventButton, { backgroundColor: theme.colors.primary }]}
-            onPress={() => setShowEventModal(true)}
-          >
-            <Ionicons name="add" size={20} color={theme.colors.surface} />
-          </TouchableOpacity>
+          <View style={styles.eventButtons}>
+            <TouchableOpacity
+              style={[styles.addEventButton, { backgroundColor: theme.colors.primary }]}
+              onPress={() => setShowBirthdayModal(true)}
+            >
+              <Ionicons name="gift" size={20} color={theme.colors.surface} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.addEventButton, { backgroundColor: theme.colors.primary }]}
+              onPress={() => setShowEventModal(true)}
+            >
+              <Ionicons name="add" size={20} color={theme.colors.surface} />
+            </TouchableOpacity>
+          </View>
         </View>
         
         {isLoading ? (
@@ -823,6 +839,7 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
 
       {/* Modals */}
       {renderEventModal()}
+      {renderBirthdayModal()}
       
       <SavingStateOverlay
         visible={showSaveOverlay}
@@ -941,6 +958,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     marginBottom: 12,
+  },
+  eventButtons: {
+    flexDirection: 'row',
+    gap: 8,
   },
   addEventButton: {
     width: 40,
@@ -1098,6 +1119,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     height: 80,
     textAlignVertical: 'top',
+  },
+  dateDisplay: {
+    fontSize: 16,
+    marginBottom: 8,
+  },
+  dateButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    alignItems: 'center',
+  },
+  dateButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  checkboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  checkboxLabel: {
+    fontSize: 14,
   },
 });
 

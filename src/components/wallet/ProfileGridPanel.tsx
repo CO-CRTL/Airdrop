@@ -106,10 +106,52 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
     }
   }, [refreshTrigger, user]);
   
-  // Only show OAuth providers that are actually connected/signed up with
-  const oauthTiles = useMemo(() => {
-    return OAUTH_PROVIDERS.filter(p => connectedOAuthProviders.has(p.id));
-  }, [connectedOAuthProviders]);
+  // Order OAuth providers by trophy count (trophies allocated to them)
+  // This gives incentive to give trophies to brands/OAuth providers (not just directly to wallet)
+  // Different from login leaderboard - this is for wallet display ordering
+  const [oauthTiles, setOauthTiles] = useState<Array<typeof OAUTH_PROVIDERS[0] & { trophyCount?: number }>>([]);
+  
+  useEffect(() => {
+    const loadOAuthTilesOrderedByTrophies = async () => {
+      if (!user?.userId) {
+        setOauthTiles([]);
+        return;
+      }
+
+      try {
+        const TrophyNFTService = (await import('../../services/TrophyNFTService')).default;
+        const trophyService = TrophyNFTService.getInstance();
+        
+        // Get all connected OAuth providers
+        const connectedProviders = OAUTH_PROVIDERS.filter(p => connectedOAuthProviders.has(p.id));
+        
+        // Get trophy counts for each provider (trophies allocated to them)
+        const providersWithTrophies = await Promise.all(
+          connectedProviders.map(async (provider) => {
+            // Get trophies allocated to this provider (by provider ID as userId)
+            const trophiesAllocated = trophyService.getTrophiesAllocatedTo(provider.id);
+            const trophyCount = trophiesAllocated.length;
+            
+            return {
+              ...provider,
+              trophyCount,
+            };
+          })
+        );
+        
+        // Sort by trophy count (descending) - providers with more trophies appear first
+        providersWithTrophies.sort((a, b) => (b.trophyCount || 0) - (a.trophyCount || 0));
+        
+        setOauthTiles(providersWithTrophies);
+      } catch (error) {
+        console.error('Error loading OAuth tiles ordered by trophies:', error);
+        // Fallback to original order
+        setOauthTiles(OAUTH_PROVIDERS.filter(p => connectedOAuthProviders.has(p.id)).map(p => ({ ...p, trophyCount: 0 })));
+      }
+    };
+
+    loadOAuthTilesOrderedByTrophies();
+  }, [connectedOAuthProviders, user?.userId]);
 
   // Calculate total items: 3 base tiles + wallet tiles + add button + OAuth tiles
   const totalItems = 3 + walletProviders.length + (onAddWallet ? 1 : 0) + oauthTiles.length;
@@ -187,14 +229,47 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
           </TouchableOpacity>
         )}
 
-        {/* OAuth Tiles - Ordered by when added */}
-        {oauthTiles.map((p) => (
-          <TouchableOpacity key={p.id} style={styles.tile} onPress={() => onSelectProvider(p.id)}>
-            <Ionicons name={p.icon as any} size={20} color={p.color} />
-            <Text style={styles.tileTitle}>{p.displayName}</Text>
-            <Text style={styles.tileSub}>Settings</Text>
-          </TouchableOpacity>
-        ))}
+        {/* OAuth Tiles - Ordered by trophy count (trophies allocated to brands) */}
+        {oauthTiles.map((p) => {
+          const trophyCount = p.trophyCount || 0;
+          
+          return (
+            <TouchableOpacity 
+              key={p.id} 
+              style={styles.tile} 
+              onPress={() => {
+                // Show music/video player for YouTube/Google
+                if (p.id === 'youtube' || p.id === 'google') {
+                  // Open music/video player modal
+                  const OAuthMusicVideoPlayer = require('../wallet/OAuthMusicVideoPlayer').default;
+                  // This would be handled by parent component
+                  onSelectProvider(p.id);
+                } else {
+                  onSelectProvider(p.id);
+                }
+              }}
+            >
+              <View style={styles.oauthTileHeader}>
+                <Ionicons name={p.icon as any} size={20} color={p.color} />
+                {trophyCount > 0 && (
+                  <View style={styles.trophyBadge}>
+                    <Ionicons name="trophy" size={12} color="#F59E0B" />
+                    <Text style={styles.trophyCount}>{trophyCount}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.tileTitle}>{p.displayName}</Text>
+              <Text style={styles.tileSub}>
+                {trophyCount > 0 ? `${trophyCount} trophies` : 'Settings'}
+              </Text>
+              {(p.id === 'youtube' || p.id === 'google') && (
+                <View style={styles.musicIndicator}>
+                  <Ionicons name="musical-notes" size={12} color={p.color} />
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
 
         {/* Fill remaining to approach 3x7 look */}
         {Array.from({ length: remainingSlots }).map((_, idx) => (
@@ -281,6 +356,26 @@ const styles = StyleSheet.create({
   hardwareTile: {
     borderColor: '#6366F1',
     backgroundColor: '#EEF2FF',
+  },
+  oauthTileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  trophyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    gap: 2,
+  },
+  trophyCount: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#92400E',
   },
 });
 

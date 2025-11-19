@@ -5,11 +5,12 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  RefreshControl
+  RefreshControl,
+  TextInput
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import CrossScreenLivestreamService, { LiveStream, RadioChannel } from '../../services/CrossScreenLivestreamService';
-import MusicStreamingService, { MusicPlatformConnection } from '../../services/MusicStreamingService';
+import MusicStreamingService, { MusicPlatformConnection, RadioChannel as MusicRadioChannel, Podcast } from '../../services/MusicStreamingService';
 import MusicMissionsService, { MusicMissionProgress, MusicAchievementProgress } from '../../services/MusicMissionsService';
 import { getProviderConfig } from '../../config/OAuthProviderConfig';
 
@@ -37,6 +38,14 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
   const [musicMissions, setMusicMissions] = useState<MusicMissionProgress[]>([]);
   const [musicAchievements, setMusicAchievements] = useState<MusicAchievementProgress[]>([]);
   const [showMusicSection, setShowMusicSection] = useState(false);
+  
+  // New audio features
+  const [googleRadioChannels, setGoogleRadioChannels] = useState<MusicRadioChannel[]>([]);
+  const [duckDuckGoRadioChannels, setDuckDuckGoRadioChannels] = useState<MusicRadioChannel[]>([]);
+  const [googlePodcasts, setGooglePodcasts] = useState<Podcast[]>([]);
+  const [duckDuckGoPodcasts, setDuckDuckGoPodcasts] = useState<Podcast[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<Array<{ title: string; url: string; description: string }>>([]);
 
   const crossScreenService = CrossScreenLivestreamService.getInstance();
   const musicService = MusicStreamingService.getInstance();
@@ -45,8 +54,38 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
   useEffect(() => {
     loadListenFeed();
     loadMusicData();
+    loadAudioFeatures();
     startPhoneClosedTracking();
   }, [userId]);
+
+  const loadAudioFeatures = async () => {
+    try {
+      // Load Google Radio and Podcasts
+      const googleRadio = await musicService.getGoogleRadioChannels();
+      const googlePod = await musicService.getGooglePodcasts();
+      setGoogleRadioChannels(googleRadio);
+      setGooglePodcasts(googlePod);
+
+      // Load DuckDuckGo Radio and Podcasts
+      const ddgRadio = await musicService.getDuckDuckGoRadioChannels();
+      const ddgPod = await musicService.getDuckDuckGoPodcasts();
+      setDuckDuckGoRadioChannels(ddgRadio);
+      setDuckDuckGoPodcasts(ddgPod);
+    } catch (error) {
+      console.error('Error loading audio features:', error);
+    }
+  };
+
+  const handleDuckDuckGoSearch = async (query: string) => {
+    if (!query.trim()) return;
+    
+    try {
+      const results = await musicService.searchDuckDuckGoAudio(query);
+      setSearchResults(results.results);
+    } catch (error) {
+      console.error('Error searching DuckDuckGo:', error);
+    }
+  };
 
   const loadListenFeed = async () => {
     try {
@@ -414,6 +453,177 @@ const ListenScreen: React.FC<ListenScreenProps> = ({
         </View>
       )}
 
+      {/* DuckDuckGo Web Search */}
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          🔍 DuckDuckGo Web Search
+        </Text>
+        <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+          Search the web for audio content
+        </Text>
+        <TextInput
+          style={[styles.searchInput, { backgroundColor: theme.colors.surface, color: theme.colors.text }]}
+          placeholder="Search for audio content..."
+          placeholderTextColor={theme.colors.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onSubmitEditing={() => handleDuckDuckGoSearch(searchQuery)}
+        />
+        {searchResults.length > 0 && (
+          <View style={styles.searchResults}>
+            {searchResults.map((result, index) => (
+              <TouchableOpacity
+                key={index}
+                style={[styles.searchResultCard, { backgroundColor: theme.colors.surface }]}
+              >
+                <Text style={[styles.searchResultTitle, { color: theme.colors.text }]}>
+                  {result.title}
+                </Text>
+                <Text style={[styles.searchResultDescription, { color: theme.colors.textSecondary }]}>
+                  {result.description}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {/* Google Radio Channels */}
+      {googleRadioChannels.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            📻 Google Radio
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {googleRadioChannels.map((channel) => (
+              <TouchableOpacity
+                key={channel.id}
+                style={[styles.radioChannelCard, { backgroundColor: theme.colors.surface }]}
+                onPress={() => handleRadioChannelJoin(channel.id)}
+              >
+                <View style={styles.radioChannelHeader}>
+                  <Text style={styles.radioChannelIcon}>📻</Text>
+                  <Text style={[styles.radioChannelName, { color: theme.colors.text }]}>
+                    {channel.name}
+                  </Text>
+                </View>
+                <Text style={[styles.radioChannelDescription, { color: theme.colors.textSecondary }]}>
+                  {channel.description}
+                </Text>
+                <View style={styles.radioChannelFooter}>
+                  <Text style={styles.liveIndicator}>🔴</Text>
+                  <Text style={[styles.listenerCount, { color: theme.colors.textSecondary }]}>
+                    {channel.listenerCount} listeners
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* DuckDuckGo Radio Channels */}
+      {duckDuckGoRadioChannels.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            📻 DuckDuckGo Radio
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {duckDuckGoRadioChannels.map((channel) => (
+              <TouchableOpacity
+                key={channel.id}
+                style={[styles.radioChannelCard, { backgroundColor: theme.colors.surface }]}
+                onPress={() => handleRadioChannelJoin(channel.id)}
+              >
+                <View style={styles.radioChannelHeader}>
+                  <Text style={styles.radioChannelIcon}>📻</Text>
+                  <Text style={[styles.radioChannelName, { color: theme.colors.text }]}>
+                    {channel.name}
+                  </Text>
+                </View>
+                <Text style={[styles.radioChannelDescription, { color: theme.colors.textSecondary }]}>
+                  {channel.description}
+                </Text>
+                <View style={styles.radioChannelFooter}>
+                  <Text style={styles.liveIndicator}>🔴</Text>
+                  <Text style={[styles.listenerCount, { color: theme.colors.textSecondary }]}>
+                    {channel.listenerCount} listeners
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Google Podcasts */}
+      {googlePodcasts.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            🎙️ Google Podcasts
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {googlePodcasts.map((podcast) => (
+              <TouchableOpacity
+                key={podcast.id}
+                style={[styles.podcastCard, { backgroundColor: theme.colors.surface }]}
+              >
+                <Text style={[styles.podcastTitle, { color: theme.colors.text }]}>
+                  {podcast.title}
+                </Text>
+                <Text style={[styles.podcastAuthor, { color: theme.colors.textSecondary }]}>
+                  by {podcast.author}
+                </Text>
+                <Text style={[styles.podcastDescription, { color: theme.colors.textSecondary }]}>
+                  {podcast.description}
+                </Text>
+                {podcast.latestEpisode && (
+                  <View style={styles.podcastEpisode}>
+                    <Text style={[styles.podcastEpisodeTitle, { color: theme.colors.primary }]}>
+                      Latest: {podcast.latestEpisode.title}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* DuckDuckGo Podcasts */}
+      {duckDuckGoPodcasts.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            🎙️ DuckDuckGo Podcasts
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {duckDuckGoPodcasts.map((podcast) => (
+              <TouchableOpacity
+                key={podcast.id}
+                style={[styles.podcastCard, { backgroundColor: theme.colors.surface }]}
+              >
+                <Text style={[styles.podcastTitle, { color: theme.colors.text }]}>
+                  {podcast.title}
+                </Text>
+                <Text style={[styles.podcastAuthor, { color: theme.colors.textSecondary }]}>
+                  by {podcast.author}
+                </Text>
+                <Text style={[styles.podcastDescription, { color: theme.colors.textSecondary }]}>
+                  {podcast.description}
+                </Text>
+                {podcast.latestEpisode && (
+                  <View style={styles.podcastEpisode}>
+                    <Text style={[styles.podcastEpisodeTitle, { color: theme.colors.primary }]}>
+                      Latest: {podcast.latestEpisode.title}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       {/* Phone Closed Info */}
       <View style={[styles.phoneInfo, { backgroundColor: theme.colors.surface }]}>
         <Text style={[styles.phoneInfoTitle, { color: theme.colors.text }]}>
@@ -709,6 +919,59 @@ const styles = StyleSheet.create({
   achievementEarned: {
     fontSize: 10,
     fontWeight: 'bold',
+  },
+  searchInput: {
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
+    marginBottom: 12,
+  },
+  searchResults: {
+    marginTop: 8,
+  },
+  searchResultCard: {
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  searchResultTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  searchResultDescription: {
+    fontSize: 12,
+  },
+  podcastCard: {
+    width: 200,
+    padding: 16,
+    borderRadius: 12,
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+  },
+  podcastTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  podcastAuthor: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  podcastDescription: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  podcastEpisode: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  podcastEpisodeTitle: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,10 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import FriendsService, { Friend, PlatformConnection } from '../../services/FriendsService';
+import PersonalCalendarService from '../../services/PersonalCalendarService';
+import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface FriendPlatformCardProps {
   friend: Friend;
@@ -23,8 +26,42 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [hasBirthday, setHasBirthday] = useState(false);
+  const navigation = useNavigation();
+  const { user } = useAuth();
 
   const friendsService = FriendsService.getInstance();
+  const personalCalendarService = PersonalCalendarService.getInstance();
+
+  useEffect(() => {
+    checkBirthday();
+  }, [friend, user?.userId]);
+
+  const checkBirthday = async () => {
+    if (!user?.userId) return;
+    
+    try {
+      const events = await personalCalendarService.getEvents(user.userId);
+      // Check if there's a birthday event for this friend
+      const birthdayEvent = events.find(
+        e => e.eventType === 'birthday' && 
+        (e.personName === friend.displayName || e.personName === friend.username || e.personId === friend.id)
+      );
+      setHasBirthday(!!birthdayEvent);
+    } catch (error) {
+      console.error('Error checking birthday:', error);
+    }
+  };
+
+  const handleGiftPress = () => {
+    // Navigate to wallet display with friend's wallet address
+    // In a real implementation, you'd need to get the friend's wallet address
+    // For now, we'll navigate to Wallet screen and could pass params
+    navigation.navigate('Wallet' as never, { 
+      tab: 'display',
+      recipientWallet: friend.id // This would be the friend's wallet address
+    } as never);
+  };
 
   const getPlatformIcon = (platform: string): string => {
     const iconMap: { [key: string]: string } = {
@@ -117,7 +154,17 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
         </View>
         
         <View style={styles.friendInfo}>
-          <Text style={styles.friendName}>{friend.displayName}</Text>
+          <View style={styles.friendNameRow}>
+            <Text style={styles.friendName}>{friend.displayName}</Text>
+            {hasBirthday && (
+              <TouchableOpacity
+                style={styles.giftIcon}
+                onPress={handleGiftPress}
+              >
+                <Ionicons name="gift" size={20} color="#FF6B9D" />
+              </TouchableOpacity>
+            )}
+          </View>
           <Text style={styles.friendUsername}>@{friend.username}</Text>
           <View style={styles.platformCount}>
             <Ionicons name="globe-outline" size={14} color="#6B7280" />
@@ -241,11 +288,19 @@ const styles = StyleSheet.create({
   friendInfo: {
     flex: 1,
   },
+  friendNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   friendName: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#111827',
     marginBottom: 2,
+  },
+  giftIcon: {
+    padding: 4,
   },
   friendUsername: {
     fontSize: 14,

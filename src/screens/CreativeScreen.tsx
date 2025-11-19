@@ -31,8 +31,12 @@ import AIFleetManagementService from '../services/AIFleetManagementService';
 import WalletInvestigationService from '../services/WalletInvestigationService';
 import CrossChainDataAccessService from '../services/CrossChainDataAccessService';
 import OnChainKeyRefreshService from '../services/OnChainKeyRefreshService';
+import ArchiveDataService from '../services/ArchiveDataService';
+import CustomWidgetService from '../services/CustomWidgetService';
+import CoinMarketCustomizationEditor from '../components/market/CoinMarketCustomizationEditor';
+import CustomWidgetBuilder from '../components/creative/CustomWidgetBuilder';
 
-type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts';
+type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts' | 'datasets' | 'widgets' | 'coin_market' | 'builder';
 
 const CreativeScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -74,19 +78,56 @@ const CreativeScreen: React.FC = () => {
   const investigationService = WalletInvestigationService;
   const crossChainService = CrossChainDataAccessService;
   const keyRefreshService = OnChainKeyRefreshService;
+  const archiveService = ArchiveDataService;
+  const widgetService = CustomWidgetService;
 
   const palantirService = PalantirIntegrationService;
   const modelBuilder = ModelBuilderService;
   const marketplace = ModelMarketplaceService;
   const executionService = ModelExecutionService;
 
+  // Datasets tab state
+  const [customDatasets, setCustomDatasets] = useState<any[]>([]);
+  const [sequences, setSequences] = useState<any[]>([]);
+  const [showSequenceBuilder, setShowSequenceBuilder] = useState(false);
+  const [showDatasetCreator, setShowDatasetCreator] = useState(false);
+
+  // Widgets tab state
+  const [widgets, setWidgets] = useState<any[]>([]);
+  const [websites, setWebsites] = useState<any[]>([]);
+  const [showWidgetCreator, setShowWidgetCreator] = useState(false);
+  const [showWebsiteCreator, setShowWebsiteCreator] = useState(false);
+
+  // Coin Market tab state
+  const [showCoinMarketEditor, setShowCoinMarketEditor] = useState(false);
+
   useEffect(() => {
     if (user?.userId) {
       checkPalantirConnection();
       loadMyModels();
       loadMarketplace();
+      loadDatasets();
+      loadWidgets();
     }
   }, [user?.userId]);
+
+  const loadDatasets = () => {
+    if (user?.userId) {
+      const userSequences = archiveService.getUserSequences(user.userId);
+      const userMintedData = archiveService.getUserMintedData(user.userId);
+      setSequences(userSequences);
+      setCustomDatasets(userMintedData);
+    }
+  };
+
+  const loadWidgets = () => {
+    if (user?.userId) {
+      const userWidgets = widgetService.getUserWidgets(user.userId);
+      const userWebsites = widgetService.getUserWebsites(user.userId);
+      setWidgets(userWidgets);
+      setWebsites(userWebsites);
+    }
+  };
 
   const checkPalantirConnection = () => {
     if (user?.userId) {
@@ -158,8 +199,13 @@ const CreativeScreen: React.FC = () => {
         }
       };
 
-      let palantirTrainingId: string | undefined;
+      // Allow users to create custom models for specific datasets
+      // Can use Talos, NuNet, or any provider that supports on-chain data gathering
+      let trainingProvider: 'palantir' | 'talos' | 'nunet' | undefined;
+      let trainingData: string | undefined;
+      
       if (usePalantir && isPalantirConnected) {
+        trainingProvider = 'palantir';
         // Start training in Palantir
         const training = await palantirService.startModelTraining(
           user?.userId || '',
@@ -172,8 +218,12 @@ const CreativeScreen: React.FC = () => {
         );
 
         if (training.success && training.training) {
-          palantirTrainingId = training.training.trainingId;
+          trainingData = training.training.trainingId;
         }
+      } else {
+        // Use Talos or NuNet for on-chain data gathering and training
+        // Users can specify custom datasets
+        trainingProvider = 'talos'; // Default to Talos for custom datasets
       }
 
       const result = await modelBuilder.buildAndDeployModel(
@@ -181,7 +231,7 @@ const CreativeScreen: React.FC = () => {
         config,
         blockchain,
         usePalantir,
-        palantirTrainingId
+        trainingData
       );
 
       if (result.success && result.model) {
@@ -648,7 +698,76 @@ const CreativeScreen: React.FC = () => {
     </ScrollView>
   );
 
+  const renderCoinMarketTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
+          🪙 Customize Coin Market
+        </Text>
+        <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
+          Fully customize the Wallet display and Coin Market. Select specific coins, choose API information to display on graphs, and use 3D models, custom pie charts, and per-asset heatmaps.
+        </Text>
+
+        <View style={styles.featureList}>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+            <Text style={[styles.featureText, { color: theme.colors.text }]}>
+              Customize specific coins on the Coin Market
+            </Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+            <Text style={[styles.featureText, { color: theme.colors.text }]}>
+              Select API information displayed on graphs
+            </Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+            <Text style={[styles.featureText, { color: theme.colors.text }]}>
+              3D models, Custom Pie charts, Per asset Heatmaps
+            </Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+            <Text style={[styles.featureText, { color: theme.colors.text }]}>
+              State saves automatically
+            </Text>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          style={[styles.buildButton, { backgroundColor: theme.colors.primary }]}
+          onPress={() => setShowCoinMarketEditor(true)}
+        >
+          <Ionicons name="settings-outline" size={20} color={theme.colors.background} />
+          <Text style={[styles.buildButtonText, { color: theme.colors.background }]}>
+            Open Coin Market Customization
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+
+  const renderDatasetsTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Datasets</Text>
+      <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
+        Manage your custom datasets and sequences.
+      </Text>
+    </ScrollView>
+  );
+
+  const renderWidgetsTab = () => (
+    <ScrollView style={styles.tabContent}>
+      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Widgets</Text>
+      <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
+        Create and manage custom widgets and websites.
+      </Text>
+    </ScrollView>
+  );
+
   return (
+    <>
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
         <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
@@ -660,7 +779,7 @@ const CreativeScreen: React.FC = () => {
       </View>
 
       <View style={[styles.tabs, { backgroundColor: theme.colors.surface }]}>
-        {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts'] as Tab[]).map((tab) => (
+        {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts', 'datasets', 'widgets', 'coin_market', 'builder'] as Tab[]).map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[
@@ -685,7 +804,17 @@ const CreativeScreen: React.FC = () => {
       {activeTab === 'my_models' && renderMyModelsTab()}
       {activeTab === 'animations' && renderAnimationsTab()}
       {activeTab === 'layouts' && renderLayoutsTab()}
+      {activeTab === 'datasets' && renderDatasetsTab()}
+      {activeTab === 'widgets' && renderWidgetsTab()}
+      {activeTab === 'builder' && <CustomWidgetBuilder />}
+      {activeTab === 'coin_market' && renderCoinMarketTab()}
     </View>
+
+    <CoinMarketCustomizationEditor
+      visible={showCoinMarketEditor}
+      onClose={() => setShowCoinMarketEditor(false)}
+    />
+    </>
   );
 };
 
@@ -1002,6 +1131,19 @@ const styles = StyleSheet.create({
   modalButtonText: {
     color: '#FFFFFF',
     fontWeight: '600',
+  },
+  featureList: {
+    marginVertical: 16,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  featureText: {
+    fontSize: 14,
+    flex: 1,
   },
 });
 

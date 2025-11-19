@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import RaidButton from '../raiding/RaidButton';
 
 export type ChainType = 'ada+iag' | 'erg' | 'ada' | 'iagon' | 'filecoin' | 'custom';
 
@@ -19,6 +20,14 @@ export interface ChainLayer {
   name: string;
   logo: string;
   order: number; // Display order (0 = top, higher = behind)
+  chainMetrics?: {
+    transactions?: number;
+    activeUsers?: number;
+    totalValue?: number;
+    upgradeAvailable?: boolean;
+    newerVersion?: string;
+    olderVersion?: string;
+  };
 }
 
 interface ChainDisplayProps {
@@ -124,6 +133,35 @@ const ChainDisplay: React.FC<ChainDisplayProps> = ({
             {showTooltip && isHovered && (
               <View style={styles.tooltip}>
                 <Text style={styles.tooltipText}>{getChainName(layer.chain)}</Text>
+                {/* Chain Metrics and Raid Button */}
+                {layer.chainMetrics && (
+                  <View style={styles.chainMetrics}>
+                    <Text style={styles.metricText}>
+                      Transactions: {layer.chainMetrics.transactions?.toLocaleString() || 'N/A'}
+                    </Text>
+                    <Text style={styles.metricText}>
+                      Active Users: {layer.chainMetrics.activeUsers?.toLocaleString() || 'N/A'}
+                    </Text>
+                    {layer.chainMetrics.upgradeAvailable && (
+                      <Text style={styles.upgradeText}>⬆️ Upgrade Available</Text>
+                    )}
+                    {layer.chainMetrics.newerVersion && (
+                      <Text style={styles.versionText}>🆕 Newer: {layer.chainMetrics.newerVersion}</Text>
+                    )}
+                    {layer.chainMetrics.olderVersion && (
+                      <Text style={styles.versionText}>📜 Older: {layer.chainMetrics.olderVersion}</Text>
+                    )}
+                    <RaidButton
+                      targetId={`chain_${layer.chain}`}
+                      targetType="chain"
+                      targetTitle={getChainName(layer.chain)}
+                      metadata={{
+                        chainId: layer.chain,
+                        versionPreference: layer.chainMetrics.upgradeAvailable ? 'newer' : 'current',
+                      }}
+                    />
+                  </View>
+                )}
               </View>
             )}
           </TouchableOpacity>
@@ -170,6 +208,28 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '500',
+  },
+  chainMetrics: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 4,
+  },
+  metricText: {
+    fontSize: 10,
+    color: '#fff',
+    marginBottom: 4,
+  },
+  upgradeText: {
+    fontSize: 10,
+    color: '#4ade80',
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  versionText: {
+    fontSize: 10,
+    color: '#93c5fd',
+    marginTop: 4,
   },
 });
 

@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import PredictionPageService, { Prediction } from '../services/PredictionPageService';
+import RaidButton from '../components/raiding/RaidButton';
 
 const PredictionScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -164,6 +165,21 @@ const PredictionScreen: React.FC = () => {
                   <Text style={[styles.optionText, { color: '#EF4444' }]}>No</Text>
                 </TouchableOpacity>
               </View>
+              
+              {/* Raid Button for Predictions */}
+              {user?.userId && (
+                <View style={styles.raidContainer}>
+                  <RaidButton
+                    targetId={prediction.predictionId}
+                    targetType="prediction"
+                    targetTitle={prediction.question}
+                    metadata={{
+                      side: 'yes', // Default, user can change
+                      amount: prediction.stake,
+                    }}
+                  />
+                </View>
+              )}
             </View>
           ))
         )}
@@ -372,6 +388,10 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  raidContainer: {
+    marginTop: 12,
+    alignItems: 'flex-end',
   },
 });
 

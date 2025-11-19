@@ -212,6 +212,9 @@ const GGFriendsTotalsWindow: React.FC<GGFriendsTotalsWindowProps> = ({
   };
 
   const renderFriendItem = (friend: any, isFriend: boolean) => {
+    // Check if friend has birthday (would need to be passed as prop or checked here)
+    const hasBirthday = false; // TODO: Check from PersonalCalendarService
+    
     return (
       <View key={friend.id} style={[styles.friendItem, { backgroundColor: theme.colors.surface }]}>
         <View style={styles.friendInfo}>
@@ -223,9 +226,22 @@ const GGFriendsTotalsWindow: React.FC<GGFriendsTotalsWindowProps> = ({
             </View>
           )}
           <View style={styles.friendDetails}>
-            <Text style={[styles.friendName, { color: theme.colors.text }]}>
-              {friend.displayName}
-            </Text>
+            <View style={styles.friendNameRow}>
+              <Text style={[styles.friendName, { color: theme.colors.text }]}>
+                {friend.displayName}
+              </Text>
+              {hasBirthday && (
+                <TouchableOpacity
+                  style={styles.giftIcon}
+                  onPress={() => {
+                    // Navigate to wallet display
+                    // navigation.navigate('Wallet', { tab: 'display', recipientWallet: friend.walletAddress });
+                  }}
+                >
+                  <Ionicons name="gift" size={18} color="#FF6B9D" />
+                </TouchableOpacity>
+              )}
+            </View>
             {friend.walletAddress && (
               <Text style={[styles.friendWallet, { color: theme.colors.textSecondary }]}>
                 {friend.walletAddress.slice(0, 8)}...{friend.walletAddress.slice(-8)}
@@ -582,10 +598,18 @@ const styles = StyleSheet.create({
   friendDetails: {
     flex: 1,
   },
+  friendNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 2,
+  },
   friendName: {
     fontSize: 16,
     fontWeight: '600',
-    marginBottom: 2,
+  },
+  giftIcon: {
+    padding: 4,
   },
   friendWallet: {
     fontSize: 12,

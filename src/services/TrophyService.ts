@@ -568,4 +568,90 @@ export default class TrophyService {
   getTrophiesByRarity(rarity: Trophy['rarity']): Trophy[] {
     return this.TROPHY_DEFINITIONS.filter(trophy => trophy.rarity === rarity);
   }
+
+  /**
+   * Burn 10 PY or equivalent CO (based on ADA) for a trophy
+   * Value is sent to community smart contracts:
+   * - 25% Short-Medium
+   * - 25% Long (released at proposals)
+   * - 10% $snekpit
+   * - 40% $burnsnek
+   */
+  async burnForTrophy(
+    userId: string,
+    trophyId: string,
+    burnType: 'py' | 'co' = 'py',
+    adaPrice?: number // Current ADA price for CO conversion
+  ): Promise<{ success: boolean; error?: string; transactionHash?: string; distribution?: any }> {
+    try {
+      const trophy = this.TROPHY_DEFINITIONS.find(t => t.id === trophyId);
+      if (!trophy) {
+        return { success: false, error: 'Trophy not found' };
+      }
+
+      const BURN_AMOUNT_PY = 10;
+      // CO amount is equivalent based on ADA price
+      const BURN_AMOUNT_CO = adaPrice ? BURN_AMOUNT_PY / adaPrice : 10;
+
+      const burnAmount = burnType === 'py' ? BURN_AMOUNT_PY : BURN_AMOUNT_CO;
+      
+      // Distribution percentages
+      const SHORT_MEDIUM_PERCENT = 0.25; // 25%
+      const LONG_PERCENT = 0.25; // 25% (released at proposals)
+      const SNEKPIT_PERCENT = 0.10; // 10%
+      const BURNSNEK_PERCENT = 0.40; // 40%
+
+      const distribution = {
+        shortMedium: burnAmount * SHORT_MEDIUM_PERCENT,
+        long: burnAmount * LONG_PERCENT,
+        snekpit: burnAmount * SNEKPIT_PERCENT,
+        burnsnek: burnAmount * BURNSNEK_PERCENT,
+      };
+
+      // Burn tokens and distribute to community smart contracts
+      console.log(`Burning ${burnAmount} ${burnType.toUpperCase()} for trophy ${trophyId}`);
+      console.log('Distribution:', distribution);
+      
+      // TODO: Integrate with actual on-chain burn and distribution mechanism
+      // This would:
+      // 1. Burn tokens on-chain
+      // 2. Send 25% to Short-Medium contract
+      // 3. Send 25% to Long contract (released at proposals)
+      // 4. Send 10% to $snekpit
+      // 5. Send 40% to $burnsnek
+        
+      // Award trophy after successful burn
+      const { data: existingTrophy } = await client.models.UserTrophy.list({
+        filter: { 
+          userId: { eq: userId },
+          trophyId: { eq: trophyId }
+        },
+      });
+
+      if (!existingTrophy || existingTrophy.length === 0) {
+        await client.models.UserTrophy.create({
+          userId,
+          trophyId,
+          earnedAt: new Date().toISOString(),
+          points: trophy.points,
+          burnedPy: burnType === 'py' ? burnAmount : 0,
+          burnedCo: burnType === 'co' ? burnAmount : 0,
+          burnType,
+          distribution,
+        } as any);
+      }
+
+      return { 
+        success: true, 
+        transactionHash: `${burnType}_burn_${Date.now()}`,
+        distribution,
+      };
+    } catch (error) {
+      console.error('Error burning for trophy:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to burn for trophy',
+      };
+    }
+  }
 }

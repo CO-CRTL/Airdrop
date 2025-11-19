@@ -13,6 +13,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import PlayButtonUnlockService from '../services/PlayButtonUnlockService';
 import HolidayIconDisplay from './playbutton/HolidayIconDisplay';
 import PlayButtonChainDropdown from './playbutton/PlayButtonChainDropdown';
+import QueueEventsIcon from './queue/QueueEventsIcon';
 
 interface EnhancedPlayButtonProps {
   onConnect: () => void;
@@ -314,6 +315,14 @@ const EnhancedPlayButton: React.FC<EnhancedPlayButtonProps> = ({
 
       {/* Holiday Icon Display (next to Play button) */}
       <HolidayIconDisplay countryCode={user?.countryCode || 'US'} />
+
+      {/* Queue Events Icon (shows personal calendar events like birthdays) */}
+      {user?.userId && (
+        <QueueEventsIcon 
+          queueId="main_queue_default" 
+          regionCode={user?.countryCode}
+        />
+      )}
 
       {/* Chain Dropdown Modal */}
       <PlayButtonChainDropdown

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import BaseWidget from './BaseWidget';
 import { Widget, WidgetType, WidgetConfig } from '../../types/customPages';
+import WidgetAlgoSettings from './WidgetAlgoSettings';
 
 interface WidgetFactoryProps {
   widget: Widget;
@@ -165,6 +166,8 @@ const renderWidgetContent = (widget: Widget) => {
       return <NotesWidget config={widget.config} />;
     case 'timer':
       return <TimerWidget config={widget.config} />;
+    case 'algo-settings':
+      return <WidgetAlgoSettings pageId={widget.config.pageId as string} compact={true} />;
     default:
       return (
         <View style={styles.widgetContent}>
@@ -173,6 +176,8 @@ const renderWidgetContent = (widget: Widget) => {
       );
   }
 };
+<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
+read_lints
 
 const WidgetFactory: React.FC<WidgetFactoryProps> = ({
   widget,

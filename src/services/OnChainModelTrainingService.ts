@@ -10,13 +10,15 @@ import ModelBuilderService, { ModelConfig, Blockchain } from './ModelBuilderServ
 import IagonMultiChainService from './IagonMultiChainService';
 
 export interface CloudTrainingProvider {
-  providerId: 'palantir' | 'aws' | 'gcp' | 'azure' | 'iagon' | 'nunet';
+  providerId: 'palantir' | 'aws' | 'gcp' | 'azure' | 'iagon' | 'nunet' | 'talos' | 'custom';
   name: string;
   apiKey?: string;
   connected: boolean;
   supportsOnChainDeployment: boolean;
   supportsWalletLayer: boolean;
   supportsBlockchainLayer: boolean;
+  supportsOnChainDataGathering?: boolean; // For NuNet, Talos, and similar services
+  description?: string;
 }
 
 export interface ModelTrainingRequest {
@@ -77,6 +79,7 @@ class OnChainModelTrainingService {
 
   /**
    * Initialize cloud training providers
+   * Any cloud service that allows on-chain data gathering and training can be integrated
    */
   private initializeProviders(): void {
     const providers: CloudTrainingProvider[] = [
@@ -86,7 +89,9 @@ class OnChainModelTrainingService {
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: true,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: false,
+        description: 'Data pipelines, analytics, and model training platform'
       },
       {
         providerId: 'iagon',
@@ -94,7 +99,9 @@ class OnChainModelTrainingService {
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: true,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: true,
+        description: 'Decentralized cloud compute with on-chain settlement'
       },
       {
         providerId: 'aws',
@@ -102,7 +109,9 @@ class OnChainModelTrainingService {
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: false,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: false,
+        description: 'AWS AI models and training services'
       },
       {
         providerId: 'gcp',
@@ -110,7 +119,9 @@ class OnChainModelTrainingService {
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: false,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: false,
+        description: 'Google Cloud AI training and deployment'
       },
       {
         providerId: 'azure',
@@ -118,15 +129,29 @@ class OnChainModelTrainingService {
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: false,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: false,
+        description: 'Microsoft Azure AI services'
       },
       {
         providerId: 'nunet',
-        name: 'Nunet Decentralized AI',
+        name: 'NuNet Decentralized AI',
         connected: false,
         supportsOnChainDeployment: true,
         supportsWalletLayer: true,
-        supportsBlockchainLayer: true
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: true,
+        description: 'Gathers data on-chain and trains solutions. Specialized for on-chain data collection and model training.'
+      },
+      {
+        providerId: 'talos',
+        name: 'Talos AI',
+        connected: false,
+        supportsOnChainDeployment: true,
+        supportsWalletLayer: true,
+        supportsBlockchainLayer: true,
+        supportsOnChainDataGathering: true,
+        description: 'Gathers data on-chain and trains solutions. Supports custom dataset creation and on-chain data collection.'
       }
     ];
 
@@ -230,6 +255,12 @@ class OnChainModelTrainingService {
           break;
         case 'iagon':
           trainingResult = await this.trainWithIagon(request, trainingId);
+          break;
+        case 'nunet':
+          trainingResult = await this.trainWithNuNet(request, trainingId);
+          break;
+        case 'talos':
+          trainingResult = await this.trainWithTalos(request, trainingId);
           break;
         default:
           trainingResult = await this.trainWithGenericProvider(request, trainingId);
@@ -348,13 +379,194 @@ class OnChainModelTrainingService {
   }
 
   /**
-   * Train with generic provider (AWS, GCP, Azure)
+   * Train with NuNet (on-chain data gathering and training)
+   */
+  private async trainWithNuNet(
+    request: ModelTrainingRequest,
+    trainingId: string
+  ): Promise<ModelTrainingResult> {
+    try {
+      // NuNet specializes in gathering data on-chain and training solutions
+      // 1. Gather data from on-chain sources (transactions, smart contracts, etc.)
+      // 2. Train model using gathered on-chain data
+      // 3. Deploy trained solution on-chain
+
+      // Gather on-chain data
+      const onChainData = await this.gatherOnChainDataForTraining(
+        request.chains || ['cardano', 'ergo'],
+        request.trainingData
+      );
+
+      // Train model with on-chain data
+      const trainingResult = await this.trainModelWithOnChainData(
+        request,
+        onChainData,
+        trainingId
+      );
+
+      return {
+        success: true,
+        trainingId,
+        validationStatus: request.validationRequired ? 'pending' : undefined,
+        modelData: {
+          nunetJobId: `nunet_job_${trainingId}`,
+          onChainDataSources: onChainData.sources,
+          dataPoints: onChainData.dataPoints,
+          accuracy: trainingResult.accuracy || 0.85
+        }
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'NuNet training failed'
+      };
+    }
+  }
+
+  /**
+   * Gather on-chain data for training (NuNet specialty)
+   */
+  private async gatherOnChainDataForTraining(
+    chains: Array<'cardano' | 'ergo' | 'bitcoin' | 'ethereum' | 'solana'>,
+    dataSource?: string
+  ): Promise<{
+    sources: string[];
+    dataPoints: number;
+    data: any[];
+  }> {
+    // In production, NuNet would:
+    // 1. Query on-chain data from specified chains
+    // 2. Collect transactions, smart contract states, token movements
+    // 3. Aggregate data for training
+
+    const sources: string[] = [];
+    const data: any[] = [];
+
+    for (const chain of chains) {
+      // Gather data from chain
+      sources.push(`${chain}_mainnet`);
+      
+      // In production, would query actual on-chain data
+      // For now, simulate data gathering
+      for (let i = 0; i < 100; i++) {
+        data.push({
+          chain,
+          txHash: `0x${Math.random().toString(16).substr(2, 64)}`,
+          timestamp: new Date(),
+          data: Math.random() * 100
+        });
+      }
+    }
+
+    return {
+      sources,
+      dataPoints: data.length,
+      data
+    };
+  }
+
+  /**
+   * Train model with on-chain data
+   */
+  private async trainModelWithOnChainData(
+    request: ModelTrainingRequest,
+    onChainData: { sources: string[]; dataPoints: number; data: any[] },
+    trainingId: string
+  ): Promise<{ accuracy?: number }> {
+    // In production, NuNet would:
+    // 1. Process on-chain data
+    // 2. Train model using collected data
+    // 3. Validate model performance
+    // 4. Return trained model
+
+    // Simulate training
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    return {
+      accuracy: 0.85 + Math.random() * 0.1 // 85-95% accuracy
+    };
+  }
+
+  /**
+   * Train with Talos (on-chain data gathering and training, custom datasets)
+   */
+  private async trainWithTalos(
+    request: ModelTrainingRequest,
+    trainingId: string
+  ): Promise<ModelTrainingResult> {
+    try {
+      // Talos also gathers data on-chain and trains solutions
+      // Supports custom dataset creation tailored by users
+      // 1. Gather data from on-chain sources (can use custom datasets)
+      // 2. Train model using gathered on-chain data
+      // 3. Deploy trained solution on-chain
+
+      // Gather on-chain data (can include custom datasets)
+      const onChainData = await this.gatherOnChainDataForTraining(
+        request.chains || ['cardano', 'ergo'],
+        request.trainingData // Can be custom dataset ID
+      );
+
+      // Train model with on-chain data
+      const trainingResult = await this.trainModelWithOnChainData(
+        request,
+        onChainData,
+        trainingId
+      );
+
+      return {
+        success: true,
+        trainingId,
+        validationStatus: request.validationRequired ? 'pending' : undefined,
+        modelData: {
+          talosJobId: `talos_job_${trainingId}`,
+          onChainDataSources: onChainData.sources,
+          dataPoints: onChainData.dataPoints,
+          customDataset: request.trainingData ? true : false,
+          accuracy: trainingResult.accuracy || 0.85
+        }
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Talos training failed'
+      };
+    }
+  }
+
+  /**
+   * Train with generic provider (AWS, GCP, Azure, or any custom provider)
    */
   private async trainWithGenericProvider(
     request: ModelTrainingRequest,
     trainingId: string
   ): Promise<ModelTrainingResult> {
     // In production, this would call respective cloud provider APIs
+    // Any cloud service that allows on-chain data gathering and training can be integrated here
+    
+    // Check if provider supports on-chain data gathering
+    const provider = this.cloudProviders.get(request.trainingProvider);
+    if (provider?.supportsOnChainDataGathering) {
+      // Use on-chain data gathering similar to NuNet
+      const onChainData = await this.gatherOnChainDataForTraining(
+        request.chains || ['cardano', 'ergo'],
+        request.trainingData
+      );
+      
+      return {
+        success: true,
+        trainingId,
+        validationStatus: request.validationRequired ? 'pending' : undefined,
+        modelData: {
+          providerJobId: `${request.trainingProvider}_job_${trainingId}`,
+          onChainDataSources: onChainData.sources,
+          dataPoints: onChainData.dataPoints,
+          accuracy: 0.80
+        }
+      };
+    }
+
+    // Standard cloud training (no on-chain data gathering)
     return {
       success: true,
       trainingId,
@@ -518,6 +730,36 @@ class OnChainModelTrainingService {
    */
   getUserProviders(userId: string): CloudTrainingProvider[] {
     return Array.from(this.cloudProviders.values());
+  }
+
+  /**
+   * Add custom cloud provider
+   * Any cloud service that allows on-chain data gathering and training can be added
+   */
+  async addCustomProvider(
+    provider: Omit<CloudTrainingProvider, 'connected'>
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      // Validate provider has required capabilities
+      if (!provider.supportsOnChainDeployment && !provider.supportsOnChainDataGathering) {
+        return {
+          success: false,
+          error: 'Provider must support on-chain deployment or on-chain data gathering'
+        };
+      }
+
+      this.cloudProviders.set(provider.providerId, {
+        ...provider,
+        connected: false
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to add provider'
+      };
+    }
   }
 
   /**

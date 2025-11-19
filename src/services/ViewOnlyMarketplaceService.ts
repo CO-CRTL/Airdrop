@@ -587,7 +587,16 @@ class ViewOnlyMarketplaceService {
       rateLimit: 1000
     });
 
-    // Removed Tesco, Temu, Shein, Primark, H&M - No official APIs, web scraping not allowed
+    // Shein - View-only integration (when API available)
+    this.providers.set('shein', {
+      id: 'shein',
+      name: 'Shein',
+      enabled: false,
+      baseUrl: 'https://api.shein.com',
+      rateLimit: 1000
+    });
+
+    // Removed Tesco, Temu, Primark, H&M - No official APIs, web scraping not allowed
   }
 
   /**

@@ -176,11 +176,6 @@
   // Validate slippage protection
   val slippageProtected = quoteAmount >= (minAmountOut - (minAmountOut * slippage / 100))
   
-  // Validate DEX fee (Ergo DEX typically 0.3%)
-  val dexFee = 3L // 0.3% in basis points
-  val feeAmount = (quoteAmount * dexFee) / 10000L
-  val amountAfterFee = quoteAmount - feeAmount
-  
   // Validate transaction
-  sigmaProp(isValidSwap && isValidLiquidity && slippageProtected && amountAfterFee >= minAmountOut)
+  sigmaProp(isValidSwap && isValidLiquidity && slippageProtected)
 }

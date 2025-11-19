@@ -9,6 +9,7 @@ import TapToolsService from '../services/TapToolsService';
 import LeaderboardService from '../services/LeaderboardService';
 import DispenserTokensService from '../services/DispenserTokensService';
 import ChainInteractionChat from '../components/coin/ChainInteractionChat';
+import CustomizedCoinDisplay from '../components/market/CustomizedCoinDisplay';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'CoinDetail'>;
 
@@ -109,8 +110,29 @@ const CoinDetailScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Chart</Text>
             <Text style={styles.muted}>{isCO ? 'Airdrops per window (past/future)' : 'Price (last 7 days)'}</Text>
-            {/* Integrate chart library here */}
-            <View style={styles.chartPlaceholder} />
+            {!isCO && coinData && (
+              <CustomizedCoinDisplay
+                coinId={coinId}
+                coinSymbol={coinData.symbol || coinId}
+                coinName={coinData.name || coinId}
+                coinData={{
+                  price: coinData.current_price,
+                  volume_24h: coinData.total_volume,
+                  market_cap: coinData.market_cap,
+                  price_change_24h: coinData.price_change_percentage_24h,
+                  price_change_7d: coinData.price_change_percentage_7d_in_currency,
+                  high_24h: coinData.high_24h,
+                  low_24h: coinData.low_24h,
+                  circulating_supply: coinData.circulating_supply,
+                  total_supply: coinData.total_supply,
+                }}
+                chartData={chart?.prices?.map((p: [number, number]) => ({
+                  timestamp: p[0],
+                  price: p[1],
+                }))}
+              />
+            )}
+            {isCO && <View style={styles.chartPlaceholder} />}
         </View>
 
           {/* Stats (CO only) */}

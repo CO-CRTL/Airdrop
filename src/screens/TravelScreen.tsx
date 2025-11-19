@@ -44,7 +44,7 @@ import * as Linking from 'expo-linking';
 
 const { width } = Dimensions.get('window');
 
-type TravelTab = 'trips' | 'browse' | 'favorites' | 'wantToGo' | 'visited' | 'journey' | 'bookings';
+type TravelTab = 'trips' | 'browse' | 'favorites' | 'wantToGo' | 'visited' | 'journey' | 'bookings' | 'venues';
 type TripView = 'list' | 'detail' | 'create' | 'edit';
 
 const TravelScreen: React.FC = () => {

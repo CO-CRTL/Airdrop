@@ -46,6 +46,30 @@ export interface CustomQueue {
   // 24-Hour Restriction
   mainQueue24hRestriction: boolean; // Main queue: each wallet can only join once every 24 hours
   otherQueuesCanDisable24h: boolean; // Other queues can turn off 24h restriction
+  
+  // Button Customization
+  buttonCustomization?: QueueButtonCustomization;
+  
+  // Queue Update Strategy
+  updateStrategy?: 'old' | 'new'; // Old: First to fill (oldest first), New: Jump to new queue
+  version?: number; // Queue version for tracking updates
+  
+  // Custom Roles
+  customRoles?: QueueCustomRole[];
+  
+  // Security Requirements for Interactions
+  interactionSecurity?: InteractionSecurity;
+}
+
+export interface InteractionSecurity {
+  requiresPassword?: boolean; // Password required for interactions
+  requiresCoSigning?: boolean; // Co-signing required for interactions
+  passwordType?: 'password' | 'pin' | 'biometric' | 'wallet_signature';
+  coSigningConfig?: {
+    requiredSignatures: number; // Number of required signatures
+    signerWalletIds?: string[]; // Specific wallet IDs that must sign
+  };
+  interactionTypes?: string[]; // Which interaction types require security (e.g., ['button_click', 'form_submit'])
 }
 
 export interface QueueRequirement {
@@ -232,6 +256,53 @@ export interface QueueFavorite {
   isLocalMain?: boolean; // User's local main queue (swapped out locally)
 }
 
+export interface QueueButtonCustomization {
+  buttonText: string; // Default: "Play", can be customized
+  iconType?: 'ionicon' | 'symbol' | 'gif' | 'image'; // Icon type
+  iconValue?: string; // Icon name (Ionicons), Symbol text, GIF URL, or Image URL
+  buttonColor?: string; // Hex color
+  buttonBackgroundColor?: string; // Hex color
+  buttonBorderColor?: string; // Hex color
+  buttonBorderRadius?: number; // Border radius in pixels
+  buttonFontSize?: number; // Font size
+  buttonFontWeight?: 'normal' | 'bold' | '600' | '700';
+  buttonPadding?: {
+    horizontal: number;
+    vertical: number;
+  };
+  buttonShadow?: {
+    enabled: boolean;
+    color?: string;
+    offset?: { width: number; height: number };
+    radius?: number;
+    opacity?: number;
+  };
+  buttonAnimation?: {
+    enabled: boolean;
+    type?: 'pulse' | 'glow' | 'rotate' | 'none';
+    speed?: number; // Animation speed multiplier
+  };
+  // 24-hour timer display (doesn't interfere with on-chain countdown)
+  showTimer?: boolean; // Show 24h timer on button
+  timerPosition?: 'top' | 'bottom' | 'left' | 'right'; // Timer position relative to button
+  timerFormat?: 'compact' | 'full'; // Timer display format
+}
+
+export interface QueueCustomRole {
+  roleId: string;
+  roleName: string;
+  userId: string; // User with this role
+  permissions: {
+    canEditInteractions: boolean; // Control placed components (Interactions)
+    canEditCreation: boolean; // Control future placing (Creation)
+    canEditButton: boolean; // Can edit button customization
+    canEditQueue: boolean; // Can edit queue settings
+    canManageRoles: boolean; // Can manage other roles (only creator can manage creator role)
+  };
+  createdBy: string; // User who assigned this role
+  createdAt: Date;
+}
+
 class CustomQueueService {
   private static instance: CustomQueueService;
   private queues: Map<string, CustomQueue> = new Map();
@@ -289,6 +360,9 @@ class CustomQueueService {
     burnRequirements?: BurnRequirement[];
     buffRules?: QueueBuffRule[];
     shareCalculation?: QueueShareConfig;
+    buttonCustomization?: QueueButtonCustomization;
+    updateStrategy?: 'old' | 'new';
+    customRoles?: QueueCustomRole[];
   }): Promise<{ success: boolean; queueId?: string; error?: string }> {
     try {
       const queueId = `custom_queue_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -311,6 +385,10 @@ class CustomQueueService {
           metadata: {},
         },
         integratedWithMainQueue: false,
+        buttonCustomization: params.buttonCustomization,
+        updateStrategy: params.updateStrategy || 'old', // Default: Old (First to fill)
+        version: 1,
+        customRoles: params.customRoles || [],
       };
 
       this.queues.set(queueId, queue);
@@ -897,6 +975,10 @@ class CustomQueueService {
             ...q,
             createdAt: new Date(q.createdAt),
             updatedAt: new Date(q.updatedAt),
+            customRoles: q.customRoles?.map((r: any) => ({
+              ...r,
+              createdAt: new Date(r.createdAt),
+            })) || [],
           });
         });
       }
@@ -907,7 +989,15 @@ class CustomQueueService {
 
   private async saveQueues(): Promise<void> {
     try {
-      const queues = Array.from(this.queues.values());
+      const queues = Array.from(this.queues.values()).map(q => ({
+        ...q,
+        createdAt: q.createdAt.toISOString(),
+        updatedAt: q.updatedAt.toISOString(),
+        customRoles: q.customRoles?.map(r => ({
+          ...r,
+          createdAt: r.createdAt.toISOString(),
+        })) || [],
+      }));
       await AsyncStorage.setItem(this.QUEUE_STORAGE_KEY, JSON.stringify(queues));
     } catch (error) {
       console.error('Error saving queues:', error);
@@ -1595,6 +1685,321 @@ class CustomQueueService {
    */
   getQueueProposal(queueId: string): QueueProposal | null {
     return this.queueProposals.get(queueId) || null;
+  }
+
+  /**
+   * Update queue (editing after creation)
+   * Updates apply based on updateStrategy:
+   * - 'old': Updates apply to oldest queue version first (First to fill)
+   * - 'new': Updates apply to new queue version (jump to new)
+   * NOTE: Main queue is never updated - this is only for new queues
+   */
+  async updateQueue(
+    queueId: string,
+    userId: string,
+    updates: {
+      name?: string;
+      description?: string;
+      requirements?: QueueRequirement[];
+      burnRequirements?: BurnRequirement[];
+      buffRules?: QueueBuffRule[];
+      shareCalculation?: QueueShareConfig;
+      buttonCustomization?: QueueButtonCustomization;
+      updateStrategy?: 'old' | 'new';
+      interactionSecurity?: InteractionSecurity;
+    }
+  ): Promise<{ success: boolean; error?: string; newVersion?: number }> {
+    try {
+      const queue = this.queues.get(queueId);
+      if (!queue) {
+        return { success: false, error: 'Queue not found' };
+      }
+
+      // Main queue cannot be updated - it's set up once
+      const mainQueueId = this.getMainQueueId();
+      if (queueId === mainQueueId) {
+        return { success: false, error: 'Main queue cannot be updated. Create a new queue for updates.' };
+      }
+
+      // Check permissions: creator or role with canEditQueue
+      const canEdit = this.hasEditPermission(queueId, userId, 'canEditQueue');
+      if (!canEdit) {
+        return { success: false, error: 'You do not have permission to edit this queue' };
+      }
+
+      const updateStrategy = updates.updateStrategy || queue.updateStrategy || 'old';
+      const currentVersion = queue.version || 1;
+
+      if (updateStrategy === 'new') {
+        // Create new version - new users get updated queue
+        const newVersion = currentVersion + 1;
+        queue.version = newVersion;
+        
+        // Apply updates
+        if (updates.name) queue.name = updates.name;
+        if (updates.description !== undefined) queue.description = updates.description;
+        if (updates.requirements) queue.requirements = updates.requirements;
+        if (updates.burnRequirements) queue.burnRequirements = updates.burnRequirements;
+        if (updates.buffRules) queue.buffRules = updates.buffRules;
+        if (updates.shareCalculation) queue.shareCalculation = updates.shareCalculation;
+        if (updates.buttonCustomization) queue.buttonCustomization = updates.buttonCustomization;
+        if (updates.updateStrategy) queue.updateStrategy = updates.updateStrategy;
+        if (updates.interactionSecurity) queue.interactionSecurity = updates.interactionSecurity;
+      } else {
+        // Old strategy: Update existing queue (applies to oldest entries first)
+        if (updates.name) queue.name = updates.name;
+        if (updates.description !== undefined) queue.description = updates.description;
+        if (updates.requirements) queue.requirements = updates.requirements;
+        if (updates.burnRequirements) queue.burnRequirements = updates.burnRequirements;
+        if (updates.buffRules) queue.buffRules = updates.buffRules;
+        if (updates.shareCalculation) queue.shareCalculation = updates.shareCalculation;
+        if (updates.buttonCustomization) queue.buttonCustomization = updates.buttonCustomization;
+        if (updates.updateStrategy) queue.updateStrategy = updates.updateStrategy;
+        if (updates.interactionSecurity) queue.interactionSecurity = updates.interactionSecurity;
+      }
+
+      queue.updatedAt = new Date();
+      this.queues.set(queueId, queue);
+      await this.saveQueues();
+
+      return { 
+        success: true, 
+        newVersion: updateStrategy === 'new' ? queue.version : undefined 
+      };
+    } catch (error) {
+      console.error('Error updating queue:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to update queue',
+      };
+    }
+  }
+
+  /**
+   * Update button customization (doesn't interfere with on-chain countdown)
+   */
+  async updateButtonCustomization(
+    queueId: string,
+    userId: string,
+    customization: QueueButtonCustomization
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const queue = this.queues.get(queueId);
+      if (!queue) {
+        return { success: false, error: 'Queue not found' };
+      }
+
+      // Check permissions: creator or role with canEditButton
+      const canEdit = this.hasEditPermission(queueId, userId, 'canEditButton');
+      if (!canEdit) {
+        return { success: false, error: 'You do not have permission to edit button' };
+      }
+
+      // Update button customization (visual only, doesn't affect on-chain timer)
+      queue.buttonCustomization = customization;
+      queue.updatedAt = new Date();
+      this.queues.set(queueId, queue);
+      await this.saveQueues();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating button customization:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to update customization',
+      };
+    }
+  }
+
+  /**
+   * Check if user has edit permission for a specific action
+   */
+  hasEditPermission(
+    queueId: string,
+    userId: string,
+    permission: 'canEditInteractions' | 'canEditCreation' | 'canEditButton' | 'canEditQueue' | 'canManageRoles'
+  ): boolean {
+    const queue = this.queues.get(queueId);
+    if (!queue) return false;
+
+    // Creator has all permissions
+    if (queue.creatorId === userId) {
+      return true;
+    }
+
+    // Check custom roles
+    if (queue.customRoles) {
+      const userRole = queue.customRoles.find(role => role.userId === userId);
+      if (userRole && userRole.permissions[permission]) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Add or update custom role
+   */
+  async addCustomRole(
+    queueId: string,
+    creatorId: string,
+    role: Omit<QueueCustomRole, 'roleId' | 'createdAt'>
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const queue = this.queues.get(queueId);
+      if (!queue) {
+        return { success: false, error: 'Queue not found' };
+      }
+
+      // Only creator can manage roles (including creator role editing)
+      if (queue.creatorId !== creatorId) {
+        // Check if user has canManageRoles permission
+        if (!this.hasEditPermission(queueId, creatorId, 'canManageRoles')) {
+          return { success: false, error: 'Only creator or users with manage roles permission can add roles' };
+        }
+      }
+
+      if (!queue.customRoles) {
+        queue.customRoles = [];
+      }
+
+      // Check if role already exists for this user
+      const existingIndex = queue.customRoles.findIndex(r => r.userId === role.userId);
+      const roleId = existingIndex >= 0 
+        ? queue.customRoles[existingIndex].roleId 
+        : `role_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+      const newRole: QueueCustomRole = {
+        roleId,
+        ...role,
+        createdAt: existingIndex >= 0 ? queue.customRoles[existingIndex].createdAt : new Date(),
+      };
+
+      if (existingIndex >= 0) {
+        queue.customRoles[existingIndex] = newRole;
+      } else {
+        queue.customRoles.push(newRole);
+      }
+
+      queue.updatedAt = new Date();
+      this.queues.set(queueId, queue);
+      await this.saveQueues();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error adding custom role:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to add role',
+      };
+    }
+  }
+
+  /**
+   * Remove custom role
+   */
+  async removeCustomRole(
+    queueId: string,
+    creatorId: string,
+    roleId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const queue = this.queues.get(queueId);
+      if (!queue) {
+        return { success: false, error: 'Queue not found' };
+      }
+
+      // Only creator can remove roles
+      if (queue.creatorId !== creatorId) {
+        if (!this.hasEditPermission(queueId, creatorId, 'canManageRoles')) {
+          return { success: false, error: 'Only creator or users with manage roles permission can remove roles' };
+        }
+      }
+
+      if (!queue.customRoles) {
+        return { success: false, error: 'No roles to remove' };
+      }
+
+      queue.customRoles = queue.customRoles.filter(r => r.roleId !== roleId);
+      queue.updatedAt = new Date();
+      this.queues.set(queueId, queue);
+      await this.saveQueues();
+
+      return { success: true };
+    } catch (error) {
+      console.error('Error removing custom role:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to remove role',
+      };
+    }
+  }
+
+  /**
+   * Check if interaction requires password/co-signing
+   */
+  async checkInteractionSecurity(
+    queueId: string,
+    interactionType: string,
+    userId: string
+  ): Promise<{ requiresAuth: boolean; requiresPassword?: boolean; requiresCoSigning?: boolean; error?: string }> {
+    const queue = this.queues.get(queueId);
+    if (!queue || !queue.interactionSecurity) {
+      return { requiresAuth: false };
+    }
+
+    const security = queue.interactionSecurity;
+
+    // Check if this interaction type requires security
+    if (security.interactionTypes && security.interactionTypes.length > 0) {
+      if (!security.interactionTypes.includes(interactionType)) {
+        return { requiresAuth: false };
+      }
+    }
+
+    return {
+      requiresAuth: true,
+      requiresPassword: security.requiresPassword,
+      requiresCoSigning: security.requiresCoSigning,
+    };
+  }
+
+  /**
+   * Get user's roles for a queue
+   */
+  getUserRoles(queueId: string, userId: string): QueueCustomRole[] {
+    const queue = this.queues.get(queueId);
+    if (!queue) return [];
+
+    const roles: QueueCustomRole[] = [];
+
+    // Check if user is creator
+    if (queue.creatorId === userId) {
+      // Creator has implicit full permissions role
+      roles.push({
+        roleId: 'creator',
+        roleName: 'Creator',
+        userId,
+        permissions: {
+          canEditInteractions: true,
+          canEditCreation: true,
+          canEditButton: true,
+          canEditQueue: true,
+          canManageRoles: true,
+        },
+        createdBy: userId,
+        createdAt: queue.createdAt,
+      });
+    }
+
+    // Add custom roles
+    if (queue.customRoles) {
+      const userCustomRoles = queue.customRoles.filter(r => r.userId === userId);
+      roles.push(...userCustomRoles);
+    }
+
+    return roles;
   }
 
   /**

@@ -101,11 +101,11 @@ const DeveloperScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
       <DeveloperTabs
-        onCOPress={() => {
-          // Navigate to CO page or show CO details
-          Alert.alert('CO', 'CO balance and details');
-        }}
-      />
+            onCOPress={() => {
+              // Navigate to CO page or show CO details
+              Alert.alert('CO', 'CO balance and details');
+            }}
+          />
       <ScrollView style={{ flex: 1 }}>
         <View style={styles.section}>
 

@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { WidgetType, WidgetStyle, WidgetConfig } from '../../types/customPages';
+import WidgetAlgoSettings from './WidgetAlgoSettings';
 
 interface WidgetSidebarProps {
   visible: boolean;
@@ -80,6 +81,12 @@ const WIDGET_CATEGORIES = [
       { type: 'music' as WidgetType, icon: 'musical-notes', label: 'Music' },
       { type: 'gaming' as WidgetType, icon: 'game-controller', label: 'Gaming' },
       { type: 'feed' as WidgetType, icon: 'grid', label: 'Feed' },
+    ],
+  },
+  {
+    name: 'Settings',
+    widgets: [
+      { type: 'algo-settings' as WidgetType, icon: 'options', label: 'ALGO Settings' },
     ],
   },
 ];

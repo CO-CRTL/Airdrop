@@ -270,8 +270,46 @@ class MultiChainBridgeService {
       verified: true
     });
 
+    // Add Iagon bridge for all networks with 0 fees
+    this.addBridge({
+      id: 'iagon',
+      chainId: 'iagon',
+      chainName: 'Iagon Bridge',
+      type: 'hybrid',
+      bridgeProtocol: 'iagon',
+      apiEndpoint: 'https://api.iagon.com',
+      isPluggable: false,
+      isCustom: false,
+      cost: 0,
+      supportedAssets: ['ALL'], // Supports all assets
+      transactionSpeed: 'fast',
+      fees: { base: 0, percentage: 0 }, // 0 fees
+      status: 'active',
+      verified: true,
+      description: 'Iagon bridge for all networks with 0 fees',
+    });
+
     // Build connections between all chains
     this.buildBridgeConnections();
+    
+    // Add Iagon connections for all chains (0 fees)
+    const allChains = ['cardano', 'ergo', 'ethereum', 'polygon', 'solana', 'avalanche', 'bitcoin', 'arbitrum', 'optimism', 'base'];
+    for (const from of allChains) {
+      for (const to of allChains) {
+        if (from !== to) {
+          this.connections.set(`${from}_${to}`, {
+            fromChain: from,
+            toChain: to,
+            bridgeProtocol: 'iagon',
+            bridgeId: 'iagon',
+            status: 'active',
+            cost: 0,
+            estimatedTime: '5-10 min',
+            fees: { base: 0, percentage: 0 }, // 0 fees
+          });
+        }
+      }
+    }
   }
 
   /**
@@ -434,6 +472,131 @@ class MultiChainBridgeService {
   }
 
   /**
+   * Get bridge options with prices
+   * Fees are just on-chain fees and dynamic pool fees
+   */
+  async getBridgeOptionsWithPrices(
+    fromChain: string,
+    toChain: string,
+    amount: number
+  ): Promise<Array<{
+    id: string;
+    name: string;
+    onChainFees: number;
+    poolFees: number;
+    estimatedTime: string;
+    isIagon: boolean;
+    totalCost: number;
+  }>> {
+    const options: Array<{
+      id: string;
+      name: string;
+      onChainFees: number;
+      poolFees: number;
+      estimatedTime: string;
+      isIagon: boolean;
+      totalCost: number;
+    }> = [];
+
+    // Always include Iagon bridge (just on-chain network fees, pool fees can be 0)
+    const iagonOnChainFees = await this.getOnChainFees(fromChain, toChain, amount);
+    const iagonPoolFees = await this.getDynamicPoolFees('iagon', amount); // Can be 0 with full validator participation
+    options.push({
+      id: 'iagon',
+      name: 'Iagon Bridge',
+      onChainFees: iagonOnChainFees,
+      poolFees: iagonPoolFees, // Can be 0 - gravitates to 0 with more validators
+      estimatedTime: '5-10 min',
+      isIagon: true,
+      totalCost: iagonOnChainFees + iagonPoolFees,
+    });
+
+    // Get other bridge options with on-chain and dynamic pool fees
+    const connections = this.getBridgeConnections(fromChain, toChain);
+    for (const connection of connections) {
+      if (connection.bridgeId !== 'iagon' && connection.bridgeId !== 'iagon_iagon') {
+        // Try to find bridge by connection bridgeId or chain
+        let bridge = this.bridges.get(connection.bridgeId);
+        if (!bridge) {
+          // Try to find by chain name
+          bridge = Array.from(this.bridges.values()).find(
+            b => b.chainId === fromChain || b.chainId === toChain
+          );
+        }
+        if (bridge) {
+          const onChainFees = await this.getOnChainFees(fromChain, toChain, amount);
+          const poolFees = await this.getDynamicPoolFees(connection.bridgeId, amount);
+          const totalCost = onChainFees + poolFees;
+          
+          options.push({
+            id: bridge.id,
+            name: bridge.chainName,
+            onChainFees,
+            poolFees,
+            estimatedTime: connection.estimatedTime,
+            isIagon: false,
+            totalCost,
+          });
+        }
+      }
+    }
+
+    return options;
+  }
+
+  /**
+   * Get on-chain fees for a bridge transaction
+   */
+  private async getOnChainFees(fromChain: string, toChain: string, amount: number): Promise<number> {
+    // On-chain fees are network fees (gas, transaction fees, etc.)
+    // These are dynamic based on network conditions
+    try {
+      // In production, would query actual network fees
+      // For now, return estimated on-chain fees
+      const baseFees: { [key: string]: number } = {
+        'cardano': 0.17,
+        'ergo': 0.001,
+        'ethereum': 0.01,
+        'polygon': 0.001,
+        'solana': 0.00025,
+        'avalanche': 0.001,
+        'bitcoin': 0.0001,
+      };
+      
+      const fromFee = baseFees[fromChain] || 0.001;
+      const toFee = baseFees[toChain] || 0.001;
+      return fromFee + toFee;
+    } catch (error) {
+      console.error('Error getting on-chain fees:', error);
+      return 0.001; // Default fallback
+    }
+  }
+
+  /**
+   * Get dynamic pool fees for a bridge
+   * Pool fees can be 0 - when everyone's validators participate, this becomes a huge incentive
+   * Pool fees will gravitate to 0 over time as more validators join
+   */
+  private async getDynamicPoolFees(bridgeId: string, amount: number): Promise<number> {
+    // Dynamic pool fees are based on liquidity pool conditions and validator participation
+    // As more validators participate, pool fees gravitate toward 0
+    try {
+      // In production, would query actual pool fees from the bridge protocol
+      // Pool fees decrease as validator participation increases
+      // When everyone's validators participate, pool fees can be 0
+      const poolFeeRate = 0; // Can be 0, especially with high validator participation
+      // In production, this would be calculated based on:
+      // - Number of active validators
+      // - Pool utilization
+      // - Validator incentives (more validators = lower fees toward 0)
+      return amount * poolFeeRate;
+    } catch (error) {
+      console.error('Error getting dynamic pool fees:', error);
+      return 0; // Default to 0 (no pool fees)
+    }
+  }
+
+  /**
    * Get bridge connections
    */
   getBridgeConnections(fromChain?: string, toChain?: string): BridgeConnection[] {
@@ -454,6 +617,63 @@ class MultiChainBridgeService {
     }
     
     return allConnections;
+  }
+
+  /**
+   * Bridge from multiple chains to one chain at once (same way as pool staking)
+   */
+  async bridgeMultipleChainsToOne(
+    userId: string,
+    fromChains: Array<{
+      chain: string;
+      asset: string;
+      amount: number;
+    }>,
+    toChain: string,
+    toAsset: string
+  ): Promise<{
+    success: boolean;
+    transactions?: BridgeTransaction[];
+    batchId?: string;
+    error?: string;
+  }> {
+    try {
+      const batchId = `batch_bridge_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const transactions: BridgeTransaction[] = [];
+
+      // Create bridge transactions for each chain in parallel
+      const bridgePromises = fromChains.map(async (from) => {
+        const result = await this.createBridgeTransaction(
+          userId,
+          from.chain,
+          toChain,
+          from.asset,
+          toAsset,
+          from.amount
+        );
+        return result.transaction;
+      });
+
+      const results = await Promise.all(bridgePromises);
+      const successfulTransactions = results.filter(t => t !== undefined) as BridgeTransaction[];
+
+      // Mark all transactions as part of the same batch
+      successfulTransactions.forEach(tx => {
+        tx.id = `${batchId}_${tx.id}`;
+        this.transactions.set(tx.id, tx);
+      });
+
+      return {
+        success: successfulTransactions.length > 0,
+        transactions: successfulTransactions,
+        batchId,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to bridge multiple chains',
+      };
+    }
   }
 
   /**

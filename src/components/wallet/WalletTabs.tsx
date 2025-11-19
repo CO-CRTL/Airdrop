@@ -9,7 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import MobileRedirectService from '../../services/MobileRedirectService';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'utilities' | 'check' | 'operator';
+type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'showcase' | 'temp' | 'utilities' | 'check' | 'operator';
 
 interface WalletTabsProps {
   activeTab: TabType;
@@ -79,13 +79,23 @@ const WalletTabs: React.FC<WalletTabsProps> = ({
     },
     {
       id: 'credits' as TabType,
-      label: 'Credits',
-      icon: 'diamond-outline',
+      label: 'Keys',
+      icon: 'key-outline',
     },
     {
       id: 'display' as TabType,
       label: 'Display',
       icon: 'eye-outline',
+    },
+    {
+      id: 'showcase' as TabType,
+      label: 'Showcase',
+      icon: 'grid-outline',
+    },
+    {
+      id: 'temp' as TabType,
+      label: 'Temp',
+      icon: 'filter-outline',
     },
     {
       id: 'utilities' as TabType,

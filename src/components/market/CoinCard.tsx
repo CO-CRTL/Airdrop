@@ -5,6 +5,8 @@ import { useAuth } from '../../context/UnifiedAuthContext';
 import TickerService from '../../services/TickerService';
 import MiningSystemService from '../../services/MiningSystemService';
 import SwapButton from '../SwapButton';
+import { formatTrophyCount } from '../../utils/trophyFormatting';
+import TrophyNFTService from '../../services/TrophyNFTService';
 
 interface CoinCardProps {
   asset: any;
@@ -37,6 +39,7 @@ const CoinCard: React.FC<CoinCardProps> = ({
   const [isTicked, setIsTicked] = useState(false);
   const [tickerCount, setTickerCount] = useState(0);
   const [isTicking, setIsTicking] = useState(false);
+  const [trophyCount, setTrophyCount] = useState(0);
 
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
@@ -58,7 +61,20 @@ const CoinCard: React.FC<CoinCardProps> = ({
     if (isAuthenticated && user?.userId && currentTab !== 'all') {
       loadTickerData();
     }
-  }, [isAuthenticated, user?.userId, currentTab]);
+    loadTrophyCount();
+  }, [isAuthenticated, user?.userId, currentTab, asset]);
+
+  const loadTrophyCount = async () => {
+    try {
+      const trophyService = TrophyNFTService.getInstance();
+      // Get trophies allocated to this asset (by asset ID or symbol)
+      const trophiesAllocated = trophyService.getTrophiesAllocatedTo(asset.id || asset.symbol);
+      setTrophyCount(trophiesAllocated.length);
+    } catch (error) {
+      console.error('Error loading trophy count:', error);
+      setTrophyCount(0);
+    }
+  };
 
   const loadTickerData = async () => {
     try {
@@ -296,6 +312,13 @@ const CoinCard: React.FC<CoinCardProps> = ({
             {asset.chatUnlocked && !asset.isBeingDispensed && (
               <View style={styles.chatIcon}>
                 <Ionicons name="chatbubble-outline" size={12} color="#6B7280" />
+              </View>
+            )}
+            {/* Trophy Count - Right of OP */}
+            {trophyCount > 0 && (
+              <View style={styles.trophyBadge}>
+                <Text style={styles.trophyEmoji}>🏆</Text>
+                <Text style={styles.trophyCountText}>{formatTrophyCount(trophyCount)}</Text>
               </View>
             )}
           </View>
@@ -562,6 +585,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     marginTop: 2,
+  },
+  trophyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: '#FEF3C7',
+    gap: 2,
+  },
+  trophyEmoji: {
+    fontSize: 12,
+  },
+  trophyCountText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#92400E',
   },
   priceSection: {
     flex: 1,

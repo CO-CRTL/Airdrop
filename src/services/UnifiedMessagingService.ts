@@ -5,7 +5,7 @@
 
 export interface UnifiedMessage {
   id: string;
-  platform: 'discord' | 'telegram' | 'slack' | 'twitter' | 'reddit' | 'native' | 'email';
+  platform: 'discord' | 'telegram' | 'slack' | 'twitter' | 'reddit' | 'native' | 'email' | 'snapchat';
   channelId: string;
   channelName: string;
   channelType: 'dm' | 'group' | 'server' | 'thread' | 'email';
@@ -199,7 +199,7 @@ class UnifiedMessagingService {
    * Initialize platform connections
    */
   private initializePlatformConnections(): void {
-    const platforms = ['discord', 'telegram', 'slack', 'twitter', 'reddit', 'native', 'email'];
+    const platforms = ['discord', 'telegram', 'slack', 'twitter', 'reddit', 'native', 'email', 'snapchat'];
     platforms.forEach(platform => {
       this.platformConnections.set(platform, true);
     });
@@ -846,6 +846,105 @@ class UnifiedMessagingService {
     return Array.from(this.platformConnections.entries())
       .filter(([_, connected]) => connected)
       .map(([platform, _]) => platform);
+  }
+
+  /**
+   * Sync Snapchat messages into unified system
+   */
+  public async syncSnapchatMessages(snapchatMessages: any[]): Promise<{ success: boolean; synced: number }> {
+    try {
+      let syncedCount = 0;
+      
+      for (const snapMsg of snapchatMessages) {
+        // Create channel for conversation if it doesn't exist
+        const channelId = `snapchat_${snapMsg.conversationId}`;
+        if (!this.channels.has(channelId)) {
+          const channel: UnifiedChannel = {
+            id: channelId,
+            platform: 'snapchat',
+            name: snapMsg.to?.username || 'Snapchat Chat',
+            type: 'dm',
+            isPrivate: true,
+            isArchived: false,
+            isMuted: false,
+            isPinned: false,
+            unreadCount: snapMsg.isRead ? 0 : 1,
+            platformRank: 'bronze',
+            trustScore: 50,
+            metadata: {
+              platformChannelId: snapMsg.conversationId,
+              platformNsfw: false,
+              platformSlowmode: 0,
+              platformPosition: 0,
+              platformPermissions: []
+            }
+          };
+          this.channels.set(channelId, channel);
+        }
+
+        // Convert Snapchat message to UnifiedMessage
+        const unifiedMessage: UnifiedMessage = {
+          id: snapMsg.id,
+          platform: 'snapchat',
+          channelId,
+          channelName: snapMsg.to?.username || 'Snapchat Chat',
+          channelType: 'dm',
+          sender: {
+            id: snapMsg.from.id,
+            name: snapMsg.from.username,
+            avatar: snapMsg.from.avatarUrl || `https://via.placeholder.com/40x40?text=${snapMsg.from.username.charAt(0)}`,
+            platform: 'snapchat',
+            verified: false,
+            isBot: false
+          },
+          content: {
+            text: snapMsg.content.text,
+            attachments: snapMsg.content.imageUrl ? [{
+              id: `snap_${snapMsg.id}`,
+              name: 'Snap Image',
+              url: snapMsg.content.imageUrl,
+              size: 0,
+              type: 'image',
+              mimeType: 'image/jpeg',
+              platform: 'snapchat'
+            }] : [],
+            embeds: [],
+            reactions: [],
+            mentions: []
+          },
+          timestamp: new Date(snapMsg.timestamp),
+          isRead: snapMsg.isRead,
+          isStarred: false,
+          isPinned: false,
+          platformRank: 'bronze',
+          trustScore: 50,
+          metadata: {
+            platformMessageId: snapMsg.id,
+            platformChannelId: snapMsg.conversationId,
+            platformUserId: snapMsg.from.id,
+            platformUsername: snapMsg.from.username,
+            platformDisplayName: snapMsg.from.username,
+            platformAvatarUrl: snapMsg.from.avatarUrl || '',
+            platformVerified: false,
+            platformBot: false,
+            platformPremium: false,
+            platformNitro: false,
+            platformBooster: false,
+            platformModerator: false,
+            platformAdmin: false,
+            platformOwner: false
+          }
+        };
+
+        this.messages.set(snapMsg.id, unifiedMessage);
+        syncedCount++;
+      }
+
+      return { success: true, synced: syncedCount };
+    } catch (error) {
+      console.error('Error syncing Snapchat messages:', error);
+      return { success: false, synced: 0 };
+    }
   }
 }
 

@@ -58,7 +58,7 @@ class CrossChainDataAccessService {
     model?: 'nunet' | 'claude' | 'gemini' | 'custom'
   ): Promise<{ success: boolean; queryId?: string; error?: string }> {
     try {
-      // Determine model (Nunet preferred if available, otherwise wallet default)
+      // Determine model (NuNet preferred for on-chain data gathering, otherwise wallet default)
       const modelService = AIModelManagementService;
       const availableModels = await modelService.getAvailableModels(userId);
       
@@ -66,10 +66,10 @@ class CrossChainDataAccessService {
       if (model) {
         selectedModel = model;
       } else {
-        // Check for Nunet first
+        // Check for NuNet first (specialized for on-chain data gathering)
         const nunetModel = availableModels.find(m => m.type === 'nunet');
         if (nunetModel && nunetModel.available) {
-          selectedModel = 'nunet';
+          selectedModel = 'nunet'; // NuNet is specialized for gathering data on-chain
         } else {
           selectedModel = modelService.getDefaultModel('analysis') as CrossChainDataQuery['model'];
         }

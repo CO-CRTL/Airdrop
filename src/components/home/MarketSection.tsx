@@ -22,16 +22,20 @@ import UnifiedMarketplaceService, { type MarketplaceItem } from '../../services/
 import UnifiedMarketplaceCard from '../market/UnifiedMarketplaceCard';
 import OAuthService from '../../services/OAuthService';
 import { Alert } from 'react-native';
+import { formatTrophyCount } from '../../utils/trophyFormatting';
+import TrophyNFTService from '../../services/TrophyNFTService';
+import TabPopularityService, { MarketTab as TabPopularityTab } from '../../services/TabPopularityService';
 
 type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud' | 'collab';
 type AllTabMode = 'crypto';
+type TrophyCategory = 'all' | 'custom' | 'queue' | 'oauth' | 'wallets';
 type NavigationProp = any;
 
 const COINS_PER_PAGE = 50;
 
 const MarketSection: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [activeTab, setActiveTab] = useState<MarketTab>('all');
   const [allTabMode, setAllTabMode] = useState<AllTabMode>('crypto');
   const [airdroppingEnabled, setAirdroppingEnabled] = useState(false);
@@ -62,6 +66,14 @@ const MarketSection: React.FC = () => {
   const [marketplaceFavorites, setMarketplaceFavorites] = useState<Set<string>>(new Set());
   const [stripeBridgeLoading, setStripeBridgeLoading] = useState(false);
   const [cloudSortBy, setCloudSortBy] = useState<'revenue' | 'networkSize'>('networkSize');
+  const [trophyMode, setTrophyMode] = useState(false);
+  const [trophyCategory, setTrophyCategory] = useState<TrophyCategory>('all');
+  const [trophyData, setTrophyData] = useState<any[]>([]);
+  const [orderedTabs, setOrderedTabs] = useState<MarketTab[]>([]);
+  const [tabViewCounts, setTabViewCounts] = useState<Map<MarketTab, number>>(new Map());
+  const [tabsLoading, setTabsLoading] = useState(true);
+  const tabPopularityService = TabPopularityService;
+  const [hasRecordedInitialView, setHasRecordedInitialView] = useState(false);
 
   useEffect(() => {
     loadMarketData();
@@ -70,7 +82,41 @@ const MarketSection: React.FC = () => {
     checkTickerData();
     loadTickets();
     loadMarketplace();
-  }, [isAuthenticated]);
+    loadOrderedTabs();
+    
+    // Record initial tab view once on mount
+    if (!hasRecordedInitialView) {
+      const userId = user?.userId;
+      tabPopularityService.recordTabView(activeTab, userId);
+      setHasRecordedInitialView(true);
+    }
+  }, [isAuthenticated, user?.userId]);
+
+  // Load ordered tabs by popularity with view counts
+  const loadOrderedTabs = async () => {
+    try {
+      setTabsLoading(true);
+      const userId = user?.userId;
+      const ordered = await tabPopularityService.getOrderedTabs(userId);
+      
+      // Get view counts for all tabs
+      const viewCounts = new Map<MarketTab, number>();
+      const allTabs: MarketTab[] = ['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab'];
+      
+      for (const tab of allTabs) {
+        const count = await tabPopularityService.getTabViewCount(tab, userId);
+        viewCounts.set(tab, count);
+      }
+      
+      setOrderedTabs(ordered);
+      setTabViewCounts(viewCounts);
+    } catch (error) {
+      console.error('Error loading ordered tabs:', error);
+      // Don't set fallback - show empty/loading state
+    } finally {
+      setTabsLoading(false);
+    }
+  };
 
   const checkTickerData = async () => {
     try {
@@ -819,6 +865,13 @@ const MarketSection: React.FC = () => {
       return;
     }
     
+    // Record tab view for popularity tracking
+    const userId = user?.userId;
+    await tabPopularityService.recordTabView(tab, userId);
+    
+    // Reload ordered tabs after recording view
+    await loadOrderedTabs();
+    
     setActiveTab(tab);
     setCurrentPage(1);
     calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData, tickets);
@@ -842,14 +895,102 @@ const MarketSection: React.FC = () => {
     calculateTotalMarketValue(allCoins, cnaTokens, coTokens, playEarnings, stocksData, tickets);
   };
 
+  // Load trophy data when trophy mode is active
+  useEffect(() => {
+    if (trophyMode) {
+      loadTrophyData();
+    }
+  }, [trophyMode, trophyCategory]);
+
+  const loadTrophyData = async () => {
+    try {
+      const trophyService = TrophyNFTService.getInstance();
+      let trophies: any[] = [];
+
+      switch (trophyCategory) {
+        case 'all':
+          // Get all trophies across all categories
+          trophies = await getAllTrophies();
+          break;
+        case 'custom':
+          // Get trophies allocated to custom widgets
+          trophies = await getTrophiesForCategory('custom_widget');
+          break;
+        case 'queue':
+          // Get trophies allocated to queue items
+          trophies = await getTrophiesForCategory('queue');
+          break;
+        case 'oauth':
+          // Get trophies allocated to OAuth providers
+          trophies = await getTrophiesForCategory('oauth');
+          break;
+        case 'wallets':
+          // Get trophies allocated to wallets/display
+          trophies = await getTrophiesForCategory('wallet');
+          break;
+      }
+
+      setTrophyData(trophies);
+    } catch (error) {
+      console.error('Error loading trophy data:', error);
+      setTrophyData([]);
+    }
+  };
+
+  const getAllTrophies = async () => {
+    // Get all trophies from all categories
+    const trophyService = TrophyNFTService.getInstance();
+    const allTrophies = Array.from((trophyService as any).trophies?.values() || []);
+    return allTrophies.map(t => ({
+      id: t.trophyId,
+      category: t.allocations?.[0]?.reason || 'all',
+      count: 1,
+      targetId: t.currentOwner,
+      targetName: t.currentOwner,
+    }));
+  };
+
+  const getTrophiesForCategory = async (category: string) => {
+    const trophyService = TrophyNFTService.getInstance();
+    const allTrophies = Array.from((trophyService as any).trophies?.values() || []);
+    return allTrophies
+      .filter(t => t.allocations?.some((a: any) => a.reason === category))
+      .map(t => ({
+        id: t.trophyId,
+        category,
+        count: 1,
+        targetId: t.currentOwner,
+        targetName: t.currentOwner,
+      }));
+  };
+
   const currentData = getCurrentData();
   const totalPages = getTotalPages();
 
   return (
     <View style={styles.container}>
+      {/* Trophy Toggle - Top Left */}
+      <TouchableOpacity
+        style={[styles.trophyToggle, trophyMode && styles.trophyToggleActive]}
+        onPress={() => setTrophyMode(!trophyMode)}
+      >
+        <Ionicons 
+          name="trophy" 
+          size={24} 
+          color={trophyMode ? "#F59E0B" : "#6B7280"} 
+        />
+        {trophyMode && (
+          <View style={styles.trophyToggleBadge}>
+            <Ionicons name="checkmark" size={12} color="#fff" />
+          </View>
+        )}
+      </TouchableOpacity>
+
       <View style={styles.header}>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>COINS</Text>
+          <Text style={styles.title}>
+            {trophyMode ? 'TROPHIES' : 'COINS'}
+          </Text>
           <View style={styles.descriptionContainer}>
             <TouchableOpacity
               style={styles.descriptionText}
@@ -888,90 +1029,101 @@ const MarketSection: React.FC = () => {
 
         {/* Consolidated Settings Bar - Now on the right */}
         <View style={styles.settingsBar}>
-          {/* Tab Buttons */}
-          <View style={styles.settingsGroup}>
-            <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'all' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('all')}
-            >
-              <Text style={[styles.settingButtonText, activeTab === 'all' && styles.settingButtonTextActive]}>
-                ALL
-              </Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'ticker' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('ticker')}
-            >
-              <Text style={[styles.settingButtonText, activeTab === 'ticker' && styles.settingButtonTextActive]}>
-                TICKER
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'tickets' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('tickets')}
-            >
-              <Text style={[styles.settingButtonText, activeTab === 'tickets' && styles.settingButtonTextActive]}>
-                TICKETS
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'marketplace' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('marketplace')}
-            >
-              <Text style={[styles.settingButtonText, activeTab === 'marketplace' && styles.settingButtonTextActive]}>
-                MARKETPLACE
-              </Text>
-            </TouchableOpacity>
-        <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('co')}
-        >
-              <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
-                CO
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'py' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('py')}
-        >
-              <Text style={[styles.settingButtonText, activeTab === 'py' && styles.settingButtonTextActive]}>
-            Py
-          </Text>
-        </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'fun' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('fun')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'fun' && styles.settingButtonTextActive]}>
-            FUN
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'stocks' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('stocks')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'stocks' && styles.settingButtonTextActive]}>
-            STOCKS
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'collab' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('collab')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'collab' && styles.settingButtonTextActive]}>
-            COLLAB
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'cloud' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('cloud')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'cloud' && styles.settingButtonTextActive]}>
-            CLOUD
-            </Text>
-          </TouchableOpacity>
-          </View>
+          {/* Trophy Category Toggles - Show when trophy mode is active */}
+          {trophyMode ? (
+            <View style={styles.settingsGroup}>
+              <TouchableOpacity
+                style={[styles.settingButton, trophyCategory === 'all' && styles.settingButtonActive]}
+                onPress={() => setTrophyCategory('all')}
+              >
+                <Text style={[styles.settingButtonText, trophyCategory === 'all' && styles.settingButtonTextActive]}>
+                  ALL
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.settingButton, trophyCategory === 'custom' && styles.settingButtonActive]}
+                onPress={() => setTrophyCategory('custom')}
+              >
+                <Text style={[styles.settingButtonText, trophyCategory === 'custom' && styles.settingButtonTextActive]}>
+                  CUSTOM
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.settingButton, trophyCategory === 'queue' && styles.settingButtonActive]}
+                onPress={() => setTrophyCategory('queue')}
+              >
+                <Text style={[styles.settingButtonText, trophyCategory === 'queue' && styles.settingButtonTextActive]}>
+                  QUEUE
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.settingButton, trophyCategory === 'oauth' && styles.settingButtonActive]}
+                onPress={() => setTrophyCategory('oauth')}
+              >
+                <Text style={[styles.settingButtonText, trophyCategory === 'oauth' && styles.settingButtonTextActive]}>
+                  OAUTH
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.settingButton, trophyCategory === 'wallets' && styles.settingButtonActive]}
+                onPress={() => setTrophyCategory('wallets')}
+              >
+                <Text style={[styles.settingButtonText, trophyCategory === 'wallets' && styles.settingButtonTextActive]}>
+                  WALLETS
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            /* Tab Buttons - Ordered by Popularity (View Count Descending) */
+            <View style={styles.settingsGroup}>
+              {!tabsLoading && orderedTabs.length > 0 ? (
+                // Render tabs in popularity order with view counts
+                orderedTabs.map((tab) => {
+                  const tabLabels: Record<MarketTab, string> = {
+                    'all': 'ALL',
+                    'co': 'CO',
+                    'py': 'Py',
+                    'fun': 'FUN',
+                    'ticker': 'TICKER',
+                    'tickets': 'TICKETS',
+                    'marketplace': 'MARKETPLACE',
+                    'stocks': 'STOCKS',
+                    'cloud': 'CLOUD',
+                    'collab': 'COLLAB',
+                  };
+
+                  const viewCount = tabViewCounts.get(tab) || 0;
+
+                  return (
+                    <TouchableOpacity
+                      key={tab}
+                      style={[styles.settingButton, activeTab === tab && styles.settingButtonActive]}
+                      onPress={() => handleTabChange(tab)}
+                    >
+                      <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
+                        {tabLabels[tab]}
+                      </Text>
+                      {viewCount > 0 && (
+                        <Text style={[styles.tabViewCount, activeTab === tab && styles.tabViewCountActive]}>
+                          {viewCount}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              ) : tabsLoading ? (
+                // Show loading state
+                <View style={styles.tabsLoadingContainer}>
+                  <ActivityIndicator size="small" color="#3154A5" />
+                  <Text style={styles.tabsLoadingText}>Loading tabs...</Text>
+                </View>
+              ) : (
+                // No tabs available (shouldn't happen, but handle gracefully)
+                <View style={styles.tabsEmptyContainer}>
+                  <Text style={styles.tabsEmptyText}>No tabs available</Text>
+                </View>
+              )}
+            </View>
 
           <View style={styles.divider} />
 
@@ -1201,6 +1353,33 @@ const MarketSection: React.FC = () => {
                 isFavorite={marketplaceFavorites.has(item.id)}
               />
             ))}
+          </ScrollView>
+        ) : trophyMode ? (
+          /* Trophy View */
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollContent}>
+            {trophyData.length > 0 ? (
+              trophyData.map((trophy, index) => (
+                <View key={trophy.id || index} style={styles.trophyCard}>
+                  <View style={styles.trophyCardLeft}>
+                    <Ionicons name="trophy" size={24} color="#F59E0B" />
+                    <View style={styles.trophyCardInfo}>
+                      <Text style={styles.trophyCardName}>{trophy.targetName || 'Unknown'}</Text>
+                      <Text style={styles.trophyCardCategory}>{trophy.category}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.trophyCardRight}>
+                    <Text style={styles.trophyCardCount}>
+                      🏆 {formatTrophyCount(trophy.count || 1)}
+                    </Text>
+                  </View>
+                </View>
+              ))
+            ) : (
+              <View style={styles.emptyContainer}>
+                <Ionicons name="trophy-outline" size={48} color="#D1D5DB" />
+                <Text style={styles.emptyText}>No trophies found for this category</Text>
+              </View>
+            )}
           </ScrollView>
         ) : activeTab === 'collab' ? (
           <CollabList currentSiteId={user?.siteId} />
@@ -1899,6 +2078,108 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
+  },
+  tabViewCount: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginLeft: 4,
+  },
+  tabViewCountActive: {
+    color: '#FFFFFF',
+  },
+  tabsLoadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    gap: 8,
+  },
+  tabsLoadingText: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  tabsEmptyContainer: {
+    padding: 16,
+    alignItems: 'center',
+  },
+  tabsEmptyText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  trophyToggle: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    zIndex: 1000,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 5,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  trophyToggleActive: {
+    borderColor: '#F59E0B',
+    backgroundColor: '#FEF3C7',
+  },
+  trophyToggleBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#F59E0B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  trophyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
+  },
+  trophyCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  trophyCardInfo: {
+    flex: 1,
+  },
+  trophyCardName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  trophyCardCategory: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+    textTransform: 'uppercase',
+  },
+  trophyCardRight: {
+    alignItems: 'flex-end',
+  },
+  trophyCardCount: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#F59E0B',
   },
 });
 
