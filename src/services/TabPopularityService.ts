@@ -177,25 +177,44 @@ class TabPopularityService {
         'collab',
       ];
 
-      // Get all tabs with their view counts (including 0 views)
-      const allTabsWithCounts: Array<[MarketTab, number]> = defaultOrder.map(tab => {
-        const record = popularity.get(tab);
-        return [tab, record?.viewCount || 0];
-      });
-
-      // Sort by view count (descending) - tabs with higher view counts first
-      const sortedTabs = allTabsWithCounts
+      // Sort tabs by view count (descending), then by last viewed (descending)
+      const sortedTabs = Array.from(popularity.entries())
         .sort((a, b) => {
-          // Primary sort: View count (descending)
-          return b[1] - a[1];
+          // First sort by view count
+          if (b[1].viewCount !== a[1].viewCount) {
+            return b[1].viewCount - a[1].viewCount;
+          }
+          // Then by last viewed
+          return b[1].lastViewed.getTime() - a[1].lastViewed.getTime();
         })
         .map(([tab]) => tab);
 
-      return sortedTabs;
+      // Merge with default order to include tabs that haven't been viewed yet
+      const allTabs = new Set([...sortedTabs, ...defaultOrder]);
+      
+      // Return ordered tabs, with viewed tabs first, then default order for unseen tabs
+      const orderedTabs: MarketTab[] = [];
+      
+      // Add viewed tabs in popularity order
+      sortedTabs.forEach(tab => {
+        if (allTabs.has(tab)) {
+          orderedTabs.push(tab);
+          allTabs.delete(tab);
+        }
+      });
+      
+      // Add unseen tabs in default order
+      defaultOrder.forEach(tab => {
+        if (allTabs.has(tab)) {
+          orderedTabs.push(tab);
+        }
+      });
+
+      return orderedTabs;
     } catch (error) {
       console.error('Error getting ordered tabs:', error);
-      // Return empty array - let the UI handle loading/empty state
-      return [];
+      // Return default order on error
+      return ['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab'];
     }
   }
 

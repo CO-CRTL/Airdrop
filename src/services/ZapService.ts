@@ -365,7 +365,71 @@ class ZapService {
     }
   }
 
-  // Note: Enhance/Reinvest functionality removed - Zap In handles all operations
+  /**
+   * Execute reinvest operation
+   */
+  public async executeReinvest(
+    walletAddress: string,
+    poolId: string,
+    harvestedAmount: number
+  ): Promise<string> {
+    try {
+      const position = this.positions.get(poolId);
+      if (!position) {
+        throw new Error('Position not found');
+      }
+
+      // Get current pool data
+      const pool = this.pools.get(poolId);
+      if (!pool) {
+        throw new Error('Pool not found');
+      }
+
+      // Calculate how to split the harvested amount
+      const tokenAValue = await this.getTokenAdaValue(position.tokenA, harvestedAmount / 2);
+      const tokenBValue = await this.getTokenAdaValue(position.tokenB, harvestedAmount / 2);
+
+      const txBuilder = PlutsTxBuilder.getInstance();
+      
+      // Add liquidity with harvested tokens (NO platform fee - only DEX and on-chain fees)
+      const tx = await txBuilder.buildAddLiquidityTxCbor({
+        fromAddress: walletAddress,
+        tokenA: position.tokenA,
+        tokenB: position.tokenB,
+        amountA: tokenAValue,
+        amountB: tokenBValue,
+        poolId,
+        minLiquidity: 0
+        // NO dexHunterFee - removed platform fee for enhance
+      });
+
+      const txHash = await txBuilder.signAndSubmitTransaction(tx, walletAddress);
+
+      // Record transaction
+      const transaction: ZapTransaction = {
+        id: `reinvest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        type: 'reinvest',
+        tokenA: position.tokenA,
+        tokenB: position.tokenB,
+        amountA: tokenAValue,
+        amountB: tokenBValue,
+        poolId,
+        apr: position.apr,
+        timestamp: new Date().toISOString(),
+        txHash,
+        status: 'pending',
+        slippage: 0,
+        priceImpact: 0
+      };
+
+      this.transactions.push(transaction);
+
+      return txHash;
+    } catch (error) {
+      console.error('Error executing reinvest:', error);
+      throw error;
+    }
+  }
 
   /**
    * Get user's ZAP positions

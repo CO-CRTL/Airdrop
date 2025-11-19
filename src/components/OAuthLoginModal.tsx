@@ -335,9 +335,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'snapchat':
           result = await oauthService.signInWithSnapchat();
           break;
-        case 'moneta':
-          result = await oauthService.signInWithMoneta();
-          break;
         case 'stripe':
           result = await oauthService.signInWithStripe();
           break;

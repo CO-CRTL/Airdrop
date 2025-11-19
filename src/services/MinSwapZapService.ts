@@ -189,7 +189,38 @@ class MinSwapZapService {
     }
   }
 
-  // Note: Enhance functionality removed - Zap In handles all operations
+  /**
+   * Execute ENHANCE (reinvest rewards into pool)
+   */
+  public async executeEnhance(
+    walletAddress: string,
+    poolId: string,
+    harvestedAmount: number
+  ): Promise<string> {
+    try {
+      const response = await fetch(`${this.baseUrl}${this.zapEndpoint}/enhance`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          wallet_address: walletAddress,
+          pool_id: poolId,
+          harvested_amount: harvestedAmount.toString()
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`MinSwap Enhance error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.tx_hash || data.txHash || '';
+    } catch (error) {
+      console.error('Error executing Enhance:', error);
+      throw error;
+    }
+  }
 
   /**
    * Get ZAP-OUT quote

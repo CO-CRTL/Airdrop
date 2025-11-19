@@ -748,7 +748,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                 metadata.mintedBackups.map((backup: any, index: number) => (
                   <View key={index} style={[styles.historicItem, { borderBottomColor: theme.colors.border }]}>
                     <View style={styles.historicHeader}>
-                      <Text style={[styles.historicTitle, { color: theme.colors.text }]}>Mint #{index + 1}</Text>
+                    <Text style={[styles.historicTitle, { color: theme.colors.text }]}>Mint #{index + 1}</Text>
                       {/* Stars + Raid for Minted Backups */}
                       <RaidButton
                         targetId={backup.txHash || `backup_${index}`}

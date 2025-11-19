@@ -12,12 +12,10 @@ import WalletConnectionModal from './WalletConnectionModal';
 import CoinGeckoService from '../services/CoinGeckoService';
 import CoinbasePriceService from '../services/CoinbasePriceService';
 import FriendsService from '../services/FriendsService';
-import PersonalCalendarService from '../services/PersonalCalendarService';
 import SocialLinksService from '../services/SocialLinksService';
 import SpendingPasswordService from '../services/SpendingPasswordService';
 import SeedPhraseExportService from '../services/SeedPhraseExportService';
 import OAuthConnectionsPage from './OAuthConnectionsPage';
-import OAuthHeaderDropdown from './OAuthHeaderDropdown';
 import OAuthService from '../services/OAuthService';
 import RecoveryModal from './RecoveryModal';
 import ClaudeHelpChatModal from './ClaudeHelpChatModal';
@@ -32,7 +30,6 @@ import BackgroundPlaybackSettingsModal from './BackgroundPlaybackSettingsModal';
 import QuickActionsSettings from './settings/QuickActionsSettings';
 import AdvancedOverlaySettings from './settings/AdvancedOverlaySettings';
 import NotificationBell from './notifications/NotificationBell';
-import MuseumDonationModal from './museum/MuseumDonationModal';
 import CommandModal from './CommandModal';
 import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
 
@@ -73,7 +70,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAddBondModal, setShowAddBondModal] = useState(false);
   const [showOAuthConnectionsModal, setShowOAuthConnectionsModal] = useState(false);
-  const [showOAuthDropdown, setShowOAuthDropdown] = useState(false);
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
   const [showRecoverModal, setShowRecoverModal] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
@@ -89,7 +85,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [showHostingModal, setShowHostingModal] = useState(false);
   const [showAdvancedOverlaySettings, setShowAdvancedOverlaySettings] = useState(false);
-  const [showMuseumDonationModal, setShowMuseumDonationModal] = useState(false);
   const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
@@ -104,8 +99,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   };
   const [bonds, setBonds] = useState<Bond[]>([]);
   const [bondsLoading, setBondsLoading] = useState(false);
-  const [friendsWithBirthdays, setFriendsWithBirthdays] = useState<Set<string>>(new Set());
-  const personalCalendarService = PersonalCalendarService.getInstance();
   
   // Currency state
   const [currencyPreference, setCurrencyPreference] = useState(() => {
@@ -472,29 +465,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
     navigation.goBack();
   };
 
-  const checkFriendsBirthdays = async () => {
-    if (!user?.userId || bonds.length === 0) return;
-    
-    try {
-      const events = await personalCalendarService.getEvents(user.userId);
-      const birthdaySet = new Set<string>();
-      
-      bonds.forEach(bond => {
-        const hasBirthday = events.some(
-          e => e.eventType === 'birthday' && 
-          (e.personName === bond.name || e.personId === bond.id)
-        );
-        if (hasBirthday) {
-          birthdaySet.add(bond.id);
-        }
-      });
-      
-      setFriendsWithBirthdays(birthdaySet);
-    } catch (error) {
-      console.error('Error checking friends birthdays:', error);
-    }
-  };
-
   const loadBonds = async () => {
     if (!isAuthenticated) return;
     setBondsLoading(true);
@@ -507,13 +477,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       setBondsLoading(false);
     }
   };
-
-  // Check birthdays when bonds change
-  useEffect(() => {
-    if (bonds.length > 0 && user?.userId) {
-      checkFriendsBirthdays();
-    }
-  }, [bonds, user?.userId]);
 
   const handleAddBond = async () => {
     if (!newBondUsername.trim()) return;
@@ -1223,7 +1186,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                   <View style={styles.settingsOptions}>
                     <TouchableOpacity 
                       style={styles.settingOption}
-                      onPress={() => setShowOAuthDropdown(true)}
+                      onPress={() => setShowOAuthConnectionsModal(true)}
                     >
                       <Ionicons name="link" size={24} color="#10B981" />
                       <Text style={styles.settingOptionText}>OAuth ({connectedOAuthProviders.length}/{totalOAuthProviders})</Text>
@@ -1664,12 +1627,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         onClose={() => setShowOAuthConnectionsModal(false)}
       />
 
-      {/* OAuth Header Dropdown with Quick ALGO Selection */}
-      <OAuthHeaderDropdown
-        visible={showOAuthDropdown}
-        onClose={() => setShowOAuthDropdown(false)}
-      />
-
 
       {/* Developer Modal removed; navigate to dedicated screen */}
 
@@ -1726,54 +1683,36 @@ const AppHeader: React.FC<AppHeaderProps> = ({
                     <Text>Loading friends...</Text>
                   </View>
                 ) : bonds.length > 0 ? (
-                  bonds.map((friend) => {
-                    const hasBirthday = friendsWithBirthdays.has(friend.id);
-                    return (
-                      <View key={friend.id} style={styles.friendItem}>
-                        <View style={styles.friendInfo}>
-                          <View style={styles.friendAvatar}>
-                            <Text style={styles.friendAvatarText}>
-                              {friend.name.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                          <View style={styles.friendDetails}>
-                            <View style={styles.friendNameRow}>
-                              <Text style={styles.friendName}>{friend.name}</Text>
-                              {hasBirthday && (
-                                <TouchableOpacity
-                                  style={styles.giftIcon}
-                                  onPress={() => {
-                                    navigation.navigate('Wallet' as never, { 
-                                      tab: 'display',
-                                      recipientWallet: friend.id
-                                    } as never);
-                                  }}
-                                >
-                                  <Ionicons name="gift" size={20} color="#FF6B9D" />
-                                </TouchableOpacity>
-                              )}
+                  bonds.map((friend) => (
+                    <View key={friend.id} style={styles.friendItem}>
+                      <View style={styles.friendInfo}>
+                        <View style={styles.friendAvatar}>
+                          <Text style={styles.friendAvatarText}>
+                            {friend.name.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={styles.friendDetails}>
+                          <Text style={styles.friendName}>{friend.name}</Text>
+                          <View style={styles.friendStatusRow}>
+                            <View style={[styles.friendStatus, friend.isActive && styles.friendStatusActive]}>
+                              <Text style={[styles.friendStatusText, friend.isActive && styles.friendStatusTextActive]}>
+                                {friend.isActive ? 'Online' : 'Offline'}
+                              </Text>
                             </View>
-                            <View style={styles.friendStatusRow}>
-                              <View style={[styles.friendStatus, friend.isActive && styles.friendStatusActive]}>
-                                <Text style={[styles.friendStatusText, friend.isActive && styles.friendStatusTextActive]}>
-                                  {friend.isActive ? 'Online' : 'Offline'}
-                                </Text>
-                              </View>
-                              <View style={styles.partyStar}>
-                                <Ionicons name="star" size={16} color="#87CEEB" />
-                              </View>
+                            <View style={styles.partyStar}>
+                              <Ionicons name="star" size={16} color="#87CEEB" />
                             </View>
                           </View>
                         </View>
-                        <TouchableOpacity 
-                          onPress={() => handleRemoveBond(friend.id)}
-                          style={styles.removeFriendButton}
-                        >
-                          <Ionicons name="close-circle" size={24} color="#EF4444" />
-                        </TouchableOpacity>
                       </View>
-                    );
-                  })
+                      <TouchableOpacity 
+                        onPress={() => handleRemoveBond(friend.id)}
+                        style={styles.removeFriendButton}
+                      >
+                        <Ionicons name="close-circle" size={24} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  ))
                 ) : (
                   <View style={styles.emptyFriends}>
                     <Ionicons name="people-outline" size={48} color="#6B7280" />
@@ -1926,7 +1865,6 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           </View>
         </View>
       </Modal>
-
     </View>
   );
 };
@@ -2910,19 +2848,11 @@ const styles = StyleSheet.create({
   friendDetails: {
     flex: 1,
   },
-  friendNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
   friendName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
-  },
-  giftIcon: {
-    padding: 4,
+    marginBottom: 4,
   },
   friendStatusRow: {
     flexDirection: 'row',
@@ -3099,35 +3029,6 @@ const styles = StyleSheet.create({
     marginRight: 8,
     borderRadius: 8,
     backgroundColor: '#F3F4F6',
-  },
-  donationButton: {
-    padding: 8,
-    marginRight: 8,
-    borderRadius: 8,
-    backgroundColor: '#FEE2E2',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  donationIconContainer: {
-    position: 'relative',
-    width: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  donationIconText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#10B981',
-    zIndex: 1,
-  },
-  donationIconCircle: {
-    position: 'absolute',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#10B981',
   },
 });
 

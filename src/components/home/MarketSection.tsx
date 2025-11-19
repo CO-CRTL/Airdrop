@@ -70,8 +70,6 @@ const MarketSection: React.FC = () => {
   const [trophyCategory, setTrophyCategory] = useState<TrophyCategory>('all');
   const [trophyData, setTrophyData] = useState<any[]>([]);
   const [orderedTabs, setOrderedTabs] = useState<MarketTab[]>([]);
-  const [tabViewCounts, setTabViewCounts] = useState<Map<MarketTab, number>>(new Map());
-  const [tabsLoading, setTabsLoading] = useState(true);
   const tabPopularityService = TabPopularityService;
   const [hasRecordedInitialView, setHasRecordedInitialView] = useState(false);
 
@@ -92,29 +90,16 @@ const MarketSection: React.FC = () => {
     }
   }, [isAuthenticated, user?.userId]);
 
-  // Load ordered tabs by popularity with view counts
+  // Load ordered tabs by popularity
   const loadOrderedTabs = async () => {
     try {
-      setTabsLoading(true);
       const userId = user?.userId;
       const ordered = await tabPopularityService.getOrderedTabs(userId);
-      
-      // Get view counts for all tabs
-      const viewCounts = new Map<MarketTab, number>();
-      const allTabs: MarketTab[] = ['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab'];
-      
-      for (const tab of allTabs) {
-        const count = await tabPopularityService.getTabViewCount(tab, userId);
-        viewCounts.set(tab, count);
-      }
-      
       setOrderedTabs(ordered);
-      setTabViewCounts(viewCounts);
     } catch (error) {
       console.error('Error loading ordered tabs:', error);
-      // Don't set fallback - show empty/loading state
-    } finally {
-      setTabsLoading(false);
+      // Fallback to default order
+      setOrderedTabs(['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab']);
     }
   };
 
@@ -1031,32 +1016,32 @@ const MarketSection: React.FC = () => {
         <View style={styles.settingsBar}>
           {/* Trophy Category Toggles - Show when trophy mode is active */}
           {trophyMode ? (
-            <View style={styles.settingsGroup}>
-              <TouchableOpacity
+          <View style={styles.settingsGroup}>
+            <TouchableOpacity
                 style={[styles.settingButton, trophyCategory === 'all' && styles.settingButtonActive]}
                 onPress={() => setTrophyCategory('all')}
-              >
+            >
                 <Text style={[styles.settingButtonText, trophyCategory === 'all' && styles.settingButtonTextActive]}>
-                  ALL
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                ALL
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
                 style={[styles.settingButton, trophyCategory === 'custom' && styles.settingButtonActive]}
                 onPress={() => setTrophyCategory('custom')}
-              >
+            >
                 <Text style={[styles.settingButtonText, trophyCategory === 'custom' && styles.settingButtonTextActive]}>
                   CUSTOM
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
                 style={[styles.settingButton, trophyCategory === 'queue' && styles.settingButtonActive]}
                 onPress={() => setTrophyCategory('queue')}
-              >
+            >
                 <Text style={[styles.settingButtonText, trophyCategory === 'queue' && styles.settingButtonTextActive]}>
                   QUEUE
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
                 style={[styles.settingButton, trophyCategory === 'oauth' && styles.settingButtonActive]}
                 onPress={() => setTrophyCategory('oauth')}
               >
@@ -1074,10 +1059,10 @@ const MarketSection: React.FC = () => {
               </TouchableOpacity>
             </View>
           ) : (
-            /* Tab Buttons - Ordered by Popularity (View Count Descending) */
+            /* Tab Buttons - Ordered by Popularity */
             <View style={styles.settingsGroup}>
-              {!tabsLoading && orderedTabs.length > 0 ? (
-                // Render tabs in popularity order with view counts
+              {orderedTabs.length > 0 ? (
+                // Render tabs in popularity order
                 orderedTabs.map((tab) => {
                   const tabLabels: Record<MarketTab, string> = {
                     'all': 'ALL',
@@ -1092,38 +1077,104 @@ const MarketSection: React.FC = () => {
                     'collab': 'COLLAB',
                   };
 
-                  const viewCount = tabViewCounts.get(tab) || 0;
-
                   return (
                     <TouchableOpacity
                       key={tab}
                       style={[styles.settingButton, activeTab === tab && styles.settingButtonActive]}
                       onPress={() => handleTabChange(tab)}
-                    >
+            >
                       <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
                         {tabLabels[tab]}
                       </Text>
-                      {viewCount > 0 && (
-                        <Text style={[styles.tabViewCount, activeTab === tab && styles.tabViewCountActive]}>
-                          {viewCount}
-                        </Text>
-                      )}
                     </TouchableOpacity>
                   );
                 })
-              ) : tabsLoading ? (
-                // Show loading state
-                <View style={styles.tabsLoadingContainer}>
-                  <ActivityIndicator size="small" color="#3154A5" />
-                  <Text style={styles.tabsLoadingText}>Loading tabs...</Text>
-                </View>
               ) : (
-                // No tabs available (shouldn't happen, but handle gracefully)
-                <View style={styles.tabsEmptyContainer}>
-                  <Text style={styles.tabsEmptyText}>No tabs available</Text>
-                </View>
+                // Fallback to default order while loading
+                <>
+                  <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'all' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('all')}
+                  >
+                    <Text style={[styles.settingButtonText, activeTab === 'all' && styles.settingButtonTextActive]}>
+                      ALL
+              </Text>
+            </TouchableOpacity>
+        <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('co')}
+        >
+              <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
+                CO
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'py' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('py')}
+        >
+              <Text style={[styles.settingButtonText, activeTab === 'py' && styles.settingButtonTextActive]}>
+            Py
+          </Text>
+        </TouchableOpacity>
+          <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'fun' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('fun')}
+          >
+              <Text style={[styles.settingButtonText, activeTab === 'fun' && styles.settingButtonTextActive]}>
+            FUN
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'ticker' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('ticker')}
+          >
+                    <Text style={[styles.settingButtonText, activeTab === 'ticker' && styles.settingButtonTextActive]}>
+                      TICKER
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'tickets' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('tickets')}
+                  >
+                    <Text style={[styles.settingButtonText, activeTab === 'tickets' && styles.settingButtonTextActive]}>
+                      TICKETS
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'marketplace' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('marketplace')}
+          >
+                    <Text style={[styles.settingButtonText, activeTab === 'marketplace' && styles.settingButtonTextActive]}>
+                      MARKETPLACE
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'stocks' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('stocks')}
+                  >
+                    <Text style={[styles.settingButtonText, activeTab === 'stocks' && styles.settingButtonTextActive]}>
+                      STOCKS
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+              style={[styles.settingButton, activeTab === 'cloud' && styles.settingButtonActive]}
+              onPress={() => handleTabChange('cloud')}
+          >
+              <Text style={[styles.settingButtonText, activeTab === 'cloud' && styles.settingButtonTextActive]}>
+            CLOUD
+            </Text>
+          </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.settingButton, activeTab === 'collab' && styles.settingButtonActive]}
+                    onPress={() => handleTabChange('collab')}
+                  >
+                    <Text style={[styles.settingButtonText, activeTab === 'collab' && styles.settingButtonTextActive]}>
+                      COLLAB
+                    </Text>
+                  </TouchableOpacity>
+                </>
               )}
-            </View>
+          </View>
 
           <View style={styles.divider} />
 
@@ -2078,34 +2129,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
-  },
-  tabViewCount: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#6B7280',
-    marginLeft: 4,
-  },
-  tabViewCountActive: {
-    color: '#FFFFFF',
-  },
-  tabsLoadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    gap: 8,
-  },
-  tabsLoadingText: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  tabsEmptyContainer: {
-    padding: 16,
-    alignItems: 'center',
-  },
-  tabsEmptyText: {
-    fontSize: 12,
-    color: '#9CA3AF',
   },
   trophyToggle: {
     position: 'absolute',
