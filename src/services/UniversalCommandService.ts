@@ -1,10 +1,17 @@
 /**
  * Universal Command Service
  * Handles all /commands across the platform
- * - Social commands: /kiss, /hug, /marriage
+ * - Social commands: /kiss, /hug, /marriage, /ty, /respect
+ * - Text formatting: /bold, /italic, /strike (outside docs)
+ * - Emoji/Symbol: /emoji [name], /symbol [name] (random if no name)
+ * - Random: /random [subject] [page] [date] [anything] - AI picks up on words
+ * - Gifts: /gift <@username> [token] [quantity]
  * - Cloud commands: /aws, /gcp, /azure
  * - System commands: /help, /clear, /list
  * - Terminal commands: /ls, /cd, /cat
+ * 
+ * Multiple commands: Messages starting with / can run multiple commands: /hug /kiss
+ * Symbol arrays cannot start with / to avoid conflicts
  */
 
 export interface ParsedCommand {
@@ -130,7 +137,20 @@ class UniversalCommandService {
   /azure - Microsoft Azure
 
 💬 Social:
-  /kiss, /hug, /marriage - Social interactions
+  /kiss, /hug, /marriage, /ty, /respect - Social interactions
+
+📝 Formatting:
+  /bold, /italic, /strike - Text formatting (outside docs)
+
+🎨 Emojis & Symbols:
+  /emoji [name] - Get emoji (random if no name)
+  /symbol [name] - Get symbol (random if no name)
+
+🎲 Random:
+  /random [subject] [page] [date] [anything] - AI picks up on words and does something relevant
+
+🎁 Gifts:
+  /gift <@username> [token] [quantity] - Gift people (signing prompt for tokens)
 
 🛠️  System:
   /help - Show this help
@@ -234,6 +254,262 @@ All commands: ${availableCommands}`;
       return {
         success: true,
         output: `💍 You proposed to ${target}! They have been notified.`,
+      };
+    });
+
+    // /ty command - Send random loving symbols
+    this.registerCommand('ty', async (parsed, context) => {
+      const target = parsed.args[0];
+      const count = parsed.args[1] ? parseInt(parsed.args[1], 10) : 5;
+      
+      if (!target) {
+        return {
+          success: false,
+          output: 'Usage: /ty <@username> [count]',
+          error: 'Missing target user',
+        };
+      }
+
+      try {
+        const TransactionFlowService = (await import('./TransactionFlowService')).default;
+        const lovingSymbols = TransactionFlowService.generateTyResponse(count);
+        
+        return {
+          success: true,
+          output: `/ty ${target} ${lovingSymbols}`,
+        };
+      } catch (error) {
+        // Fallback if service not available
+        const fallbackSymbols = ['❤️', '💕', '💖', '💗', '💓'].slice(0, count).join(' ');
+        return {
+          success: true,
+          output: `/ty ${target} ${fallbackSymbols}`,
+        };
+      }
+    });
+
+    // Text formatting commands (outside of docs)
+    this.registerCommand('bold', async (parsed, context) => {
+      const text = parsed.args.join(' ');
+      if (!text) {
+        return {
+          success: false,
+          output: 'Usage: /bold <text>',
+          error: 'Missing text',
+        };
+      }
+      return {
+        success: true,
+        output: `**${text}**`,
+      };
+    });
+
+    this.registerCommand('italic', async (parsed, context) => {
+      const text = parsed.args.join(' ');
+      if (!text) {
+        return {
+          success: false,
+          output: 'Usage: /italic <text>',
+          error: 'Missing text',
+        };
+      }
+      return {
+        success: true,
+        output: `*${text}*`,
+      };
+    });
+
+    this.registerCommand('strike', async (parsed, context) => {
+      const text = parsed.args.join(' ');
+      if (!text) {
+        return {
+          success: false,
+          output: 'Usage: /strike <text>',
+          error: 'Missing text',
+        };
+      }
+      return {
+        success: true,
+        output: `~~${text}~~`,
+      };
+    });
+
+    // Emoji and Symbol lookup
+    this.registerCommand('emoji', async (parsed, context) => {
+      const name = parsed.args[0]?.toLowerCase();
+      
+      if (!name) {
+        // Random emoji if no name provided
+        const emojis = ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙'];
+        const randomEmoji = emojis[Math.floor(Math.random() * emojis.length)];
+        return {
+          success: true,
+          output: randomEmoji,
+        };
+      }
+
+      // Emoji lookup (simplified - would use emoji library in production)
+      const emojiMap: Record<string, string> = {
+        'heart': '❤️',
+        'fire': '🔥',
+        'star': '⭐',
+        'rocket': '🚀',
+        'thumbsup': '👍',
+        'thumbsdown': '👎',
+        'ok': '👌',
+        'clap': '👏',
+        'party': '🎉',
+        'cake': '🎂',
+        'gift': '🎁',
+        'money': '💰',
+        'diamond': '💎',
+        'trophy': '🏆',
+        'medal': '🏅',
+        'crown': '👑',
+        'sun': '☀️',
+        'moon': '🌙',
+        'rainbow': '🌈',
+      };
+
+      const emoji = emojiMap[name] || '❓';
+      return {
+        success: true,
+        output: emoji,
+      };
+    });
+
+    this.registerCommand('symbol', async (parsed, context) => {
+      const name = parsed.args[0]?.toLowerCase();
+      
+      if (!name) {
+        // Random symbol if no name provided (ensure it doesn't start with /)
+        try {
+          const SymbolService = (await import('./SymbolService')).default;
+          const symbols = SymbolService.getAllSymbols();
+          const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
+          return {
+            success: true,
+            output: randomSymbol.symbol,
+          };
+        } catch (error) {
+          // Fallback symbols that don't start with /
+          const fallbackSymbols = ['★', '☆', '●', '◆', '■', '▲', '▼', '→', '←', '↑', '↓'];
+          const randomSymbol = fallbackSymbols[Math.floor(Math.random() * fallbackSymbols.length)];
+          return {
+            success: true,
+            output: randomSymbol,
+          };
+        }
+      }
+
+      // Symbol lookup
+      try {
+        const SymbolService = (await import('./SymbolService')).default;
+        const results = SymbolService.searchSymbols(name);
+        if (results.length > 0) {
+          return {
+            success: true,
+            output: results[0].symbol,
+          };
+        }
+        return {
+          success: false,
+          output: `Symbol "${name}" not found`,
+          error: 'Symbol not found',
+        };
+      } catch (error) {
+        return {
+          success: false,
+          output: 'Symbol service unavailable',
+          error: 'Service error',
+        };
+      }
+    });
+
+    // Random command - fun and interactive
+    this.registerCommand('random', async (parsed, context) => {
+      const subject = parsed.args[0]?.toLowerCase();
+      const page = parsed.args[1];
+      const date = parsed.args[2];
+      const anything = parsed.args.slice(3).join(' ');
+
+      // If no subject, pick a random action
+      if (!subject) {
+        const randomActions = [
+          'image',
+          'widget',
+          'game',
+          'coin',
+          'travel',
+          'quote',
+          'fact',
+          'lesson',
+        ];
+        const randomAction = randomActions[Math.floor(Math.random() * randomActions.length)];
+        return this.executeRandomAction(randomAction, context);
+      }
+
+      // AI picks up on the word and does something relevant
+      // This is a simplified version - in production would use AI service
+      const action = this.determineRandomAction(subject, page, date, anything);
+      return this.executeRandomAction(action, context, { subject, page, date, anything });
+    });
+
+    // Gift command
+    this.registerCommand('gift', async (parsed, context) => {
+      const target = parsed.args[0];
+      const token = parsed.args[1];
+      const quantity = parsed.args[2] ? parseFloat(parsed.args[2]) : undefined;
+
+      if (!target) {
+        return {
+          success: false,
+          output: 'Usage: /gift <@username> [token] [quantity]',
+          error: 'Missing target user',
+        };
+      }
+
+      if (token && quantity) {
+        // Signing prompt for token gift
+        return {
+          success: true,
+          output: `🎁 Gift prompt: Send ${quantity} ${token} to ${target}?\nType /gift-confirm to proceed.`,
+          data: {
+            type: 'gift_prompt',
+            target,
+            token,
+            quantity,
+            requiresConfirmation: true,
+          },
+        };
+      }
+
+      // Direct gift (no token specified)
+      return {
+        success: true,
+        output: `🎁 Gift sent to ${target}!`,
+      };
+    });
+
+    // Respect command - collaboration symbols
+    this.registerCommand('respect', async (parsed, context) => {
+      const target = parsed.args[0];
+      
+      if (!target) {
+        return {
+          success: false,
+          output: 'Usage: /respect <@username>',
+          error: 'Missing target user',
+        };
+      }
+
+      // Collaboration symbols (don't start with /)
+      const respectSymbols = ['🙏', '👏', '💪', '🔥', '⭐', '🏆', '👑', '💎', '🌟', '✨'];
+      const randomSymbol = respectSymbols[Math.floor(Math.random() * respectSymbols.length)];
+
+      return {
+        success: true,
+        output: `/respect ${target} ${randomSymbol}`,
       };
     });
 
@@ -1591,7 +1867,212 @@ All commands: ${availableCommands}`;
   }
 
   /**
-   * Parse command input
+   * Determine random action based on subject/keywords
+   */
+  private determineRandomAction(
+    subject: string,
+    page?: string,
+    date?: string,
+    anything?: string
+  ): string {
+    const keywords = [subject, page, date, anything].filter(Boolean).join(' ').toLowerCase();
+
+    // AI-like keyword matching
+    if (keywords.match(/image|picture|photo|generate|create|draw|art/i)) {
+      return 'image';
+    }
+    if (keywords.match(/widget|screen|page|custom|builder/i)) {
+      return 'widget';
+    }
+    if (keywords.match(/game|play|gaming|download|steam|xbox|playstation/i)) {
+      return 'game';
+    }
+    if (keywords.match(/coin|crypto|token|currency|price|market/i)) {
+      return 'coin';
+    }
+    if (keywords.match(/travel|trip|holiday|vacation|map|location|journey/i)) {
+      return 'travel';
+    }
+    if (keywords.match(/quote|mint|say|phrase|inspiration/i)) {
+      return 'quote';
+    }
+    if (keywords.match(/fact|learn|knowledge|info|interesting/i)) {
+      return 'fact';
+    }
+    if (keywords.match(/lesson|learn|teach|course|tutorial|education/i)) {
+      return 'lesson';
+    }
+
+    // Default random
+    const actions = ['image', 'widget', 'game', 'coin', 'travel', 'quote', 'fact', 'lesson'];
+    return actions[Math.floor(Math.random() * actions.length)];
+  }
+
+  /**
+   * Execute random action
+   */
+  private async executeRandomAction(
+    action: string,
+    context: CommandContext,
+    params?: { subject?: string; page?: string; date?: string; anything?: string }
+  ): Promise<CommandResult> {
+    switch (action) {
+      case 'image':
+        return {
+          success: true,
+          output: `🎨 Generating image${params?.subject ? ` about "${params.subject}"` : ''}...\n[AI Image Generation - Ready to sign off]`,
+          data: {
+            type: 'image_generation',
+            subject: params?.subject,
+            requiresSignOff: true,
+          },
+        };
+
+      case 'widget':
+        return {
+          success: true,
+          output: `🖼️ Opening custom widget screen${params?.subject ? ` about "${params.subject}"` : ''}...\n[Custom Widget Screen - Ready to sign off]`,
+          data: {
+            type: 'widget_screen',
+            subject: params?.subject,
+            requiresSignOff: true,
+          },
+        };
+
+      case 'game':
+        try {
+          const GamingPlatformService = (await import('./GamingPlatformService')).default;
+          const userGames = await GamingPlatformService.getUserGames(context.userId, 'steam');
+          if (userGames.length > 0) {
+            const randomGame = userGames[Math.floor(Math.random() * userGames.length)];
+            return {
+              success: true,
+              output: `🎮 Opening random game: ${randomGame.title}\n[Game Launch - Ready to sign off]`,
+              data: {
+                type: 'game_launch',
+                gameId: randomGame.id,
+                gameTitle: randomGame.title,
+                requiresSignOff: true,
+              },
+            };
+          }
+        } catch (error) {
+          // Fallback
+        }
+        return {
+          success: true,
+          output: '🎮 Opening random game...\n[Game Launch - Ready to sign off]',
+          data: {
+            type: 'game_launch',
+            requiresSignOff: true,
+          },
+        };
+
+      case 'coin':
+        try {
+          // Would fetch random coin from market
+          const coins = ['ADA', 'ERG', 'BTC', 'ETH', 'PY', 'CO'];
+          const randomCoin = coins[Math.floor(Math.random() * coins.length)];
+          return {
+            success: true,
+            output: `💰 Showing random coin: ${randomCoin}\n[Coin Detail - Ready to sign off]`,
+            data: {
+              type: 'coin_detail',
+              coinSymbol: randomCoin,
+              requiresSignOff: true,
+            },
+          };
+        } catch (error) {
+          return {
+            success: true,
+            output: '💰 Showing random coin...\n[Coin Detail - Ready to sign off]',
+            data: {
+              type: 'coin_detail',
+              requiresSignOff: true,
+            },
+          };
+        }
+
+      case 'travel':
+        try {
+          const TravelService = (await import('./TravelService')).default;
+          // Would fetch random travel plan
+          return {
+            success: true,
+            output: `✈️ Opening random holiday/travel plan on map...\n[Travel Plan - Ready to sign off]`,
+            data: {
+              type: 'travel_plan',
+              requiresSignOff: true,
+            },
+          };
+        } catch (error) {
+          return {
+            success: true,
+            output: '✈️ Opening random travel plan...\n[Travel Plan - Ready to sign off]',
+            data: {
+              type: 'travel_plan',
+              requiresSignOff: true,
+            },
+          };
+        }
+
+      case 'quote':
+        const quotes = [
+          'The only way to do great work is to love what you do. - Steve Jobs',
+          'Innovation distinguishes between a leader and a follower. - Steve Jobs',
+          'Life is what happens to you while you\'re busy making other plans. - John Lennon',
+          'The future belongs to those who believe in the beauty of their dreams. - Eleanor Roosevelt',
+        ];
+        const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+        return {
+          success: true,
+          output: `💬 Random minted quote:\n"${randomQuote}"`,
+        };
+
+      case 'fact':
+        const facts = [
+          'Honey never spoils. Archaeologists have found pots of honey in ancient Egyptian tombs that are over 3,000 years old and still edible!',
+          'Octopuses have three hearts and blue blood.',
+          'A group of flamingos is called a "flamboyance".',
+          'Bananas are berries, but strawberries aren\'t.',
+          'Wombat poop is cube-shaped.',
+        ];
+        const randomFact = facts[Math.floor(Math.random() * facts.length)];
+        return {
+          success: true,
+          output: `📚 Fun fact:\n${randomFact}`,
+        };
+
+      case 'lesson':
+        const lessons = [
+          'Introduction to Blockchain',
+          'Smart Contract Development',
+          'Cryptocurrency Trading Basics',
+          'Web3 Development',
+          'DeFi Fundamentals',
+        ];
+        const randomLesson = lessons[Math.floor(Math.random() * lessons.length)];
+        return {
+          success: true,
+          output: `📖 Random lesson: ${randomLesson}\n[Lesson - Ready to sign off]`,
+          data: {
+            type: 'lesson',
+            lessonName: randomLesson,
+            requiresSignOff: true,
+          },
+        };
+
+      default:
+        return {
+          success: true,
+          output: '🎲 Random action executed!',
+        };
+    }
+  }
+
+  /**
+   * Parse command input - supports multiple commands in a row
+   * Messages starting with / can run multiple commands: /hug /kiss
    */
   public parseCommand(input: string): ParsedCommand | null {
     const trimmed = input.trim();
@@ -1599,7 +2080,28 @@ All commands: ${availableCommands}`;
       return null;
     }
 
-    const parts = trimmed.slice(1).split(/\s+/);
+    // Check if there are multiple commands (space-separated commands starting with /)
+    const commandMatches = trimmed.match(/\/(\w+)(?:\s+[^/]+)?/g);
+    if (commandMatches && commandMatches.length > 1) {
+      // Multiple commands - return first one, but mark as multi-command
+      const firstCommand = commandMatches[0];
+      const rest = commandMatches.slice(1).join(' ');
+      return this.parseSingleCommand(firstCommand, trimmed, rest);
+    }
+
+    // Single command
+    return this.parseSingleCommand(trimmed, trimmed);
+  }
+
+  /**
+   * Parse a single command
+   */
+  private parseSingleCommand(
+    commandStr: string,
+    rawInput: string,
+    remainingCommands?: string
+  ): ParsedCommand | null {
+    const parts = commandStr.slice(1).split(/\s+/);
     const command = parts[0]?.toLowerCase();
     
     if (!command) {
@@ -1631,8 +2133,35 @@ All commands: ${availableCommands}`;
       command,
       args,
       flags,
-      rawInput: trimmed,
+      rawInput: remainingCommands ? `${rawInput} ${remainingCommands}` : rawInput,
     };
+  }
+
+  /**
+   * Execute multiple commands in sequence
+   */
+  public async executeMultipleCommands(
+    input: string,
+    context: CommandContext
+  ): Promise<CommandResult[]> {
+    const trimmed = input.trim();
+    if (!trimmed.startsWith('/')) {
+      return [];
+    }
+
+    // Split by commands (look for / followed by word)
+    const commandMatches = trimmed.match(/\/(\w+)(?:\s+[^/]+)?/g);
+    if (!commandMatches || commandMatches.length === 0) {
+      return [];
+    }
+
+    const results: CommandResult[] = [];
+    for (const commandStr of commandMatches) {
+      const result = await this.executeCommand(commandStr, context);
+      results.push(result);
+    }
+
+    return results;
   }
 
   /**
@@ -1644,11 +2173,30 @@ All commands: ${availableCommands}`;
 
   /**
    * Execute a command
+   * If input contains multiple commands, executes them in sequence
    */
   public async executeCommand(
     input: string,
     context: CommandContext
   ): Promise<CommandResult> {
+    // Check if multiple commands
+    const trimmed = input.trim();
+    if (trimmed.startsWith('/')) {
+      const commandMatches = trimmed.match(/\/(\w+)(?:\s+[^/]+)?/g);
+      if (commandMatches && commandMatches.length > 1) {
+        // Multiple commands - execute all and combine results
+        const results = await this.executeMultipleCommands(trimmed, context);
+        const outputs = results.map(r => r.output).filter(Boolean);
+        const errors = results.filter(r => !r.success);
+        
+        return {
+          success: errors.length === 0,
+          output: outputs.join('\n'),
+          error: errors.length > 0 ? errors.map(e => e.error).join('; ') : undefined,
+        };
+      }
+    }
+
     const parsed = this.parseCommand(input);
     
     if (!parsed) {

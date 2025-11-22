@@ -1562,6 +1562,71 @@ const WalletScreen: React.FC = () => {
               </Card>
             )}
 
+            {/* Sites Section - Display/Temp/Custom/Web */}
+            {(() => {
+              const SiteCreationService = require('../services/SiteCreationService').default;
+              const siteService = SiteCreationService.getInstance();
+              const userSites = currentUserId ? siteService.getUserSites(currentUserId) : [];
+              const collabSites = currentUserId ? siteService.getUserCollabSites(currentUserId, true) : [];
+              
+              if (userSites.length > 0 || collabSites.length > 0) {
+                return (
+                  <Card title="Your Sites">
+                    <View style={styles.sitesContainer}>
+                      {/* User Sites */}
+                      {userSites.map((site) => (
+                        <TouchableOpacity
+                          key={site.id}
+                          style={styles.siteCard}
+                          onPress={() => {
+                            Linking.openURL(site.url);
+                          }}
+                        >
+                          <View style={styles.siteHeader}>
+                            <Ionicons 
+                              name={site.isAIGenerated ? "sparkles" : "globe"} 
+                              size={24} 
+                              color={site.isAIGenerated ? "#F59E0B" : "#3154A5"} 
+                            />
+                            <View style={styles.siteInfo}>
+                              <Text style={styles.siteName}>{site.name}</Text>
+                              <Text style={styles.siteUrl}>{site.url}</Text>
+                              {site.isAIGenerated && (
+                                <Text style={styles.aiBadge}>AI Generated</Text>
+                              )}
+                            </View>
+                          </View>
+                          <Ionicons name="open-outline" size={20} color="#6B7280" />
+                        </TouchableOpacity>
+                      ))}
+                      
+                      {/* Collab Sites */}
+                      {collabSites.map((site) => (
+                        <TouchableOpacity
+                          key={site.id}
+                          style={styles.siteCard}
+                          onPress={() => {
+                            Linking.openURL(site.url);
+                          }}
+                        >
+                          <View style={styles.siteHeader}>
+                            <Ionicons name="people" size={24} color="#10B981" />
+                            <View style={styles.siteInfo}>
+                              <Text style={styles.siteName}>{site.name}</Text>
+                              <Text style={styles.siteUrl}>{site.url}</Text>
+                              <Text style={styles.collabBadge}>Collab • Trusted</Text>
+                            </View>
+                          </View>
+                          <Ionicons name="open-outline" size={20} color="#6B7280" />
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </Card>
+                );
+              }
+              return null;
+            })()}
+
             {/* User's Custom Widget Screens */}
             <Card title="My Custom Widget Screens">
               <View style={styles.screensContainer}>
@@ -2817,6 +2882,59 @@ const styles = StyleSheet.create({
   screenCardMetaText: {
     fontSize: 12,
     color: '#6B7280',
+  },
+  sitesContainer: {
+    gap: 12,
+  },
+  siteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  siteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  siteInfo: {
+    flex: 1,
+  },
+  siteName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  siteUrl: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  aiBadge: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#F59E0B',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    alignSelf: 'flex-start',
+  },
+  collabBadge: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#10B981',
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    alignSelf: 'flex-start',
   },
   emptyActionButton: {
     backgroundColor: '#3154A5',

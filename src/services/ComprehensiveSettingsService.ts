@@ -41,6 +41,42 @@ export type ChartProvider = 'tradingview' | 'coingecko' | 'custom';
 
 export type CallPermission = 'friends' | 'anyone' | 'none';
 
+export type DisplayMode = 'system' | 'light' | 'dark';
+export type TextScale = 'standard' | 'large';
+export type ContentQuality = 'auto' | '720p' | '1080p' | '4k';
+
+export interface AccessibilityProfile {
+  language: string;
+  currency: string;
+  displayMode: DisplayMode;
+  textScale: TextScale;
+  highContrast: boolean;
+  reduceMotion: boolean;
+  quickActions: {
+    language: boolean;
+    currency: boolean;
+    display: boolean;
+  };
+  content: {
+    airplayEnabled: boolean;
+    autoplayEnabled: boolean;
+    preferredQuality: ContentQuality;
+    playbackSpeed: number;
+    captionsEnabled: boolean;
+    captionStyle: 'default' | 'large' | 'contrast';
+  };
+}
+
+export interface AccessibilitySettings {
+  activeContext: 'global' | string;
+  profiles: Record<string, AccessibilityProfile>;
+  logoutTimer: {
+    duration: number;
+    warningSeconds: number;
+    bouncingBlock: boolean;
+  };
+}
+
 export interface PageSpecificSettings {
   pageId: ScreenType;
   pageName: string; // Custom name for page
@@ -177,6 +213,7 @@ export interface UserSettings {
   freeToggle: boolean; // FREE toggle - only show PLAY when enough ADA/ERG
   mintAutomation?: MintAutomationSettings; // Automation settings for mintable analytics
   pwa?: PWASettings; // PWA installation prompt settings
+  accessibility: AccessibilitySettings;
   lastUpdated: string;
 }
 
@@ -238,7 +275,9 @@ export default class ComprehensiveSettingsService {
     try {
       const data = await AsyncStorage.getItem(`${this.STORAGE_KEY}_${userId}`);
       if (data) {
-        return JSON.parse(data);
+        const parsed: UserSettings = JSON.parse(data);
+        parsed.accessibility = this.hydrateAccessibilitySettings(parsed.accessibility);
+        return parsed;
       }
       return this.initializeDefaultSettings(userId);
     } catch (error) {
@@ -530,7 +569,101 @@ export default class ComprehensiveSettingsService {
       pwa: {
         showInstallPrompt: true, // Default to showing prompt
       },
+      accessibility: this.getDefaultAccessibilitySettings(),
       lastUpdated: new Date().toISOString(),
+    };
+  }
+
+  public getDefaultAccessibilitySettings(): AccessibilitySettings {
+    return this.buildDefaultAccessibilitySettings();
+  }
+
+  private getDefaultAccessibilityProfile(): AccessibilityProfile {
+    return {
+      language: 'system',
+      currency: 'USD',
+      displayMode: 'system',
+      textScale: 'standard',
+      highContrast: false,
+      reduceMotion: false,
+      quickActions: {
+        language: true,
+        currency: true,
+        display: true,
+      },
+      content: {
+        airplayEnabled: true,
+        autoplayEnabled: false,
+        preferredQuality: 'auto',
+        playbackSpeed: 1,
+        captionsEnabled: true,
+        captionStyle: 'default',
+      },
+    };
+  }
+
+  private buildDefaultAccessibilitySettings(): AccessibilitySettings {
+    const profile = this.getDefaultAccessibilityProfile();
+    return {
+      activeContext: 'global',
+      profiles: {
+        global: profile,
+      },
+      logoutTimer: {
+        duration: 900,
+        warningSeconds: 30,
+        bouncingBlock: true,
+      },
+    };
+  }
+
+  private hydrateAccessibilitySettings(existing?: AccessibilitySettings): AccessibilitySettings {
+    const defaults = this.buildDefaultAccessibilitySettings();
+    if (!existing) return defaults;
+
+    const hydratedProfiles: Record<string, AccessibilityProfile> = {};
+    const sourceProfiles = existing.profiles || {};
+
+    const mergeProfile = (key: string, profile?: AccessibilityProfile) => {
+      hydratedProfiles[key] = this.mergeAccessibilityProfile(defaults.profiles.global, profile);
+    };
+
+    Object.keys(sourceProfiles).forEach(key => {
+      mergeProfile(key, sourceProfiles[key]);
+    });
+
+    if (!hydratedProfiles.global) {
+      mergeProfile('global', sourceProfiles.global);
+    }
+
+    return {
+      activeContext: existing.activeContext || defaults.activeContext,
+      profiles: hydratedProfiles,
+      logoutTimer: {
+        ...defaults.logoutTimer,
+        ...(existing.logoutTimer || {}),
+        duration: existing.logoutTimer?.duration ?? defaults.logoutTimer.duration,
+        warningSeconds: existing.logoutTimer?.warningSeconds ?? defaults.logoutTimer.warningSeconds,
+        bouncingBlock: existing.logoutTimer?.bouncingBlock ?? defaults.logoutTimer.bouncingBlock,
+      },
+    };
+  }
+
+  private mergeAccessibilityProfile(base: AccessibilityProfile, incoming?: AccessibilityProfile): AccessibilityProfile {
+    if (!incoming) {
+      return { ...base };
+    }
+    return {
+      ...base,
+      ...incoming,
+      quickActions: {
+        ...base.quickActions,
+        ...(incoming.quickActions || {}),
+      },
+      content: {
+        ...base.content,
+        ...(incoming.content || {}),
+      },
     };
   }
 

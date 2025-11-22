@@ -19,6 +19,7 @@ export type WidgetType =
   | 'gaming' 
   | 'social' 
   | 'algo-settings'
+  | 'app' // App as web component
   | 'custom';
 
 export interface WidgetPosition {
@@ -38,6 +39,14 @@ export interface WidgetStyle {
 }
 
 export interface WidgetConfig {
+  // App widget config
+  app?: {
+    appId?: string;
+    showStats?: boolean;
+    showLiveFrom?: boolean;
+    loadoutCompatible?: boolean;
+    variables?: Record<string, any>;
+  };
   [key: string]: any;
   // Widget-specific configs
   calendar?: {
@@ -121,6 +130,8 @@ export interface CustomPage {
   };
 }
 
+export type SlotStatus = 'done' | 'warning' | 'error' | 'processing' | 'pending';
+
 export interface NavigationSlot {
   id: string;
   screenName: string;
@@ -134,6 +145,15 @@ export interface NavigationSlot {
   isFolder?: boolean;
   folderItems?: NavigationSlot[]; // Items inside folder
   parentFolderId?: string; // If this slot is inside a folder
+  status?: SlotStatus; // Status indicator (green/orange/red/gray flashing)
+  model?: string; // AI model used (e.g., 'claude', 'gemini')
+  context?: string; // Context/parameters
+  parameters?: Record<string, any>; // Additional parameters
+  metadata?: {
+    promptText?: string;
+    errorMessage?: string;
+    warningMessage?: string;
+  };
 }
 
 export interface NavigationGrid {

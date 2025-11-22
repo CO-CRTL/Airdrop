@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, FlatList, Alert, Modal } from 'react-native';
 import { Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../components/AppHeader';
 import TicketList from '../components/market/TicketList';
@@ -19,6 +20,7 @@ import { getCurrentUser } from 'aws-amplify/auth';
 type ProductTab = 'all' | 'tickets' | 'electronics' | 'clothing' | 'home' | 'sports' | 'books' | 'toys' | 'loyalty' | 'domains' | 'robots' | 'software' | 'outdoors' | 'materials';
 
 const OCommerceScreen: React.FC = () => {
+  const navigation = useNavigation();
   const [tickets, setTickets] = useState<OCommerceProduct[]>([]);
   const [products, setProducts] = useState<ViewOnlyProduct[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -726,10 +728,23 @@ const OCommerceScreen: React.FC = () => {
         </View>
       ) : activeTab === 'software' ? (
         <View style={styles.tabContent}>
-          <Text style={styles.sectionTitle}>Software</Text>
-          <Text style={styles.sectionDescription}>
-            Free software products - VPN, Password Managers, Authenticators, and more
-          </Text>
+          <View style={styles.softwareHeader}>
+            <View>
+              <Text style={styles.sectionTitle}>Software</Text>
+              <Text style={styles.sectionDescription}>
+                Free software products - VPN, Password Managers, Authenticators, and more
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.viewAllAppsButton}
+              onPress={() => {
+                navigation.navigate('Apps' as never);
+              }}
+            >
+              <Ionicons name="apps" size={20} color="#FFFFFF" />
+              <Text style={styles.viewAllAppsButtonText}>View All Apps</Text>
+            </TouchableOpacity>
+          </View>
           
           {/* VPN Section */}
           <View style={styles.softwareCategory}>
@@ -1434,6 +1449,27 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 16,
     color: '#6B7280',
+  },
+  softwareHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  viewAllAppsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 8,
+  },
+  viewAllAppsButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

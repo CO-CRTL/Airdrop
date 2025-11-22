@@ -34,7 +34,9 @@ export interface Proposal {
   isCustom: boolean; // Custom proposal (allows flexible PY)
   communityLedDepth: boolean; // Community-led depth: 50%+ for 7 days
   votingEndsAt: Date;
-  status: 'active' | 'passed' | 'rejected' | 'expired' | 'distributed';
+  status: 'active' | 'passed' | 'rejected' | 'expired' | 'distributed' | 'discarded';
+  proposalType: 'immediate' | 'milestone' | 'external';
+  proposalDuration: 'short' | 'medium' | 'long';
   votes: Vote[];
   results: {
     yes: number; // Weighted by PY amount
@@ -47,6 +49,31 @@ export interface Proposal {
   budget: number; // Total budget (ADA) - collectively convened by wallets
   budgetSource: 'treasury' | 'contributions'; // Where budget comes from
   contributors: Array<{ wallet: string; amount: number; transactionHash: string; chain: ProposalChain }>; // Wallets that contributed to budget
+  // Investor bidding system (separate from voting)
+  investors: Array<{
+    investorWallet: string;
+    bidId: string;
+    amount: number;
+    coinToBurn?: string; // Any coin can be set to burn
+    burnAmount?: number;
+    bidDate: Date;
+    countsAsVote: boolean; // Investor bid = Yes vote (once per day)
+    canBeRemoved: boolean; // Can be removed by wallet after fully funded
+    status: 'active' | 'accepted' | 'rejected' | 'removed';
+  }>;
+  investorVotes: Map<string, Date>; // Track investor votes (once per day)
+  // Milestone tracking
+  milestones?: Array<{
+    milestoneId: string;
+    title: string;
+    description: string;
+    targetDate: Date;
+    quantityRequired?: number;
+    confirmedByDReps: string[];
+    confirmedAt?: Date;
+    status: 'pending' | 'confirmed' | 'missed';
+    progress: number; // 0-100 for progress bar
+  }>;
   treasuryContractAddress?: string; // On-chain Cardano treasury contract address
   treasuryUtxoId?: string; // Cardano UTXO ID for this proposal's treasury
   iagonSettlementTxHash?: string; // Iagon settlement transaction hash (from proposal chain to Cardano)
@@ -72,6 +99,8 @@ export default class VotingService {
   // Voting: 1 PY minimum, fully flexible
   private readonly PY_VOTING_MINIMUM = 1; // Minimum PY required (1 PY minimum)
   private readonly VOTE_COOLDOWN_HOURS = 24; // 24 hour cooldown between votes per wallet
+  private readonly PROPOSAL_CREATION_COST_PY = 10; // 10 PY to create proposal
+  // CO equivalent is calculated dynamically based on PY/CO exchange rate
 
   private constructor() {}
 
@@ -99,7 +128,15 @@ export default class VotingService {
     isCustom?: boolean; // Custom proposal
     communityLedDepth?: boolean; // Community-led depth: 50%+ for 7 days
     votingEndsAt: Date;
+    proposalType?: 'immediate' | 'milestone' | 'external';
+    proposalDuration?: 'short' | 'medium' | 'long';
+    paymentMethod?: 'py' | 'co'; // Payment method for creation cost
   }): Promise<Proposal> {
+    // Check creation cost (10 PY or 10 CO)
+    const costCheck = await this.checkProposalCreationCost(params.proposerWallet, params.paymentMethod || 'py');
+    if (!costCheck.success) {
+      throw new Error(costCheck.error || 'Insufficient funds for proposal creation');
+    }
     const proposalId = `prop_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const proposerChain = params.proposerChain || 'ada';
     const recipientChainAddress = params.recipientChainAddress || params.proposerWallet;
@@ -136,6 +173,8 @@ export default class VotingService {
       communityLedDepth: params.communityLedDepth ?? false,
       votingEndsAt: params.votingEndsAt,
       status: 'active',
+      proposalType: params.proposalType || 'milestone',
+      proposalDuration: params.proposalDuration || 'medium',
       votes: [],
       results: {
         yes: 0,
@@ -152,10 +191,101 @@ export default class VotingService {
       iagonSettlementTxHash,
       uniqueVoters: new Set(),
       lastVoteBurn: new Map(),
+      investors: [],
+      investorVotes: new Map(),
     };
+
+    // Burn creation cost
+    await this.burnProposalCreationCost(params.proposerWallet, params.paymentMethod || 'py');
 
     this.proposals.set(proposalId, proposal);
     return proposal;
+  }
+
+  /**
+   * Get CO equivalent of 10 PY based on current exchange rate
+   * Public method for UI to display current CO cost
+   */
+  async getCOEquivalentOf10PY(): Promise<number> {
+    try {
+      const CoinGeckoService = (await import('./CoinGeckoService')).default;
+      const coinGecko = CoinGeckoService.getInstance();
+      
+      // Try to get PY and CO prices in USD
+      const prices = await coinGecko.getPrices(['py', 'co', 'cardano']);
+      
+      const pyPriceUSD = prices['py']?.usd;
+      const coPriceUSD = prices['co']?.usd;
+      const adaPriceUSD = prices['cardano']?.usd;
+      
+      // If we have both PY and CO prices, use direct conversion
+      if (pyPriceUSD && coPriceUSD && coPriceUSD > 0) {
+        // Calculate: 10 PY * (PY price / CO price) = CO equivalent
+        return (this.PROPOSAL_CREATION_COST_PY * pyPriceUSD) / coPriceUSD;
+      }
+      
+      // Fallback: Use ADA as common denominator
+      // If PY and CO are both Cardano tokens, they might be priced relative to ADA
+      if (adaPriceUSD && adaPriceUSD > 0) {
+        // Get PY and CO prices in ADA terms
+        const pyPriceADA = prices['py']?.ada;
+        const coPriceADA = prices['co']?.ada;
+        
+        if (pyPriceADA && coPriceADA && coPriceADA > 0) {
+          // Calculate: 10 PY * (PY price in ADA / CO price in ADA) = CO equivalent
+          return (this.PROPOSAL_CREATION_COST_PY * pyPriceADA) / coPriceADA;
+        }
+      }
+      
+      // Final fallback: If prices unavailable, use 1:1 (should be updated with actual rate)
+      // This is a temporary fallback - in production, should always have prices
+      console.warn('PY/CO prices unavailable, using fallback 1:1 rate. Update with actual exchange rate.');
+      return this.PROPOSAL_CREATION_COST_PY;
+    } catch (error) {
+      console.error('Error calculating CO equivalent:', error);
+      // Fallback: If error, assume 1:1 (should be updated with actual rate)
+      return this.PROPOSAL_CREATION_COST_PY;
+    }
+  }
+
+  /**
+   * Check if wallet has enough PY or CO for proposal creation
+   */
+  private async checkProposalCreationCost(
+    walletAddress: string,
+    paymentMethod: 'py' | 'co'
+  ): Promise<{ success: boolean; error?: string; requiredAmount?: number }> {
+    // TODO: Check on-chain balance
+    // For now, assume they have enough
+    if (paymentMethod === 'co') {
+      const coAmount = await this.getCOEquivalentOf10PY();
+      return { success: true, requiredAmount: coAmount };
+    }
+    return { success: true, requiredAmount: this.PROPOSAL_CREATION_COST_PY };
+  }
+
+  /**
+   * Burn proposal creation cost (10 PY or CO equivalent)
+   */
+  private async burnProposalCreationCost(
+    walletAddress: string,
+    paymentMethod: 'py' | 'co'
+  ): Promise<{ success: boolean; transactionHash?: string; amount?: number }> {
+    let amount: number;
+    
+    if (paymentMethod === 'py') {
+      amount = this.PROPOSAL_CREATION_COST_PY;
+    } else {
+      // Calculate CO equivalent of 10 PY
+      amount = await this.getCOEquivalentOf10PY();
+    }
+    
+    // TODO: Implement actual burn on-chain
+    return {
+      success: true,
+      transactionHash: `burn_${paymentMethod}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      amount,
+    };
   }
 
   /**
@@ -186,8 +316,7 @@ export default class VotingService {
     }
 
     if (new Date() > proposal.votingEndsAt) {
-      proposal.status = 'expired';
-      this.proposals.set(params.proposalId, proposal);
+      // Proposals don't expire - voting period ended but proposal remains active until finalized
       return {
         success: false,
         error: 'Voting period has ended',
@@ -673,6 +802,130 @@ export default class VotingService {
     }
 
     return proposal;
+  }
+
+  /**
+   * Place investor bid on proposal
+   * Investors cannot vote - they can only bid
+   * Investor bids count as Yes vote (once per day)
+   * Can set any coin to burn
+   */
+  async placeInvestorBid(params: {
+    proposalId: string;
+    investorWallet: string;
+    amount: number;
+    coinToBurn?: string; // Any coin can be set to burn
+    burnAmount?: number;
+  }): Promise<{ success: boolean; bidId?: string; error?: string }> {
+    const proposal = this.proposals.get(params.proposalId);
+    if (!proposal) {
+      return { success: false, error: 'Proposal not found' };
+    }
+
+    if (proposal.status !== 'active') {
+      return { success: false, error: 'Proposal is not active' };
+    }
+
+    // Check if wallet is already a voter - investors cannot vote
+    if (proposal.uniqueVoters.has(params.investorWallet)) {
+      return { success: false, error: 'Investors cannot vote. You have already voted on this proposal.' };
+    }
+
+    // Check if investor already bid today (counts as vote once per day)
+    const lastInvestorVote = proposal.investorVotes.get(params.investorWallet);
+    if (lastInvestorVote) {
+      const hoursSinceLastVote = (Date.now() - lastInvestorVote.getTime()) / (1000 * 60 * 60);
+      if (hoursSinceLastVote < 24) {
+        return { success: false, error: 'Investor can only bid once per day (counts as Yes vote)' };
+      }
+    }
+
+    const bidId = `bid_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    // Create investor bid
+    const bid = {
+      investorWallet: params.investorWallet,
+      bidId,
+      amount: params.amount,
+      coinToBurn: params.coinToBurn,
+      burnAmount: params.burnAmount,
+      bidDate: new Date(),
+      countsAsVote: true, // Investor bid = Yes vote
+      canBeRemoved: true, // Can be removed by wallet after fully funded
+      status: 'active' as const,
+    };
+
+    proposal.investors.push(bid);
+    proposal.investorVotes.set(params.investorWallet, new Date());
+
+    // Count as Yes vote with same weight as wallet contribution (once per day)
+    // Investor bid amount contributes to budget and voting weight (same as any wallet contribution)
+    proposal.results.yes += params.amount; // Same voting weight as contribution amount
+    proposal.results.totalVotes += 1;
+    proposal.results.totalPy += params.amount; // Add to total PY (contribution weight)
+
+    // Update budget
+    proposal.budget += params.amount;
+
+    this.proposals.set(params.proposalId, proposal);
+
+    return { success: true, bidId };
+  }
+
+  /**
+   * Remove investor bid (by wallet after proposal is fully funded)
+   */
+  async removeInvestorBid(
+    proposalId: string,
+    bidId: string,
+    walletAddress: string
+  ): Promise<{ success: boolean; error?: string }> {
+    const proposal = this.proposals.get(proposalId);
+    if (!proposal) {
+      return { success: false, error: 'Proposal not found' };
+    }
+
+    // Only proposer wallet can remove investors
+    if (proposal.proposerWallet !== walletAddress) {
+      return { success: false, error: 'Only proposer can remove investors' };
+    }
+
+    // Check if proposal is fully funded
+    const isFullyFunded = proposal.budget >= proposal.budget; // TODO: Check against target budget
+
+    const bidIndex = proposal.investors.findIndex(b => b.bidId === bidId);
+    if (bidIndex === -1) {
+      return { success: false, error: 'Bid not found' };
+    }
+
+    const bid = proposal.investors[bidIndex];
+    if (!bid.canBeRemoved) {
+      return { success: false, error: 'This bid cannot be removed' };
+    }
+
+    // Remove bid
+    proposal.investors[bidIndex].status = 'removed';
+    proposal.budget -= bid.amount;
+
+    // Remove vote if it was counted
+    if (bid.countsAsVote) {
+      proposal.results.yes = Math.max(0, proposal.results.yes - 1);
+      proposal.results.totalVotes = Math.max(0, proposal.results.totalVotes - 1);
+      proposal.investorVotes.delete(bid.investorWallet);
+    }
+
+    this.proposals.set(proposalId, proposal);
+
+    return { success: true };
+  }
+
+  /**
+   * Get all investor bids for a proposal
+   */
+  getInvestorBids(proposalId: string): Proposal['investors'] {
+    const proposal = this.proposals.get(proposalId);
+    if (!proposal) return [];
+    return proposal.investors.filter(b => b.status === 'active');
   }
 }
 

@@ -12,6 +12,7 @@ import {
   FlatList,
   Dimensions,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
@@ -48,6 +49,7 @@ interface GamingStats {
 }
 
 const GamingTabScreen: React.FC = () => {
+  const navigation = useNavigation();
   const { theme } = useTheme();
   const { user } = useAuth();
   const [games, setGames] = useState<Game[]>([]);
@@ -353,12 +355,23 @@ const GamingTabScreen: React.FC = () => {
         
         <View style={[styles.gamesSection, { backgroundColor: theme.colors.surface }]}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Games & Activities
-            </Text>
-            <Text style={[styles.sectionSubtitle, { color: theme.colors.text }]}>
-              {filteredGames.length} items
-            </Text>
+            <View style={styles.sectionHeaderLeft}>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                Games & Activities
+              </Text>
+              <Text style={[styles.sectionSubtitle, { color: theme.colors.text }]}>
+                {filteredGames.length} items
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.viewAppsButton}
+              onPress={() => {
+                navigation.navigate('Apps' as never, { initialCategory: 'gaming' } as never);
+              }}
+            >
+              <Ionicons name="apps" size={18} color="#FFFFFF" />
+              <Text style={styles.viewAppsButtonText}>Apps</Text>
+            </TouchableOpacity>
           </View>
           
           {renderFilterBar()}
@@ -455,6 +468,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  sectionHeaderLeft: {
+    flex: 1,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
@@ -462,6 +478,20 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     fontSize: 14,
     opacity: 0.7,
+  },
+  viewAppsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3154A5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  viewAppsButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   filterBar: {
     marginBottom: 16,

@@ -168,6 +168,8 @@ const renderWidgetContent = (widget: Widget) => {
       return <TimerWidget config={widget.config} />;
     case 'algo-settings':
       return <WidgetAlgoSettings pageId={widget.config.pageId as string} compact={true} />;
+    case 'app':
+      return <AppWidget config={widget.config} />;
     default:
       return (
         <View style={styles.widgetContent}>
@@ -175,6 +177,53 @@ const renderWidgetContent = (widget: Widget) => {
         </View>
       );
   }
+};
+
+// App Widget - Apps as web components in custom widget screens
+const AppWidget: React.FC<{ config: WidgetConfig }> = ({ config }) => {
+  const { theme } = useTheme();
+  const AppsService = require('../../services/AppsService').default;
+  const appsService = AppsService.getInstance();
+  
+  const appId = config.app?.appId;
+  const app = appId ? appsService.getAppById(appId) : null;
+
+  if (!app) {
+    return (
+      <View style={styles.widgetContent}>
+        <Ionicons name="apps-outline" size={24} color={theme.colors.textSecondary} />
+        <Text style={[styles.widgetText, { color: theme.colors.textSecondary }]}>
+          App not found
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.widgetContent}>
+      <View style={[styles.appWidgetIcon, { backgroundColor: app.color }]}>
+        <Ionicons name={app.icon as any} size={20} color="#FFFFFF" />
+      </View>
+      <Text style={[styles.widgetText, { color: theme.colors.text }]}>{app.name}</Text>
+      {app.liveFrom && (
+        <View style={styles.liveIndicator}>
+          <Ionicons name="radio" size={10} color="#10B981" />
+          <Text style={[styles.widgetSubtext, { color: '#10B981' }]}>
+            Live from {app.liveFrom}
+          </Text>
+        </View>
+      )}
+      {config.app?.showStats && (
+        <View style={styles.appWidgetStats}>
+          {app.totalDownloads !== undefined && (
+            <Text style={[styles.widgetSubtext, { color: theme.colors.textSecondary }]}>
+              {app.totalDownloads.toLocaleString()} downloads
+            </Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
 };
 <｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
 read_lints

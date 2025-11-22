@@ -35,6 +35,7 @@ import WebOnlySwapScreen from '../screens/WebOnlySwapScreen';
 import WebOnlyWebScreen from '../screens/WebOnlyWebScreen';
 import EnhancedMapsScreen from '../screens/EnhancedMapsScreen';
 import GlobalClaudeSearchBar from '../components/GlobalClaudeSearchBar';
+import AppsScreen from '../screens/AppsScreen';
 import WeatherScreen from '../screens/WeatherScreen';
 import WorkScreen from '../screens/WorkScreen';
 import FundingScreen from '../screens/FundingScreen';
@@ -381,6 +382,15 @@ const AppNavigator = () => {
           component={CloudComputeScreen}
           options={{
             presentation: 'card',
+          }}
+        />
+        
+        <Stack.Screen
+          name="Apps"
+          component={AppsScreen}
+          options={{
+            presentation: 'card',
+            title: 'Apps',
           }}
         />
         

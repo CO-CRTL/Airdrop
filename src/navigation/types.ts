@@ -24,6 +24,7 @@ export type RootStackParamList = {
   Extension: undefined;
   Camera: undefined;
   CustomPageBuilder: { pageId?: string } | undefined;
+  Apps: { initialCategory?: string; initialOAuthProviderId?: string } | undefined;
 };
 
 // Legacy auth stack removed in favor of header popup
@@ -61,6 +62,7 @@ export type MainTabParamList = {
   CustomPageBuilder: { pageId?: string } | undefined;
   Creative: undefined;
   CloudCompute: undefined;
+  Apps: { initialCategory?: string; initialOAuthProviderId?: string } | undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

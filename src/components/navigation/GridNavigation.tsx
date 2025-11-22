@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { NavigationSlot } from '../../types/customPages';
+import { NavigationSlot, SlotStatus } from '../../types/customPages';
 import CustomPageService from '../../services/CustomPageService';
 import { useAuth } from '../../context/UnifiedAuthContext';
+import FolderManagementService from '../../services/FolderManagementService';
+import Animated, { useAnimatedStyle, withRepeat, withTiming } from 'react-native-reanimated';
 
 interface GridNavigationProps {
   currentScreen: string;
@@ -43,10 +45,12 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
+  const [expandedFolderId, setExpandedFolderId] = useState<string | null>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const pageAnimations = useRef(
     Array.from({ length: 4 }, () => new Animated.Value(0))
   ).current;
+  const folderService = FolderManagementService.getInstance();
 
   useEffect(() => {
     loadNavigationSlots();
@@ -72,10 +76,13 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
     // Don't trigger press if dragging
     if (isDragging) return;
     
-    // If folder, toggle folder state (could open folder modal)
+    // If folder, toggle folder expansion
     if (slot.isFolder && slot.folderItems && slot.folderItems.length > 0) {
-      // Open folder - in a real implementation, this would show a modal with folder contents
-      console.log('Opening folder:', slot.label);
+      if (expandedFolderId === slot.id) {
+        setExpandedFolderId(null);
+      } else {
+        setExpandedFolderId(slot.id);
+      }
       return;
     }
     
@@ -221,6 +228,28 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
     }
   };
 
+  const getStatusColor = (status: SlotStatus): string => {
+    switch (status) {
+      case 'done': return '#10B981'; // Green
+      case 'warning': return '#F59E0B'; // Orange
+      case 'error': return '#EF4444'; // Red
+      case 'processing': return '#6B7280'; // Gray (flashing)
+      case 'pending': return '#9CA3AF'; // Light gray
+      default: return theme.colors.textSecondary;
+    }
+  };
+
+  const getStatusIcon = (status: SlotStatus): string => {
+    switch (status) {
+      case 'done': return 'checkmark-circle';
+      case 'warning': return 'warning';
+      case 'error': return 'close-circle';
+      case 'processing': return 'sync';
+      case 'pending': return 'time';
+      default: return 'ellipse';
+    }
+  };
+
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => expanded && !isDragging,
@@ -288,6 +317,24 @@ const GridNavigation: React.FC<GridNavigationProps> = ({
             size={expanded ? 28 : 24}
             color={isActive ? theme.colors.background : slot.color}
           />
+          {/* Status Indicator */}
+          {slot.status && (
+            <View
+              style={[
+                styles.statusIndicator,
+                {
+                  backgroundColor: getStatusColor(slot.status),
+                  opacity: slot.status === 'processing' ? undefined : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name={getStatusIcon(slot.status)}
+                size={10}
+                color="#fff"
+              />
+            </View>
+          )}
           {slot.isFolder && (
             <View style={styles.folderBadge}>
               <Text style={styles.folderBadgeText}>
@@ -453,6 +500,18 @@ const styles = StyleSheet.create({
   },
   iconContainer: {
     position: 'relative',
+  },
+  statusIndicator: {
+    position: 'absolute',
+    top: -4,
+    left: -4,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#fff',
   },
   lockBadge: {
     position: 'absolute',

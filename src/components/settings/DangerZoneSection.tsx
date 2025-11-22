@@ -7,16 +7,17 @@ import {
   Modal,
   TextInput,
   Alert,
+  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import ComprehensiveSettingsService from '../../services/ComprehensiveSettingsService';
+import ComprehensiveSettingsService, { UserSettings } from '../../services/ComprehensiveSettingsService';
 import EnhancedAuthService from '../../services/EnhancedAuthService';
 import TOTPSetup from '../TOTPSetup';
 
 interface DangerZoneSectionProps {
-  settings: any;
+  settings: UserSettings;
   onUpdate: () => void;
 }
 
@@ -28,16 +29,41 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
   const [showSeedPhrase, setShowSeedPhrase] = useState(false);
   const [seedWords, setSeedWords] = useState<string[]>([]);
   const [revealedWordIndex, setRevealedWordIndex] = useState<number | null>(null);
-  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | 'password-pins' | 'oauth' | 'password-flows' | 'collabs' | 'iagon' | null>(null);
+  const [passwordPurpose, setPasswordPurpose] = useState<'seed' | 'ai' | 'compute' | 'keys' | 'authenticator' | 'password-pins' | 'oauth' | 'password-flows' | 'collabs' | 'iagon' | 'logout-timer' | null>(null);
   const [showTOTPSetup, setShowTOTPSetup] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [checkingTOTP, setCheckingTOTP] = useState(true);
   const [showSecurityTips, setShowSecurityTips] = useState(false);
+  const [showLogoutTimerModal, setShowLogoutTimerModal] = useState(false);
+  const [logoutTimerSelection, setLogoutTimerSelection] = useState<number>(settings.accessibility.logoutTimer.duration);
+  const [bouncingBlockEnabled, setBouncingBlockEnabled] = useState<boolean>(settings.accessibility.logoutTimer.bouncingBlock);
   const settingsService = ComprehensiveSettingsService.getInstance();
 
   useEffect(() => {
     checkTOTPStatus();
   }, []);
+
+  useEffect(() => {
+    setLogoutTimerSelection(settings.accessibility.logoutTimer.duration);
+    setBouncingBlockEnabled(settings.accessibility.logoutTimer.bouncingBlock);
+  }, [settings.accessibility.logoutTimer.duration, settings.accessibility.logoutTimer.bouncingBlock]);
+
+  const logoutTimerOptions = [
+    { label: '60 seconds', value: 60 },
+    { label: '5 minutes', value: 300 },
+    { label: '15 minutes', value: 900 },
+    { label: '60 minutes', value: 3600 },
+    { label: 'Never', value: 0 },
+  ];
+
+  const formatLogoutTimerLabel = (seconds: number) => {
+    if (seconds <= 0) return 'Never';
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = seconds / 60;
+    if (minutes < 60) return `${minutes}m`;
+    const hours = minutes / 60;
+    return `${hours}h`;
+  };
 
   const checkTOTPStatus = async () => {
     try {
@@ -72,6 +98,22 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
   const handleDangerZoneAction = (action: 'ai' | 'compute' | 'keys' | 'authenticator') => {
     setPasswordPurpose(action);
     setShowPasswordModal(true);
+  };
+
+  const handleSaveLogoutTimer = async () => {
+    if (!user?.userId) return;
+    await settingsService.updateSettings(user.userId, {
+      accessibility: {
+        ...settings.accessibility,
+        logoutTimer: {
+          ...settings.accessibility.logoutTimer,
+          duration: logoutTimerSelection,
+          bouncingBlock: bouncingBlockEnabled,
+        },
+      },
+    });
+    setShowLogoutTimerModal(false);
+    onUpdate();
   };
 
   const handleAuthenticatorAction = () => {
@@ -135,6 +177,11 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         setShowTOTPSetup(true);
       }
       setPasswordPurpose(null);
+    } else if (passwordPurpose === 'logout-timer') {
+      setShowPasswordModal(false);
+      setPassword('');
+      setPasswordPurpose(null);
+      setShowLogoutTimerModal(true);
     } else if (passwordPurpose === 'iagon') {
       // IAGON backup action
       setShowPasswordModal(false);
@@ -286,6 +333,30 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
             </Text>
             <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
               View your wallet recovery phrase
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="lock-closed" size={16} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+
+      {/* Log Out Timer */}
+      <TouchableOpacity
+        style={[styles.dangerItem, { borderBottomColor: 'rgba(239, 68, 68, 0.2)' }]}
+        onPress={() => {
+          setPasswordPurpose('logout-timer');
+          setShowPasswordModal(true);
+        }}
+      >
+        <View style={styles.dangerItemInfo}>
+          <Ionicons name="timer" size={20} color={theme.colors.text} />
+          <View style={styles.dangerItemTextContainer}>
+            <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+              Log Out Timer
+            </Text>
+            <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+              Wallets still receive while nodes are offline — timer protects outgoing sends.
+              Currently {formatLogoutTimerLabel(settings.accessibility.logoutTimer.duration)} •
+              Bouncing block {settings.accessibility.logoutTimer.bouncingBlock ? 'on' : 'off'}
             </Text>
           </View>
         </View>
@@ -453,6 +524,80 @@ const DangerZoneSection: React.FC<DangerZoneSectionProps> = ({ settings, onUpdat
         </View>
       </TouchableOpacity>
 
+      {/* Logout Timer Modal */}
+      <Modal visible={showLogoutTimerModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.background }]}>
+            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+              Log Out Timer
+            </Text>
+            <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+              Nodes can go offline and the wallet still receives funds, but sending should require
+              recent auth. Pick how long you stay signed in for send actions — a bouncing block shows
+              up 30 seconds before auto log out.
+            </Text>
+            {logoutTimerOptions.map(option => {
+              const isActive = logoutTimerSelection === option.value;
+              return (
+                <TouchableOpacity
+                  key={option.value}
+                  style={[
+                    styles.logoutOption,
+                    {
+                      borderColor: isActive ? theme.colors.primary : theme.colors.border,
+                      backgroundColor: isActive ? theme.colors.primary + '15' : theme.colors.surface,
+                    },
+                  ]}
+                  onPress={() => setLogoutTimerSelection(option.value)}
+                >
+                  <Text
+                    style={[
+                      styles.logoutOptionText,
+                      { color: isActive ? theme.colors.primary : theme.colors.text },
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <View style={[styles.toggleRow, { paddingVertical: 0 }]}>
+              <View>
+                <Text style={[styles.dangerItemText, { color: theme.colors.text }]}>
+                  Bouncing Block Warning
+                </Text>
+                <Text style={[styles.dangerItemSubtext, { color: theme.colors.textSecondary }]}>
+                  Show bouncing block countdown 30s before log out
+                </Text>
+              </View>
+              <Switch
+                value={bouncingBlockEnabled}
+                onValueChange={setBouncingBlockEnabled}
+                trackColor={{ false: '#767577', true: theme.colors.primary }}
+              />
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: theme.colors.surface }]}
+                onPress={() => {
+                  setShowLogoutTimerModal(false);
+                  setLogoutTimerSelection(settings.accessibility.logoutTimer.duration);
+                  setBouncingBlockEnabled(settings.accessibility.logoutTimer.bouncingBlock);
+                }}
+              >
+                <Text style={{ color: theme.colors.text }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#EF4444' }]}
+                onPress={handleSaveLogoutTimer}
+              >
+                <Text style={{ color: '#fff' }}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Password Modal */}
       <Modal visible={showPasswordModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
@@ -613,6 +758,12 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: 1,
   },
+  toggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
   dangerItemInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -747,6 +898,16 @@ const styles = StyleSheet.create({
   securityTip: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  logoutOption: {
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  logoutOptionText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

@@ -46,7 +46,14 @@ const ExpandableBridgeWidget: React.FC<ExpandableBridgeWidgetProps> = ({
     poolFees: number;
     estimatedTime: string;
     isIagon: boolean;
+    isInternal: boolean;
     totalCost: number;
+    feesPerPool?: Array<{
+      poolId: string;
+      poolName: string;
+      onChainFees: number;
+      poolFees: number;
+    }>;
   }>>([]);
   const [selectedBridge, setSelectedBridge] = useState<string>('iagon');
   const [loading, setLoading] = useState(false);
@@ -81,11 +88,15 @@ const ExpandableBridgeWidget: React.FC<ExpandableBridgeWidgetProps> = ({
       const bridgeService = MultiChainBridgeService;
       
       if (fromChain && toChain && amount) {
-        // Get bridge options with prices from service
+        // Get wallet address for operator check
+        const walletAddress = user?.walletAddress || undefined;
+        
+        // Get bridge options with prices from service (includes internal bridging if operator on both chains)
         const options = await bridgeService.getBridgeOptionsWithPrices(
           fromChain,
           toChain,
-          parseFloat(amount) || 0
+          parseFloat(amount) || 0,
+          walletAddress
         );
         setBridgeOptions(options);
       }
@@ -212,19 +223,56 @@ const ExpandableBridgeWidget: React.FC<ExpandableBridgeWidgetProps> = ({
                     </Text>
                   </View>
                 )}
+                {option.isInternal && (
+                  <View style={[styles.iagonBadge, { backgroundColor: '#10B981' + '20' }]}>
+                    <Text style={[styles.iagonBadgeText, { color: '#10B981' }]}>
+                      Internal
+                    </Text>
+                  </View>
+                )}
               </View>
               <View style={styles.bridgeOptionDetails}>
                 <View style={styles.bridgeOptionDetail}>
                   <Ionicons name="cash" size={16} color={theme.colors.textSecondary} />
-                  <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.textSecondary }]}>
-                    On-chain: {option.onChainFees.toFixed(6)}
-                  </Text>
-                  <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.textSecondary }]}>
-                    Pool: {option.poolFees.toFixed(6)} {option.poolFees === 0 && '(0 with full validator participation)'}
-                  </Text>
+                  {option.isInternal ? (
+                    <>
+                      <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.primary, fontWeight: '600' }]}>
+                        Internal Bridge (Your Nodes)
+                      </Text>
+                      <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.textSecondary }]}>
+                        On-chain fees only: {option.onChainFees.toFixed(6)} (no pool fees)
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.textSecondary }]}>
+                        On-chain: {option.onChainFees.toFixed(6)}
+                      </Text>
+                      <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.textSecondary }]}>
+                        Pool: {option.poolFees.toFixed(6)} {option.poolFees === 0 && '(0 with full validator participation)'}
+                      </Text>
+                    </>
+                  )}
                   <Text style={[styles.bridgeOptionDetailText, { color: theme.colors.text, fontWeight: '600' }]}>
                     Total: {option.totalCost.toFixed(6)}
                   </Text>
+                  {option.feesPerPool && option.feesPerPool.length > 0 && (
+                    <View style={styles.feesPerPoolContainer}>
+                      <Text style={[styles.feesPerPoolTitle, { color: theme.colors.text }]}>
+                        Fees per Pool:
+                      </Text>
+                      {option.feesPerPool.map((pool, idx) => (
+                        <View key={pool.poolId || idx} style={styles.feesPerPoolItem}>
+                          <Text style={[styles.feesPerPoolName, { color: theme.colors.textSecondary }]}>
+                            {pool.poolName}:
+                          </Text>
+                          <Text style={[styles.feesPerPoolValue, { color: theme.colors.textSecondary }]}>
+                            On-chain: {pool.onChainFees.toFixed(6)}, Pool: {pool.poolFees.toFixed(6)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
                 <View style={styles.bridgeOptionDetail}>
                   <Ionicons name="time" size={16} color={theme.colors.textSecondary} />
@@ -434,6 +482,29 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  feesPerPoolContainer: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.1)',
+  },
+  feesPerPoolTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  feesPerPoolItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  feesPerPoolName: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  feesPerPoolValue: {
+    fontSize: 11,
   },
 });
 

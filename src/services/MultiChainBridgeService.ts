@@ -472,13 +472,52 @@ class MultiChainBridgeService {
   }
 
   /**
+   * Check if wallet is operator on both chains (enables internal bridging)
+   * When operator on both chains, can bridge internally (no pool fees, just on-chain fees)
+   */
+  async isOperatorOnBothChains(
+    walletAddress: string,
+    fromChain: string,
+    toChain: string
+  ): Promise<boolean> {
+    try {
+      // Check if wallet is operator on both chains
+      // In production, this would query operator status from chain validators/operators
+      const CloudNetworkService = (await import('./CloudNetworkService')).default;
+      const cloudService = CloudNetworkService.getInstance();
+      
+      // Get operators for both chains
+      const fromChainOperators = await cloudService.getCloudOperators('default'); // Would need chain-specific cloud
+      const toChainOperators = await cloudService.getCloudOperators('default');
+      
+      // Check if wallet is operator on both chains
+      const isOperatorOnFrom = fromChainOperators.some(
+        op => op.chains.includes(fromChain) && 
+        (op.id === walletAddress || op.name === walletAddress)
+      );
+      const isOperatorOnTo = toChainOperators.some(
+        op => op.chains.includes(toChain) && 
+        (op.id === walletAddress || op.name === walletAddress)
+      );
+      
+      return isOperatorOnFrom && isOperatorOnTo;
+    } catch (error) {
+      console.error('Error checking operator status:', error);
+      return false;
+    }
+  }
+
+  /**
    * Get bridge options with prices
-   * Fees are just on-chain fees and dynamic pool fees
+   * Fees are just on-chain fees and dynamic pool fees (no platform fees)
+   * Shows fees per pool
+   * When operator on both chains, can bridge internally (no pool fees)
    */
   async getBridgeOptionsWithPrices(
     fromChain: string,
     toChain: string,
-    amount: number
+    amount: number,
+    walletAddress?: string // For checking operator status
   ): Promise<Array<{
     id: string;
     name: string;
@@ -486,7 +525,14 @@ class MultiChainBridgeService {
     poolFees: number;
     estimatedTime: string;
     isIagon: boolean;
+    isInternal: boolean; // Internal bridging (operator on both chains)
     totalCost: number;
+    feesPerPool?: Array<{
+      poolId: string;
+      poolName: string;
+      onChainFees: number;
+      poolFees: number;
+    }>;
   }>> {
     const options: Array<{
       id: string;
@@ -495,8 +541,50 @@ class MultiChainBridgeService {
       poolFees: number;
       estimatedTime: string;
       isIagon: boolean;
+      isInternal: boolean;
       totalCost: number;
+      feesPerPool?: Array<{
+        poolId: string;
+        poolName: string;
+        onChainFees: number;
+        poolFees: number;
+      }>;
     }> = [];
+
+    // Check if wallet is operator on both chains (enables internal bridging)
+    let isInternalBridge = false;
+    if (walletAddress) {
+      isInternalBridge = await this.isOperatorOnBothChains(walletAddress, fromChain, toChain);
+    }
+
+    // If operator on both chains, add internal bridge option (no pool fees, just on-chain fees)
+    if (isInternalBridge) {
+      const internalOnChainFees = await this.getOnChainFees(fromChain, toChain, amount);
+      options.push({
+        id: 'internal',
+        name: 'Internal Bridge (Your Nodes)',
+        onChainFees: internalOnChainFees,
+        poolFees: 0, // No pool fees for internal bridging
+        estimatedTime: '1-2 min',
+        isIagon: false,
+        isInternal: true,
+        totalCost: internalOnChainFees,
+        feesPerPool: [
+          {
+            poolId: fromChain,
+            poolName: `${fromChain} (on-chain)`,
+            onChainFees: internalOnChainFees / 2, // Split between chains
+            poolFees: 0,
+          },
+          {
+            poolId: toChain,
+            poolName: `${toChain} (on-chain)`,
+            onChainFees: internalOnChainFees / 2,
+            poolFees: 0,
+          },
+        ],
+      });
+    }
 
     // Always include Iagon bridge (just on-chain network fees, pool fees can be 0)
     const iagonOnChainFees = await this.getOnChainFees(fromChain, toChain, amount);
@@ -508,7 +596,16 @@ class MultiChainBridgeService {
       poolFees: iagonPoolFees, // Can be 0 - gravitates to 0 with more validators
       estimatedTime: '5-10 min',
       isIagon: true,
+      isInternal: false,
       totalCost: iagonOnChainFees + iagonPoolFees,
+      feesPerPool: [
+        {
+          poolId: 'iagon',
+          poolName: 'Iagon Pool',
+          onChainFees: iagonOnChainFees,
+          poolFees: iagonPoolFees,
+        },
+      ],
     });
 
     // Get other bridge options with on-chain and dynamic pool fees
@@ -535,7 +632,16 @@ class MultiChainBridgeService {
             poolFees,
             estimatedTime: connection.estimatedTime,
             isIagon: false,
+            isInternal: false,
             totalCost,
+            feesPerPool: [
+              {
+                poolId: connection.bridgeId,
+                poolName: bridge.chainName,
+                onChainFees,
+                poolFees,
+              },
+            ],
           });
         }
       }

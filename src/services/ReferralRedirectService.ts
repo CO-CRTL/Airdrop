@@ -834,6 +834,35 @@ class ReferralRedirectService {
         category: 'shopping',
         benefits: ['Unique products', 'Handmade items', 'Seller support'],
         disclaimer: 'You\'ll be redirected to Etsy\'s marketplace'
+      },
+      {
+        id: 'autotrader',
+        name: 'Auto Trader',
+        description: 'Transport shop listings & valuations via API',
+        icon: '🚗',
+        color: '#FF4F00',
+        url: 'https://www.autotrader.co.uk/',
+        category: 'shopping',
+        benefits: ['Live vehicle listings', 'Dealer + private transport data', 'VIN & valuation API'],
+        disclaimer: 'Requires Auto Trader Partner API key for data sync',
+        connectionType: 'api',
+        apiEndpoint: 'https://api.autotrader.co.uk/marketplace/v1',
+        apiKeyRequired: true,
+        oauthSupported: false,
+      },
+      {
+        id: 'webuyanycar',
+        name: 'webuyanycar.com',
+        description: 'Instant transport valuations via RSS feed',
+        icon: '🚙',
+        color: '#00A2E8',
+        url: 'https://www.webuyanycar.com/',
+        category: 'shopping',
+        benefits: ['Quick valuations', 'Transport inventory signals', 'Feed-based import'],
+        disclaimer: 'RSS feed is view-only – final quotes handled on provider site',
+        connectionType: 'rss',
+        rssUrl: 'https://www.webuyanycar.com/rss/latest',
+        oauthSupported: false,
       }
     ];
 
