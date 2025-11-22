@@ -4,15 +4,11 @@
  * Ordered in Folders similar to navigation bar
  */
 
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, Animated } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Flow } from '../../services/CreativeAIService';
-import { useAuth } from '../../context/UnifiedAuthContext';
-import FolderManagementService, { FolderItem, FolderStatus } from '../../services/FolderManagementService';
-import ExpandableFolder from './ExpandableFolder';
-import OAuthAutoSaveService from '../../services/OAuthAutoSaveService';
 
 interface PageManagementPanelProps {
   onCreateFlow: () => void;
@@ -26,71 +22,21 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
   currentFlow,
 }) => {
   const { theme } = useTheme();
-  const { user } = useAuth();
   const [showNewPageModal, setShowNewPageModal] = useState(false);
   const [newPageName, setNewPageName] = useState('');
-  const [projects, setProjects] = useState<FolderItem[]>([]);
-  const [components, setComponents] = useState<FolderItem[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [components, setComponents] = useState<any[]>([]);
   const [isRunning, setIsRunning] = useState(false);
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
-  const folderService = FolderManagementService.getInstance();
-  const oauthService = OAuthAutoSaveService.getInstance();
-
-  useEffect(() => {
-    if (user?.userId) {
-      loadFolders();
-      // Load OAuth auto-save config
-      oauthService.loadAutoSaveConfig(user.userId);
-    }
-  }, [user?.userId]);
-
-  const loadFolders = async () => {
-    if (!user?.userId) return;
-    
-    const structure = await folderService.loadFolderStructure(user.userId);
-    if (structure) {
-      setProjects(structure.rootFolders.filter(f => f.type === 'folder' || f.type === 'flow'));
-      setComponents(structure.rootFolders.filter(f => f.type === 'prompt' || f.type === 'page'));
-    }
-  };
 
   const handleCreatePage = () => {
     setShowNewPageModal(true);
   };
 
-  const handlePageNameSubmit = async () => {
-    if (newPageName.trim() && user?.userId) {
-      // Create folder for new page/project
-      const folder = await folderService.createFolder(user.userId, newPageName);
-      await loadFolders();
+  const handlePageNameSubmit = () => {
+    if (newPageName.trim()) {
+      // Create page logic here
       setShowNewPageModal(false);
       setNewPageName('');
-    }
-  };
-
-  const handleFolderExpand = (folderId: string) => {
-    const newExpanded = new Set(expandedFolders);
-    if (newExpanded.has(folderId)) {
-      newExpanded.delete(folderId);
-    } else {
-      newExpanded.add(folderId);
-    }
-    setExpandedFolders(newExpanded);
-  };
-
-  const handleItemSelect = (item: FolderItem) => {
-    // Handle item selection (could open editor, show details, etc.)
-    console.log('Selected item:', item);
-  };
-
-  const getStatusColor = (status: FolderStatus): string => {
-    switch (status) {
-      case 'done': return '#10B981';
-      case 'warning': return '#F59E0B';
-      case 'error': return '#EF4444';
-      case 'processing': return '#6B7280';
-      case 'pending': return '#9CA3AF';
-      default: return theme.colors.textSecondary;
     }
   };
 
@@ -120,12 +66,10 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
             </Text>
           ) : (
             projects.map((project) => (
-              <ExpandableFolder
-                key={project.id}
-                folder={project}
-                onItemSelect={handleItemSelect}
-                onFolderExpand={handleFolderExpand}
-              />
+              <TouchableOpacity key={project.id} style={styles.item}>
+                <Ionicons name="folder" size={16} color={theme.colors.textSecondary} />
+                <Text style={[styles.itemText, { color: theme.colors.text }]}>{project.name}</Text>
+              </TouchableOpacity>
             ))
           )}
         </View>
@@ -139,12 +83,10 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
             </Text>
           ) : (
             components.map((component) => (
-              <ExpandableFolder
-                key={component.id}
-                folder={component}
-                onItemSelect={handleItemSelect}
-                onFolderExpand={handleFolderExpand}
-              />
+              <TouchableOpacity key={component.id} style={styles.item}>
+                <Ionicons name="cube" size={16} color={theme.colors.textSecondary} />
+                <Text style={[styles.itemText, { color: theme.colors.text }]}>{component.name}</Text>
+              </TouchableOpacity>
             ))
           )}
         </View>
@@ -174,18 +116,9 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
             <Ionicons name="download" size={16} color={theme.colors.text} />
             <Text style={[styles.actionText, { color: theme.colors.text }]}>Import</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={async () => {
-              if (user?.userId) {
-                // Export to all configured OAuth providers
-                const results = await oauthService.autoSave(user.userId);
-                console.log('Export results:', results);
-              }
-            }}
-          >
+          <TouchableOpacity style={styles.actionButton}>
             <Ionicons name="upload" size={16} color={theme.colors.text} />
-            <Text style={[styles.actionText, { color: theme.colors.text }]}>Export to OAuth</Text>
+            <Text style={[styles.actionText, { color: theme.colors.text }]}>Export</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

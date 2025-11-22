@@ -27,9 +27,6 @@ import PageManagementPanel from './PageManagementPanel';
 import ToolSuitePanel from './ToolSuitePanel';
 import Hotbar from './Hotbar';
 import LoadoutManager from './LoadoutManager';
-import FlowChartGL from './FlowChartGL';
-import SpaceDesignGL from './SpaceDesignGL';
-import AIProcessVisualizationServiceInstance from '../../services/AIProcessVisualizationService';
 
 interface CustomWidgetBuilderProps {
   screenId?: string;
@@ -53,9 +50,6 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
   const [viewMode, setViewMode] = useState<'2d' | '3d' | 'mixed'>('2d');
   const [currentFlow, setCurrentFlow] = useState<Flow | null>(null);
   const [connectedOAuth, setConnectedOAuth] = useState<string[]>([]);
-  const [canvasMode, setCanvasMode] = useState<'flow' | 'space' | 'empty'>('empty');
-  const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
-  const [aiProcessFlow, setAiProcessFlow] = useState<any>(null);
 
   const loadoutService = CreativeLoadoutService;
   const aiService = CreativeAIService;
@@ -133,16 +127,6 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
     try {
       const flow = await aiService.createFlow(user.userId, 'New Flow');
       setCurrentFlow(flow);
-      
-      // Also create AI process flow for visualization
-      const aiFlow = await AIProcessVisualizationServiceInstance.createFlow(
-        user.userId,
-        'New Flow',
-        viewMode === '3d' ? '3d_model' : 'flowchart'
-      );
-      setAiProcessFlow(aiFlow);
-      setCanvasMode('flow');
-      
       Alert.alert('Success', 'Flow created with Claude as default model');
     } catch (error) {
       Alert.alert('Error', 'Failed to create flow');
@@ -287,58 +271,13 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
 
           {/* Canvas Content */}
           <View style={styles.canvas}>
-            {canvasMode === 'flow' && aiProcessFlow && (
-              <FlowChartGL
-                flow={aiProcessFlow}
-                viewMode={viewMode}
-                selectedNodeId={selectedNodeId}
-                onNodeSelect={(nodeId) => {
-                  setSelectedNodeId(nodeId);
-                  // Could show node details in a modal
-                }}
-              />
-            )}
-            {canvasMode === 'space' && (
-              <SpaceDesignGL
-                viewMode={viewMode}
-                modules={[]}
-                flightPaths={[]}
-                onModuleSelect={(moduleId) => {
-                  // Handle module selection
-                }}
-              />
-            )}
-            {canvasMode === 'empty' && (
-              <>
-                <Text style={[styles.canvasPlaceholder, { color: theme.colors.textSecondary }]}>
-                  Canvas Area - {viewMode.toUpperCase()} Mode
-                </Text>
-                {currentFlow && (
-                  <Text style={[styles.flowInfo, { color: theme.colors.textSecondary }]}>
-                    Flow: {currentFlow.name} (Claude default)
-                  </Text>
-                )}
-                <View style={styles.canvasModeSelector}>
-                  <TouchableOpacity
-                    style={[styles.modeButton, { backgroundColor: theme.colors.surface }]}
-                    onPress={() => setCanvasMode('flow')}
-                  >
-                    <Ionicons name="git-branch" size={20} color={theme.colors.primary} />
-                    <Text style={[styles.modeButtonText, { color: theme.colors.text }]}>
-                      Flow Chart
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modeButton, { backgroundColor: theme.colors.surface }]}
-                    onPress={() => setCanvasMode('space')}
-                  >
-                    <Ionicons name="planet" size={20} color={theme.colors.primary} />
-                    <Text style={[styles.modeButtonText, { color: theme.colors.text }]}>
-                      Space Design
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </>
+            <Text style={[styles.canvasPlaceholder, { color: theme.colors.textSecondary }]}>
+              Canvas Area - {viewMode.toUpperCase()} Mode
+            </Text>
+            {currentFlow && (
+              <Text style={[styles.flowInfo, { color: theme.colors.textSecondary }]}>
+                Flow: {currentFlow.name} (Claude default)
+              </Text>
             )}
           </View>
         </View>
@@ -600,22 +539,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-  },
-  canvasModeSelector: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-  },
-  modeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 8,
-  },
-  modeButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
   },
 });
 

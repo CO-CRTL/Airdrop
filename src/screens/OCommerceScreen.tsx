@@ -730,10 +730,10 @@ const OCommerceScreen: React.FC = () => {
         <View style={styles.tabContent}>
           <View style={styles.softwareHeader}>
             <View>
-              <Text style={styles.sectionTitle}>Software</Text>
-              <Text style={styles.sectionDescription}>
-                Free software products - VPN, Password Managers, Authenticators, and more
-              </Text>
+          <Text style={styles.sectionTitle}>Software</Text>
+          <Text style={styles.sectionDescription}>
+            Free software products - VPN, Password Managers, Authenticators, and more
+          </Text>
             </View>
             <TouchableOpacity
               style={styles.viewAllAppsButton}
