@@ -19,40 +19,18 @@ export type AppCategory =
   | 'streaming' 
   | 'shopping' 
   | 'learning' 
-  | 'productivity'
-  | 'extensions'
-  | 'physical';
+  | 'productivity';
 
 export type AppPlatform = 'windows' | 'macos' | 'linux' | 'ios' | 'android' | 'web' | 'playstation' | 'xbox' | 'nintendo' | 'steam';
 
 export type AppPricing = 'free' | 'paid' | 'freemium';
 
-export type AppType = 'mobile' | 'desktop' | 'web';
+export type AppType = 'mobile' | 'desktop' | 'both' | 'web';
 
 export interface AppDownloadLink {
   platform: AppPlatform;
   url: string;
   store?: 'app-store' | 'google-play' | 'microsoft-store' | 'steam' | 'epic' | 'playstation-store' | 'xbox-store' | 'nintendo-eshop' | 'direct';
-}
-
-export interface AppDownloadStats {
-  platform: AppPlatform;
-  store: string;
-  downloads: {
-    date: string;
-    count: number;
-  }[];
-  totalDownloads: number;
-  installRate: number; // downloads per day
-  views?: number; // For web apps
-  clicks?: number; // Total clicks (expanding)
-  activeUsers?: number; // Active users connected to account
-  liveFrom?: string; // "Live from" indicator (e.g., "Live from web", "Live from iOS")
-  activeUsersTimeFrame?: {
-    '24h'?: number;
-    '7d'?: number;
-    '30d'?: number;
-  }; // Active users within time frames
 }
 
 export interface App {
@@ -75,41 +53,6 @@ export interface App {
   featured: boolean;
   createdAt: Date;
   updatedAt: Date;
-  // New stats fields
-  totalDownloads?: number; // Total across all platforms
-  totalClicks?: number; // Total clicks (expanding)
-  activeUsers?: number; // Active users connected to account (current)
-  activeUsersTimeFrame?: {
-    '24h'?: number;
-    '7d'?: number;
-    '30d'?: number;
-  }; // Active users within time frames
-  liveFrom?: string; // "Live from" indicator
-  downloadStats?: AppDownloadStats[]; // Per-platform stats
-  // Web component integration
-  isWebComponent?: boolean; // Can be used as web component in custom widgets
-  componentName?: string; // Component name for widget screens
-  loadoutCompatible?: boolean; // Compatible with loadouts
-  hasVariables?: boolean; // Has configurable variables
-  // Multi-platform counting
-  platformSpecificId?: string; // Unique ID per platform (for separate counting)
-  // Wallet display
-  showOnWallet?: boolean; // Display on wallet (off-chain option)
-  // Minting
-  isMinted?: boolean;
-  mintTxHash?: string;
-  mintedData?: any; // Minted analytics/creation data
-  // Web app features
-  isWebApp?: boolean;
-  hostedSiteUrl?: string;
-  codeRepository?: string;
-  isLive?: boolean; // Published and live
-  reviewStatus?: 'pending' | 'approved' | 'rejected' | 'soon';
-  estimatedLaunchDate?: Date;
-  // Cloud integration
-  cloudProvider?: string;
-  autoUpdateEnabled?: boolean;
-  lastPushUpdate?: Date;
 }
 
 export type PopularityTimeFrame = 'all' | '24h' | '7d' | '30d' | '90d' | '1y';
@@ -169,7 +112,7 @@ class AppsService {
         icon: 'game-controller',
         color: '#003087',
         pricing: 'free',
-        type: 'web',
+        type: 'both',
         platforms: ['playstation', 'web'],
         downloadLinks: [
           { platform: 'playstation', url: 'https://www.playstation.com/', store: 'playstation-store' },
@@ -192,7 +135,7 @@ class AppsService {
         icon: 'game-controller',
         color: '#107C10',
         pricing: 'free',
-        type: 'web',
+        type: 'both',
         platforms: ['xbox', 'windows', 'web'],
         downloadLinks: [
           { platform: 'xbox', url: 'https://www.xbox.com/', store: 'xbox-store' },
@@ -216,7 +159,7 @@ class AppsService {
         icon: 'game-controller',
         color: '#E60012',
         pricing: 'free',
-        type: 'web',
+        type: 'both',
         platforms: ['nintendo', 'web'],
         downloadLinks: [
           { platform: 'nintendo', url: 'https://www.nintendo.com/', store: 'nintendo-eshop' },
@@ -264,7 +207,7 @@ class AppsService {
         icon: 'chatbubbles',
         color: '#10A37F',
         pricing: 'freemium',
-        type: 'mobile',
+        type: 'both',
         platforms: ['ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'ios', url: 'https://apps.apple.com/app/chatgpt/id6448311069', store: 'app-store' },
@@ -360,7 +303,7 @@ class AppsService {
         icon: 'key',
         color: '#0094F5',
         pricing: 'paid',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'windows', url: 'https://1password.com/downloads/', store: 'direct' },
@@ -385,7 +328,7 @@ class AppsService {
         icon: 'lock-closed',
         color: '#175DDC',
         pricing: 'freemium',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'linux', 'ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'windows', url: 'https://bitwarden.com/download/', store: 'direct' },
@@ -411,7 +354,7 @@ class AppsService {
         icon: 'shield-half',
         color: '#4680FF',
         pricing: 'paid',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'linux', 'ios', 'android'],
         downloadLinks: [
           { platform: 'windows', url: 'https://nordvpn.com/download/', store: 'direct' },
@@ -438,7 +381,7 @@ class AppsService {
         icon: 'play-circle',
         color: '#E50914',
         pricing: 'paid',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'ios', 'android', 'web', 'playstation', 'xbox'],
         downloadLinks: [
           { platform: 'ios', url: 'https://apps.apple.com/app/netflix/id363590051', store: 'app-store' },
@@ -462,7 +405,7 @@ class AppsService {
         icon: 'musical-notes',
         color: '#1DB954',
         pricing: 'freemium',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'windows', url: 'https://www.spotify.com/download/', store: 'direct' },
@@ -489,7 +432,7 @@ class AppsService {
         icon: 'language',
         color: '#58CC02',
         pricing: 'freemium',
-        type: 'mobile',
+        type: 'both',
         platforms: ['ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'ios', url: 'https://apps.apple.com/app/duolingo-language-lessons/id570060128', store: 'app-store' },
@@ -515,7 +458,7 @@ class AppsService {
         icon: 'document-text',
         color: '#000000',
         pricing: 'freemium',
-        type: 'mobile',
+        type: 'both',
         platforms: ['windows', 'macos', 'ios', 'android', 'web'],
         downloadLinks: [
           { platform: 'windows', url: 'https://www.notion.so/desktop', store: 'direct' },
@@ -607,9 +550,7 @@ class AppsService {
     const desktopOnly = ['cursor', 'github', 'gitlab'];
     if (desktopOnly.includes(providerId)) return 'desktop';
     
-    // Default to mobile if has mobile apps, otherwise web
-    const hasMobile = ['discord', 'github', 'notion', 'spotify', 'twitch', 'youtube', 'google', 'microsoft'].includes(providerId);
-    return hasMobile ? 'mobile' : 'web';
+    return 'both';
   }
 
   private getOAuthPlatforms(providerId: string): AppPlatform[] {
@@ -823,8 +764,6 @@ class AppsService {
       'shopping',
       'learning',
       'productivity',
-      'extensions',
-      'physical',
     ];
   }
 
@@ -904,185 +843,6 @@ class AppsService {
     }
 
     return filtered;
-  }
-
-  /**
-   * Create platform-specific app entries for multi-platform counting
-   * Allows apps to be counted separately per platform (so someone can dominate top slots across platforms)
-   */
-  public createPlatformSpecificApps(baseApp: App): App[] {
-    const platformApps: App[] = [];
-    
-    baseApp.platforms.forEach(platform => {
-      const platformApp: App = {
-        ...baseApp,
-        id: `${baseApp.id}_${platform}`,
-        platformSpecificId: `${baseApp.id}_${platform}`,
-        platforms: [platform], // Single platform per entry
-        downloadLinks: baseApp.downloadLinks.filter(link => link.platform === platform),
-      };
-      platformApps.push(platformApp);
-    });
-    
-    return platformApps;
-  }
-
-  /**
-   * Get apps with platform-specific counting
-   */
-  public getAppsWithPlatformCounting(enableMultiPlatform: boolean = true): App[] {
-    if (!enableMultiPlatform) {
-      return this.apps;
-    }
-    
-    // Create platform-specific entries for apps on multiple platforms
-    const platformSpecificApps: App[] = [];
-    
-    this.apps.forEach(app => {
-      if (app.platforms.length > 1) {
-        const platformApps = this.createPlatformSpecificApps(app);
-        platformSpecificApps.push(...platformApps);
-      } else {
-        platformSpecificApps.push(app);
-      }
-    });
-    
-    return platformSpecificApps;
-  }
-
-  /**
-   * Get user's apps (My Apps)
-   */
-  public getUserApps(userId: string): App[] {
-    // Filter apps that user has created or downloaded
-    return this.apps.filter(app => {
-      // This would check user's app list
-      // For now, return empty - would be populated from user data
-      return false;
-    });
-  }
-
-  /**
-   * Get live/published web apps
-   */
-  public getLiveApps(): App[] {
-    return this.apps.filter(app => app.isLive === true && app.isWebApp === true);
-  }
-
-  /**
-   * Create a new app (user-generated)
-   */
-  public async createApp(appData: Partial<App>, userId: string, mintData?: boolean): Promise<{ success: boolean; app?: App; error?: string }> {
-    try {
-      const newApp: App = {
-        id: `user_${userId}_${Date.now()}`,
-        name: appData.name || 'Untitled App',
-        description: appData.description || '',
-        category: appData.category || 'productivity',
-        icon: appData.icon || 'apps',
-        color: appData.color || '#3154A5',
-        pricing: appData.pricing || 'free',
-        type: appData.type || 'web',
-        platforms: appData.platforms || ['web'],
-        downloadLinks: appData.downloadLinks || [],
-        oauthProviderId: appData.oauthProviderId,
-        isOAuthProvider: false,
-        tickerId: `app_user_${userId}_${Date.now()}`,
-        tickerVotes: 0,
-        isInPlatform: true,
-        isOutPlatform: appData.isOutPlatform ?? true,
-        featured: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isWebApp: appData.isWebApp ?? true,
-        hostedSiteUrl: appData.hostedSiteUrl,
-        codeRepository: appData.codeRepository,
-        isLive: false,
-        reviewStatus: 'pending',
-        autoUpdateEnabled: appData.autoUpdateEnabled ?? false,
-      };
-
-      // If minting is requested, mint the app data
-      if (mintData) {
-        // This would integrate with minting service
-        // newApp.isMinted = true;
-        // newApp.mintTxHash = await mintAppData(newApp);
-      }
-
-      this.apps.push(newApp);
-      return { success: true, app: newApp };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Failed to create app' };
-    }
-  }
-
-  /**
-   * Mint analytics data for existing app
-   */
-  public async mintAppAnalytics(appId: string, analyticsData: any): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    try {
-      const app = this.getAppById(appId);
-      if (!app) {
-        return { success: false, error: 'App not found' };
-      }
-
-      // This would integrate with minting service
-      // const txHash = await mintAnalyticsData(appId, analyticsData);
-      // app.mintedData = analyticsData;
-      // app.isMinted = true;
-      // app.mintTxHash = txHash;
-
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Failed to mint analytics' };
-    }
-  }
-
-  /**
-   * Update app on push (auto-update)
-   */
-  public async updateAppOnPush(appId: string, pushData: any): Promise<{ success: boolean; error?: string }> {
-    try {
-      const app = this.getAppById(appId);
-      if (!app) {
-        return { success: false, error: 'App not found' };
-      }
-
-      if (!app.autoUpdateEnabled) {
-        return { success: false, error: 'Auto-update not enabled for this app' };
-      }
-
-      // Update app data
-      app.updatedAt = new Date();
-      app.lastPushUpdate = new Date();
-      
-      // This would trigger site update
-      // await updateHostedSite(app.hostedSiteUrl, pushData);
-
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Failed to update app' };
-    }
-  }
-
-  /**
-   * Get apps sorted by stats (downloads, clicks, active users)
-   */
-  public getAppsSortedByStats(sortBy: 'downloads' | 'clicks' | 'active' | 'votes' = 'votes'): App[] {
-    const sorted = [...this.apps].sort((a, b) => {
-      switch (sortBy) {
-        case 'downloads':
-          return (b.totalDownloads || 0) - (a.totalDownloads || 0);
-        case 'clicks':
-          return (b.totalClicks || 0) - (a.totalClicks || 0);
-        case 'active':
-          return (b.activeUsers || 0) - (a.activeUsers || 0);
-        case 'votes':
-        default:
-          return b.tickerVotes - a.tickerVotes;
-      }
-    });
-    return sorted;
   }
 }
 

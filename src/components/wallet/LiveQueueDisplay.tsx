@@ -229,9 +229,94 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
         </TouchableOpacity>
       </View>
 
-      {/* Your Position Highlight with Timer */}
+      {/* Queue List with Wallet Info */}
+
+      {/* Live Airdrops Display - Rainbow Queue */}
+      <AirdropVisualizationBar 
+        userId={currentUserId}
+        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
+        totalPlayers={queueData.totalPlayers}
+        chain="all"
+      />
+      <LiveAirdropsDisplay 
+        currentUserId={currentUserId}
+        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
+        totalPlayers={queueData.totalPlayers}
+      />
+
+      {/* Queue List with Wallet Info */}
+      <ScrollView style={styles.queueList} showsVerticalScrollIndicator={false}>
+        {queueData.entries.map((entry: LiveQueueEntry, index: number) => {
+          // Generate color based on position (rainbow gradient)
+          const colorIndex = index % 7;
+          const personColor = queueTimerService.getRainbowColor(colorIndex);
+          
+          return (
+            <TouchableOpacity
+              key={entry.userId}
+              style={[
+                styles.queueItem,
+                entry.isCurrentUser && styles.queueItemHighlighted,
+                { borderLeftWidth: 4, borderLeftColor: personColor }
+              ]}
+              onPress={() => handleWalletHover(entry, { nativeEvent: { pageX: 0, pageY: 0 } })}
+              onLongPress={() => handleWalletHoverOut()}
+            >
+              <View style={styles.queueItemLeft}>
+                <View style={[
+                  styles.positionBadge,
+                  entry.isCurrentUser && styles.positionBadgeYou,
+                  { backgroundColor: personColor }
+                ]}>
+                  <Text style={styles.positionNumber}>#{entry.position}</Text>
+                </View>
+                <View style={styles.walletInfoContainer}>
+                  <View style={styles.walletInfoRow}>
+                    <Text style={styles.walletLabel}>Addy:</Text>
+                    <Text style={[styles.walletValue, { color: personColor }]}>
+                      {entry.walletShort}
+                    </Text>
+                  </View>
+                  <View style={styles.walletInfoRow}>
+                    <Text style={styles.walletLabel}>Name:</Text>
+                    <Text style={[styles.walletValue, { color: personColor }]}>
+                      {entry.userName || 'Unknown'}
+                    </Text>
+                  </View>
+                  {entry.handle && (
+                    <View style={styles.walletInfoRow}>
+                      <Text style={styles.walletLabel}>$handle:</Text>
+                      <Text style={[styles.walletValue, { color: personColor }]}>
+                        {entry.handle}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.walletInfoRow}>
+                    <Text style={styles.walletLabel}>Airdropped:</Text>
+                    <Text style={[styles.walletValue, { color: personColor }]}>
+                      {entry.airdropAmount || 0} {entry.preferredChain === 'ergo' ? 'ERG' : 'ADA'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.queueItemRight}>
+                <Ionicons 
+                  name={entry.preferredChain === 'ergo' ? 'flash' : 'logo-bitcoin'} 
+                  size={20} 
+                  color={entry.preferredChain === 'ergo' ? '#FF6B35' : '#0047FF'} 
+                />
+                {entry.isOnline && (
+                  <View style={[styles.onlineDot, { backgroundColor: personColor }]} />
+                )}
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Your Position at Bottom */}
       {queueData.isUserInQueue && queueData.userPosition !== -1 && (
-        <View style={styles.userPositionCard}>
+        <View style={styles.userPositionCardBottom}>
           <Ionicons name="pulse" size={20} color="#10B981" />
           <View style={styles.userPositionInfo}>
             <Text style={styles.userPositionText}>
@@ -253,62 +338,6 @@ const LiveQueueDisplay: React.FC<LiveQueueDisplayProps> = ({ currentUserId, onRe
           </View>
         </View>
       )}
-
-      {/* Live Airdrops Display - Rainbow Queue */}
-      <AirdropVisualizationBar 
-        userId={currentUserId}
-        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
-        totalPlayers={queueData.totalPlayers}
-        chain="all"
-      />
-      <LiveAirdropsDisplay 
-        currentUserId={currentUserId}
-        userQueuePosition={queueData.userPosition !== -1 ? queueData.userPosition : undefined}
-        totalPlayers={queueData.totalPlayers}
-      />
-
-      {/* Queue List */}
-      <ScrollView style={styles.queueList} showsVerticalScrollIndicator={false}>
-        {queueData.entries.map((entry: LiveQueueEntry) => (
-          <TouchableOpacity
-            key={entry.userId}
-            style={[
-              styles.queueItem,
-              entry.isCurrentUser && styles.queueItemHighlighted
-            ]}
-            onPress={() => handleWalletHover(entry, { nativeEvent: { pageX: 0, pageY: 0 } })}
-            onLongPress={() => handleWalletHoverOut()}
-          >
-            <View style={styles.queueItemLeft}>
-              <View style={[
-                styles.positionBadge,
-                entry.isCurrentUser && styles.positionBadgeYou
-              ]}>
-                <Text style={styles.positionNumber}>#{entry.position}</Text>
-              </View>
-              <View>
-                <Text style={styles.walletAddress}>{entry.walletShort}</Text>
-                <Text style={styles.walletMeta}>
-                  {entry.isCurrentUser ? 'YOU' : `Window ${entry.windowsScore}`}
-                  {entry.isOnline && (
-                    <>
-                      {' • '}
-                      <Text style={styles.onlineIndicator}>🟢 Online</Text>
-                    </>
-                  )}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.queueItemRight}>
-              <Ionicons 
-                name={entry.preferredChain === 'ergo' ? 'flash' : 'logo-bitcoin'} 
-                size={20} 
-                color={entry.preferredChain === 'ergo' ? '#FF6B35' : '#0047FF'} 
-              />
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
 
       {/* Tooltip */}
       {tooltip.visible && tooltip.entry && tooltip.details && (
@@ -486,6 +515,44 @@ const createStyles = (theme: any) => StyleSheet.create({
     padding: 12,
     marginBottom: 16,
     gap: 8
+  },
+  userPositionCardBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10B98120',
+    borderColor: '#10B981',
+    borderWidth: 2,
+    borderRadius: 8,
+    padding: 12,
+    marginTop: 16,
+    gap: 8
+  },
+  walletInfoContainer: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  walletInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  walletLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    marginRight: 8,
+    minWidth: 70,
+  },
+  walletValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontFamily: 'monospace',
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginLeft: 8,
   },
   userPositionInfo: {
     flex: 1

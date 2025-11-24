@@ -286,6 +286,26 @@ export interface QueueButtonCustomization {
   showTimer?: boolean; // Show 24h timer on button
   timerPosition?: 'top' | 'bottom' | 'left' | 'right'; // Timer position relative to button
   timerFormat?: 'compact' | 'full'; // Timer display format
+  
+  // Cursor Effects
+  cursorEffect?: {
+    enabled: boolean;
+    type?: 'trail' | 'glow' | 'sparkle' | 'ripple' | 'none';
+    color?: string; // Cursor effect color
+    intensity?: number; // 0-1, effect intensity
+    speed?: number; // Animation speed multiplier
+  };
+  
+  // Dynamic Speed Based on 24h Airdrop Amount
+  dynamicSpeed?: {
+    enabled: boolean; // Enable dynamic speed based on airdrop amounts
+    baseSpeed: number; // Base speed in seconds (1-3s range)
+    qpRange: {
+      min: number; // Minimum QP for -50% speed (1s)
+      max: number; // Maximum QP for +50% speed (3s)
+    };
+    reverseTrailCorrelation: boolean; // Trail effect reverse correlated (3s for +50%, 1s for -50%)
+  };
 }
 
 export interface QueueCustomRole {

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import LiveQueueService from '../../services/LiveQueueService';
 import LiveQueueDisplay from './LiveQueueDisplay';
+import SoundCustomizationModal from '../queue/SoundCustomizationModal';
 
 interface CompactQueueDisplayProps {
   currentUserId?: string;
@@ -27,6 +28,7 @@ const CompactQueueDisplay: React.FC<CompactQueueDisplayProps> = ({ currentUserId
     position: { x: 0, y: 0 },
     text: ''
   });
+  const [showSoundModal, setShowSoundModal] = useState(false);
 
   const liveQueueService = LiveQueueService.getInstance();
 
@@ -91,6 +93,12 @@ const CompactQueueDisplay: React.FC<CompactQueueDisplayProps> = ({ currentUserId
           <View style={styles.summaryHeader}>
             <Ionicons name="list" size={20} color={theme.colors.primary} />
             <Text style={styles.summaryTitle}>Live Queue</Text>
+            <TouchableOpacity 
+              onPress={() => setShowSoundModal(true)}
+              style={styles.soundButton}
+            >
+              <Ionicons name="musical-notes" size={18} color={theme.colors.primary} />
+            </TouchableOpacity>
           </View>
           
           <View style={styles.summaryStats}>
@@ -180,6 +188,13 @@ const CompactQueueDisplay: React.FC<CompactQueueDisplayProps> = ({ currentUserId
           <LiveQueueDisplay currentUserId={currentUserId} onRefresh={loadCompactQueue} />
         </View>
       </Modal>
+
+      {/* Sound Customization Modal */}
+      <SoundCustomizationModal
+        visible={showSoundModal}
+        onClose={() => setShowSoundModal(false)}
+        type="queue"
+      />
     </>
   );
 };
@@ -198,8 +213,12 @@ const createStyles = (theme: any) => StyleSheet.create({
   summaryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
     gap: 8
+  },
+  soundButton: {
+    padding: 4
   },
   summaryTitle: {
     fontSize: 16,

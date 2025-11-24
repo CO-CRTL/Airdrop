@@ -12,6 +12,7 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import WalletDisplayLayoutService, {
   ComponentConfig,
@@ -19,6 +20,7 @@ import WalletDisplayLayoutService, {
   ComponentSize,
   DataLevel,
 } from '../../services/WalletDisplayLayoutService';
+import SoundCustomizationModal from '../queue/SoundCustomizationModal';
 
 interface WalletDisplayEditorProps {
   userId: string;
@@ -34,6 +36,7 @@ const WalletDisplayEditor: React.FC<WalletDisplayEditorProps> = ({
   const [selectedComponent, setSelectedComponent] = useState<ComponentConfig | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [showOffChainStats, setShowOffChainStats] = useState(true);
+  const [showSoundModal, setShowSoundModal] = useState(false);
 
   useEffect(() => {
     loadLayout();
@@ -233,6 +236,25 @@ const WalletDisplayEditor: React.FC<WalletDisplayEditorProps> = ({
             />
           </TouchableOpacity>
         </View>
+
+        {/* Sound Customization */}
+        <TouchableOpacity
+          style={[styles.settingsRow, { backgroundColor: theme.colors.surface }]}
+          onPress={() => setShowSoundModal(true)}
+        >
+          <View style={styles.settingInfo}>
+            <Ionicons name="musical-notes" size={20} color={theme.colors.primary} />
+            <View style={styles.settingText}>
+              <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
+                Customize Wallet Sounds
+              </Text>
+              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+                Set custom sounds for wallet notifications
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.gridContainer}>
@@ -328,6 +350,13 @@ const WalletDisplayEditor: React.FC<WalletDisplayEditorProps> = ({
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Sound Customization Modal */}
+      <SoundCustomizationModal
+        visible={showSoundModal}
+        onClose={() => setShowSoundModal(false)}
+        type="wallet"
+      />
     </View>
   );
 };

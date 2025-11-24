@@ -4,12 +4,15 @@
  * - Social commands: /kiss, /hug, /marriage, /ty, /respect
  * - Text formatting: /bold, /italic, /strike (outside docs)
  * - Emoji/Symbol: /emoji [name], /symbol [name] (random if no name)
- * - Random: /random [subject] [page] [date] [anything] - AI picks up on words
+ * - Random (Expanded): /random with all forms of content generation
+ *   - flow, fact, wallet, loadout, idea, coin, holiday, queue, name, picker
+ *   - image, widget, game, travel, quote, lesson
  * - Gifts: /gift <@username> [token] [quantity]
  * - Cloud commands: /aws, /gcp, /azure
  * - System commands: /help, /clear, /list
  * - Terminal commands: /ls, /cd, /cat
  * 
+ * Note: // commands are handled by ChatCommandService (smoother chat interactions)
  * Multiple commands: Messages starting with / can run multiple commands: /hug /kiss
  * Symbol arrays cannot start with / to avoid conflicts
  */
@@ -146,8 +149,29 @@ class UniversalCommandService {
   /emoji [name] - Get emoji (random if no name)
   /symbol [name] - Get symbol (random if no name)
 
-🎲 Random:
-  /random [subject] [page] [date] [anything] - AI picks up on words and does something relevant
+🎲 Random (Expanded):
+  /random - Show random menu
+  /random flow - Random flow generation
+  /random fact - Fun facts
+  /random wallet - Random wallet display
+  /random loadout - Temp loadout for wallet
+  /random idea - Random idea
+  /random coin - Coin market pages (ALL/CO/PY/FUN)
+  /random holiday - Holiday booking
+  /random queue - Queue finding
+  /random name - Name generator
+  /random picker - Name picker
+  /random [anything] - AI picks up on words
+
+💬 Chat Commands (// prefix):
+  //app <name> - View multiplayer apps
+  //game <name> - Launch games
+  //stream - Discord live streaming
+  //creative - Invite to canvas
+  //fun - Funny video from provider
+  //cheese - Funny content (outside OAuth)
+  //random - All random content
+  //help - Chat command help
 
 🎁 Gifts:
   /gift <@username> [token] [quantity] - Gift people (signing prompt for tokens)
@@ -426,33 +450,41 @@ All commands: ${availableCommands}`;
       }
     });
 
-    // Random command - fun and interactive
+    // Random command - expanded with all forms of content generation
     this.registerCommand('random', async (parsed, context) => {
       const subject = parsed.args[0]?.toLowerCase();
       const page = parsed.args[1];
       const date = parsed.args[2];
       const anything = parsed.args.slice(3).join(' ');
 
-      // If no subject, pick a random action
+      // If no subject, show expanded menu
       if (!subject) {
-        const randomActions = [
-          'image',
-          'widget',
-          'game',
-          'coin',
-          'travel',
-          'quote',
-          'fact',
-          'lesson',
-        ];
-        const randomAction = randomActions[Math.floor(Math.random() * randomActions.length)];
-        return this.executeRandomAction(randomAction, context);
+        return {
+          success: true,
+          output: `🎲 Random Content Generator:\n\n/random flow - Random flow generation\n/random fact - Fun facts\n/random wallet - Random wallet display\n/random loadout - Temp loadout for wallet\n/random idea - Random idea\n/random coin - Coin market pages (ALL/CO/PY/FUN)\n/random holiday - Holiday booking\n/random queue - Queue finding\n/random name - Name generator\n/random picker - Name picker\n/random image - Generate images\n/random widget - Custom widget screens\n/random game - Random game\n/random travel - Travel plan\n/random quote - Random quote\n/random lesson - Random lesson\n/random [anything] - AI picks up on words`,
+        };
       }
 
-      // AI picks up on the word and does something relevant
-      // This is a simplified version - in production would use AI service
-      const action = this.determineRandomAction(subject, page, date, anything);
-      return this.executeRandomAction(action, context, { subject, page, date, anything });
+      // Route to RandomContentService for expanded types
+      try {
+        const RandomContentService = (await import('./RandomContentService')).default;
+        const walletAddress = context.walletAddress || ''; // Would get from user context
+        
+        const result = await RandomContentService.generateRandom(
+          subject,
+          [page, date, anything].filter(Boolean),
+          {
+            userId: context.userId,
+            walletAddress,
+          }
+        );
+        
+        return result;
+      } catch (error) {
+        // Fallback to original behavior
+        const action = this.determineRandomAction(subject, page, date, anything);
+        return this.executeRandomAction(action, context, { subject, page, date, anything });
+      }
     });
 
     // Gift command
@@ -1868,6 +1900,7 @@ All commands: ${availableCommands}`;
 
   /**
    * Determine random action based on subject/keywords
+   * Expanded to include all random content types
    */
   private determineRandomAction(
     subject: string,
@@ -1877,7 +1910,10 @@ All commands: ${availableCommands}`;
   ): string {
     const keywords = [subject, page, date, anything].filter(Boolean).join(' ').toLowerCase();
 
-    // AI-like keyword matching
+    // AI-like keyword matching - expanded types
+    if (keywords.match(/flow|pipeline|automation|process/i)) {
+      return 'flow';
+    }
     if (keywords.match(/image|picture|photo|generate|create|draw|art/i)) {
       return 'image';
     }
@@ -1902,14 +1938,36 @@ All commands: ${availableCommands}`;
     if (keywords.match(/lesson|learn|teach|course|tutorial|education/i)) {
       return 'lesson';
     }
+    if (keywords.match(/wallet|address|balance|display/i)) {
+      return 'wallet';
+    }
+    if (keywords.match(/loadout|tools|equipment|setup/i)) {
+      return 'loadout';
+    }
+    if (keywords.match(/idea|concept|suggestion|proposal/i)) {
+      return 'idea';
+    }
+    if (keywords.match(/holiday|booking|vacation|trip/i)) {
+      return 'holiday';
+    }
+    if (keywords.match(/queue|line|wait|position/i)) {
+      return 'queue';
+    }
+    if (keywords.match(/name|nickname|username|pick|choose/i)) {
+      return keywords.match(/pick|choose|select/i) ? 'picker' : 'name';
+    }
 
-    // Default random
-    const actions = ['image', 'widget', 'game', 'coin', 'travel', 'quote', 'fact', 'lesson'];
+    // Default random - expanded list
+    const actions = [
+      'flow', 'fact', 'wallet', 'loadout', 'idea', 'coin', 'holiday', 'queue',
+      'name', 'image', 'widget', 'game', 'travel', 'quote', 'lesson'
+    ];
     return actions[Math.floor(Math.random() * actions.length)];
   }
 
   /**
    * Execute random action
+   * Expanded to handle all random content types
    */
   private async executeRandomAction(
     action: string,
@@ -1917,6 +1975,94 @@ All commands: ${availableCommands}`;
     params?: { subject?: string; page?: string; date?: string; anything?: string }
   ): Promise<CommandResult> {
     switch (action) {
+      case 'flow':
+        return {
+          success: true,
+          output: `🔄 Random Flow Generation...\n[Flow Generation - Ready to sign off]`,
+          data: {
+            type: 'flow_generation',
+            requiresSignOff: true,
+          },
+        };
+
+      case 'wallet':
+        return {
+          success: true,
+          output: `💼 Random Wallet Display...\n[Wallet Display - Ready to view]`,
+          data: {
+            type: 'wallet_display',
+            requiresSignOff: true,
+          },
+        };
+
+      case 'loadout':
+        return {
+          success: true,
+          output: `🎒 Random Loadout Generation...\n[Loadout - Ready to sign off]`,
+          data: {
+            type: 'loadout',
+            requiresSignOff: true,
+          },
+        };
+
+      case 'idea':
+        const ideas = [
+          'Create a decentralized social network',
+          'Build an AI-powered trading assistant',
+          'Design a cross-chain NFT marketplace',
+        ];
+        const randomIdea = ideas[Math.floor(Math.random() * ideas.length)];
+        return {
+          success: true,
+          output: `💡 Random Idea:\n${randomIdea}`,
+        };
+
+      case 'holiday':
+        const destinations = ['Paris, France', 'Tokyo, Japan', 'New York, USA'];
+        const randomDest = destinations[Math.floor(Math.random() * destinations.length)];
+        return {
+          success: true,
+          output: `✈️ Random Holiday:\nDestination: ${randomDest}\n[Holiday Booking - Ready to sign off]`,
+          data: {
+            type: 'holiday_booking',
+            destination: randomDest,
+            requiresSignOff: true,
+          },
+        };
+
+      case 'queue':
+        return {
+          success: true,
+          output: `📋 Random Queue Found...\n[Queue Details - Ready to view]`,
+          data: {
+            type: 'queue',
+            requiresSignOff: true,
+          },
+        };
+
+      case 'name':
+        const names = ['Player123', 'User456', 'Gamer789'];
+        const randomName = names[Math.floor(Math.random() * names.length)];
+        return {
+          success: true,
+          output: `👤 Random Name:\n${randomName}`,
+        };
+
+      case 'picker':
+        if (params?.anything) {
+          const options = params.anything.split(/\s+/);
+          const picked = options[Math.floor(Math.random() * options.length)];
+          return {
+            success: true,
+            output: `🎯 Picked Name:\n${picked}`,
+          };
+        }
+        return {
+          success: false,
+          output: 'Usage: /random picker <name1> <name2> ...',
+          error: 'No names provided',
+        };
+
       case 'image':
         return {
           success: true,

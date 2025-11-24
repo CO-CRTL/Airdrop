@@ -38,6 +38,8 @@ import ThemeSync from './src/components/ThemeSync';
 import OverlayRenderer from './src/components/OverlayRenderer';
 // Import PWA install prompt wrapper
 import PWAInstallPromptWrapper from './src/components/PWAInstallPromptWrapper';
+// Import network check wrapper
+import NetworkCheckWrapper from './src/components/NetworkCheckWrapper';
 
 // Error Boundary Component
 interface ErrorBoundaryState {
@@ -228,14 +230,16 @@ export default function App() {
               <AuthProvider>
                 <ThemeSync />
                 <PhishingProtectionProvider>
-                  <NavigationContainer>
-                    <StatusBar style="auto" />
-                      <AppNavigator />
-                  </NavigationContainer>
-                  <ReviewPromptWrapper />
-                  <TimeoutOverlayWrapper />
-                  <OverlayRenderer />
-                  <PWAInstallPromptWrapper />
+                  <NetworkCheckWrapper>
+                    <NavigationContainer>
+                      <StatusBar style="auto" />
+                        <AppNavigator />
+                    </NavigationContainer>
+                    <ReviewPromptWrapper />
+                    <TimeoutOverlayWrapper />
+                    <OverlayRenderer />
+                    <PWAInstallPromptWrapper />
+                  </NetworkCheckWrapper>
                 </PhishingProtectionProvider>
               </AuthProvider>
             </EpochProvider>

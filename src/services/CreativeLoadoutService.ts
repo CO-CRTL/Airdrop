@@ -30,6 +30,7 @@ export interface Loadout {
   tools: ToolSlot[];
   oauthProviders: string[];
   gridSize: { rows: number; cols: number }; // Expandable/reducible
+  cursorEffect?: import('../types/CursorEffects').CursorEffect; // Cursor effects customization
   createdAt: Date;
   updatedAt: Date;
   folderPath?: string; // Auto-saves to Drive

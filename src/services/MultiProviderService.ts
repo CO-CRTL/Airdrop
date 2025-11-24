@@ -9,6 +9,8 @@
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../amplify/data/resource';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CloudProviderKeyManagementService from './CloudProviderKeyManagementService';
+import OAuthProviderRequirementService from './OAuthProviderRequirementService';
 
 const client = generateClient<Schema>();
 
@@ -361,9 +363,82 @@ class MultiProviderService {
   }
 
   /**
-   * Add provider manually via API keys
-   * Supports Groq, MongoDB, Netlify, etc.
-   * Automatically enables provider when keys are added
+   * Add provider via API keys (integrated with key management)
+   * Can use existing key OR generate via OAuth
+   */
+  async addProviderWithKey(params: {
+    userId: string;
+    providerId: CloudProvider | 'groq' | 'mongodb' | 'netlify';
+    method: 'existing_key' | 'oauth_generated';
+    apiKey?: string; // For existing_key
+    oauthProvider?: string; // For oauth_generated
+    lifecycle?: 'standard' | 'extended' | 'operator';
+  }): Promise<ProviderConfig> {
+    const setup = await this.getUserProviderSetup(params.userId);
+    const keyService = CloudProviderKeyManagementService.getInstance();
+    
+    // Add key through key management service
+    const keyResult = await keyService.addProviderKey({
+      userId: params.userId,
+      provider: params.providerId as any,
+      method: params.method,
+      apiKey: params.apiKey,
+      oauthProvider: params.oauthProvider,
+      lifecycle: params.lifecycle,
+    });
+    
+    if (!keyResult.success) {
+      throw new Error(keyResult.error || 'Failed to add provider key');
+    }
+    
+    // Check if provider already exists
+    const existing = setup.activeProviders.find(
+      p => p.providerId === params.providerId
+    );
+
+    const credentials = {
+      apiKey: keyResult.apiKey || params.apiKey,
+    };
+
+    if (existing) {
+      // Update credentials and enable provider
+      existing.credentials = credentials;
+      existing.connectedVia = params.method === 'oauth_generated' 
+        ? (params.oauthProvider as OAuthProvider) 
+        : 'manual';
+      existing.connectedAt = new Date();
+      existing.enabled = true;
+    } else {
+      // Add new provider
+      const newProvider: ProviderConfig = {
+        providerId: params.providerId as CloudProvider,
+        type: 'backup',
+        priority: setup.activeProviders.length + 1,
+        enabled: true,
+        credentials,
+        connectedVia: params.method === 'oauth_generated' 
+          ? (params.oauthProvider as OAuthProvider) 
+          : 'manual',
+        connectedAt: new Date(),
+      };
+      
+      setup.activeProviders.push(newProvider);
+      if (params.method === 'manual') {
+        setup.manualProviders.push(params.providerId as CloudProvider);
+      }
+    }
+
+    await this.saveProviderSetup(setup);
+    
+    // Track referral if user signs up via our link
+    await this.trackProviderReferral(params.userId, params.providerId as CloudProvider);
+    
+    return setup.activeProviders.find(p => p.providerId === params.providerId)!;
+  }
+
+  /**
+   * Add provider manually via API keys (deprecated - use addProviderWithKey)
+   * @deprecated Use addProviderWithKey instead
    */
   async addManualProvider(
     userId: string,
@@ -375,41 +450,12 @@ class MultiProviderService {
       endpoint?: string;
     }
   ): Promise<ProviderConfig> {
-    const setup = await this.getUserProviderSetup(userId);
-    
-    // Check if provider already exists
-    const existing = setup.activeProviders.find(
-      p => p.providerId === providerId
-    );
-
-    if (existing) {
-      // Update credentials and enable provider
-      existing.credentials = credentials;
-      existing.connectedVia = 'manual';
-      existing.connectedAt = new Date();
-      existing.enabled = true; // Enable when keys are added
-    } else {
-      // Add new provider
-      const newProvider: ProviderConfig = {
-        providerId: providerId as CloudProvider,
-        type: 'backup',
-        priority: setup.activeProviders.length + 1,
-        enabled: true, // Enabled by default when keys are provided
-        credentials,
-        connectedVia: 'manual',
-        connectedAt: new Date(),
-      };
-      
-      setup.activeProviders.push(newProvider);
-      setup.manualProviders.push(providerId as CloudProvider);
-    }
-
-    await this.saveProviderSetup(setup);
-    
-    // Track referral if user signs up via our link
-    await this.trackProviderReferral(userId, providerId as CloudProvider);
-    
-    return setup.activeProviders.find(p => p.providerId === providerId)!;
+    return this.addProviderWithKey({
+      userId,
+      providerId,
+      method: 'existing_key',
+      apiKey: credentials.apiKey,
+    });
   }
 
   /**
@@ -447,6 +493,35 @@ class MultiProviderService {
    */
   getSupabaseLimits(tier: 'free' | 'pro' | 'team' | 'enterprise') {
     return this.SUPABASE_TIERS[tier];
+  }
+
+  /**
+   * Check for key expirations and requirement issues
+   */
+  async checkProviderHealth(userId: string): Promise<{
+    expiringKeys: number;
+    expiredKeys: number;
+    requirementIssues: number;
+  }> {
+    const keyService = CloudProviderKeyManagementService.getInstance();
+    const requirementService = OAuthProviderRequirementService.getInstance();
+    
+    // Check key expirations
+    const expiringNotifications = await keyService.checkKeyExpirations(userId);
+    const expiredKeys = expiringNotifications.filter(n => n.daysRemaining <= 0).length;
+    const expiringKeys = expiringNotifications.filter(n => n.daysRemaining > 0).length;
+    
+    // Check requirement issues
+    const requirements = await requirementService.getUserRequirementStatus(userId);
+    const requirementIssues = requirements.filter(
+      r => r.status === 'non_compliant' || r.status === 'suspended'
+    ).length;
+    
+    return {
+      expiringKeys,
+      expiredKeys,
+      requirementIssues,
+    };
   }
 
   /**

@@ -26,6 +26,7 @@ import AppsService, {
   type PopularityTimeFrame,
 } from '../services/AppsService';
 import TickerVotingService from '../services/TickerVotingService';
+import PlatformSDKService from '../services/PlatformSDKService';
 import type { RootStackParamList } from '../navigation/types';
 
 const { width } = Dimensions.get('window');
@@ -37,6 +38,7 @@ const AppsScreen: React.FC = () => {
   const { theme } = useTheme();
   const appsService = AppsService.getInstance();
   const tickerService = TickerVotingService.getInstance();
+  const sdkService = PlatformSDKService.getInstance();
 
   const initialCategory = route.params?.initialCategory as AppCategory | undefined;
   const initialOAuthProviderId = route.params?.initialOAuthProviderId;
@@ -54,7 +56,7 @@ const AppsScreen: React.FC = () => {
   const [selectedApp, setSelectedApp] = useState<App | null>(null);
   const [showAppModal, setShowAppModal] = useState(false);
   const [sortBy, setSortBy] = useState<'popularity' | 'name' | 'date' | 'downloads' | 'clicks' | 'active'>('popularity');
-  const [activeTab, setActiveTab] = useState<'my-apps' | 'store' | 'live'>('store');
+  const [activeTab, setActiveTab] = useState<'my-apps' | 'store' | 'live' | 'sdks'>('store');
   const [enableMultiPlatform, setEnableMultiPlatform] = useState(true);
 
   useEffect(() => {
@@ -622,6 +624,16 @@ const AppsScreen: React.FC = () => {
             Live
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'sdks' && styles.tabActive]}
+          onPress={() => {
+            setActiveTab('sdks');
+          }}
+        >
+          <Text style={[styles.tabText, activeTab === 'sdks' && styles.tabTextActive]}>
+            SDKs & APIs
+          </Text>
+        </TouchableOpacity>
       </View>
       
       {/* Search Bar */}
@@ -664,6 +676,7 @@ const AppsScreen: React.FC = () => {
           <Text style={[styles.regionalToggleText, { color: theme.colors.text }]}>Global</Text>
         </TouchableOpacity>
       </View>
+        )}
 
       {/* Sort Options */}
       <View style={styles.sortContainer}>
@@ -711,6 +724,23 @@ const AppsScreen: React.FC = () => {
       {renderAppModal()}
     </SafeAreaView>
   );
+};
+
+const getMethodColor = (method: string): string => {
+  switch (method) {
+    case 'GET':
+      return '#10B981';
+    case 'POST':
+      return '#3B82F6';
+    case 'PUT':
+      return '#F59E0B';
+    case 'DELETE':
+      return '#EF4444';
+    case 'PATCH':
+      return '#8B5CF6';
+    default:
+      return '#6B7280';
+  }
 };
 
 const styles = StyleSheet.create({
@@ -1144,7 +1174,176 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  sdkSection: {
+    padding: 16,
+  },
+  sectionTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  sdkCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  sdkHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  sdkName: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  sdkVersion: {
+    fontSize: 14,
+  },
+  sdkDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  sdkActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  sdkButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  sdkButtonSecondary: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+  },
+  sdkButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  sdkButtonTextSecondary: {
+    fontWeight: '600',
+  },
+  codeBlock: {
+    backgroundColor: '#1F2937',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  codeLabel: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  codeText: {
+    fontSize: 12,
+    fontFamily: 'monospace',
+  },
+  apiSection: {
+    padding: 16,
+    paddingTop: 0,
+  },
+  apiCategoryCard: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  categoryIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  categoryInfo: {
+    flex: 1,
+  },
+  categoryName: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  categoryDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  endpointCard: {
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    backgroundColor: '#F9FAFB',
+  },
+  endpointHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  methodBadge: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 4,
+  },
+  methodText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  endpointPath: {
+    fontSize: 12,
+    fontFamily: 'monospace',
+    flex: 1,
+  },
+  endpointName: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  endpointDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  parametersContainer: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  parametersLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  parameterText: {
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 2,
+  },
 });
+
+const getMethodColor = (method: string): string => {
+  switch (method) {
+    case 'GET':
+      return '#10B981';
+    case 'POST':
+      return '#3B82F6';
+    case 'PUT':
+      return '#F59E0B';
+    case 'DELETE':
+      return '#EF4444';
+    case 'PATCH':
+      return '#8B5CF6';
+    default:
+      return '#6B7280';
+  }
+};
 
 export default AppsScreen;
 

@@ -4,7 +4,7 @@
  * Displays EDI scores and links to stocks
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import DecentralizationCompass from '../components/compass/DecentralizationCompa
 import EdinburghDecentralisationIndexService, { EDIScore } from '../services/EdinburghDecentralisationIndexService';
 import { useAuth } from '../context/UnifiedAuthContext';
 import OAuthService from '../services/OAuthService';
+import OnChainActionIndicator from '../components/OnChainActionIndicator';
 
 export interface CloudProvider {
   id: string;
@@ -39,9 +40,24 @@ const CloudComputeScreen: React.FC = () => {
   const [selectedProvider, setSelectedProvider] = useState<CloudProvider | null>(null);
   const [loading, setLoading] = useState(true);
   const [oauthProviders, setOauthProviders] = useState<string[]>([]);
+  const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [pendingTransactions, setPendingTransactions] = useState<any[]>([]);
   const { user } = useAuth();
   const ediService = EdinburghDecentralisationIndexService;
   const oauthService = OAuthService.getInstance();
+
+  // Update on state load triggered by actions
+  const handleActionTrigger = useCallback(() => {
+    setIsProcessingAction(true);
+    loadProviders();
+    if (user?.userId) {
+      loadOAuthProviders();
+    }
+    // Simulate on-chain action processing
+    setTimeout(() => {
+      setIsProcessingAction(false);
+    }, 2000);
+  }, [user?.userId]);
 
   useEffect(() => {
     loadProviders();
@@ -469,6 +485,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  actionIndicator: {
+    padding: 8,
+    alignItems: 'flex-end',
   },
   header: {
     padding: 16,

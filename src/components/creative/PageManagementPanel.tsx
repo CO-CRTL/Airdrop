@@ -14,12 +14,14 @@ interface PageManagementPanelProps {
   onCreateFlow: () => void;
   onRunStop: (action: 'run' | 'stop') => void;
   currentFlow: Flow | null;
+  onMirrorLayout?: () => void;
 }
 
 const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
   onCreateFlow,
   onRunStop,
   currentFlow,
+  onMirrorLayout,
 }) => {
   const { theme } = useTheme();
   const [showNewPageModal, setShowNewPageModal] = useState(false);
@@ -48,6 +50,16 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
 
   return (
     <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderRightColor: theme.colors.border }]}>
+      {/* Mirror/Flip Layout Button */}
+      {onMirrorLayout && (
+        <TouchableOpacity
+          style={[styles.mirrorButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+          onPress={onMirrorLayout}
+        >
+          <Ionicons name="swap-horizontal" size={20} color={theme.colors.text} />
+        </TouchableOpacity>
+      )}
+
       {/* + Button at top */}
       <TouchableOpacity
         style={[styles.createButton, { backgroundColor: theme.colors.primary }]}
@@ -165,6 +177,17 @@ const styles = StyleSheet.create({
   panel: {
     width: 200,
     borderRightWidth: 1,
+  },
+  mirrorButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginTop: 12,
+    marginBottom: 8,
+    borderWidth: 1,
   },
   createButton: {
     width: 40,

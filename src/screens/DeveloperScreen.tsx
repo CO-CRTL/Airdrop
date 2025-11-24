@@ -7,6 +7,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import DriveService from '../services/DriveService';
 import Terminal from '../components/terminal/Terminal';
 import DeveloperTabs from '../components/developer/DeveloperTabs';
+import SmartOAuthRouter from '../components/SmartOAuthRouter';
 
 const DeveloperScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -90,7 +91,49 @@ const DeveloperScreen: React.FC = () => {
     input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8, padding: 12, fontSize: 16, color: theme.colors.text, backgroundColor: theme.colors.background },
     textArea: { minHeight: 160, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8, backgroundColor: theme.colors.background, padding: 12 },
     modal: { padding: 16, gap: 12 },
+    emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 16 },
+    emptyText: { fontSize: 20, fontWeight: '700' },
+    emptySubtext: { fontSize: 14, textAlign: 'center', maxWidth: 300 },
+    connectButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 12 },
+    connectButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   });
+
+  // Show OAuth router if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Developer Tools</Text>
+        </View>
+        <View style={styles.emptyState}>
+          <Ionicons name="code-slash" size={64} color={theme.colors.textSecondary} />
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>
+            Connect GitHub
+          </Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
+            Connect your GitHub account to access developer features
+          </Text>
+          {showOAuthRouter ? (
+            <SmartOAuthRouter
+              targetFeature="developer"
+              onComplete={() => {
+                setShowOAuthRouter(false);
+              }}
+              onCancel={() => setShowOAuthRouter(false)}
+            />
+          ) : (
+            <TouchableOpacity
+              onPress={() => setShowOAuthRouter(true)}
+              style={[styles.connectButton, { backgroundColor: theme.colors.primary }]}
+            >
+              <Ionicons name="log-in" size={20} color="#FFFFFF" />
+              <Text style={styles.connectButtonText}>Set Up OAuth</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

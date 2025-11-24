@@ -21,6 +21,9 @@ export interface LiveQueueEntry {
   btcAddress: string;
   walletShort: string; // First 6 chars for display
   walletFull: string; // Full address for hover
+  userName?: string; // User's display name
+  handle?: string; // User's $handle
+  airdropAmount?: number; // Amount airdropped in last 24h
   position: number;
   isOnline: boolean;
   joinedAt: Date;

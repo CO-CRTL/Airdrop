@@ -39,6 +39,9 @@ const OCommerceScreen: React.FC = () => {
   // Recycled materials toggle
   const [recycledMaterialsOnly, setRecycledMaterialsOnly] = useState(false);
   
+  // Bulk deals toggle
+  const [bulkDealsOnly, setBulkDealsOnly] = useState(false);
+  
   // AI Sales Guide
   const [selectedProduct, setSelectedProduct] = useState<ViewOnlyProduct | null>(null);
   const [productInsights, setProductInsights] = useState<ProductInsight | null>(null);
@@ -77,7 +80,7 @@ const OCommerceScreen: React.FC = () => {
     } else {
       loadProducts();
     }
-  }, [activeTab, sortBy, sortOrder, searchQuery, enabledProviders]);
+  }, [activeTab, sortBy, sortOrder, searchQuery, enabledProviders, bulkDealsOnly, recycledMaterialsOnly]);
 
   const loadTickets = async () => {
     try {
@@ -147,10 +150,16 @@ const OCommerceScreen: React.FC = () => {
         sortOrder: sortBy === 'price' ? 'asc' : sortOrder, // Default to asc for price to find cheapest
         limit: ITEMS_PER_PAGE,
         offset: (currentPage - 1) * ITEMS_PER_PAGE,
-        providers: Array.from(enabledProviders) // Filter by enabled providers
+        providers: Array.from(enabledProviders), // Filter by enabled providers
+        bulkDealsOnly: bulkDealsOnly || undefined
       };
+      
+      // If bulk deals only, filter products after fetching
+      let result = await viewOnlyService.searchProducts(filters);
+      if (bulkDealsOnly) {
+        result.products = result.products.filter(p => p.hasBulkDeal || (p.bulkPricing && p.bulkPricing.length > 0));
+      }
 
-      const result = await viewOnlyService.searchProducts(filters);
       setProducts(result.products);
     } catch (error) {
       console.error('Error loading products:', error);
@@ -341,7 +350,7 @@ const OCommerceScreen: React.FC = () => {
     <View style={styles.providerTogglesContainer}>
       <Text style={styles.providerTogglesLabel}>Providers:</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.providerTogglesScroll}>
-        {['amazon', 'aliexpress', 'ebay', 'walmart', 'target', 'bestbuy', 'homedepot', 'lowes'].map((provider) => (
+        {['amazon', 'aliexpress', 'ebay', 'walmart', 'target', 'bestbuy', 'homedepot', 'lowes', 'pinterest'].map((provider) => (
           <TouchableOpacity
             key={provider}
             style={[
@@ -378,6 +387,28 @@ const OCommerceScreen: React.FC = () => {
             recycledMaterialsOnly && styles.recycledToggleTextActive
           ]}>
             Recycled Materials Only
+          </Text>
+        </TouchableOpacity>
+      </View>
+      {/* Bulk Deals Toggle */}
+      <View style={styles.recycledToggleContainer}>
+        <TouchableOpacity
+          style={[
+            styles.recycledToggle,
+            bulkDealsOnly && styles.recycledToggleActive
+          ]}
+          onPress={() => setBulkDealsOnly(!bulkDealsOnly)}
+        >
+          <Ionicons 
+            name={bulkDealsOnly ? "cube" : "cube-outline"} 
+            size={18} 
+            color={bulkDealsOnly ? "#3154A5" : "#6B7280"} 
+          />
+          <Text style={[
+            styles.recycledToggleText,
+            bulkDealsOnly && styles.recycledToggleTextActive
+          ]}>
+            Bulk Deals Only
           </Text>
         </TouchableOpacity>
       </View>

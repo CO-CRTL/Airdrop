@@ -10,7 +10,7 @@ export interface OnboarderCredentials {
   privateKey: string; // Encrypted private key
   publicKey: string;
   address: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'depop' | 'vinted' | 'stockx';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'depop' | 'vinted' | 'stockx' | 'theta' | 'asi' | 'arweave' | 'talos' | 'render' | 'nunet' | 'agix';
   providerId: string;
   createdAt: string;
   lastAccessed: string;
@@ -47,7 +47,7 @@ export default class OnboarderService {
    * Create or retrieve Onboarder Wallet for OAuth user
    */
   async getOrCreateOnboarderWallet(
-    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'airtable' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airways' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx',
+    provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'linkedin' | 'outlook' | 'shopify' | 'github' | 'itch' | 'slack' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'coinbase' | 'binance' | 'kraken' | 'kucoin' | 'gemini' | 'bitget' | 'bitfinex' | 'crypto_com' | 'bybit' | 'okx' | 'huobi' | 'gate_io' | 'vimeo' | 'medium' | 'pinterest' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'airtable' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airways' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'theta' | 'asi' | 'arweave' | 'talos' | 'render' | 'nunet' | 'agix',
     providerId: string,
     pin: string
   ): Promise<OnboarderResult> {

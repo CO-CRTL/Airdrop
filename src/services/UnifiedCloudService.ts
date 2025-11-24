@@ -7,7 +7,7 @@
 export interface CloudProvider {
   id: string;
   name: string;
-  type: 'aws' | 'google' | 'azure' | 'huawei';
+  type: 'aws' | 'google' | 'azure' | 'huawei' | 'cloudflare' | 'storj' | 'sia' | 'arweave' | 'ipfs' | 'render' | 'ankr' | 'theta' | 'asi' | 'agix' | 'nunet' | 'talos';
   icon: string;
   color: string;
   enabled: boolean;
@@ -19,13 +19,15 @@ export interface CloudProvider {
     cost: string;
     features: string[];
   };
+  isDecentralized?: boolean;
+  supportsBlockchain?: boolean;
 }
 
 export interface CloudService {
   id: string;
   name: string;
-  provider: 'aws' | 'google' | 'azure' | 'huawei';
-  category: 'compute' | 'storage' | 'database' | 'ai' | 'security' | 'networking' | 'analytics';
+  provider: 'aws' | 'google' | 'azure' | 'huawei' | 'cloudflare' | 'storj' | 'sia' | 'arweave' | 'ipfs' | 'render' | 'ankr' | 'theta' | 'asi' | 'agix' | 'nunet' | 'talos';
+  category: 'compute' | 'storage' | 'database' | 'ai' | 'security' | 'networking' | 'analytics' | 'cdn' | 'edge';
   description: string;
   icon: string;
   color: string;
@@ -54,7 +56,7 @@ export interface CloudResource {
   id: string;
   name: string;
   type: string;
-  provider: 'aws' | 'google' | 'azure' | 'huawei';
+  provider: 'aws' | 'google' | 'azure' | 'huawei' | 'cloudflare' | 'storj' | 'sia' | 'arweave' | 'ipfs' | 'render' | 'ankr' | 'theta' | 'asi' | 'agix' | 'nunet' | 'talos';
   region: string;
   status: 'running' | 'stopped' | 'creating' | 'deleting' | 'error';
   cost: number;
@@ -155,6 +157,210 @@ class UnifiedCloudService {
           cost: 'Pay-as-you-go',
           features: ['Free tier available', 'Asia-optimized pricing', 'Cardano/ADA integration support']
         }
+      },
+      {
+        id: 'cloudflare',
+        name: 'Cloudflare',
+        type: 'cloudflare' as const,
+        icon: '☁️',
+        color: '#F38020',
+        enabled: true,
+        region: 'global',
+        features: ['Workers', 'R2 Storage', 'Pages', 'Stream', 'D1 Database', 'CDN', 'DDoS Protection', 'WAF'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free tier + Pay-as-you-go',
+          features: ['Free Workers (100k requests/day)', 'Free R2 (10GB storage)', 'Free Pages', 'Parent provider for Google, Apple, GitHub']
+        },
+        isDecentralized: false,
+        supportsBlockchain: true
+      },
+      {
+        id: 'asi',
+        name: 'ASI Compute',
+        type: 'asi' as const,
+        icon: '🧠',
+        color: '#6366F1',
+        enabled: true,
+        region: 'global',
+        features: ['AI Compute', 'Model Training', 'Inference', 'On-chain Settlement'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['AI compute', 'Model training', 'On-chain payments']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'agix',
+        name: 'AGIX (SingularityNET)',
+        type: 'agix' as const,
+        icon: '🤖',
+        color: '#00D4FF',
+        enabled: true,
+        region: 'global',
+        features: ['AI Services', 'Model Marketplace', 'On-chain AI', 'Decentralized AI Network'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (AGIX tokens)',
+          features: ['AI service marketplace', 'On-chain payments', 'Decentralized AI network']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'storj',
+        name: 'Storj',
+        type: 'storj' as const,
+        icon: '💾',
+        color: '#2683FF',
+        enabled: true,
+        region: 'global',
+        features: ['Decentralized Storage', 'S3 Compatible', 'End-to-end Encryption', '99.95% Uptime'],
+        pricing: {
+          tier: 'basic',
+          cost: '$4/TB/month',
+          features: ['25GB free tier', 'S3 compatible API', 'Decentralized network']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'sia',
+        name: 'Sia Network',
+        type: 'sia' as const,
+        icon: '💿',
+        color: '#00CBA0',
+        enabled: true,
+        region: 'global',
+        features: ['Decentralized Storage', 'Blockchain-based', 'Encrypted Storage', 'Redundant Storage'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (Siacoin)',
+          features: ['Low-cost storage', 'Blockchain settlement', 'Decentralized network']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'arweave',
+        name: 'Arweave',
+        type: 'arweave' as const,
+        icon: '📦',
+        color: '#4B6BC6',
+        enabled: true,
+        region: 'global',
+        features: ['Permanent Storage', 'Blockchain-based', 'One-time Payment', 'Data Archival'],
+        pricing: {
+          tier: 'basic',
+          cost: 'One-time payment (AR tokens)',
+          features: ['Permanent storage', 'Blockchain-based', 'No recurring fees']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'ipfs',
+        name: 'IPFS',
+        type: 'ipfs' as const,
+        icon: '🌐',
+        color: '#65C2CB',
+        enabled: true,
+        region: 'global',
+        features: ['Distributed Storage', 'Content Addressing', 'Pinning Services', 'IPFS Cluster'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free (self-hosted) or paid pinning',
+          features: ['Free self-hosted', 'Pinning services available', 'Content-addressed storage']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'render',
+        name: 'Render Network',
+        type: 'render' as const,
+        icon: '🎨',
+        color: '#4FB3D9',
+        enabled: true,
+        region: 'global',
+        features: ['Decentralized GPU Rendering', '3D Rendering', 'Video Encoding', 'On-chain Payments'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (RENDER tokens)',
+          features: ['GPU compute', 'Decentralized rendering', 'Blockchain-based payments']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'ankr',
+        name: 'Ankr',
+        type: 'ankr' as const,
+        icon: '🔗',
+        color: '#1E88E5',
+        enabled: true,
+        region: 'global',
+        features: ['Blockchain Infrastructure', 'RPC Services', 'Staking', 'Multi-chain Support'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free tier + Pay-as-you-go',
+          features: ['Free RPC endpoints', 'Blockchain infrastructure', 'Multi-chain support']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'theta',
+        name: 'THETA Network',
+        type: 'theta' as const,
+        icon: 'Θ',
+        color: '#2AB8E6',
+        enabled: true,
+        region: 'global',
+        features: ['Video Streaming', 'Decentralized CDN', 'Edge Computing', 'NFT Marketplace', 'On-chain Storage'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (THETA/TFUEL tokens)',
+          features: ['Decentralized video delivery', 'Edge computing', 'Blockchain-based payments']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'nunet',
+        name: 'NuNet',
+        type: 'nunet' as const,
+        icon: '🌐',
+        color: '#4A90E2',
+        enabled: true,
+        region: 'global',
+        features: ['Decentralized Compute', 'On-chain Data Gathering', 'AI Training', 'Distributed Computing'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['On-chain data gathering', 'AI training', 'Decentralized compute']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
+      },
+      {
+        id: 'talos',
+        name: 'Talos AI',
+        type: 'talos' as const,
+        icon: '🎯',
+        color: '#FF6B9D',
+        enabled: true,
+        region: 'global',
+        features: ['AI Training', 'On-chain Data Gathering', 'Custom Datasets', 'Model Deployment'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['On-chain data gathering', 'Custom datasets', 'AI training']
+        },
+        isDecentralized: true,
+        supportsBlockchain: true
       }
     ];
 
@@ -504,6 +710,350 @@ class UnifiedCloudService {
           cost: 'Pay-as-you-go',
           features: ['Blockchain nodes', 'Smart contract support', 'Cardano/ADA integration']
         }
+      },
+
+      // Cloudflare Services (Parent provider for Google, Apple, GitHub)
+      {
+        id: 'cloudflare_workers',
+        name: 'Cloudflare Workers',
+        provider: 'cloudflare' as const,
+        category: 'compute' as const,
+        description: 'Serverless compute at the edge - powers Google, Apple, GitHub infrastructure',
+        icon: '⚡',
+        color: '#F38020',
+        enabled: true,
+        apiEndpoint: 'https://api.cloudflare.com/client/v4',
+        documentation: 'https://developers.cloudflare.com/workers/',
+        features: ['Edge computing', 'Global network', 'Serverless', 'Zero cold starts', 'Parent provider for major tech'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: '100k requests/day free',
+          features: ['100k requests/day', 'Unlimited requests (paid)', 'Global edge network']
+        }
+      },
+      {
+        id: 'cloudflare_r2',
+        name: 'Cloudflare R2 Storage',
+        provider: 'cloudflare' as const,
+        category: 'storage' as const,
+        description: 'S3-compatible object storage with no egress fees',
+        icon: '🗄️',
+        color: '#F38020',
+        enabled: true,
+        apiEndpoint: 'https://api.cloudflare.com/client/v4',
+        documentation: 'https://developers.cloudflare.com/r2/',
+        features: ['S3 compatible', 'No egress fees', 'Global distribution', 'Unlimited storage'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: '10GB free, then $0.015/GB/month',
+          features: ['10GB free tier', 'No egress fees', 'S3 compatible API']
+        }
+      },
+      {
+        id: 'cloudflare_pages',
+        name: 'Cloudflare Pages',
+        provider: 'cloudflare' as const,
+        category: 'compute' as const,
+        description: 'JAMstack platform for frontend developers',
+        icon: '📄',
+        color: '#F38020',
+        enabled: true,
+        apiEndpoint: 'https://api.cloudflare.com/client/v4',
+        documentation: 'https://developers.cloudflare.com/pages/',
+        features: ['Git integration', 'Automatic deployments', 'Global CDN', 'Preview deployments'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: 'Unlimited sites free',
+          features: ['Unlimited sites', '500 builds/month', 'Global CDN']
+        }
+      },
+      {
+        id: 'cloudflare_stream',
+        name: 'Cloudflare Stream',
+        provider: 'cloudflare' as const,
+        category: 'networking' as const,
+        description: 'Video streaming platform with global CDN',
+        icon: '🎥',
+        color: '#F38020',
+        enabled: true,
+        apiEndpoint: 'https://api.cloudflare.com/client/v4',
+        documentation: 'https://developers.cloudflare.com/stream/',
+        features: ['Video hosting', 'Global CDN', 'Adaptive streaming', 'Analytics'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: '$1 per 1000 minutes stored',
+          features: ['Video hosting', 'Global delivery', 'Analytics included']
+        }
+      },
+      {
+        id: 'cloudflare_d1',
+        name: 'Cloudflare D1',
+        provider: 'cloudflare' as const,
+        category: 'database' as const,
+        description: 'Serverless SQL database at the edge',
+        icon: '🗃️',
+        color: '#F38020',
+        enabled: true,
+        apiEndpoint: 'https://api.cloudflare.com/client/v4',
+        documentation: 'https://developers.cloudflare.com/d1/',
+        features: ['SQL database', 'Edge computing', 'Serverless', 'SQLite compatible'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: '5GB storage free',
+          features: ['5GB free', 'Unlimited reads', 'Paid writes']
+        }
+      },
+
+      // ASI Compute Services
+      {
+        id: 'asi_compute',
+        name: 'ASI Compute',
+        provider: 'asi' as const,
+        category: 'compute' as const,
+        description: 'AI compute and model training infrastructure',
+        icon: '🧠',
+        color: '#6366F1',
+        enabled: true,
+        apiEndpoint: 'https://api.asi.compute',
+        documentation: 'https://docs.asi.compute/',
+        features: ['AI compute', 'Model training', 'Inference', 'On-chain payments'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['AI compute', 'Model training', 'On-chain payments']
+        }
+      },
+      // AGIX Services
+      {
+        id: 'agix_ai',
+        name: 'AGIX AI Services',
+        provider: 'agix' as const,
+        category: 'ai' as const,
+        description: 'SingularityNET AI service marketplace and compute',
+        icon: '🤖',
+        color: '#00D4FF',
+        enabled: true,
+        apiEndpoint: 'https://api.singularitynet.io',
+        documentation: 'https://docs.singularitynet.io/',
+        features: ['AI services', 'Model marketplace', 'On-chain AI', 'Decentralized network'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (AGIX tokens)',
+          features: ['AI service marketplace', 'On-chain payments', 'Decentralized AI network']
+        }
+      },
+      // NuNet Services
+      {
+        id: 'nunet_compute',
+        name: 'NuNet Decentralized Compute',
+        provider: 'nunet' as const,
+        category: 'compute' as const,
+        description: 'Decentralized compute with on-chain data gathering and AI training',
+        icon: '🌐',
+        color: '#4A90E2',
+        enabled: true,
+        apiEndpoint: 'https://api.nunet.io',
+        documentation: 'https://docs.nunet.io/',
+        features: ['On-chain data gathering', 'AI training', 'Decentralized compute', 'Distributed computing'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['On-chain data gathering', 'AI training', 'Decentralized compute']
+        }
+      },
+      // Talos AI Services
+      {
+        id: 'talos_ai',
+        name: 'Talos AI Training',
+        provider: 'talos' as const,
+        category: 'ai' as const,
+        description: 'AI training with on-chain data gathering and custom datasets',
+        icon: '🎯',
+        color: '#FF6B9D',
+        enabled: true,
+        apiEndpoint: 'https://api.talos.ai',
+        documentation: 'https://docs.talos.ai/',
+        features: ['On-chain data gathering', 'Custom datasets', 'AI training', 'Model deployment'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go',
+          features: ['On-chain data gathering', 'Custom datasets', 'AI training']
+        }
+      },
+
+      // Storj Services
+      {
+        id: 'storj_storage',
+        name: 'Storj Decentralized Storage',
+        provider: 'storj' as const,
+        category: 'storage' as const,
+        description: 'S3-compatible decentralized object storage',
+        icon: '💾',
+        color: '#2683FF',
+        enabled: true,
+        apiEndpoint: 'https://api.storj.io',
+        documentation: 'https://docs.storj.io/',
+        features: ['S3 compatible', 'End-to-end encryption', '99.95% uptime', 'Decentralized'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: '$4/TB/month',
+          features: ['25GB free tier', 'S3 compatible', 'No egress fees']
+        }
+      },
+
+      // Sia Network Services
+      {
+        id: 'sia_storage',
+        name: 'Sia Decentralized Storage',
+        provider: 'sia' as const,
+        category: 'storage' as const,
+        description: 'Blockchain-based decentralized storage network',
+        icon: '💿',
+        color: '#00CBA0',
+        enabled: true,
+        apiEndpoint: 'https://api.sia.tech',
+        documentation: 'https://sia.tech/docs/',
+        features: ['Blockchain-based', 'Encrypted storage', 'Redundant storage', 'Low cost'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (Siacoin)',
+          features: ['Low-cost storage', 'Blockchain settlement', 'Decentralized network']
+        }
+      },
+
+      // Arweave Services
+      {
+        id: 'arweave_storage',
+        name: 'Arweave Permanent Storage',
+        provider: 'arweave' as const,
+        category: 'storage' as const,
+        description: 'Permanent, blockchain-based storage - pay once, store forever',
+        icon: '📦',
+        color: '#4B6BC6',
+        enabled: true,
+        apiEndpoint: 'https://arweave.net',
+        documentation: 'https://docs.arweave.org/',
+        features: ['Permanent storage', 'One-time payment', 'Blockchain-based', 'No recurring fees'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'One-time payment (AR tokens)',
+          features: ['Permanent storage', 'Blockchain-based', 'No recurring fees']
+        }
+      },
+
+      // IPFS Services (for file storage and new solution creation)
+      {
+        id: 'ipfs_storage',
+        name: 'IPFS Distributed Storage',
+        provider: 'ipfs' as const,
+        category: 'storage' as const,
+        description: 'Content-addressed, distributed storage protocol - supports file storage and new solution creation',
+        icon: '🌐',
+        color: '#65C2CB',
+        enabled: true,
+        apiEndpoint: 'https://ipfs.io',
+        documentation: 'https://docs.ipfs.io/',
+        features: ['Content addressing', 'Distributed network', 'Pinning services', 'IPFS Cluster', 'File storage', 'Solution creation'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free (self-hosted) or paid pinning',
+          features: ['Free self-hosted', 'Pinning services', 'Content-addressed', 'File storage', 'Solution creation']
+        }
+      },
+
+      // Render Network Services
+      {
+        id: 'render_gpu',
+        name: 'Render Network GPU Compute',
+        provider: 'render' as const,
+        category: 'compute' as const,
+        description: 'Decentralized GPU rendering and compute network',
+        icon: '🎨',
+        color: '#4FB3D9',
+        enabled: true,
+        apiEndpoint: 'https://api.render.network',
+        documentation: 'https://docs.render.network/',
+        features: ['GPU compute', '3D rendering', 'Video encoding', 'On-chain payments'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (RENDER tokens)',
+          features: ['GPU compute', 'Decentralized rendering', 'Blockchain payments']
+        }
+      },
+
+      // Ankr Services
+      {
+        id: 'ankr_infrastructure',
+        name: 'Ankr Blockchain Infrastructure',
+        provider: 'ankr' as const,
+        category: 'networking' as const,
+        description: 'Blockchain infrastructure, RPC services, token swaps, and access tokens',
+        icon: '🔗',
+        color: '#1E88E5',
+        enabled: true,
+        apiEndpoint: 'https://api.ankr.com',
+        documentation: 'https://docs.ankr.com/',
+        features: ['RPC services', 'Token swaps', 'Access tokens', 'Blockchain infrastructure', 'Staking', 'Multi-chain support', 'Price data'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'free',
+          cost: 'Free tier + Pay-as-you-go',
+          features: ['Free RPC endpoints', 'Token swaps', 'Access tokens', 'Blockchain infrastructure', 'Multi-chain support']
+        }
+      },
+
+      // THETA Network Services
+      {
+        id: 'theta_streaming',
+        name: 'THETA Video Streaming',
+        provider: 'theta' as const,
+        category: 'networking' as const,
+        description: 'Decentralized video streaming and CDN',
+        icon: '🎥',
+        color: '#2AB8E6',
+        enabled: true,
+        apiEndpoint: 'https://api.thetatoken.org',
+        documentation: 'https://docs.thetatoken.org/',
+        features: ['Video streaming', 'Decentralized CDN', 'Edge computing', 'On-chain payments'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (THETA/TFUEL tokens)',
+          features: ['Decentralized video delivery', 'Edge computing', 'Blockchain payments']
+        }
+      },
+      {
+        id: 'theta_storage',
+        name: 'THETA Edge Storage',
+        provider: 'theta' as const,
+        category: 'storage' as const,
+        description: 'Decentralized edge storage for video and content',
+        icon: '💾',
+        color: '#2AB8E6',
+        enabled: true,
+        apiEndpoint: 'https://api.thetatoken.org',
+        documentation: 'https://docs.thetatoken.org/',
+        features: ['Edge storage', 'Video content', 'Decentralized network', 'On-chain payments'],
+        supportedRegions: ['global'],
+        pricing: {
+          tier: 'basic',
+          cost: 'Pay-as-you-go (THETA/TFUEL tokens)',
+          features: ['Edge storage', 'Decentralized network', 'Blockchain payments']
+        }
       }
     ];
 
@@ -540,7 +1090,7 @@ class UnifiedCloudService {
   /**
    * Get services by provider
    */
-  public getServicesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei'): CloudService[] {
+  public getServicesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei' | 'cloudflare' | 'storj' | 'sia' | 'arweave' | 'ipfs' | 'render' | 'ankr' | 'theta' | 'asi' | 'agix' | 'nunet' | 'talos'): CloudService[] {
     return Array.from(this.services.values()).filter(service => service.provider === provider);
   }
 
@@ -617,7 +1167,7 @@ class UnifiedCloudService {
   /**
    * Get resources by provider
    */
-  public async getResourcesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei'): Promise<CloudResource[]> {
+  public async getResourcesByProvider(provider: 'aws' | 'google' | 'azure' | 'huawei' | 'cloudflare' | 'storj' | 'sia' | 'arweave' | 'ipfs' | 'render' | 'ankr' | 'theta' | 'asi' | 'agix' | 'nunet' | 'talos'): Promise<CloudResource[]> {
     const resources = Array.from(this.resources.values());
     return resources.filter(resource => resource.provider === provider);
   }
@@ -696,12 +1246,15 @@ class UnifiedCloudService {
    */
   public getRecommendedServices(useCase: string): CloudService[] {
     const recommendations: Record<string, string[]> = {
-      'web-app': ['aws_ec2', 'gcp_compute', 'azure_vm', 'huawei_ecs', 'aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
-      'serverless': ['aws_lambda', 'gcp_functions', 'azure_functions', 'huawei_functiongraph'],
-      'data-analytics': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
-      'ai-ml': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs'],
-      'blockchain': ['huawei_blockchain', 'huawei_obs', 'huawei_functiongraph'],
-      'asia-market': ['huawei_ecs', 'huawei_obs', 'huawei_functiongraph', 'huawei_blockchain']
+      'web-app': ['aws_ec2', 'gcp_compute', 'azure_vm', 'huawei_ecs', 'cloudflare_workers', 'cloudflare_pages', 'aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs', 'cloudflare_r2'],
+      'serverless': ['aws_lambda', 'gcp_functions', 'azure_functions', 'huawei_functiongraph', 'cloudflare_workers'],
+      'data-analytics': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs', 'cloudflare_r2', 'storj_storage'],
+      'ai-ml': ['aws_s3', 'gcp_storage', 'azure_blob', 'huawei_obs', 'cloudflare_r2', 'storj_storage', 'render_gpu', 'golem_compute'],
+      'blockchain': ['huawei_blockchain', 'huawei_obs', 'huawei_functiongraph', 'akash_compute', 'storj_storage', 'arweave_storage', 'ipfs_storage', 'ankr_infrastructure'],
+      'asia-market': ['huawei_ecs', 'huawei_obs', 'huawei_functiongraph', 'huawei_blockchain'],
+      'decentralized': ['asi_compute', 'agix_ai', 'storj_storage', 'sia_storage', 'arweave_storage', 'ipfs_storage', 'render_gpu', 'nunet_compute', 'talos_ai', 'theta_streaming'],
+      'video-streaming': ['theta_streaming', 'cloudflare_stream', 'theta_storage'],
+      'edge-compute': ['cloudflare_workers', 'theta_streaming', 'cloudflare_pages']
     };
 
     const recommendedIds = recommendations[useCase] || [];

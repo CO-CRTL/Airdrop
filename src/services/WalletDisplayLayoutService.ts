@@ -43,6 +43,7 @@ export interface WalletDisplayLayout {
   layoutName?: string;
   isDefault: boolean;
   components: ComponentConfig[];
+  cursorEffect?: import('../types/CursorEffects').CursorEffect; // Cursor effects customization
   createdAt: string;
   updatedAt: string;
 }

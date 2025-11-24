@@ -9,7 +9,7 @@ import {
   Text,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import UniversalCommandService from '../../services/UniversalCommandService';
+// Removed UniversalCommandService - only using // commands now
 import MentionAutocomplete from './MentionAutocomplete';
 import { MentionableUser } from '../../services/MentionService';
 
@@ -56,62 +56,76 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const [showAIReference, setShowAIReference] = useState(false);
   const [showCommandSuggestions, setShowCommandSuggestions] = useState(false);
   const [commandSuggestions, setCommandSuggestions] = useState<string[]>([]);
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
   const [showMentionAutocomplete, setShowMentionAutocomplete] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionStartIndex, setMentionStartIndex] = useState(-1);
   const inputRef = useRef<TextInput>(null);
-  const commandService = UniversalCommandService;
 
   const handleSend = async () => {
     if (inputText.trim() && !disabled) {
       const messageText = inputText.trim();
       
-      // Check if it's a command
-      if (commandService.isCommand(messageText) && userId) {
-        // Execute command
-        const result = await commandService.executeCommand(
-          messageText,
-          {
-            userId,
-            chatId,
-            isTerminal: false,
-          }
-        );
-        
-        // Notify parent
-        onCommandExecuted?.(messageText, result);
-        
-        // Send command result as message
-        onSendMessage(result.output || result.error || 'Command executed');
-      } else {
-        // Regular message - check for AI todo detection
-        if (userId) {
-          try {
-            const AITodoService = (await import('../../services/AITodoService')).default;
-            const todoResult = await AITodoService.processMessage(userId, messageText);
+      // Only handle // chat commands (removed / system commands)
+      if (messageText.startsWith('//')) {
+        try {
+          const ChatCommandService = (await import('../../services/ChatCommandService')).default;
+          const chatCommandService = ChatCommandService;
+          
+          if (chatCommandService.isChatCommand(messageText)) {
+            const result = await chatCommandService.executeChatCommand(messageText, {
+              userId: userId || '',
+              chatId,
+              walletAddress: undefined, // Would get from context
+            });
             
-            if (todoResult?.success && todoResult.reminder) {
-              // Todo was created automatically - send notification only
-              const notification = `✅ I've created a todo: "${todoResult.reminder.title}"${todoResult.reminder.dueAt ? ` (due: ${new Date(todoResult.reminder.dueAt).toLocaleDateString()})` : ''}`;
-              onSendMessage(notification);
-              // Optionally send the original message as well for context
-              // onSendMessage(messageText);
-            } else {
-              // No todo detected, send regular message
-              onSendMessage(messageText);
+            // Notify parent
+            onCommandExecuted?.(messageText, result);
+            
+            // Handle navigation if result contains navigation data
+            if (result.data?.navigateTo) {
+              // Would trigger navigation in parent component
+              onCommandExecuted?.(messageText, { ...result, shouldNavigate: true });
             }
-          } catch (error) {
-            // If AI todo service fails, just send the message normally
-            console.error('Error processing AI todo:', error);
+            
+            // Send command result as message
+            onSendMessage(result.output || result.error || 'Chat command executed');
+            setInputText('');
+            setShowCommandSuggestions(false);
+            setSelectedSuggestionIndex(-1);
+            return;
+          }
+        } catch (error) {
+          console.error('Error executing chat command:', error);
+        }
+      }
+      
+      // Regular message - check for AI todo detection
+      if (userId) {
+        try {
+          const AITodoService = (await import('../../services/AITodoService')).default;
+          const todoResult = await AITodoService.processMessage(userId, messageText);
+          
+          if (todoResult?.success && todoResult.reminder) {
+            // Todo was created automatically - send notification only
+            const notification = `✅ I've created a todo: "${todoResult.reminder.title}"${todoResult.reminder.dueAt ? ` (due: ${new Date(todoResult.reminder.dueAt).toLocaleDateString()})` : ''}`;
+            onSendMessage(notification);
+          } else {
+            // No todo detected, send regular message
             onSendMessage(messageText);
           }
-        } else {
-          // No userId, send regular message
+        } catch (error) {
+          // If AI todo service fails, just send the message normally
+          console.error('Error processing AI todo:', error);
           onSendMessage(messageText);
         }
+      } else {
+        // No userId, send regular message
+        onSendMessage(messageText);
       }
       setInputText('');
       setShowCommandSuggestions(false);
+      setSelectedSuggestionIndex(-1);
     }
   };
 
@@ -171,27 +185,47 @@ const MessageInput: React.FC<MessageInputProps> = ({
       setShowMentionAutocomplete(false);
     }
     
-    // Show command suggestions if typing a command
-    if (text.trim().startsWith('/') && userId) {
-      const availableCommands = commandService.getAvailableCommands({
-        userId,
-        chatId,
-        isTerminal: false,
-      });
+    // Show command suggestions if typing // (top 3 most used commands)
+    if (text.trim() === '//' && userId) {
+      // Show top 3 most used commands
+      (async () => {
+        try {
+          const ChatCommandService = (await import('../../services/ChatCommandService')).default;
+          const topCommands = await ChatCommandService.getTopCommands(userId, chatId, 3);
+          
+          if (topCommands.length > 0) {
+            setCommandSuggestions(topCommands.map(cmd => `//${cmd}`));
+            setShowCommandSuggestions(true);
+          } else {
+            // Fallback to common commands if no usage history
+            setCommandSuggestions(['//help', '//random', '//app']);
+            setShowCommandSuggestions(true);
+          }
+        } catch (error) {
+          console.error('Error getting top commands:', error);
+          setShowCommandSuggestions(false);
+        }
+      })();
+    } else if (text.trim().startsWith('//') && text.trim().length > 2 && userId) {
+      // Show filtered suggestions based on input
+      const query = text.slice(2).toLowerCase();
+      const ChatCommandService = (await import('../../services/ChatCommandService')).default;
+      const allCommands = ChatCommandService.getAllCommands();
       
-      const query = text.slice(1).toLowerCase();
-      const filtered = availableCommands.filter(cmd => 
-        cmd.toLowerCase().startsWith(query)
-      );
+      const filtered = allCommands
+        .filter(cmd => cmd.command.toLowerCase().startsWith(query))
+        .slice(0, 5)
+        .map(cmd => `//${cmd.command}`);
       
       if (filtered.length > 0) {
-        setCommandSuggestions(filtered.slice(0, 5));
+        setCommandSuggestions(filtered);
         setShowCommandSuggestions(true);
       } else {
         setShowCommandSuggestions(false);
       }
     } else {
       setShowCommandSuggestions(false);
+      setSelectedSuggestionIndex(-1);
     }
   };
 
@@ -282,7 +316,28 @@ const MessageInput: React.FC<MessageInputProps> = ({
             placeholder={placeholder}
             value={inputText}
             onChangeText={handleTextChange}
-            onKeyPress={handleBackspace}
+            onKeyPress={(e) => {
+              handleBackspace(e);
+              // Handle arrow keys for command suggestions
+              if (showCommandSuggestions && commandSuggestions.length > 0) {
+                if (e.nativeEvent.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSelectedSuggestionIndex(prev => 
+                    prev <= 0 ? commandSuggestions.length - 1 : prev - 1
+                  );
+                } else if (e.nativeEvent.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSelectedSuggestionIndex(prev => 
+                    prev >= commandSuggestions.length - 1 ? 0 : prev + 1
+                  );
+                } else if (e.nativeEvent.key === 'Enter' && selectedSuggestionIndex >= 0) {
+                  e.preventDefault();
+                  setInputText(commandSuggestions[selectedSuggestionIndex]);
+                  setShowCommandSuggestions(false);
+                  setSelectedSuggestionIndex(-1);
+                }
+              }
+            }}
             multiline
             numberOfLines={isInputFocused ? 3 : 1}
             maxLength={500}
@@ -310,13 +365,17 @@ const MessageInput: React.FC<MessageInputProps> = ({
               {commandSuggestions.map((cmd, index) => (
                 <TouchableOpacity
                   key={index}
-                  style={styles.commandSuggestionItem}
+                  style={[
+                    styles.commandSuggestionItem,
+                    selectedSuggestionIndex === index && styles.commandSuggestionItemSelected
+                  ]}
                   onPress={() => {
-                    setInputText(`/${cmd}`);
+                    setInputText(cmd);
                     setShowCommandSuggestions(false);
+                    setSelectedSuggestionIndex(-1);
                   }}
                 >
-                  <Text style={styles.commandSuggestionText}>/{cmd}</Text>
+                  <Text style={styles.commandSuggestionText}>{cmd}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -570,6 +629,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#3154A5',
     fontFamily: 'monospace',
+  },
+  commandSuggestionItemSelected: {
+    backgroundColor: '#EFF6FF',
   },
 });
 

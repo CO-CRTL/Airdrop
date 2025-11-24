@@ -42,6 +42,7 @@ export interface CustomWidgetScreen {
   icon?: string;
   color?: string;
   order: number;
+  cursorEffect?: import('./CursorEffects').CursorEffect; // Cursor effects customization
   createdAt: Date;
   updatedAt: Date;
   lastViewedAt?: Date;

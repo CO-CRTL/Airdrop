@@ -163,8 +163,8 @@ class TabPopularityService {
         popularity = await this.getGlobalPopularity();
       }
 
-      // Default tab order (fallback)
-      const defaultOrder: MarketTab[] = [
+      // All possible tabs
+      const allTabs: MarketTab[] = [
         'all',
         'co',
         'py',
@@ -177,44 +177,25 @@ class TabPopularityService {
         'collab',
       ];
 
-      // Sort tabs by view count (descending), then by last viewed (descending)
-      const sortedTabs = Array.from(popularity.entries())
+      // Get all tabs with their view counts (including 0 views)
+      const allTabsWithCounts: Array<[MarketTab, number]> = allTabs.map(tab => {
+        const record = popularity.get(tab);
+        return [tab, record?.viewCount || 0];
+      });
+
+      // Sort by view count (descending) - tabs with higher view counts first
+      const sortedTabs = allTabsWithCounts
         .sort((a, b) => {
-          // First sort by view count
-          if (b[1].viewCount !== a[1].viewCount) {
-            return b[1].viewCount - a[1].viewCount;
-          }
-          // Then by last viewed
-          return b[1].lastViewed.getTime() - a[1].lastViewed.getTime();
+          // Primary sort: View count (descending)
+          return b[1] - a[1];
         })
         .map(([tab]) => tab);
 
-      // Merge with default order to include tabs that haven't been viewed yet
-      const allTabs = new Set([...sortedTabs, ...defaultOrder]);
-      
-      // Return ordered tabs, with viewed tabs first, then default order for unseen tabs
-      const orderedTabs: MarketTab[] = [];
-      
-      // Add viewed tabs in popularity order
-      sortedTabs.forEach(tab => {
-        if (allTabs.has(tab)) {
-          orderedTabs.push(tab);
-          allTabs.delete(tab);
-        }
-      });
-      
-      // Add unseen tabs in default order
-      defaultOrder.forEach(tab => {
-        if (allTabs.has(tab)) {
-          orderedTabs.push(tab);
-        }
-      });
-
-      return orderedTabs;
+      return sortedTabs;
     } catch (error) {
       console.error('Error getting ordered tabs:', error);
-      // Return default order on error
-      return ['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab'];
+      // Return empty array - let the UI handle loading/empty state
+      return [];
     }
   }
 
@@ -236,6 +217,45 @@ class TabPopularityService {
     } catch (error) {
       console.error('Error getting tab view count:', error);
       return 0;
+    }
+  }
+
+  /**
+   * Get all tabs with their view counts
+   */
+  async getTabsWithViewCounts(userId?: string): Promise<Array<{ tab: MarketTab; viewCount: number }>> {
+    try {
+      let popularity: Map<MarketTab, TabViewRecord>;
+      
+      if (userId) {
+        popularity = await this.getPersonalPopularity(userId);
+      } else {
+        popularity = await this.getGlobalPopularity();
+      }
+
+      const allTabs: MarketTab[] = [
+        'all',
+        'co',
+        'py',
+        'fun',
+        'ticker',
+        'tickets',
+        'marketplace',
+        'stocks',
+        'cloud',
+        'collab',
+      ];
+
+      return allTabs.map(tab => {
+        const record = popularity.get(tab);
+        return {
+          tab,
+          viewCount: record?.viewCount || 0,
+        };
+      });
+    } catch (error) {
+      console.error('Error getting tabs with view counts:', error);
+      return [];
     }
   }
 

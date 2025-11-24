@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,15 @@ import {
   StyleSheet,
   Modal,
   ScrollView,
-  Alert
+  Alert,
+  Animated
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ClaudeUpgradeNotificationService, { ClaudeUpgradeNotification } from '../../services/ClaudeUpgradeNotificationService';
 import RemindersService from '../../services/RemindersService';
+import ValidatorNotificationService from '../../services/ValidatorNotificationService';
+import ValidatorNotificationPreferencesService from '../../services/ValidatorNotificationPreferencesService';
 import type { Reminder } from '../../types/reminders';
 
 interface NotificationBellProps {
@@ -29,6 +33,9 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [remindersDueCount, setRemindersDueCount] = useState(0);
+  const [hasCriticalNotification, setHasCriticalNotification] = useState(false);
+  const [showBell, setShowBell] = useState(true); // Toggle between bell and !
+  const bellOpacity = useRef(new Animated.Value(1)).current;
 
   const notificationService = ClaudeUpgradeNotificationService.getInstance();
   const remindersService = RemindersService.getInstance();
@@ -36,8 +43,45 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   useEffect(() => {
     if (userId) {
       loadNotifications();
+      checkCriticalNotifications();
+      // Check for critical notifications every 30 seconds
+      const interval = setInterval(checkCriticalNotifications, 30000);
+      return () => clearInterval(interval);
     }
   }, [userId]);
+
+  // Toggle bell/! icon every 1 second for critical notifications
+  useEffect(() => {
+    if (hasCriticalNotification) {
+      const timer = setInterval(() => {
+        setShowBell(prev => !prev);
+      }, 1000);
+      return () => clearInterval(timer);
+    } else {
+      setShowBell(true);
+    }
+  }, [hasCriticalNotification]);
+
+  const checkCriticalNotifications = async () => {
+    if (!userId) return;
+
+    // Check if user has validator notifications enabled
+    const prefs = ValidatorNotificationPreferencesService.getPreferences(userId);
+    if (!prefs?.enabled) {
+      setHasCriticalNotification(false);
+      return;
+    }
+
+    // Check for critical node updates
+    const updates = ValidatorNotificationService.getPendingUpdates(userId);
+    const criticalUpdate = updates.find(u => u.urgency === 'critical');
+    
+    // Check for critical attack alerts
+    const alerts = ValidatorNotificationService.getActiveHardforkProposals();
+    // In production, would check for critical attack alerts
+
+    setHasCriticalNotification(!!criticalUpdate);
+  };
 
   const loadNotifications = async () => {
     try {
@@ -199,12 +243,24 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
         style={[styles.bellContainer, { backgroundColor: theme.colors.surface }]}
         onPress={handleBellPress}
       >
-        <Text style={styles.bellIcon}>🔔</Text>
-        {unreadCount > 0 && (
+        {hasCriticalNotification && !showBell ? (
+          <View style={styles.criticalContainer}>
+            <Ionicons name="alert-circle" size={20} color="#EF4444" />
+            <View style={styles.criticalCircle} />
+          </View>
+        ) : (
+          <Ionicons name="notifications-outline" size={20} color={hasCriticalNotification ? '#EF4444' : theme.colors.text} />
+        )}
+        {unreadCount > 0 && !hasCriticalNotification && (
           <View style={[styles.badge, { backgroundColor: theme.colors.error }]}>
             <Text style={styles.badgeText}>
               {unreadCount > 99 ? '99+' : unreadCount}
             </Text>
+          </View>
+        )}
+        {hasCriticalNotification && (
+          <View style={[styles.criticalBadge, { backgroundColor: '#EF4444' }]}>
+            <View style={styles.criticalBadgeCircle} />
           </View>
         )}
       </TouchableOpacity>
@@ -292,6 +348,22 @@ const styles = StyleSheet.create({
   bellIcon: {
     fontSize: 20,
   },
+  criticalContainer: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  criticalCircle: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#EF4444',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
   badge: {
     position: 'absolute',
     top: -5,
@@ -302,6 +374,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
+  },
+  criticalBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  criticalBadgeCircle: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
   },
   badgeText: {
     color: 'white',

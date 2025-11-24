@@ -70,6 +70,7 @@ const MarketSection: React.FC = () => {
   const [trophyCategory, setTrophyCategory] = useState<TrophyCategory>('all');
   const [trophyData, setTrophyData] = useState<any[]>([]);
   const [orderedTabs, setOrderedTabs] = useState<MarketTab[]>([]);
+  const [tabViewCounts, setTabViewCounts] = useState<Map<MarketTab, number>>(new Map());
   const tabPopularityService = TabPopularityService;
   const [hasRecordedInitialView, setHasRecordedInitialView] = useState(false);
 
@@ -96,10 +97,19 @@ const MarketSection: React.FC = () => {
       const userId = user?.userId;
       const ordered = await tabPopularityService.getOrderedTabs(userId);
       setOrderedTabs(ordered);
+      
+      // Load view counts for all tabs
+      const tabsWithCounts = await tabPopularityService.getTabsWithViewCounts(userId);
+      const countsMap = new Map<MarketTab, number>();
+      tabsWithCounts.forEach(({ tab, viewCount }) => {
+        countsMap.set(tab, viewCount);
+      });
+      setTabViewCounts(countsMap);
     } catch (error) {
       console.error('Error loading ordered tabs:', error);
-      // Fallback to default order
-      setOrderedTabs(['all', 'co', 'py', 'fun', 'ticker', 'tickets', 'marketplace', 'stocks', 'cloud', 'collab']);
+      // Don't set fallback - show true stats or nothing
+      setOrderedTabs([]);
+      setTabViewCounts(new Map());
     }
   };
 
@@ -1059,10 +1069,10 @@ const MarketSection: React.FC = () => {
               </TouchableOpacity>
             </View>
           ) : (
-            /* Tab Buttons - Ordered by Popularity */
+            /* Tab Buttons - Ordered by Popularity (View Count Descending) */
             <View style={styles.settingsGroup}>
               {orderedTabs.length > 0 ? (
-                // Render tabs in popularity order
+                // Render tabs in popularity order with view counts
                 orderedTabs.map((tab) => {
                   const tabLabels: Record<MarketTab, string> = {
                     'all': 'ALL',
@@ -1077,104 +1087,29 @@ const MarketSection: React.FC = () => {
                     'collab': 'COLLAB',
                   };
 
+                  const viewCount = tabViewCounts.get(tab) || 0;
+
                   return (
                     <TouchableOpacity
                       key={tab}
                       style={[styles.settingButton, activeTab === tab && styles.settingButtonActive]}
                       onPress={() => handleTabChange(tab)}
-            >
-                      <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
-                        {tabLabels[tab]}
-                      </Text>
+                    >
+                      <View style={styles.tabButtonContent}>
+                        <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
+                          {tabLabels[tab]}
+                        </Text>
+                        {viewCount > 0 && (
+                          <Text style={[styles.tabViewCount, activeTab === tab && styles.tabViewCountActive]}>
+                            {viewCount}
+                          </Text>
+                        )}
+                      </View>
                     </TouchableOpacity>
                   );
                 })
-              ) : (
-                // Fallback to default order while loading
-                <>
-                  <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'all' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('all')}
-                  >
-                    <Text style={[styles.settingButtonText, activeTab === 'all' && styles.settingButtonTextActive]}>
-                      ALL
-              </Text>
-            </TouchableOpacity>
-        <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'co' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('co')}
-        >
-              <Text style={[styles.settingButtonText, activeTab === 'co' && styles.settingButtonTextActive]}>
-                CO
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'py' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('py')}
-        >
-              <Text style={[styles.settingButtonText, activeTab === 'py' && styles.settingButtonTextActive]}>
-            Py
-          </Text>
-        </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'fun' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('fun')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'fun' && styles.settingButtonTextActive]}>
-            FUN
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'ticker' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('ticker')}
-          >
-                    <Text style={[styles.settingButtonText, activeTab === 'ticker' && styles.settingButtonTextActive]}>
-                      TICKER
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'tickets' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('tickets')}
-                  >
-                    <Text style={[styles.settingButtonText, activeTab === 'tickets' && styles.settingButtonTextActive]}>
-                      TICKETS
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'marketplace' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('marketplace')}
-          >
-                    <Text style={[styles.settingButtonText, activeTab === 'marketplace' && styles.settingButtonTextActive]}>
-                      MARKETPLACE
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'stocks' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('stocks')}
-                  >
-                    <Text style={[styles.settingButtonText, activeTab === 'stocks' && styles.settingButtonTextActive]}>
-                      STOCKS
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-              style={[styles.settingButton, activeTab === 'cloud' && styles.settingButtonActive]}
-              onPress={() => handleTabChange('cloud')}
-          >
-              <Text style={[styles.settingButtonText, activeTab === 'cloud' && styles.settingButtonTextActive]}>
-            CLOUD
-            </Text>
-          </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.settingButton, activeTab === 'collab' && styles.settingButtonActive]}
-                    onPress={() => handleTabChange('collab')}
-                  >
-                    <Text style={[styles.settingButtonText, activeTab === 'collab' && styles.settingButtonTextActive]}>
-                      COLLAB
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-          </View>
+              ) : null}
+            </View>
 
           <View style={styles.divider} />
 
@@ -2203,6 +2138,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#F59E0B',
+  },
+  tabButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tabViewCount: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#6B7280',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    minWidth: 20,
+    textAlign: 'center',
+  },
+  tabViewCountActive: {
+    color: '#FFFFFF',
+    backgroundColor: '#3154A5',
   },
 });
 

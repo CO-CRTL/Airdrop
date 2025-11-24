@@ -19,6 +19,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { QueueButtonCustomization } from '../../services/CustomQueueService';
 import SymbolService from '../../services/SymbolService';
 import QueueTimerService from '../../services/QueueTimerService';
+import QueueAirdropSpeedService from '../../services/QueueAirdropSpeedService';
 
 interface CustomizableQueueButtonProps {
   customization?: QueueButtonCustomization;
@@ -94,16 +95,53 @@ const CustomizableQueueButton: React.FC<CustomizableQueueButtonProps> = ({
   }, [queueId]);
 
   const [currentRainbowIndex, setCurrentRainbowIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [dynamicSpeed, setDynamicSpeed] = useState<{ buttonSpeed: number; trailSpeed: number } | null>(null);
+  const queueAirdropSpeedService = QueueAirdropSpeedService.getInstance();
+
+  useEffect(() => {
+    // Load dynamic speed if enabled
+    if (config.dynamicSpeed?.enabled && queueId && walletAddress) {
+      loadDynamicSpeed();
+    }
+  }, [config.dynamicSpeed, queueId, walletAddress]);
+
+  const loadDynamicSpeed = async () => {
+    if (!config.dynamicSpeed || !queueId || !walletAddress) return;
+    
+    try {
+      const result = await queueAirdropSpeedService.calculateSpeed(
+        queueId,
+        walletAddress,
+        {
+          baseSpeed: config.dynamicSpeed.baseSpeed,
+          qpRange: config.dynamicSpeed.qpRange,
+          reverseTrailCorrelation: config.dynamicSpeed.reverseTrailCorrelation,
+        }
+      );
+      setDynamicSpeed({
+        buttonSpeed: result.buttonSpeed * 1000, // Convert to ms
+        trailSpeed: result.trailSpeed * 1000,
+      });
+    } catch (error) {
+      console.error('Error loading dynamic speed:', error);
+    }
+  };
 
   useEffect(() => {
     // Rainbow flashing for main queue or multiple queues
+    // Use dynamic speed if enabled, otherwise 2s cycle normally, 1s on hover
     if (isMainQueue && timerStatus?.isReady) {
+      const speed = dynamicSpeed 
+        ? dynamicSpeed.buttonSpeed 
+        : (isHovered ? 1000 : 2000);
+      
       const interval = setInterval(() => {
         setCurrentRainbowIndex((prev) => (prev + 1) % 7);
-      }, 200); // Fast flashing through 7 colors
+      }, speed);
       return () => clearInterval(interval);
     }
-  }, [isMainQueue, timerStatus?.isReady]);
+  }, [isMainQueue, timerStatus?.isReady, isHovered, dynamicSpeed]);
 
   useEffect(() => {
     if (config.buttonAnimation?.enabled && config.buttonAnimation.type === 'pulse' && !isMainQueue) {
@@ -274,6 +312,8 @@ const CustomizableQueueButton: React.FC<CustomizableQueueButtonProps> = ({
             ]}
             onPress={onPress}
             disabled={disabled}
+            onPressIn={() => setIsHovered(true)}
+            onPressOut={() => setIsHovered(false)}
           >
           {renderIcon()}
           <Text

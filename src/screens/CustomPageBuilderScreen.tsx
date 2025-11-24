@@ -43,7 +43,7 @@ const CustomPageBuilderScreen: React.FC<CustomPageBuilderScreenProps> = ({
   navigation,
 }) => {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [currentPage, setCurrentPage] = useState<CustomPage | null>(null);
   const [widgets, setWidgets] = useState<Widget[]>([]);
   const [isEditing, setIsEditing] = useState(false);
@@ -55,14 +55,21 @@ const CustomPageBuilderScreen: React.FC<CustomPageBuilderScreenProps> = ({
   const [isAILoading, setIsAILoading] = useState(false);
   const [draggedWidget, setDraggedWidget] = useState<Widget | null>(null);
   const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
+  const [previewWidgets, setPreviewWidgets] = useState<Widget[]>([]); // For non-logged-in users
 
   const pageId = route?.params?.pageId;
 
   useEffect(() => {
-    if (user?.userId) {
+    if (isAuthenticated && user?.userId) {
       loadPage();
+    } else {
+      // Preview mode - allow editing but don't save
+      if (previewWidgets.length === 0) {
+        // Initialize with empty widgets for preview
+        setPreviewWidgets([]);
+      }
     }
-  }, [user?.userId, pageId]);
+  }, [user?.userId, pageId, isAuthenticated]);
 
   const loadPage = async () => {
     if (!user?.userId) return;

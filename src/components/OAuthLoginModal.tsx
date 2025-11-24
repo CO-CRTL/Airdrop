@@ -7,6 +7,7 @@ import {
   Modal,
   ScrollView,
   Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OAuthService from '../services/OAuthService';
@@ -19,6 +20,8 @@ import WalletStatsService from '../services/WalletStatsService';
 import PlatformAnalyticsService from '../services/PlatformAnalyticsService';
 import BrowserPreferenceVotingService from '../services/BrowserPreferenceVotingService';
 import BulkKeysModal from './BulkKeysModal';
+import QRReferralLeaderboard from './oauth/QRReferralLeaderboard';
+import OnChainTokenDiscoveryService from '../services/OnChainTokenDiscoveryService';
 // Removed compliance and geo-blocking for decentralized operation
 
 interface OAuthLoginModalProps {
@@ -94,6 +97,11 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   const [showCurrencySelector, setShowCurrencySelector] = useState(false);
   const [showBulkKeysModal, setShowBulkKeysModal] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [showQRCodeModal, setShowQRCodeModal] = useState(false);
+  const [qrCodeData, setQrCodeData] = useState<string>('');
+  const [showReferralSection, setShowReferralSection] = useState(false);
+  const [discoveredTokens, setDiscoveredTokens] = useState<any[]>([]);
+  const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
   // Determine geolocated language (from browser) and set currency default based on region if possible
   useEffect(() => {
     try {
@@ -262,11 +270,12 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   }, [visible]);
 
   // OAuth providers that actually support OAuth login
+  // Google, Discord, and Pinterest are the main options for QR referrals
   const oauthProviders = [
-    // Primary OAuth Providers (Most Popular)
-    ['google', 'discord', 'unity', 'microsoft'],
+    // Primary OAuth Providers (QR Referral Options)
+    ['google', 'discord', 'pinterest'],
     // Secondary OAuth Providers  
-    ['twitch', 'github', 'gitbook', 'itch', 'facebook'],
+    ['unity', 'microsoft', 'twitch', 'github'],
     // Meta Ecosystem (Facebook OAuth)
     ['instagram', 'threads', 'messenger', 'whatsapp'],
     // Social Media Platforms
@@ -637,6 +646,24 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       }
 
       if (result.success && result.user) {
+        // Track connected provider for token discovery
+        const provider = result.user.provider;
+        if (provider && !connectedProviders.includes(provider)) {
+          setConnectedProviders([...connectedProviders, provider]);
+          
+          // Discover tokens for this OAuth provider
+          const tokenDiscoveryService = OnChainTokenDiscoveryService.getInstance();
+          tokenDiscoveryService.getAllDiscoveredTokens(
+            undefined,
+            undefined,
+            [...connectedProviders, provider]
+          ).then(discoveryResult => {
+            if (discoveryResult.success) {
+              setDiscoveredTokens(discoveryResult.tokens);
+            }
+          });
+        }
+        
         // Proceed with login - risk warning already checked
         onOAuthSuccess(result.user);
         onClose();
@@ -692,11 +719,61 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     );
   };
 
-  const renderProviderRow = (providers: string[], index: number) => (
-    <View key={index} style={styles.providerRow}>
-      {providers.map(renderProviderButton)}
-    </View>
-  );
+  const generateQRCodeForLogin = async (provider?: 'google' | 'discord' | 'pinterest') => {
+    try {
+      if (!user?.userId) {
+        Alert.alert('Error', 'You must be logged in to generate a referral QR code');
+        return;
+      }
+
+      // Use QRReferralService to generate QR with referral tracking
+      const QRReferralService = require('../services/QRReferralService').default;
+      const qrService = QRReferralService.getInstance();
+      
+      // Default to Google if no provider specified
+      const selectedProvider = provider || 'google';
+      
+      const result = await qrService.generateQRCode(
+        user.userId,
+        selectedProvider,
+        undefined // walletAddress can be added later
+      );
+
+      setQrCodeData(result.qrCodeUrl);
+      setShowQRCodeModal(true);
+      
+      Alert.alert('Success', `QR code generated for ${selectedProvider}! Share it to earn referrals.`);
+    } catch (error) {
+      console.error('Error generating QR code:', error);
+      Alert.alert('Error', 'Failed to generate QR code');
+    }
+  };
+
+  const renderProviderRow = (providers: string[], index: number) => {
+    // Check if this row contains Discord - if so, add QR button next to it
+    const hasDiscord = providers.includes('discord');
+    
+    return (
+      <View key={index} style={styles.providerRow}>
+        {providers.map((providerId) => {
+          if (providerId === 'discord') {
+            return (
+              <View key={providerId} style={styles.discordWithQR}>
+                {renderProviderButton(providerId)}
+                <TouchableOpacity
+                  style={[styles.qrButton, { backgroundColor: theme.colors.primary }]}
+                  onPress={generateQRCodeForLogin}
+                >
+                  <Ionicons name="qr-code" size={16} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            );
+          }
+          return renderProviderButton(providerId);
+        })}
+      </View>
+    );
+  };
 
   const renderAdditionalOptions = () => (
     <View style={styles.additionalOptionsContainer}>
@@ -849,6 +926,68 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
             {/* OAuth Providers Grid - Real OAuth Providers Only */}
             <View style={styles.providersContainer}>
               {oauthProviders.map(renderProviderRow)}
+            </View>
+
+            {/* Discovered Tokens/Coins Section - Auto-appearing from OAuth and on-chain */}
+            {discoveredTokens.length > 0 && (
+              <View style={[styles.discoveredTokensSection, { backgroundColor: theme.colors.surface }]}>
+                <View style={styles.discoveredTokensHeader}>
+                  <Ionicons name="sparkles" size={20} color={theme.colors.primary} />
+                  <Text style={[styles.discoveredTokensTitle, { color: theme.colors.text }]}>
+                    Discovered Tokens & Coins
+                  </Text>
+                </View>
+                <View style={styles.discoveredTokensList}>
+                  {discoveredTokens.map((token, index) => (
+                    <View key={`${token.symbol}-${index}`} style={[styles.discoveredTokenItem, { backgroundColor: theme.colors.card }]}>
+                      <View style={styles.discoveredTokenInfo}>
+                        <Text style={[styles.discoveredTokenSymbol, { color: theme.colors.primary }]}>
+                          {token.symbol}
+                        </Text>
+                        <Text style={[styles.discoveredTokenName, { color: theme.colors.textSecondary }]}>
+                          {token.name}
+                        </Text>
+                        <Text style={[styles.discoveredTokenChain, { color: theme.colors.textSecondary }]}>
+                          {token.chain.toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={styles.discoveredTokenBadge}>
+                        <Ionicons 
+                          name={token.source === 'oauth' ? 'link' : 'cube'} 
+                          size={16} 
+                          color={token.source === 'oauth' ? '#10B981' : '#6366F1'} 
+                        />
+                        <Text style={[styles.discoveredTokenSource, { color: theme.colors.textSecondary }]}>
+                          {token.source === 'oauth' ? 'OAuth' : 'On-Chain'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Referrals and QR Section */}
+            <View style={styles.referralSection}>
+              <TouchableOpacity
+                style={[styles.referralToggle, { backgroundColor: theme.colors.surface }]}
+                onPress={() => setShowReferralSection(!showReferralSection)}
+              >
+                <Ionicons 
+                  name={showReferralSection ? "chevron-down" : "chevron-forward"} 
+                  size={20} 
+                  color={theme.colors.primary} 
+                />
+                <Text style={[styles.referralToggleText, { color: theme.colors.text }]}>
+                  Referrals & QR Codes
+                </Text>
+              </TouchableOpacity>
+              
+              {showReferralSection && (
+                <View style={[styles.referralContent, { backgroundColor: theme.colors.surface, maxHeight: 400 }]}>
+                  <QRReferralLeaderboard visible={true} />
+                </View>
+              )}
             </View>
 
             {/* Additional Options */}
@@ -1083,6 +1222,37 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
           onClose={() => setShowBulkKeysModal(false)}
           userId={currentUserId}
         />
+
+        {/* QR Code Modal */}
+        <Modal
+          visible={showQRCodeModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowQRCodeModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.qrModal, { backgroundColor: theme.colors.surface }]}>
+              <View style={styles.qrModalHeader}>
+                <Text style={[styles.qrModalTitle, { color: theme.colors.text }]}>QR Code Login</Text>
+                <TouchableOpacity onPress={() => setShowQRCodeModal(false)}>
+                  <Ionicons name="close" size={24} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+              {qrCodeData ? (
+                <View style={styles.qrCodeContainer}>
+                  <Image source={{ uri: qrCodeData }} style={styles.qrCodeImage} />
+                  <Text style={[styles.qrCodeText, { color: theme.colors.textSecondary }]}>
+                    Scan this QR code to login
+                  </Text>
+                </View>
+              ) : (
+                <Text style={[styles.qrCodeText, { color: theme.colors.textSecondary }]}>
+                  Generating QR code...
+                </Text>
+              )}
+            </View>
+          </View>
+        </Modal>
       </Modal>
     </Modal>
   );
@@ -1580,6 +1750,102 @@ const styles = StyleSheet.create({
   riskWarningText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  discordWithQR: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  qrButton: {
+    padding: 8,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 40,
+    minHeight: 40,
+  },
+  referralSection: {
+    marginVertical: 16,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  referralToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    gap: 8,
+  },
+  referralToggleText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  referralContent: {
+    marginTop: 12,
+    padding: 16,
+    borderRadius: 8,
+    gap: 12,
+  },
+  referralTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  referralButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    gap: 8,
+  },
+  referralButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  referralNote: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    marginTop: 4,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  qrModal: {
+    width: '80%',
+    maxWidth: 400,
+    borderRadius: 16,
+    padding: 24,
+    gap: 16,
+  },
+  qrModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  qrModalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  qrCodeContainer: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  qrCodeImage: {
+    width: 300,
+    height: 300,
+    borderRadius: 8,
+  },
+  qrCodeText: {
+    fontSize: 14,
+    textAlign: 'center',
   },
 });
 

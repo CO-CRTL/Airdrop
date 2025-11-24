@@ -224,6 +224,7 @@ class OAuthTokenMintingService {
 
   /**
    * Execute mint transaction
+   * Access tokens work like any other coin on-chain
    */
   private async executeMint(params: {
     tokenId: string;
@@ -237,13 +238,126 @@ class OAuthTokenMintingService {
     transactionHash?: string;
     error?: string;
   }> {
-    // TODO: Implement actual on-chain minting
-    return {
-      success: true,
-      nftId: params.mintedAs === 'nft' ? `nft_${params.tokenId}` : undefined,
-      coinId: params.mintedAs === 'coin' ? `coin_${params.tokenId}` : undefined,
-      transactionHash: `mint_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-    };
+    try {
+      // Import minting services
+      const NmkrApiService = (await import('./NmkrApiService')).default;
+      const ErgoBadgeMintingService = (await import('./ErgoBadgeMintingService')).default;
+      
+      if (params.mintedAs === 'coin') {
+        // Mint as coin - works like any other coin on-chain
+        // Can be transferred, traded, used in swaps, etc.
+        const coinId = `oauth_coin_${params.oauthProvider}_${params.tokenId}`;
+        const coinSymbol = `OAuth${params.oauthProvider.substring(0, 3).toUpperCase()}`;
+        
+        // Mint on Cardano (primary) - works like any other coin on-chain
+        const cardanoResult = await NmkrApiService.getInstance().mintBadge({
+          recipientAddress: params.issuerWallet,
+          title: `OAuth Access Token: ${params.oauthProvider}`,
+          description: `Access token for ${params.oauthProvider} minted as coin`,
+          metadata: {
+            tokenId: params.tokenId,
+            oauthProvider: params.oauthProvider,
+            type: 'oauth_access_token',
+            mintedAs: 'coin',
+            coinId,
+            coinSymbol,
+            amount: 1, // Access token is 1 unit
+          },
+        });
+
+        // Dual backup on any chain (ERGO default) - all forms of minting support dual backups
+        // ERGO backups can be on any chain - ERG is recommended as the default option
+        // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
+        const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
+        const backupResult = await MultiChainBackupMintingService.mintWithBackup({
+          primaryChain: 'cardano',
+          backupChain: 'ergo', // Default to ERGO, but can be any chain
+          recipientAddress: params.issuerWallet,
+          mintedAs: 'coin',
+          metadata: {
+            tokenId: params.tokenId,
+            oauthProvider: params.oauthProvider,
+            type: 'oauth_access_token',
+            mintedAs: 'coin',
+            coinId,
+            coinSymbol,
+            cardanoTxHash: cardanoResult.transactionHash,
+          },
+          useIagonZK: true, // Use Iagon ZKs for cheapest chain minting
+          settleOnCardano: true, // All minting settles back on Cardano
+        });
+        
+        const ergoResult = {
+          success: backupResult.success,
+          transactionHash: backupResult.backupTxHash,
+        };
+
+        return {
+          success: true,
+          coinId,
+          transactionHash: cardanoResult.transactionHash,
+        };
+      } else {
+        // Mint as NFT
+        const nftId = `oauth_nft_${params.oauthProvider}_${params.tokenId}`;
+        
+        // Mint on Cardano (primary)
+        const cardanoResult = await NmkrApiService.getInstance().mintBadge({
+          recipientAddress: params.issuerWallet,
+          title: `OAuth Access Token: ${params.oauthProvider}`,
+          description: `Access token for ${params.oauthProvider} minted as NFT`,
+          metadata: {
+            tokenId: params.tokenId,
+            oauthProvider: params.oauthProvider,
+            type: 'oauth_access_token',
+            mintedAs: 'nft',
+            nftId,
+          },
+        });
+
+        if (!cardanoResult.success) {
+          return { success: false, error: cardanoResult.error };
+        }
+
+        // Dual backup on any chain (ERGO default) - all forms of minting support dual backups
+        // ERGO backups can be on any chain - ERG is recommended as the default option
+        // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
+        const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
+        const backupResult = await MultiChainBackupMintingService.mintWithBackup({
+          primaryChain: 'cardano',
+          backupChain: 'ergo', // Default to ERGO, but can be any chain
+          recipientAddress: params.issuerWallet,
+          mintedAs: 'nft',
+          metadata: {
+            tokenId: params.tokenId,
+            oauthProvider: params.oauthProvider,
+            type: 'oauth_access_token',
+            mintedAs: 'nft',
+            nftId,
+            cardanoTxHash: cardanoResult.transactionHash,
+          },
+          useIagonZK: true, // Use Iagon ZKs for cheapest chain minting
+          settleOnCardano: true, // All minting settles back on Cardano
+        });
+        
+        const ergoResult = {
+          success: backupResult.success,
+          transactionHash: backupResult.backupTxHash,
+        };
+
+        return {
+          success: true,
+          nftId,
+          transactionHash: cardanoResult.transactionHash,
+        };
+      }
+    } catch (error) {
+      console.error('Error executing OAuth token mint:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to mint OAuth token',
+      };
+    }
   }
 
   /**

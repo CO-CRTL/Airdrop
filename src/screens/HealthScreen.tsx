@@ -25,12 +25,15 @@ import HealthService, {
   type AggregatedHealthData
 } from '../services/HealthService';
 import BetterHelpService, { type BetterHelpRSSItem } from '../services/BetterHelpService';
+import { useAuth } from '../context/UnifiedAuthContext';
+import SmartOAuthRouter from '../components/SmartOAuthRouter';
 
 const { width } = Dimensions.get('window');
 
 type HealthTab = 'overview' | 'fitness' | 'sleep' | 'nutrition' | 'providers' | 'analytics' | 'costs';
 
 const HealthScreen: React.FC = () => {
+  const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<HealthTab>('overview');
   const [loading, setLoading] = useState(false);
   const [healthData, setHealthData] = useState<HealthData[]>([]);
@@ -45,6 +48,7 @@ const HealthScreen: React.FC = () => {
   const [showSourceConfig, setShowSourceConfig] = useState(false);
   const [betterHelpItems, setBetterHelpItems] = useState<BetterHelpRSSItem[]>([]);
   const [betterHelpLoading, setBetterHelpLoading] = useState(false);
+  const [showOAuthRouter, setShowOAuthRouter] = useState(false);
 
   const healthService = HealthService.getInstance();
   const betterHelpService = BetterHelpService.getInstance();
@@ -1116,6 +1120,42 @@ const HealthScreen: React.FC = () => {
         );
     }
   };
+
+  // Show OAuth router if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <AppHeader title="Health & Wellness" />
+        <View style={styles.emptyState}>
+          <Ionicons name="lock-closed" size={64} color="#6B7280" />
+          <Text style={styles.emptyText}>
+            Connect Health Providers
+          </Text>
+          <Text style={styles.emptySubtext}>
+            Connect OAuth providers to access health data and analytics
+          </Text>
+          {showOAuthRouter ? (
+            <SmartOAuthRouter
+              targetFeature="health"
+              onComplete={() => {
+                setShowOAuthRouter(false);
+                loadHealthData();
+              }}
+              onCancel={() => setShowOAuthRouter(false)}
+            />
+          ) : (
+            <TouchableOpacity
+              onPress={() => setShowOAuthRouter(true)}
+              style={styles.connectButton}
+            >
+              <Ionicons name="log-in" size={20} color="#FFFFFF" />
+              <Text style={styles.connectButtonText}>Set Up OAuth</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
-  Dimensions
+  Dimensions,
+  FlatList
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import AppHeader from '../components/AppHeader';
 import StoriesCircleRow, { StorySource } from '../components/common/StoriesCircleRow';
+import VideoPreviewPlayer from '../components/watch/VideoPreviewPlayer';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -22,6 +24,7 @@ interface VideoContent {
   id: string;
   title: string;
   thumbnail: string;
+  videoUrl?: string;
   duration?: string;
   channel: string;
   views: number;
@@ -35,6 +38,9 @@ const WatchScreen: React.FC = () => {
   const [videos, setVideos] = useState<VideoContent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedStorySource, setSelectedStorySource] = useState<string | null>(null);
+  const [currentVideo, setCurrentVideo] = useState<VideoContent | null>(null);
+  const [autoPlayEnabled, setAutoPlayEnabled] = useState(true);
+  const flatListRef = useRef<FlatList>(null);
 
   // Stories sources - Snapchat, Instagram, WhatsApp, Messenger, Facebook, Pinterest
   const storySources: StorySource[] = [
@@ -103,8 +109,35 @@ const WatchScreen: React.FC = () => {
     setIsLoading(true);
     try {
       // This would load video content from various sources
-      // Placeholder for now
-      setVideos([]);
+      // For demo, create sample videos with auto-play capability
+      const sampleVideos: VideoContent[] = [
+        {
+          id: '1',
+          title: 'Sample Video 1',
+          thumbnail: 'https://via.placeholder.com/400x225',
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+          duration: '10:30',
+          channel: 'Demo Channel',
+          views: 12345,
+          source: 'youtube',
+        },
+        {
+          id: '2',
+          title: 'Sample Video 2',
+          thumbnail: 'https://via.placeholder.com/400x225',
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+          duration: '5:15',
+          channel: 'Demo Channel 2',
+          views: 6789,
+          source: 'vimeo',
+        },
+      ];
+      setVideos(sampleVideos);
+      
+      // Auto-play first video if enabled
+      if (autoPlayEnabled && sampleVideos.length > 0 && sampleVideos[0].videoUrl) {
+        setCurrentVideo(sampleVideos[0]);
+      }
     } catch (error) {
       console.error('Error loading videos:', error);
     } finally {
@@ -123,11 +156,22 @@ const WatchScreen: React.FC = () => {
     console.log('Loading stories from:', platformId);
   };
 
+  const handleVideoPress = (video: VideoContent) => {
+    if (video.videoUrl) {
+      setCurrentVideo(video);
+    }
+  };
+
   const renderVideoCard = (video: VideoContent) => (
     <TouchableOpacity
       key={video.id}
-      style={[styles.videoCard, { backgroundColor: theme.colors.surface }]}
+      style={[
+        styles.videoCard,
+        { backgroundColor: theme.colors.surface },
+        currentVideo?.id === video.id && styles.videoCardActive
+      ]}
       activeOpacity={0.7}
+      onPress={() => handleVideoPress(video)}
     >
       <Image
         source={{ uri: video.thumbnail }}
@@ -139,6 +183,12 @@ const WatchScreen: React.FC = () => {
         {video.duration && (
           <View style={styles.durationBadge}>
             <Text style={styles.durationText}>{video.duration}</Text>
+          </View>
+        )}
+        {currentVideo?.id === video.id && (
+          <View style={styles.playingIndicator}>
+            <Ionicons name="radio-button-on" size={16} color="#10B981" />
+            <Text style={styles.playingText}>Playing</Text>
           </View>
         )}
       </View>
@@ -233,6 +283,17 @@ const WatchScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
+
+      {/* Video Preview Player in Corner */}
+      {currentVideo && currentVideo.videoUrl && (
+        <VideoPreviewPlayer
+          videoUrl={currentVideo.videoUrl}
+          thumbnailUrl={currentVideo.thumbnail}
+          title={currentVideo.title}
+          autoPlay={autoPlayEnabled}
+          position="bottom-right"
+        />
+      )}
     </SafeAreaView>
   );
 };
@@ -295,6 +356,27 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     marginBottom: 16,
+  },
+  videoCardActive: {
+    borderWidth: 2,
+    borderColor: '#10B981',
+  },
+  playingIndicator: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  playingText: {
+    color: '#10B981',
+    fontSize: 12,
+    fontWeight: '600',
   },
   videoThumbnail: {
     width: '100%',

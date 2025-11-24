@@ -76,7 +76,34 @@ const ZapPositions: React.FC<ZapPositionsProps> = ({ walletAddress }) => {
     }
   };
 
-  // Note: Enhance/Reinvest functionality removed - Zap In handles all operations
+  const handleReinvest = async (poolId: string, harvestedAmount: number) => {
+    try {
+      Alert.alert(
+        'ENHANCE (Reinvest Fees)',
+        'Reinvest your harvested fees back into this liquidity position?\n\n• Fees will be split 50/50 for the token pair\n• Reinvested amount will earn additional yield\n• This compounds your earnings over time\n• NO platform fees - only DEX and on-chain fees',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'REINVEST',
+            onPress: async () => {
+              try {
+                const txHash = await zapService.executeReinvest(walletAddress, poolId, harvestedAmount);
+                Alert.alert(
+                  'Success!',
+                  `ENHANCE transaction submitted!\nTx Hash: ${txHash.substring(0, 20)}...\n\nYour fees have been reinvested for compound growth. NO platform fees - only DEX and on-chain fees.`
+                );
+                await loadPositions(); // Refresh positions
+              } catch (error) {
+                Alert.alert('Error', error.message || 'Failed to reinvest');
+              }
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('Error reinvesting:', error);
+    }
+  };
 
   const getAprColor = (apr: number) => {
     if (apr < 5) return '#EF4444';
@@ -174,7 +201,13 @@ const ZapPositions: React.FC<ZapPositionsProps> = ({ walletAddress }) => {
                 onPress={() => {/* TODO: Navigate to ZAP-IN modal */}}
                 style={styles.zapInButton}
               />
-              {/* Note: Enhance/Reinvest removed - Zap In handles all operations */}
+              {position.accruedFees > 0 && (
+                <Button
+                  title="ENHANCE (Reinvest)"
+                  onPress={() => handleReinvest(position.poolId, position.accruedFees)}
+                  style={styles.reinvestButton}
+                />
+              )}
               <Button
                 title="ZAP-OUT (Withdraw)"
                 onPress={() => handleWithdraw(position.poolId, position.lpTokens)}
@@ -303,7 +336,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#8B5CF6',
   },
-  // reinvestButton removed - Enhance functionality removed
+  reinvestButton: {
+    flex: 1,
+    backgroundColor: '#06B6D4',
+  },
   withdrawButton: {
     flex: 1,
     backgroundColor: '#EF4444',

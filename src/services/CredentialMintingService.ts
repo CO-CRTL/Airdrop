@@ -66,6 +66,9 @@ export interface CredentialMintResult {
   cardanoTxHash?: string;
   ergoBackupTxHash?: string;
   assetId?: string;
+  coinId?: string; // For coin minting
+  nftId?: string; // For NFT minting
+  mintedAs?: 'nft' | 'coin';
   printJobId?: string;
   error?: string;
 }
@@ -175,11 +178,13 @@ export default class CredentialMintingService {
 
   /**
    * Mint credential (data-only, no image)
+   * Supports dual minting: NFT or Coin
    */
   async mintCredential(params: {
     policyId: string;
     recipientWallet: string;
     credentialData: CredentialData;
+    mintedAs?: 'nft' | 'coin'; // Dual minting support
     mintAndPrint?: boolean; // One-step mint + print
   }): Promise<CredentialMintResult> {
     try {
@@ -190,26 +195,56 @@ export default class CredentialMintingService {
         return { success: false, error: canMint.reason };
       }
       
-      // 2. Mint on Cardano (primary)
-      const cardanoResult = await this.mintOnCardano({
-        policyId: params.policyId,
-        recipientAddress: params.recipientWallet,
-        metadata: params.credentialData, // Data-only, no image
-      });
+      const mintedAs = params.mintedAs || 'nft'; // Default to NFT if not specified
+      
+      // 2. Mint on Cardano (primary) - supports both NFT and Coin
+      let cardanoResult: { success: boolean; transactionHash?: string; assetId?: string; coinId?: string; nftId?: string; error?: string };
+      
+      if (mintedAs === 'coin') {
+        // Mint as coin - works like any other coin on-chain
+        cardanoResult = await this.mintCredentialAsCoin({
+          policyId: params.policyId,
+          recipientAddress: params.recipientWallet,
+          credentialData: params.credentialData,
+        });
+      } else {
+        // Mint as NFT (default)
+        cardanoResult = await this.mintOnCardano({
+          policyId: params.policyId,
+          recipientAddress: params.recipientWallet,
+          metadata: params.credentialData, // Data-only, no image
+        });
+      }
       
       if (!cardanoResult.success) {
         return { success: false, error: cardanoResult.error };
       }
       
-      // 3. Backup mint on ERGO (0 fees, cross-chain proof)
-      const ergoResult = await this.mintOnErgo({
-        policyId: params.policyId, // Uses cross-chain backup policy ID
+      // 3. Backup mint on any chain (ERGO default, but can be any chain)
+      // ERGO backups can be on any chain - ERG is recommended as the default option
+      // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
+      // Nodes run both chains to be aligned
+      const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
+      const backupResult = await MultiChainBackupMintingService.mintWithBackup({
+        primaryChain: 'cardano',
+        backupChain: 'ergo', // Default to ERGO, but can be any chain
         recipientAddress: params.recipientWallet,
+        mintedAs,
         metadata: {
           ...params.credentialData,
-          cardanoTxHash: cardanoResult.transactionHash, // Link to Cardano
-        }
+          cardanoTxHash: cardanoResult.transactionHash,
+          policyId: params.policyId,
+          mintedAs,
+        },
+        useIagonZK: true, // Use Iagon ZKs for cheapest chain minting
+        settleOnCardano: true, // All minting settles back on Cardano
       });
+      
+      const ergoResult = {
+        success: backupResult.success,
+        transactionHash: backupResult.backupTxHash,
+        error: backupResult.error,
+      };
       
       // 4. Update policy supply
       const policy = this.policies.get(params.policyId);
@@ -232,8 +267,11 @@ export default class CredentialMintingService {
       return {
         success: true,
         cardanoTxHash: cardanoResult.transactionHash,
-        ergoBackupTxHash: ergoResult.transactionHash,
+        ergoBackupTxHash: backupResult.backupTxHash,
         assetId: cardanoResult.assetId,
+        coinId: cardanoResult.coinId,
+        nftId: cardanoResult.nftId,
+        mintedAs,
         printJobId,
       };
     } catch (error) {
@@ -372,6 +410,69 @@ This certificate is verified on-chain and cannot be forged.
       Crypto.CryptoDigestAlgorithm.SHA256,
       input
     );
+  }
+
+  /**
+   * Mint credential as coin (works like any other coin on-chain)
+   * All forms of minting support dual backups: Cardano (primary) + ERGO (0 fees)
+   */
+  private async mintCredentialAsCoin(params: {
+    policyId: string;
+    recipientAddress: string;
+    credentialData: CredentialData;
+  }): Promise<{ success: boolean; transactionHash?: string; coinId?: string; cardanoTxHash?: string; ergoBackupTxHash?: string; error?: string }> {
+    try {
+      const coinId = `credential_coin_${params.policyId}_${params.credentialData.certificateNumber}`;
+      const coinSymbol = `CRED${params.credentialData.credentialType.substring(0, 3).toUpperCase()}`;
+      
+      // Mint on Cardano as coin (primary)
+      const nmkrService = NmkrApiService.getInstance();
+      const cardanoResult = await nmkrService.mintBadge({
+        recipientAddress: params.recipientAddress,
+        title: `${params.credentialData.credentialType} Credential: ${params.credentialData.certificateNumber}`,
+        description: `Credential for ${params.credentialData.recipientName} minted as coin`,
+        policyId: params.policyId,
+        metadata: {
+          ...params.credentialData,
+          type: 'credential',
+          mintedAs: 'coin',
+          coinId,
+          coinSymbol,
+          amount: 1,
+        },
+      });
+
+      if (!cardanoResult.success) {
+        return { success: false, error: cardanoResult.error };
+      }
+
+      // Dual backup on ERGO (0 fees) - all forms of minting support dual backups
+      const ergoResult = await this.mintOnErgo({
+        policyId: params.policyId,
+        recipientAddress: params.recipientAddress,
+        metadata: {
+          ...params.credentialData,
+          cardanoTxHash: cardanoResult.transactionHash,
+          mintedAs: 'coin',
+          coinId,
+          coinSymbol,
+        },
+      });
+
+      return {
+        success: true,
+        transactionHash: cardanoResult.transactionHash,
+        cardanoTxHash: cardanoResult.transactionHash,
+        ergoBackupTxHash: ergoResult.transactionHash,
+        coinId,
+      };
+    } catch (error) {
+      console.error('Error minting credential as coin:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to mint credential as coin',
+      };
+    }
   }
 
   /**

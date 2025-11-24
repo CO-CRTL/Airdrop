@@ -106,27 +106,36 @@ const UnifiedWalletDisplay: React.FC = () => {
           </Text>
         </View>
 
-        {/* OAuth Providers */}
+        {/* OAuth Providers & Items */}
         <View style={styles.balanceCard}>
           <Text style={[styles.balanceLabel, { color: theme.colors.textSecondary }]}>
-            Connected OAuth Providers
+            OAuth Providers & Items
           </Text>
           {oauthProviders.length > 0 ? (
             <View style={styles.oauthList}>
               {oauthProviders.map((provider) => (
-                <View key={provider} style={styles.oauthItem}>
-                  <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
-                  <Text style={[styles.oauthText, { color: theme.colors.text }]}>
-                    {provider.charAt(0).toUpperCase() + provider.slice(1)}
-                  </Text>
-                </View>
+                <TouchableOpacity 
+                  key={provider} 
+                  style={[styles.oauthItem, { backgroundColor: theme.colors.card }]}
+                >
+                  <View style={styles.oauthItemContent}>
+                    <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
+                    <Text style={[styles.oauthText, { color: theme.colors.text }]}>
+                      {provider.charAt(0).toUpperCase() + provider.slice(1)}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
               ))}
             </View>
           ) : (
             <Text style={[styles.noOAuthText, { color: theme.colors.textSecondary }]}>
-              No OAuth providers connected. Connect OAuth to access cloud features.
+              No OAuth providers connected. Connect OAuth to access cloud features and show items.
             </Text>
           )}
+          <Text style={[styles.oauthNote, { color: theme.colors.textSecondary }]}>
+            OAuth items, tokens, and coins are displayed here. Create OAuth tokens/coins under your header to list them.
+          </Text>
         </View>
       </View>
     </ScrollView>
@@ -184,6 +193,24 @@ const styles = StyleSheet.create({
   loadingText: {
     textAlign: 'center',
     padding: 32,
+  },
+  oauthItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  oauthItemContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  oauthNote: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    marginTop: 8,
   },
 });
 

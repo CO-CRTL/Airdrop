@@ -14,6 +14,16 @@ export interface OAuthProviderConfig {
 export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
   // 🔐 PARENT OAUTH PROVIDERS
   {
+    id: 'coti',
+    name: 'COTI',
+    displayName: 'COTI',
+    tier: 'safe',
+    icon: 'link',
+    color: '#00D4AA',
+    description: 'COTI Chain - DJED stablecoin ecosystem, separate chain at login',
+    recommended: true,
+  },
+  {
     id: 'ramp',
     name: 'Ramp',
     displayName: 'Ramp',

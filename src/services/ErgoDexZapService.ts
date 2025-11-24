@@ -231,7 +231,54 @@ class ErgoDexZapService {
     }
   }
 
-  // Note: Enhance functionality removed - Zap In handles all operations
+  /**
+   * Execute ENHANCE (reinvest rewards into pool)
+   * NO platform fees - only Ergo DEX fees and on-chain fees
+   */
+  public async executeEnhance(
+    walletAddress: string,
+    poolId: string,
+    harvestedAmount: number
+  ): Promise<string> {
+    try {
+      // Try Ergo DEX API first
+      try {
+        const response = await fetch(`${this.ergoDexUrl}/zap/enhance`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            wallet_address: walletAddress,
+            pool_id: poolId,
+            harvested_amount: harvestedAmount.toString()
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          return data.tx_hash || data.txHash || '';
+        }
+      } catch (apiError) {
+        console.log('Ergo DEX API enhance not available, building transaction directly');
+      }
+
+      // Build enhance transaction directly
+      // Reinvest harvested rewards back into the pool
+      const ergoService = ErgoBlockchainService.getInstance();
+      
+      // This would:
+      // 1. Get harvested rewards
+      // 2. Split into tokenA and tokenB (or swap to get both)
+      // 3. Add liquidity with both tokens
+      // For now, placeholder
+      
+      throw new Error('Direct enhance transaction building not yet implemented - use Ergo DEX API or build via SDK');
+    } catch (error) {
+      console.error('Error executing Ergo Enhance:', error);
+      throw error;
+    }
+  }
 
   /**
    * Get ZAP-OUT quote

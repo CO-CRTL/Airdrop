@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import FriendsService, { Friend, PlatformConnection } from '../../services/FriendsService';
 import PersonalCalendarService from '../../services/PersonalCalendarService';
+import ColorPaletteService from '../../services/ColorPaletteService';
 import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface FriendPlatformCardProps {
@@ -27,15 +28,38 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
   const [hovered, setHovered] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [hasBirthday, setHasBirthday] = useState(false);
+  const [giftColor, setGiftColor] = useState('#FF6B9D');
   const navigation = useNavigation();
   const { user } = useAuth();
 
   const friendsService = FriendsService.getInstance();
   const personalCalendarService = PersonalCalendarService.getInstance();
+  const colorPaletteService = ColorPaletteService.getInstance();
 
   useEffect(() => {
     checkBirthday();
+    loadGiftColor();
   }, [friend, user?.userId]);
+
+  const loadGiftColor = async () => {
+    if (!hasBirthday) return;
+    
+    try {
+      const palette = await colorPaletteService.getActivePalette();
+      if (palette.mode === 'rainbow' || palette.mode === 'interactive') {
+        // Use rainbow/interactive mode - cycle through colors
+        const colors = palette.colors.length > 0 ? palette.colors : colorPaletteService.getRainbowColors();
+        const index = Math.floor(Math.random() * colors.length);
+        setGiftColor(colors[index]);
+      } else {
+        // Use static color from palette
+        const color = await colorPaletteService.getComponentColor('gift', 'gift', undefined, 0);
+        setGiftColor(color);
+      }
+    } catch (error) {
+      console.error('Error loading gift color:', error);
+    }
+  };
 
   const checkBirthday = async () => {
     if (!user?.userId) return;
@@ -161,7 +185,7 @@ const FriendPlatformCard: React.FC<FriendPlatformCardProps> = ({
                 style={styles.giftIcon}
                 onPress={handleGiftPress}
               >
-                <Ionicons name="gift" size={20} color="#FF6B9D" />
+                <Ionicons name="gift" size={20} color={giftColor} />
               </TouchableOpacity>
             )}
           </View>

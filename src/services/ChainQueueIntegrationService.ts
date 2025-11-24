@@ -221,6 +221,25 @@ export default class ChainQueueIntegrationService {
       },
       integrationStatus: 'pending',
     },
+    {
+      chainId: 'theta',
+      chainName: 'THETA Network',
+      networkType: 'mainnet',
+      layer: 1,
+      queueEnabled: true,
+      queueStrategy: 'back-to-front',
+      settlementChain: 'theta',
+      apiEndpoint: 'https://api.thetatoken.org',
+      requiresApiKey: false,
+      capabilities: {
+        airdrops: true,
+        voting: true,
+        minting: true,
+        transfers: true,
+        smartContracts: true,
+      },
+      integrationStatus: 'active',
+    },
   ];
 
   private constructor() {
