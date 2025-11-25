@@ -62,15 +62,12 @@ class ColorPaletteService {
   private readonly ACTIVE_PALETTE_KEY = 'active_color_palette';
   private readonly ACTIVE_FLOW_KEY = 'active_color_flow_';
 
-  // Rainbow colors based on airdrop allocated cycle (7 colors)
+  // Rainbow colors based on airdrop allocated cycle
   private readonly RAINBOW_COLORS = [
-    '#FF0080', // Pink
-    '#FF7F00', // Orange
-    '#FFFF00', // Yellow
-    '#00FF00', // Green
-    '#0080FF', // Blue
-    '#8000FF', // Indigo
-    '#FF00FF'  // Magenta
+    '#FF0080', '#FF4DA6', '#FF7FCC', '#FF99D9', 
+    '#FFB3E6', '#FFCCF2', '#FFE5F9', '#FFFFFF',
+    '#E5F9FF', '#CCF2FF', '#B3E6FF', '#99D9FF',
+    '#7FCCFF', '#4DA6FF', '#0080FF', '#0066FF'
   ];
 
   // Theme presets

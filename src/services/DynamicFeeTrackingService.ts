@@ -260,3 +260,4 @@ class DynamicFeeTrackingService {
 
 export default DynamicFeeTrackingService.getInstance();
 
+

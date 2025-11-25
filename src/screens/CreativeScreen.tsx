@@ -20,7 +20,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
-import { useOAuthProviderManager } from '../hooks/useOAuthProviderManager';
 import PalantirIntegrationService from '../services/PalantirIntegrationService';
 import ModelBuilderService, { ModelConfig, ModelType, Blockchain } from '../services/ModelBuilderService';
 import ModelMarketplaceService from '../services/ModelMarketplaceService';
@@ -40,18 +39,14 @@ import DisplayOverlay from '../components/creative/DisplayOverlay';
 import QueueDesigner from '../components/creative/QueueDesigner';
 import CreativeOAuthRequirements from '../components/creative/CreativeOAuthRequirements';
 import CreativeOAuthHeader from '../components/creative/CreativeOAuthHeader';
-import CreativeTodoDropdown from '../components/creative/CreativeTodoDropdown';
 import ConstructionCostCalculatorService, { ProjectSpecification, ProjectEstimate } from '../services/ConstructionCostCalculatorService';
 import ConstructionCostBreakdown from '../components/construction/ConstructionCostBreakdown';
-import MessageList from '../components/chat/MessageList';
-import MessageInput from '../components/chat/MessageInput';
 
 type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts' | 'datasets' | 'widgets' | 'coin_market' | 'builder' | 'queue_designer' | 'construction';
 
 const CreativeScreen: React.FC = () => {
   const { theme } = useTheme();
   const { user, isAuthenticated } = useAuth();
-  const { providerSetup } = useOAuthProviderManager();
   const [activeTab, setActiveTab] = useState<Tab>('build');
   const [loading, setLoading] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -121,11 +116,6 @@ const CreativeScreen: React.FC = () => {
 
   // Coin Market tab state
   const [showCoinMarketEditor, setShowCoinMarketEditor] = useState(false);
-  const [showTodoDropdown, setShowTodoDropdown] = useState(false);
-  const [showChat, setShowChat] = useState(false);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [chatMessages, setChatMessages] = useState<any[]>([]);
-  const [autoBuilding, setAutoBuilding] = useState(false);
 
   useEffect(() => {
     if (user?.userId) {
@@ -974,46 +964,7 @@ const CreativeScreen: React.FC = () => {
     </ScrollView>
   );
 
-  // Auto-start building when OAuth is connected
-  useEffect(() => {
-    if (isAuthenticated && user?.userId && providerSetup?.oauthConnections && providerSetup.oauthConnections.length > 0 && !autoBuilding) {
-      triggerAutoBuild();
-    }
-  }, [isAuthenticated, user?.userId, providerSetup?.oauthConnections, autoBuilding]);
-
-  const triggerAutoBuild = async () => {
-    if (autoBuilding) return;
-    setAutoBuilding(true);
-    
-    try {
-      // Models choose which free providers to use
-      const availableProviders = providerSetup?.oauthConnections || [];
-      const freeProviders = availableProviders.filter(p => 
-        ['google', 'github', 'discord', 'microsoft'].includes(p)
-      );
-      
-      if (freeProviders.length > 0) {
-        // Start building/generating with available free providers
-        const buildMessage = {
-          id: `msg_${Date.now()}`,
-          text: `🚀 Starting Creative board generation with ${freeProviders.length} OAuth provider(s): ${freeProviders.join(', ')}`,
-          sender: { id: 'system', username: 'System' },
-          timestamp: new Date(),
-          type: 'system',
-        };
-        setChatMessages([buildMessage]);
-        setShowChat(true);
-        
-        // TODO: Trigger actual build/generation process
-        // This would call services to start creating the creative board
-        console.log('Auto-building with providers:', freeProviders);
-      }
-    } catch (error) {
-      console.error('Error triggering auto-build:', error);
-    }
-  };
-
-  // Show empty state with popup when not logged in
+  // Show empty state with OAuth requirements when not logged in
   if (!isAuthenticated || !user) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -1037,21 +988,7 @@ const CreativeScreen: React.FC = () => {
             </Text>
           </View>
 
-          <Modal
-            visible={true}
-            animationType="slide"
-            presentationStyle="pageSheet"
-            transparent={false}
-          >
-            <View style={[styles.modalContainer, { backgroundColor: theme.colors.background }]}>
-              <View style={[styles.modalHeader, { backgroundColor: theme.colors.surface }]}>
-                <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
-                  OAuth Connections Required
-                </Text>
-              </View>
-              <CreativeOAuthRequirements />
-            </View>
-          </Modal>
+          <CreativeOAuthRequirements />
         </View>
       </View>
     );
@@ -1061,32 +998,15 @@ const CreativeScreen: React.FC = () => {
     <>
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerText}>
-            <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
-              Creative - On-Chain AI
-            </Text>
-            <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}>
-              Build, deploy, and sell AI models
-            </Text>
-          </View>
-          {!showChat && !showPrompt && (
-            <TouchableOpacity
-              style={[styles.todoButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowTodoDropdown(true)}
-            >
-              <Ionicons name="checkmark-done-circle" size={20} color="#FFFFFF" />
-              <Text style={styles.todoButtonText}>Todos</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
+          Creative - On-Chain AI
+        </Text>
+        <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}>
+          Build, deploy, and sell AI models
+        </Text>
       </View>
 
       <CreativeOAuthHeader />
-
-      <View style={styles.splitLayout}>
-        {/* Main Content */}
-        <View style={styles.mainContent}>
 
       <View style={[styles.tabs, { backgroundColor: theme.colors.surface }]}>
         {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts', 'datasets', 'widgets', 'coin_market', 'builder', 'queue_designer', 'construction'] as Tab[]).map((tab) => (
@@ -1132,49 +1052,6 @@ const CreativeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       )}
-        </View>
-
-        {/* Chat on the Right */}
-        {showChat && (
-          <View style={[styles.chatPanel, { backgroundColor: theme.colors.surface }]}>
-            <View style={[styles.chatHeader, { borderBottomColor: theme.colors.border }]}>
-              <Text style={[styles.chatTitle, { color: theme.colors.text }]}>Creative Assistant</Text>
-              <TouchableOpacity onPress={() => setShowChat(false)}>
-                <Ionicons name="close" size={24} color={theme.colors.text} />
-              </TouchableOpacity>
-            </View>
-            <MessageList
-              messages={chatMessages}
-              currentUser={user}
-              onReact={() => {}}
-              onReply={() => {}}
-              onAvatarPress={() => {}}
-              onRetry={() => {}}
-              onLoadMore={() => {}}
-              isLoadingMore={false}
-              hasMore={false}
-              typingUsers={[]}
-              onEndReached={() => {}}
-              onEndReachedThreshold={0.1}
-            />
-            <MessageInput
-              onSendMessage={(text) => {
-                const newMessage = {
-                  id: `msg_${Date.now()}`,
-                  text,
-                  sender: { id: user.userId, username: user.username || 'You' },
-                  timestamp: new Date(),
-                  type: 'text',
-                };
-                setChatMessages([...chatMessages, newMessage]);
-              }}
-              onShowAttachmentOptions={() => {}}
-              onShowEmojiPicker={() => {}}
-              userId={user.userId}
-            />
-          </View>
-        )}
-      </View>
     </View>
 
     <CoinMarketCustomizationEditor
@@ -1191,13 +1068,6 @@ const CreativeScreen: React.FC = () => {
     <QueueDesigner
       visible={showQueueDesigner}
       onClose={() => setShowQueueDesigner(false)}
-    />
-
-    <CreativeTodoDropdown
-      visible={showTodoDropdown}
-      onClose={() => setShowTodoDropdown(false)}
-      chatVisible={showChat}
-      promptVisible={showPrompt}
     />
     </>
   );
@@ -1640,63 +1510,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     maxWidth: 400,
     marginBottom: 24,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerText: {
-    flex: 1,
-  },
-  todoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
-  },
-  todoButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  splitLayout: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  mainContent: {
-    flex: showChat ? 0.6 : 1,
-  },
-  chatPanel: {
-    flex: 0.4,
-    borderLeftWidth: 1,
-    borderLeftColor: '#E5E7EB',
-  },
-  chatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-  },
-  chatTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
-    padding: 20,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
   },
 });
 
