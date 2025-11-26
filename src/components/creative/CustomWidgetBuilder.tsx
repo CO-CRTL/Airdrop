@@ -27,7 +27,6 @@ import PageManagementPanel from './PageManagementPanel';
 import ToolSuitePanel from './ToolSuitePanel';
 import Hotbar from './Hotbar';
 import LoadoutManager from './LoadoutManager';
-import ValidatorNotificationOverlay from '../ValidatorNotificationOverlay';
 
 interface CustomWidgetBuilderProps {
   screenId?: string;
@@ -51,7 +50,6 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
   const [viewMode, setViewMode] = useState<'2d' | '3d' | 'mixed'>('2d');
   const [currentFlow, setCurrentFlow] = useState<Flow | null>(null);
   const [connectedOAuth, setConnectedOAuth] = useState<string[]>([]);
-  const [layoutSwapped, setLayoutSwapped] = useState(false);
 
   const loadoutService = CreativeLoadoutService;
   const aiService = CreativeAIService;
@@ -155,9 +153,6 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Validator Notification Overlay - Prominent on top of loadouts */}
-      <ValidatorNotificationOverlay visible={true} />
-      
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
         <View style={styles.headerLeft}>
@@ -232,104 +227,63 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
               console.log('Run/Stop:', action);
             }}
             currentFlow={currentFlow}
-            onMirrorLayout={() => setLayoutSwapped(!layoutSwapped)}
           />
         )}
 
         {/* Canvas Area */}
         <View style={[styles.canvasArea, { backgroundColor: theme.colors.background }]}>
-          {!layoutSwapped ? (
-            <>
-              <View style={styles.canvasHeader}>
-                <View style={styles.viewModeSelector}>
-                  <TouchableOpacity
-                    style={[styles.viewModeButton, viewMode === '2d' && styles.viewModeActive]}
-                    onPress={() => setViewMode('2d')}
-                  >
-                    <Text style={[styles.viewModeText, { color: theme.colors.text }]}>2D</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.viewModeButton, viewMode === '3d' && styles.viewModeActive]}
-                    onPress={() => setViewMode('3d')}
-                  >
-                    <Text style={[styles.viewModeText, { color: theme.colors.text }]}>3D</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.viewModeButton, viewMode === 'mixed' && styles.viewModeActive]}
-                    onPress={() => setViewMode('mixed')}
-                  >
-                    <Text style={[styles.viewModeText, { color: theme.colors.text }]}>Mixed</Text>
-                  </TouchableOpacity>
-                </View>
+          <View style={styles.canvasHeader}>
+            <View style={styles.viewModeSelector}>
+              <TouchableOpacity
+                style={[styles.viewModeButton, viewMode === '2d' && styles.viewModeActive]}
+                onPress={() => setViewMode('2d')}
+              >
+                <Text style={[styles.viewModeText, { color: theme.colors.text }]}>2D</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.viewModeButton, viewMode === '3d' && styles.viewModeActive]}
+                onPress={() => setViewMode('3d')}
+              >
+                <Text style={[styles.viewModeText, { color: theme.colors.text }]}>3D</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.viewModeButton, viewMode === 'mixed' && styles.viewModeActive]}
+                onPress={() => setViewMode('mixed')}
+              >
+                <Text style={[styles.viewModeText, { color: theme.colors.text }]}>Mixed</Text>
+              </TouchableOpacity>
+            </View>
 
-                <TouchableOpacity
-                  style={styles.clearCanvasButton}
-                  onPress={() => setClearCanvasMode(!clearCanvasMode)}
-                >
-                  <Ionicons
-                    name={clearCanvasMode ? 'brush' : 'brush-outline'}
-                    size={20}
-                    color={theme.colors.text}
-                  />
-                  <Text style={[styles.clearCanvasText, { color: theme.colors.text }]}>
-                    {clearCanvasMode ? 'AI Mode' : 'Clear Canvas'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Canvas Content */}
-              <View style={styles.canvas}>
-                <Text style={[styles.canvasPlaceholder, { color: theme.colors.textSecondary }]}>
-                  Canvas Area - {viewMode.toUpperCase()} Mode
-                </Text>
-                {currentFlow && (
-                  <Text style={[styles.flowInfo, { color: theme.colors.textSecondary }]}>
-                    Flow: {currentFlow.name} (Claude default)
-                  </Text>
-                )}
-                
-                {/* OAuth Items Display */}
-                {connectedOAuth.length > 0 && (
-                  <View style={[styles.oauthItemsSection, { backgroundColor: theme.colors.surface }]}>
-                    <Text style={[styles.oauthItemsTitle, { color: theme.colors.text }]}>
-                      OAuth Items
-                    </Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                      {connectedOAuth.map((provider) => (
-                        <View 
-                          key={provider} 
-                          style={[styles.oauthItemCard, { backgroundColor: theme.colors.card }]}
-                        >
-                          <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
-                          <Text style={[styles.oauthItemText, { color: theme.colors.text }]}>
-                            {provider.charAt(0).toUpperCase() + provider.slice(1)}
-                          </Text>
-                        </View>
-                      ))}
-                    </ScrollView>
-                    <Text style={[styles.oauthItemsNote, { color: theme.colors.textSecondary }]}>
-                      OAuth items, tokens, and coins are displayed here
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </>
-          ) : (
-            /* Swapped: Show Tool Suite in header area */
-            rightBarVisible && (
-              <ToolSuitePanel
-                loadout={currentLoadout}
-                connectedOAuth={connectedOAuth}
-                onToolSelect={(tool) => {
-                  console.log('Tool selected:', tool);
-                }}
+            <TouchableOpacity
+              style={styles.clearCanvasButton}
+              onPress={() => setClearCanvasMode(!clearCanvasMode)}
+            >
+              <Ionicons
+                name={clearCanvasMode ? 'brush' : 'brush-outline'}
+                size={20}
+                color={theme.colors.text}
               />
-            )
-          )}
+              <Text style={[styles.clearCanvasText, { color: theme.colors.text }]}>
+                {clearCanvasMode ? 'AI Mode' : 'Clear Canvas'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Canvas Content */}
+          <View style={styles.canvas}>
+            <Text style={[styles.canvasPlaceholder, { color: theme.colors.textSecondary }]}>
+              Canvas Area - {viewMode.toUpperCase()} Mode
+            </Text>
+            {currentFlow && (
+              <Text style={[styles.flowInfo, { color: theme.colors.textSecondary }]}>
+                Flow: {currentFlow.name} (Claude default)
+              </Text>
+            )}
+          </View>
         </View>
 
-        {/* Right Bar - Tool Suite or Header */}
-        {rightBarVisible && !layoutSwapped && (
+        {/* Right Bar - Tool Suite */}
+        {rightBarVisible && (
           <ToolSuitePanel
             loadout={currentLoadout}
             connectedOAuth={connectedOAuth}
@@ -337,65 +291,6 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
               console.log('Tool selected:', tool);
             }}
           />
-        )}
-        {layoutSwapped && (
-          <View style={[styles.swappedHeader, { backgroundColor: theme.colors.surface }]}>
-            <View style={styles.headerLeft}>
-              <TouchableOpacity onPress={() => setShowLoadoutManager(true)}>
-                <Text style={[styles.loadoutButton, { color: theme.colors.primary }]}>
-                  +Loadout
-                </Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={styles.loadoutSelector}
-                onPress={() => setShowLoadoutManager(true)}
-              >
-                <Text style={[styles.loadoutName, { color: theme.colors.text }]}>
-                  {currentLoadout?.name || 'Default'}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={theme.colors.text} />
-              </TouchableOpacity>
-
-              <View style={styles.sandboxToggle}>
-                <Text style={[styles.sandboxLabel, { color: theme.colors.textSecondary }]}>
-                  {isSandbox ? 'Sandbox' : 'Live'}
-                </Text>
-                <Switch
-                  value={!isSandbox}
-                  onValueChange={handleToggleSandbox}
-                  trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                />
-                {!isSandbox && (
-                  <TouchableOpacity onPress={() => setShowPasswordModal(true)}>
-                    <Ionicons name="lock-closed" size={16} color={theme.colors.primary} />
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                style={styles.visibilityButton}
-                onPress={() => setShowVisibilityModal(true)}
-              >
-                <Ionicons name="eye" size={18} color={theme.colors.text} />
-                <Text style={[styles.visibilityText, { color: theme.colors.text }]}>
-                  {visibility.charAt(0).toUpperCase() + visibility.slice(1)}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.aiButton}>
-                <Ionicons name="sparkles" size={18} color={theme.colors.primary} />
-              </TouchableOpacity>
-
-              {onClose && (
-                <TouchableOpacity onPress={onClose}>
-                  <Ionicons name="close" size={24} color={theme.colors.text} />
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
         )}
       </View>
 
@@ -591,34 +486,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  oauthItemsSection: {
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 8,
-    gap: 8,
-  },
-  oauthItemsTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  oauthItemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 8,
-    borderRadius: 6,
-    marginRight: 8,
-    gap: 6,
-  },
-  oauthItemText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  oauthItemsNote: {
-    fontSize: 10,
-    fontStyle: 'italic',
-    marginTop: 4,
-  },
   canvasPlaceholder: {
     fontSize: 16,
   },
@@ -672,15 +539,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-  },
-  swappedHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
   },
 });
 

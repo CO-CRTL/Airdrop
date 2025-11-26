@@ -35,21 +35,14 @@ import ArchiveDataService from '../services/ArchiveDataService';
 import CustomWidgetService from '../services/CustomWidgetService';
 import CoinMarketCustomizationEditor from '../components/market/CoinMarketCustomizationEditor';
 import CustomWidgetBuilder from '../components/creative/CustomWidgetBuilder';
-import DisplayOverlay from '../components/creative/DisplayOverlay';
-import QueueDesigner from '../components/creative/QueueDesigner';
-import CreativeOAuthRequirements from '../components/creative/CreativeOAuthRequirements';
-import CreativeOAuthHeader from '../components/creative/CreativeOAuthHeader';
-import ConstructionCostCalculatorService, { ProjectSpecification, ProjectEstimate } from '../services/ConstructionCostCalculatorService';
-import ConstructionCostBreakdown from '../components/construction/ConstructionCostBreakdown';
 
-type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts' | 'datasets' | 'widgets' | 'coin_market' | 'builder' | 'queue_designer' | 'construction';
+type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts' | 'datasets' | 'widgets' | 'coin_market' | 'builder';
 
 const CreativeScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { user, isAuthenticated } = useAuth();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('build');
   const [loading, setLoading] = useState(false);
-  const [showLoginPrompt, setShowLoginPrompt] = useState(false);
 
   // Build tab state
   const [modelName, setModelName] = useState('');
@@ -102,15 +95,6 @@ const CreativeScreen: React.FC = () => {
   // Widgets tab state
   const [widgets, setWidgets] = useState<any[]>([]);
   const [websites, setWebsites] = useState<any[]>([]);
-
-  // Construction tab state
-  const [projectSpec, setProjectSpec] = useState<ProjectSpecification>({
-    type: 'house',
-    size: { squareFeet: 2000, floors: 1, bedrooms: 3, bathrooms: 2 }
-  });
-  const [projectEstimate, setProjectEstimate] = useState<ProjectEstimate | null>(null);
-  const [calculating, setCalculating] = useState(false);
-  const costCalculator = ConstructionCostCalculatorService.getInstance();
   const [showWidgetCreator, setShowWidgetCreator] = useState(false);
   const [showWebsiteCreator, setShowWebsiteCreator] = useState(false);
 
@@ -773,226 +757,14 @@ const CreativeScreen: React.FC = () => {
     </ScrollView>
   );
 
-  const renderConstructionTab = () => {
-    const handleCalculate = async () => {
-      setCalculating(true);
-      try {
-        const estimate = await costCalculator.calculateProjectCost(projectSpec);
-        setProjectEstimate(estimate);
-      } catch (error) {
-        console.error('Error calculating project cost:', error);
-        Alert.alert('Error', 'Failed to calculate project cost');
-      } finally {
-        setCalculating(false);
-      }
-    };
-
-    return (
-      <ScrollView style={styles.tabContent}>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Construction Cost Calculator</Text>
-        <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
-          Get AI-powered cost estimates for your construction project with bulk pricing, labor costs, and delivery information.
-        </Text>
-
-        {/* Project Type */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Project Type</Text>
-          <View style={styles.buttonRow}>
-            {(['house', 'addition', 'renovation', 'commercial', 'custom'] as const).map((type) => (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.typeButton,
-                  { backgroundColor: projectSpec.type === type ? theme.colors.primary : theme.colors.background },
-                  projectSpec.type === type && { borderColor: theme.colors.primary, borderWidth: 2 }
-                ]}
-                onPress={() => setProjectSpec({ ...projectSpec, type })}
-              >
-                <Text style={[
-                  styles.typeButtonText,
-                  { color: projectSpec.type === type ? '#FFFFFF' : theme.colors.text }
-                ]}>
-                  {type.charAt(0).toUpperCase() + type.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Project Size */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Project Size</Text>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>Square Feet:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.size.squareFeet?.toString() || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                size: { ...projectSpec.size, squareFeet: parseInt(text) || 0 }
-              })}
-              keyboardType="numeric"
-              placeholder="2000"
-            />
-          </View>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>Floors:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.size.floors?.toString() || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                size: { ...projectSpec.size, floors: parseInt(text) || 1 }
-              })}
-              keyboardType="numeric"
-              placeholder="1"
-            />
-          </View>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>Bedrooms:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.size.bedrooms?.toString() || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                size: { ...projectSpec.size, bedrooms: parseInt(text) || 0 }
-              })}
-              keyboardType="numeric"
-              placeholder="3"
-            />
-          </View>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>Bathrooms:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.size.bathrooms?.toString() || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                size: { ...projectSpec.size, bathrooms: parseInt(text) || 0 }
-              })}
-              keyboardType="numeric"
-              placeholder="2"
-            />
-          </View>
-        </View>
-
-        {/* Location */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Location</Text>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>City:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.location?.city || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                location: { ...projectSpec.location, city: text }
-              })}
-              placeholder="Austin"
-            />
-          </View>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>State:</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, color: theme.colors.text }]}
-              value={projectSpec.location?.state || ''}
-              onChangeText={(text) => setProjectSpec({
-                ...projectSpec,
-                location: { ...projectSpec.location, state: text }
-              })}
-              placeholder="TX"
-            />
-          </View>
-        </View>
-
-        {/* Preferences */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>Preferences</Text>
-          <View style={styles.switchRow}>
-            <Text style={[styles.switchLabel, { color: theme.colors.text }]}>Use Bulk Pricing</Text>
-            <Switch
-              value={projectSpec.preferences?.useBulkPricing || false}
-              onValueChange={(value) => setProjectSpec({
-                ...projectSpec,
-                preferences: { ...projectSpec.preferences, useBulkPricing: value }
-              })}
-            />
-          </View>
-        </View>
-
-        {/* Calculate Button */}
-        <TouchableOpacity
-          style={[styles.calculateButton, { backgroundColor: theme.colors.primary }]}
-          onPress={handleCalculate}
-          disabled={calculating}
-        >
-          {calculating ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Ionicons name="calculator" size={20} color="#FFFFFF" />
-              <Text style={styles.calculateButtonText}>Calculate Project Cost</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        {/* Results */}
-        {projectEstimate && (
-          <View style={{ marginTop: 16 }}>
-            <ConstructionCostBreakdown estimate={projectEstimate} />
-          </View>
-        )}
-      </ScrollView>
-    );
-  };
-
   const renderWidgetsTab = () => (
     <ScrollView style={styles.tabContent}>
-      <View style={styles.widgetsHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Widgets & Display</Text>
-        <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
-          onPress={() => setShowDisplayOverlay(true)}
-        >
-          <Ionicons name="color-palette" size={20} color="#FFFFFF" />
-          <Text style={styles.addButtonText}>Display Overlay</Text>
-        </TouchableOpacity>
-      </View>
+      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Widgets</Text>
       <Text style={[styles.cardDescription, { color: theme.colors.textSecondary }]}>
-        Create and manage custom widgets and websites. Use Display Overlay to customize colors.
+        Create and manage custom widgets and websites.
       </Text>
     </ScrollView>
   );
-
-  // Show empty state with OAuth requirements when not logged in
-  if (!isAuthenticated || !user) {
-    return (
-      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <View style={[styles.header, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
-            Creative - On-Chain AI
-          </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}>
-            Build, deploy, and sell AI models
-          </Text>
-        </View>
-
-        <View style={styles.emptyStateContainer}>
-          <View style={styles.emptyStateContent}>
-            <Ionicons name="construct-outline" size={64} color={theme.colors.textSecondary} />
-            <Text style={[styles.emptyStateTitle, { color: theme.colors.text }]}>
-              Connect OAuth to Get Started
-            </Text>
-            <Text style={[styles.emptyStateDescription, { color: theme.colors.textSecondary }]}>
-              Creative boards require OAuth connections to unlock features. Connect providers below to access AI model building, data pipelines, marketplace, and more.
-            </Text>
-          </View>
-
-          <CreativeOAuthRequirements />
-        </View>
-      </View>
-    );
-  }
 
   return (
     <>
@@ -1006,10 +778,8 @@ const CreativeScreen: React.FC = () => {
         </Text>
       </View>
 
-      <CreativeOAuthHeader />
-
       <View style={[styles.tabs, { backgroundColor: theme.colors.surface }]}>
-        {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts', 'datasets', 'widgets', 'coin_market', 'builder', 'queue_designer', 'construction'] as Tab[]).map((tab) => (
+        {(['build', 'palantir', 'marketplace', 'my_models', 'animations', 'layouts', 'datasets', 'widgets', 'coin_market', 'builder'] as Tab[]).map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[
@@ -1038,36 +808,11 @@ const CreativeScreen: React.FC = () => {
       {activeTab === 'widgets' && renderWidgetsTab()}
       {activeTab === 'builder' && <CustomWidgetBuilder />}
       {activeTab === 'coin_market' && renderCoinMarketTab()}
-      {activeTab === 'construction' && renderConstructionTab()}
-      {activeTab === 'queue_designer' && (
-        <View style={{ flex: 1 }}>
-          <TouchableOpacity
-            style={[styles.buildButton, { backgroundColor: theme.colors.primary, margin: 16 }]}
-            onPress={() => setShowQueueDesigner(true)}
-          >
-            <Ionicons name="create-outline" size={20} color={theme.colors.background} />
-            <Text style={[styles.buildButtonText, { color: theme.colors.background }]}>
-              Open Queue Designer
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
 
     <CoinMarketCustomizationEditor
       visible={showCoinMarketEditor}
       onClose={() => setShowCoinMarketEditor(false)}
-    />
-
-    <DisplayOverlay
-      visible={showDisplayOverlay}
-      onClose={() => setShowDisplayOverlay(false)}
-      pageId="creative_display"
-    />
-
-    <QueueDesigner
-      visible={showQueueDesigner}
-      onClose={() => setShowQueueDesigner(false)}
     />
     </>
   );
@@ -1145,12 +890,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 8,
-  },
   typeButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -1181,37 +920,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 12,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    minWidth: 100,
-  },
-  calculateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    borderRadius: 8,
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  calculateButtonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
   },
   hint: {
     fontSize: 12,
@@ -1424,41 +1132,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '600',
   },
-  widgetsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  widgetsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 16,
-  },
-  widgetCard: {
-    width: '48%',
-    padding: 16,
-    borderRadius: 12,
-    minHeight: 100,
-  },
-  widgetName: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
   featureList: {
     marginVertical: 16,
   },
@@ -1471,45 +1144,6 @@ const styles = StyleSheet.create({
   featureText: {
     fontSize: 14,
     flex: 1,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-    gap: 16,
-  },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  emptySubtext: {
-    fontSize: 14,
-    textAlign: 'center',
-    maxWidth: 300,
-  },
-  emptyStateContainer: {
-    flex: 1,
-  },
-  emptyStateContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-    paddingTop: 48,
-  },
-  emptyStateTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptyStateDescription: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-    maxWidth: 400,
-    marginBottom: 24,
   },
 });
 
