@@ -276,14 +276,22 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     ['google', 'discord', 'pinterest'],
     // Secondary OAuth Providers  
     ['unity', 'microsoft', 'twitch', 'github'],
+    // Gaming Platforms
+    ['blizzard', 'kick'],
     // Meta Ecosystem (Facebook OAuth)
     ['instagram', 'threads', 'messenger', 'whatsapp'],
     // Social Media Platforms
     ['snapchat', 'twitter'],
+    // E-Commerce & Marketplace
+    ['amazon', 'shopify'],
+    // Image Sharing Platforms
+    ['flickr', 'imgur'],
+    // Crypto Exchanges
+    ['toolbit'],
     // Web Browsers
     ['bing', 'edge', 'chrome', 'firefox', 'safari', 'brave'],
     // Additional OAuth Providers
-    ['shopify', 'slack', 'reddit', 'stripe'],
+    ['slack', 'reddit', 'stripe'],
   ];
 
   // Additional options (bottom section)
@@ -408,6 +416,32 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         // 🔍 MUSIC DISCOVERY & SOCIAL PLATFORMS
         case 'lastfm':
           result = await oauthService.signInWithLastfm();
+          break;
+        
+        // 🎮 GAMING PLATFORMS
+        case 'blizzard':
+          result = await oauthService.signInWithBlizzard();
+          break;
+        case 'kick':
+          result = await oauthService.signInWithKick();
+          break;
+        
+        // 🛒 E-COMMERCE & MARKETPLACE
+        case 'amazon':
+          result = await oauthService.signInWithAmazon();
+          break;
+        
+        // 📷 IMAGE SHARING PLATFORMS
+        case 'flickr':
+          result = await oauthService.signInWithFlickr();
+          break;
+        case 'imgur':
+          result = await oauthService.signInWithImgur();
+          break;
+        
+        // 💱 CRYPTO EXCHANGES
+        case 'toolbit':
+          result = await oauthService.signInWithToolbit();
           break;
         
         // 📹 VIDEO PLATFORMS WITH MUSIC CONTENT

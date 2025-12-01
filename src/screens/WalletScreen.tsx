@@ -149,9 +149,18 @@ const WalletScreen: React.FC = () => {
       ergValue?: number;
       adaDollar?: number;
       ergDollar?: number;
-      type: 'mining' | 'airdrop' | 'bonus';
+      type: 'mining' | 'airdrop' | 'bonus' | 'donation' | 'raiding' | 'loading' | 'receive';
       description: string;
+      source?: string;
     }>;
+    influxByType: {
+      donations: number;
+      raiding: number;
+      loading: number;
+      airdrops: number;
+      receives: number;
+      mining: number;
+    };
   } | null>(null);
   
   // Documents/Drive states
@@ -359,10 +368,10 @@ const WalletScreen: React.FC = () => {
     }
   }, [isAuthenticated]);
 
-  // Check for Py window popup on first daily wallet visit
+  // Check for Py window popup on first daily wallet visit OR queue expiration
   useEffect(() => {
     const checkPyWindow = async () => {
-      if (!isAuthenticated || !currentUserId) return;
+      if (!isAuthenticated || !currentUserId || !claimingAddress) return;
       
       try {
         // Check if user has completed Connect verification
@@ -371,18 +380,46 @@ const WalletScreen: React.FC = () => {
         
         if (!hasConnected) return; // Only show for connected users
         
-        // Check if this is the first wallet visit today
-        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-        const lastWalletVisitKey = `lastWalletVisit_${currentUserId}`;
-        const UserPreferencesService = require('../services/UserPreferencesService').default;
-        const lastVisit = await UserPreferencesService.getInstance().getString(lastWalletVisitKey);
+        let shouldShow = false;
+        let triggerReason = '';
         
-        if (lastVisit !== today) {
-          // First visit today - show Py window
-          await loadPyWindowData();
+        // Check 1: Queue expiration (1 Py every 24 hours)
+        const WalletInfluxService = require('../services/WalletInfluxService').default;
+        const queueExpiration = await WalletInfluxService.checkQueueExpiration(claimingAddress);
+        
+        if (queueExpiration.expired) {
+          // Check if we've already shown popup for this expiration
+          const lastQueueExpirationKey = `lastQueueExpiration_${currentUserId}`;
+          const UserPreferencesService = require('../services/UserPreferencesService').default;
+          const lastExpiration = await UserPreferencesService.getInstance().getString(lastQueueExpirationKey);
+          const now = Date.now().toString();
+          
+          // Show if we haven't shown for this expiration yet (or it's been more than 1 hour)
+          if (!lastExpiration || (Date.now() - parseInt(lastExpiration)) > 60 * 60 * 1000) {
+            shouldShow = true;
+            triggerReason = 'queue_expiration';
+            await UserPreferencesService.getInstance().setString(lastQueueExpirationKey, now);
+          }
+        }
+        
+        // Check 2: First wallet visit today (if queue hasn't already triggered)
+        if (!shouldShow) {
+          const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+          const lastWalletVisitKey = `lastWalletVisit_${currentUserId}`;
+          const UserPreferencesService = require('../services/UserPreferencesService').default;
+          const lastVisit = await UserPreferencesService.getInstance().getString(lastWalletVisitKey);
+          
+          if (lastVisit !== today) {
+            shouldShow = true;
+            triggerReason = 'first_visit';
+            await UserPreferencesService.getInstance().setString(lastWalletVisitKey, today);
+          }
+        }
+        
+        if (shouldShow) {
+          // Load Py window data with all influx types
+          await loadPyWindowData(triggerReason);
           setShowPyWindow(true);
-          // Mark today as visited
-          await UserPreferencesService.getInstance().setString(lastWalletVisitKey, today);
         }
       } catch (error) {
         console.error('Error checking Py window:', error);
@@ -390,7 +427,7 @@ const WalletScreen: React.FC = () => {
     };
     
     checkPyWindow();
-  }, [isAuthenticated, currentUserId]);
+  }, [isAuthenticated, currentUserId, claimingAddress]);
 
   // Fetch live prices for ADA, ERG, and CO
   useEffect(() => {
@@ -422,19 +459,18 @@ const WalletScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const loadPyWindowData = async () => {
+  const loadPyWindowData = async (triggerReason?: string) => {
     try {
-      if (!currentUserId) return;
+      if (!currentUserId || !claimingAddress) return;
       
+      const WalletInfluxService = require('../services/WalletInfluxService').default;
       const PyBalanceService = require('../services/PyBalanceService').default;
+      
+      // Get yesterday's wallet influx (all types: Donations, Raiding, Loading, Airdrops, Receives)
+      const yesterdayInflux = await WalletInfluxService.getYesterdayInflux(currentUserId, claimingAddress);
+      
+      // Also get total Py balance
       const pyBalance = await PyBalanceService.getUserPyBalance(currentUserId);
-      
-      // Get yesterday's rewards for display
-      const yesterday = new Date();
-      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split('T')[0];
-      
-      const pyRewards = await PyBalanceService.getPyRewards(currentUserId, yesterdayStr, yesterdayStr);
       
       // Get CO balance (if available)
       const totalCo = coBalance || 0;
@@ -446,23 +482,51 @@ const WalletScreen: React.FC = () => {
       const totalCoAdaDollar = totalCo * coAdaPrice;
       const totalCoErgDollar = totalCo * coErgPrice;
 
-      const rewards = pyRewards.map(reward => {
-        const ergValue = reward.adaValue * (ergPrice / adaPrice);
-        const adaDollar = reward.adaValue * adaPrice;
+      // Convert influx items to rewards format
+      const rewards = yesterdayInflux.items.map(item => {
+        const ergValue = item.adaValue * (ergPrice / adaPrice);
+        const adaDollar = item.adaValue * adaPrice;
         const ergDollar = ergValue * ergPrice;
         
+        // Map influx type to reward type
+        let rewardType: 'mining' | 'airdrop' | 'bonus' | 'donation' | 'raiding' | 'loading' | 'receive' = 'mining';
+        if (item.type === 'donation') rewardType = 'donation';
+        else if (item.type === 'raiding') rewardType = 'raiding';
+        else if (item.type === 'loading') rewardType = 'loading';
+        else if (item.type === 'airdrop') rewardType = 'airdrop';
+        else if (item.type === 'receive') rewardType = 'receive';
+        else if (item.type === 'mining') rewardType = 'mining';
+        
         return {
-          id: reward.id,
+          id: item.id,
           token: 'Py',
-          amount: reward.amount,
-          adaValue: reward.adaValue,
+          amount: item.amount,
+          adaValue: item.adaValue,
           ergValue,
           adaDollar,
           ergDollar,
-          type: reward.type,
-          description: reward.description,
+          type: rewardType,
+          description: item.description,
+          source: item.source,
         };
       });
+      
+      // If no rewards, add a placeholder
+      if (rewards.length === 0) {
+        rewards.push({
+          id: 'no_rewards',
+          token: 'Py',
+          amount: 0,
+          adaValue: 0,
+          ergValue: 0,
+          adaDollar: 0,
+          ergDollar: 0,
+          type: 'mining',
+          description: triggerReason === 'queue_expiration' 
+            ? 'Queue timer expired - 1 Py reward available!' 
+            : 'No rewards yesterday',
+        });
+      }
       
       setPyWindowData({
         totalPy: pyBalance.totalPy,
@@ -473,17 +537,8 @@ const WalletScreen: React.FC = () => {
         totalErgDollar,
         totalCoAdaDollar,
         totalCoErgDollar,
-        rewards: rewards.length > 0 ? rewards : [{
-          id: 'no_rewards',
-          token: 'Py',
-          amount: 0,
-          adaValue: 0,
-          ergValue: 0,
-          adaDollar: 0,
-          ergDollar: 0,
-          type: 'mining',
-          description: 'No rewards yesterday',
-        }]
+        rewards,
+        influxByType: yesterdayInflux.byType,
       });
     } catch (error) {
       console.error('Error loading Py window data:', error);
@@ -1857,8 +1912,10 @@ const WalletScreen: React.FC = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.pyWindowHeader}>
-                <Text style={styles.pyWindowTitle}>🎉 Daily Py Rewards</Text>
-                <Text style={styles.pyWindowSubtitle}>Your mining rewards from yesterday</Text>
+                <Text style={styles.pyWindowTitle}>🎉 Wallet Influx Summary</Text>
+                <Text style={styles.pyWindowSubtitle}>
+                  All wallet activity: Donations, Raiding, Loading (Queue), Airdrops, Receives
+                </Text>
               </View>
               
               <View style={styles.pyWindowStats}>
@@ -1880,6 +1937,51 @@ const WalletScreen: React.FC = () => {
                 </View>
               </View>
 
+              {/* Influx Breakdown by Type */}
+              {pyWindowData.influxByType && (
+                <View style={styles.influxBreakdown}>
+                  <Text style={styles.influxBreakdownTitle}>Influx by Type:</Text>
+                  <View style={styles.influxTypeGrid}>
+                    {pyWindowData.influxByType.donations > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>💝 Donations</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.donations.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                    {pyWindowData.influxByType.raiding > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>⚔️ Raiding</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.raiding.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                    {pyWindowData.influxByType.loading > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>⏳ Loading (Queue)</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.loading.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                    {pyWindowData.influxByType.airdrops > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>🎁 Airdrops</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.airdrops.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                    {pyWindowData.influxByType.receives > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>📥 Receives</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.receives.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                    {pyWindowData.influxByType.mining > 0 && (
+                      <View style={styles.influxTypeItem}>
+                        <Text style={styles.influxTypeLabel}>⛏️ Mining</Text>
+                        <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.mining.toFixed(2)} Py</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+
               {/* CO Value Breakdown */}
               {pyWindowData.totalCo > 0 && (
                 <View style={styles.coValueBreakdown}>
@@ -1891,21 +1993,45 @@ const WalletScreen: React.FC = () => {
               )}
 
               <View style={styles.pyRewardsList}>
-                {pyWindowData.rewards.map((reward) => (
-                  <View key={reward.id} style={styles.pyRewardItem}>
-                    <View style={styles.pyRewardInfo}>
-                      <Text style={styles.pyRewardToken}>{reward.token}</Text>
-                      <Text style={styles.pyRewardDescription}>{reward.description}</Text>
+                <Text style={styles.pyRewardsListTitle}>Detailed Transactions:</Text>
+                {pyWindowData.rewards.map((reward) => {
+                  // Get icon and color based on type
+                  const typeConfig = {
+                    donation: { icon: '💝', color: '#EC4899' },
+                    raiding: { icon: '⚔️', color: '#F59E0B' },
+                    loading: { icon: '⏳', color: '#3B82F6' },
+                    airdrop: { icon: '🎁', color: '#10B981' },
+                    receive: { icon: '📥', color: '#6366F1' },
+                    mining: { icon: '⛏️', color: '#8B5CF6' },
+                    bonus: { icon: '⭐', color: '#F59E0B' },
+                  };
+                  const config = typeConfig[reward.type] || typeConfig.mining;
+                  
+                  return (
+                    <View key={reward.id} style={[styles.pyRewardItem, { borderLeftColor: config.color }]}>
+                      <View style={styles.pyRewardInfo}>
+                        <View style={styles.pyRewardHeader}>
+                          <Text style={styles.pyRewardIcon}>{config.icon}</Text>
+                          <Text style={styles.pyRewardToken}>{reward.token}</Text>
+                          <Text style={[styles.pyRewardType, { color: config.color }]}>
+                            {reward.type.toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={styles.pyRewardDescription}>{reward.description}</Text>
+                        {reward.source && (
+                          <Text style={styles.pyRewardSource}>From: {reward.source}</Text>
+                        )}
+                      </View>
+                      <View style={styles.pyRewardAmounts}>
+                        <Text style={styles.pyRewardAmount}>{reward.amount.toFixed(2)} {reward.token}</Text>
+                        <Text style={styles.pyRewardAda}>
+                          {reward.adaValue.toFixed(2)} ADA ${reward.adaDollar?.toFixed(2) || '0.00'}
+                          {reward.ergValue ? ` • ${reward.ergValue.toFixed(2)} ERG $${reward.ergDollar?.toFixed(2) || '0.00'}` : ''}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.pyRewardAmounts}>
-                      <Text style={styles.pyRewardAmount}>{reward.amount.toFixed(2)} {reward.token}</Text>
-                      <Text style={styles.pyRewardAda}>
-                        {reward.adaValue.toFixed(2)} ADA ${reward.adaDollar?.toFixed(2) || '0.00'}
-                        {reward.ergValue ? ` • ${reward.ergValue.toFixed(2)} ERG $${reward.ergDollar?.toFixed(2) || '0.00'}` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
 
               <TouchableOpacity 
@@ -2283,8 +2409,56 @@ const styles = StyleSheet.create({
     color: '#78350F',
     fontWeight: '600',
   },
+  influxBreakdown: {
+    backgroundColor: '#F0F9FF',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3B82F6',
+  },
+  influxBreakdownTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E40AF',
+    marginBottom: 8,
+  },
+  influxTypeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  influxTypeItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    minWidth: '45%',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  influxTypeLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginRight: 8,
+  },
+  influxTypeValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3B82F6',
+  },
   pyRewardsList: {
     marginBottom: 20,
+  },
+  pyRewardsListTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
   },
   pyRewardItem: {
     flexDirection: 'row',
@@ -2295,19 +2469,44 @@ const styles = StyleSheet.create({
     backgroundColor: '#F9FAFB',
     borderRadius: 8,
     marginBottom: 8,
+    borderLeftWidth: 4,
   },
   pyRewardInfo: {
     flex: 1,
+  },
+  pyRewardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  pyRewardIcon: {
+    fontSize: 18,
   },
   pyRewardToken: {
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
-    marginBottom: 2,
+  },
+  pyRewardType: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: 'rgba(0,0,0,0.05)',
   },
   pyRewardDescription: {
     fontSize: 14,
     color: '#6B7280',
+    marginTop: 4,
+  },
+  pyRewardSource: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginTop: 2,
+    fontStyle: 'italic',
   },
   pyRewardAmounts: {
     alignItems: 'flex-end',

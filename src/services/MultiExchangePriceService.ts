@@ -304,6 +304,51 @@ class MultiExchangePriceService {
       enabled: true
     });
 
+    // Toolbit
+    this.providers.set('toolbit', {
+      id: 'toolbit',
+      name: 'Toolbit',
+      type: 'cex',
+      fetchPrice: async (symbol: string) => {
+        try {
+          // Toolbit API endpoint - adjust based on actual API documentation
+          const ticker = `${symbol}USDT`;
+          const response = await fetch(`https://api.toolbit.com/v1/ticker/${ticker}`);
+          if (!response.ok) throw new Error(`Toolbit API error: ${response.status}`);
+          
+          const data = await response.json();
+          if (!data || !data.price) return null;
+
+          return {
+            exchangeId: 'toolbit',
+            exchangeName: 'Toolbit',
+            price: parseFloat(data.price),
+            volume24h: data.volume24h ? parseFloat(data.volume24h) : undefined,
+            priceChange24h: data.priceChange24h ? parseFloat(data.priceChange24h) : undefined,
+            priceChangePercent24h: data.priceChangePercent24h ? parseFloat(data.priceChangePercent24h) : undefined,
+            lastUpdated: new Date(),
+            type: 'cex',
+            url: 'https://toolbit.com',
+            oauthRequired: true,
+            status: 'active'
+          };
+        } catch (error) {
+          return {
+            exchangeId: 'toolbit',
+            exchangeName: 'Toolbit',
+            price: 0,
+            lastUpdated: new Date(),
+            type: 'cex',
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Unknown error'
+          };
+        }
+      },
+      updateInterval: this.CEX_INTERVAL,
+      enabled: true,
+      oauthRequired: true
+    });
+
     // DEX Providers (Cardano-native)
     this.providers.set('taptools', {
       id: 'taptools',

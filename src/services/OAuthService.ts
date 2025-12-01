@@ -10,7 +10,7 @@ import AWSCredentialsService from './AWSCredentialsService';
 
 export interface OAuthUser {
   id: string;
-  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin' | 'huawei';
+  provider: 'google' | 'discord' | 'unity' | 'twitch' | 'facebook' | 'snapchat' | 'claude' | 'outlook' | 'shopify' | 'github' | 'gitbook' | 'itch' | 'stripe' | 'recovery_phrase' | 'create_wallet' | 'microsoft' | 'zoom' | 'notion' | 'airtable' | 'yahoo' | 'skype' | 'apple' | 'openai' | 'anthropic' | 'vimeo' | 'slack' | 'medium' | 'pinterest' | 'expo' | 'twilio' | 'instagram' | 'threads' | 'messenger' | 'whatsapp' | 'bing' | 'edge' | 'chrome' | 'firefox' | 'safari' | 'brave' | 'opera' | 'vivaldi' | 'united-airlines' | 'american-airlines' | 'delta' | 'southwest' | 'british-airlines' | 'lufthansa' | 'air-france-klm' | 'emirates' | 'singapore-airlines' | 'qantas' | 'nordvpn' | 'expressvpn' | 'protonvpn' | 'surfshark' | 'mullvad' | 'cyberghost' | 'tesco' | 'sainsburys' | 'asda' | 'morrisons' | 'waitrose' | 'depop' | 'vinted' | 'stockx' | 'iagon' | 'talos_ai' | 'filecoin' | 'huawei' | 'blizzard' | 'kick' | 'amazon' | 'flickr' | 'imgur' | 'toolbit';
   walletAddress: string;
   walletManaged: boolean;
   requiresPin?: boolean;
@@ -2746,6 +2746,105 @@ export default class OAuthService {
     return { success: false, error: 'Mixcloud mobile integration coming soon' };
   }
 
+  // 🎮 GAMING PLATFORMS
+  async signInWithBlizzard(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithBlizzardWeb();
+      } else {
+        return await this.signInWithBlizzardMobile();
+      }
+    } catch (error) {
+      console.error('Blizzard sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Blizzard sign in failed'
+      };
+    }
+  }
+
+  async signInWithKick(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithKickWeb();
+      } else {
+        return await this.signInWithKickMobile();
+      }
+    } catch (error) {
+      console.error('Kick sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Kick sign in failed'
+      };
+    }
+  }
+
+  // 🛒 E-COMMERCE & MARKETPLACE
+  async signInWithAmazon(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithAmazonWeb();
+      } else {
+        return await this.signInWithAmazonMobile();
+      }
+    } catch (error) {
+      console.error('Amazon sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Amazon sign in failed'
+      };
+    }
+  }
+
+  // 📷 IMAGE SHARING PLATFORMS
+  async signInWithFlickr(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithFlickrWeb();
+      } else {
+        return await this.signInWithFlickrMobile();
+      }
+    } catch (error) {
+      console.error('Flickr sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Flickr sign in failed'
+      };
+    }
+  }
+
+  async signInWithImgur(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithImgurWeb();
+      } else {
+        return await this.signInWithImgurMobile();
+      }
+    } catch (error) {
+      console.error('Imgur sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Imgur sign in failed'
+      };
+    }
+  }
+
+  // 💱 CRYPTO EXCHANGES
+  async signInWithToolbit(): Promise<OAuthResult> {
+    try {
+      if (Platform.OS === 'web') {
+        return await this.signInWithToolbitWeb();
+      } else {
+        return await this.signInWithToolbitMobile();
+      }
+    } catch (error) {
+      console.error('Toolbit sign in error:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Toolbit sign in failed'
+      };
+    }
+  }
 
   private async signInWithAnchorWeb(): Promise<OAuthResult> {
     return { success: false, error: 'Anchor web integration coming soon' };
@@ -2779,6 +2878,57 @@ export default class OAuthService {
     return { success: false, error: 'Last.fm mobile integration coming soon' };
   }
 
+  // 🎮 GAMING PLATFORMS - Private methods
+  private async signInWithBlizzardWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Blizzard web integration coming soon' };
+  }
+
+  private async signInWithBlizzardMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Blizzard mobile integration coming soon' };
+  }
+
+  private async signInWithKickWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Kick web integration coming soon' };
+  }
+
+  private async signInWithKickMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Kick mobile integration coming soon' };
+  }
+
+  // 🛒 E-COMMERCE & MARKETPLACE - Private methods
+  private async signInWithAmazonWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Amazon web integration coming soon' };
+  }
+
+  private async signInWithAmazonMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Amazon mobile integration coming soon' };
+  }
+
+  // 📷 IMAGE SHARING PLATFORMS - Private methods
+  private async signInWithFlickrWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Flickr web integration coming soon' };
+  }
+
+  private async signInWithFlickrMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Flickr mobile integration coming soon' };
+  }
+
+  private async signInWithImgurWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Imgur web integration coming soon' };
+  }
+
+  private async signInWithImgurMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Imgur mobile integration coming soon' };
+  }
+
+  // 💱 CRYPTO EXCHANGES - Private methods
+  private async signInWithToolbitWeb(): Promise<OAuthResult> {
+    return { success: false, error: 'Toolbit web integration coming soon' };
+  }
+
+  private async signInWithToolbitMobile(): Promise<OAuthResult> {
+    return { success: false, error: 'Toolbit mobile integration coming soon' };
+  }
 
   async signInWithVimeo(): Promise<OAuthResult> {
     try {

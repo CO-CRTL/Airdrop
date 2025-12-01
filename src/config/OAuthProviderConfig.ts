@@ -1650,6 +1650,70 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'myWaitrose points tracking (OAuth if available)',
     recommended: true,
   },
+  // 🎮 GAMING PLATFORMS
+  {
+    id: 'blizzard',
+    name: 'Blizzard',
+    displayName: 'Blizzard',
+    tier: 'safe',
+    icon: 'game-controller',
+    color: '#0E86CA',
+    description: 'Blizzard Battle.net OAuth for gaming services',
+    recommended: true,
+  },
+  {
+    id: 'kick',
+    name: 'Kick',
+    displayName: 'Kick',
+    tier: 'safe',
+    icon: 'videocam',
+    color: '#53FC18',
+    description: 'Kick streaming platform OAuth',
+    recommended: true,
+  },
+  // 🛒 E-COMMERCE & MARKETPLACE
+  {
+    id: 'amazon',
+    name: 'Amazon',
+    displayName: 'Amazon',
+    tier: 'safe',
+    icon: 'storefront',
+    color: '#FF9900',
+    description: 'Amazon OAuth for shopping and services',
+    recommended: true,
+  },
+  // 📷 IMAGE SHARING PLATFORMS
+  {
+    id: 'flickr',
+    name: 'Flickr',
+    displayName: 'Flickr',
+    tier: 'safe',
+    icon: 'images',
+    color: '#0063DC',
+    description: 'Flickr photo sharing and storage',
+    recommended: true,
+  },
+  {
+    id: 'imgur',
+    name: 'Imgur',
+    displayName: 'Imgur',
+    tier: 'safe',
+    icon: 'images',
+    color: '#1BB76E',
+    description: 'Imgur image hosting and sharing',
+    recommended: true,
+  },
+  // 💱 CRYPTO EXCHANGES
+  {
+    id: 'toolbit',
+    name: 'Toolbit',
+    displayName: 'Toolbit',
+    tier: 'safe',
+    icon: 'swap-horizontal',
+    color: '#00D4AA',
+    description: 'Toolbit exchange OAuth and price data',
+    recommended: true,
+  },
 ];
 
 export const getProviderConfig = (providerId: string): OAuthProviderConfig | undefined => {
