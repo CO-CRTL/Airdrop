@@ -12,7 +12,7 @@ export interface AutoSignOutConfig {
   warningSeconds: number; // 20 seconds warning countdown
 }
 
-export type TimeoutMinutesOption = 1 | 3 | 7 | 15;
+export type TimeoutMinutesOption = 1 | 3 | 7 | 15 | 60;
 
 class AutoSignOutService {
   private static instance: AutoSignOutService;
@@ -29,7 +29,7 @@ class AutoSignOutService {
   private constructor() {
     this.config = {
       enabled: true,
-      timeoutMinutes: 7, // 7 minutes of inactivity (default for new users)
+      timeoutMinutes: 60, // 60 minutes of inactivity (default)
       backgroundTimeoutMinutes: 5, // 5 minutes in background
       showWarning: true,
       warningSeconds: 20, // Show warning 20 seconds before sign out
@@ -388,7 +388,7 @@ class AutoSignOutService {
   public resetToDefaults(): void {
     this.config = {
       enabled: true,
-      timeoutMinutes: 7,
+      timeoutMinutes: 60,
       backgroundTimeoutMinutes: 5,
       showWarning: true,
       warningSeconds: 20,
@@ -397,11 +397,11 @@ class AutoSignOutService {
   }
 
   /**
-   * Set timeout minutes (1, 3, 7, or 15)
+   * Set timeout minutes (1, 3, 7, 15, or 60)
    */
   public setTimeoutMinutes(minutes: TimeoutMinutesOption): void {
-    if (![1, 3, 7, 15].includes(minutes)) {
-      throw new Error('Timeout minutes must be 1, 3, 7, or 15');
+    if (![1, 3, 7, 15, 60].includes(minutes)) {
+      throw new Error('Timeout minutes must be 1, 3, 7, 15, or 60');
     }
     this.config.timeoutMinutes = minutes;
     this.saveConfig();

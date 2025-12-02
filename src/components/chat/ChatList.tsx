@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,13 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChatGroup, ChatType } from '../../types/chat';
+import FavoriteChatService from '../../services/FavoriteChatService';
+import { useAuth } from '../../context/AuthContext';
+import ActionSheet from '../ui/ActionSheet';
 
 interface ChatListProps {
   data: ChatGroup[];
@@ -34,6 +38,64 @@ const ChatList: React.FC<ChatListProps> = ({
   onRefresh,
   refreshing = false,
 }) => {
+  const { user } = useAuth();
+  const favoriteChatService = FavoriteChatService.getInstance();
+  const [selectedChat, setSelectedChat] = useState<ChatGroup | null>(null);
+  const [showActionSheet, setShowActionSheet] = useState(false);
+  const [favoriteChatId, setFavoriteChatId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadFavoriteChat = async () => {
+      if (!user?.userId) return;
+      try {
+        const favorite = await favoriteChatService.getFavoriteChat(user.userId);
+        if (favorite) {
+          setFavoriteChatId(favorite.chatId);
+        }
+      } catch (error) {
+        console.error('Error loading favorite chat:', error);
+      }
+    };
+    loadFavoriteChat();
+  }, [user?.userId]);
+
+  const handleLongPress = (chat: ChatGroup) => {
+    setSelectedChat(chat);
+    setShowActionSheet(true);
+  };
+
+  const handleSetFavorite = async () => {
+    if (!selectedChat || !user?.userId) return;
+    
+    try {
+      const result = await favoriteChatService.setFavoriteChat(user.userId, selectedChat);
+      if (result.success) {
+        setFavoriteChatId(selectedChat.id);
+        Alert.alert('Success', `"${selectedChat.name}" is now your favorite chat!`);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to set favorite chat');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to set favorite chat');
+    }
+  };
+
+  const handleRemoveFavorite = async () => {
+    if (!user?.userId) return;
+    
+    try {
+      const result = await favoriteChatService.removeFavoriteChat(user.userId);
+      if (result.success) {
+        setFavoriteChatId(null);
+        Alert.alert('Success', 'Favorite chat removed');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to remove favorite chat');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to remove favorite chat');
+    }
+  };
+
   const formatTime = (date: Date) => {
     const now = new Date();
     const diff = now.getTime() - date.getTime();
@@ -55,6 +117,7 @@ const ChatList: React.FC<ChatListProps> = ({
     <TouchableOpacity 
       style={styles.chatItem}
       onPress={() => onChatSelect(item)}
+      onLongPress={() => handleLongPress(item)}
     >
       <View style={styles.chatImageContainer}>
         {item.image ? (
@@ -75,7 +138,12 @@ const ChatList: React.FC<ChatListProps> = ({
       
       <View style={styles.chatInfo}>
         <View style={styles.chatHeader}>
-          <Text style={styles.chatName}>{item.name}</Text>
+          <View style={styles.chatNameContainer}>
+            <Text style={styles.chatName}>{item.name}</Text>
+            {favoriteChatId === item.id && (
+              <Ionicons name="star" size={16} color="#F59E0B" style={styles.favoriteIcon} />
+            )}
+          </View>
           {item.lastMessage && (
             <Text style={styles.lastMessageTime}>
               {formatTime(item.lastMessage.timestamp)}
@@ -195,6 +263,23 @@ const ChatList: React.FC<ChatListProps> = ({
       ListFooterComponent={renderFooter}
       showsVerticalScrollIndicator={false}
     />
+    <>
+      <ActionSheet
+        visible={showActionSheet}
+        onClose={() => {
+          setShowActionSheet(false);
+          setSelectedChat(null);
+        }}
+        actions={[
+          {
+            id: 'set_favorite',
+            title: favoriteChatId === selectedChat?.id ? 'Remove from Favorite' : 'Set as Favorite Chat',
+            icon: favoriteChatId === selectedChat?.id ? 'star-outline' : 'star',
+            onPress: favoriteChatId === selectedChat?.id ? handleRemoveFavorite : handleSetFavorite,
+          },
+        ]}
+      />
+    </>
   );
 };
 
@@ -249,11 +334,19 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     justifyContent: 'space-between',
   },
+  chatNameContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
   chatName: {
     fontSize: 16,
     fontWeight: 'bold',
     color: '#333333',
     marginRight: 8,
+  },
+  favoriteIcon: {
+    marginLeft: 4,
   },
   chatDescription: {
     fontSize: 14,

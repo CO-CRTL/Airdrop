@@ -25,6 +25,7 @@ import {
   Share,
   TouchableWithoutFeedback,
   ScrollView,
+  Animated,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
@@ -111,6 +112,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
   const [nunetBalance, setNunetBalance] = useState(0);
   const modelService = AIModelManagementService.getInstance();
   const nunetService = NunetService.getInstance();
+  const arrowRotation = useRef(new Animated.Value(0)).current;
 
   // Load user preferences if showActions not provided
   useEffect(() => {
@@ -400,7 +402,8 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
-      {(title || subtitle) && (
+      {/* Header: <Component name> <Share> > */}
+      <View style={styles.headerRow}>
         <View style={styles.titleContainer}>
           {title && (
             <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
@@ -411,56 +414,84 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
             </Text>
           )}
         </View>
-      )}
 
-      <View style={styles.actionsContainer}>
-        {/* ? (with circle) AI Reference - Turns component to AI chat (press and hold for response mode) */}
-        {effectiveShowActions[0] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleAIRef}
-            onPressIn={handleAIPressIn}
-            onPressOut={handleAIPressOut}
-          >
-            <View style={[styles.circleIcon, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.circleText}>?</Text>
-            </View>
-          </TouchableOpacity>
-        )}
-
-        {/* Share Icon - Universal share button (Airdrop, QR, Link) */}
-        {effectiveShowActions[7] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleUniversalShare}
-          >
-            <Ionicons name="share-outline" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
-        )}
-
-        {/* © Copy Button - Gets info from box or AI prompt */}
-        {effectiveShowActions[1] && (
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
-            onPress={handleCopyFromAI}
-          >
-            <Text style={[styles.iconText, { color: theme.colors.text }]}>©</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Dropdown Button - > V */}
-        {(effectiveShowActions[3] || effectiveShowActions[2] || effectiveShowActions[4] || 
-          effectiveShowActions[5] || effectiveShowActions[6]) && (
-          <View style={styles.dropdownContainer} ref={dropdownRef}>
+        <View style={styles.headerActions}>
+          {/* Share Icon - Universal share button (Link, QR, Airdrop) */}
+          {effectiveShowActions[7] && (
             <TouchableOpacity
-              style={[styles.actionButton, styles.dropdownButton, { backgroundColor: theme.colors.background }]}
-              onPress={() => setShowDropdown(!showDropdown)}
+              style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
+              onPress={() => setShowShareModal(true)}
             >
-              <Text style={[styles.iconText, { color: theme.colors.text }]}>›</Text>
-              <Text style={[styles.iconText, { color: theme.colors.text, marginLeft: 2 }]}>V</Text>
+              <Ionicons name="share-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
+          )}
 
-            {/* Dropdown Menu */}
+          {/* Expandable Arrow - > (rotates 90 degrees when expanded) */}
+          {(effectiveShowActions[0] || effectiveShowActions[1] || effectiveShowActions[3] || 
+            effectiveShowActions[2] || effectiveShowActions[4] || effectiveShowActions[5] || 
+            effectiveShowActions[6]) && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
+              onPress={() => {
+                const toValue = showDropdown ? 0 : 1;
+                Animated.timing(arrowRotation, {
+                  toValue,
+                  duration: 300,
+                  useNativeDriver: true,
+                }).start();
+                setShowDropdown(!showDropdown);
+              }}
+            >
+              <Animated.View
+                style={{
+                  transform: [{
+                    rotate: arrowRotation.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['0deg', '90deg'],
+                    }),
+                  }],
+                }}
+              >
+                <Ionicons 
+                  name="chevron-forward" 
+                  size={20} 
+                  color={theme.colors.text}
+                />
+              </Animated.View>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* Expanded Actions Container */}
+      {showDropdown && (
+        <View style={styles.expandedActionsContainer}>
+          {/* ? (with circle) AI Reference - Turns component to AI chat (press and hold for response mode) */}
+          {effectiveShowActions[0] && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
+              onPress={handleAIRef}
+              onPressIn={handleAIPressIn}
+              onPressOut={handleAIPressOut}
+            >
+              <View style={[styles.circleIcon, { backgroundColor: theme.colors.primary }]}>
+                <Text style={styles.circleText}>?</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* © Copy Button - Gets info from box or AI prompt */}
+          {effectiveShowActions[1] && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: theme.colors.background }]}
+              onPress={handleCopyFromAI}
+            >
+              <Text style={[styles.iconText, { color: theme.colors.text }]}>©</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Dropdown Menu */}
+          <View style={styles.dropdownContainer} ref={dropdownRef}>
             {showDropdown && (
               <View style={styles.dropdownWrapper}>
                 <TouchableWithoutFeedback onPress={() => setShowDropdown(false)}>
@@ -506,7 +537,7 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                   </TouchableOpacity>
                 )}
 
-                {/* 𝓲 /ℹ Information on minted back ups */}
+                {/* ℹ Information on minted back ups -> Stars + Raiding + $ (with circle) Donate */}
                 {effectiveShowActions[4] && (
                   <TouchableOpacity
                     style={[styles.dropdownItem, { borderBottomColor: theme.colors.border }]}
@@ -519,8 +550,16 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
                       <View style={[styles.circleIconSmall, { backgroundColor: theme.colors.primary }]}>
                         <Text style={styles.circleTextSmall}>ℹ</Text>
                       </View>
+                      <View style={styles.infoActionsRow}>
+                        <Text style={styles.infoActionIcon}>⭐</Text>
+                        <Text style={styles.infoActionIcon}>⚔️</Text>
+                        <View style={styles.infoDonationCircle}>
+                          <View style={styles.infoDonationCircleBorder} />
+                          <Text style={styles.infoDonationText}>$</Text>
+                        </View>
+                      </View>
                       <Text style={[styles.dropdownItemText, { color: theme.colors.text, marginLeft: 8 }]}>
-                        𝓲 Information on minted back ups
+                        Information on minted back ups
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -886,13 +925,13 @@ const UniversalComponentHeader: React.FC<UniversalHeaderProps> = ({
               <TouchableOpacity
                 style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
                 onPress={() => {
-                  // Generate Airdrop
+                  // Generate Airdrop (Connect Thread)
                   handleShare();
                   setShowShareModal(false);
                 }}
               >
                 <Ionicons name="gift" size={24} color="#FFFFFF" />
-                <Text style={styles.shareOptionText}>Airdrop</Text>
+                <Text style={styles.shareOptionText}>Airdrop (Connect Thread)</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.shareOption, { backgroundColor: theme.colors.primary }]}
@@ -1023,8 +1062,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
   },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   titleContainer: {
-    marginBottom: 12,
+    flex: 1,
   },
   title: {
     fontSize: 18,
@@ -1033,6 +1078,20 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     marginTop: 4,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  expandableArrow: {
+    transition: 'transform 0.3s ease',
+  },
+  expandedActionsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -1171,6 +1230,36 @@ const styles = StyleSheet.create({
   dropdownItemContent: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  infoActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 8,
+  },
+  infoActionIcon: {
+    fontSize: 14,
+  },
+  infoDonationCircle: {
+    position: 'relative',
+    width: 16,
+    height: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  infoDonationCircleBorder: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#EC4899',
+  },
+  infoDonationText: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#EC4899',
+    zIndex: 1,
   },
   dropdownItemText: {
     fontSize: 14,

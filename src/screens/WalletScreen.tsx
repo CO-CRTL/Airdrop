@@ -71,6 +71,7 @@ import WalletProviderService, { WalletId } from '../services/WalletProviderServi
 import CrossScreenLivestreamService from '../services/CrossScreenLivestreamService';
 import CheckTab from '../components/wallet/CheckTab';
 import OperatorTab from '../components/wallet/OperatorTab';
+import OAuthManagementScreen from '../components/wallet/OAuthManagementScreen';
 
 // Import new Py system components
 import PyBalanceDisplay from '../components/PyBalanceDisplay';
@@ -108,6 +109,8 @@ const WalletScreen: React.FC = () => {
   // Portfolio states
   const [timeframe, setTimeframe] = useState<Timeframe>('1D');
   const [selectedProviderForPane, setSelectedProviderForPane] = useState<string | null>(null);
+  const [showOAuthManagement, setShowOAuthManagement] = useState<boolean>(false);
+  const [selectedOAuthProvider, setSelectedOAuthProvider] = useState<string>('');
   const [hideSwap, setHideSwap] = useState<boolean>(false);
   const [swapVisible, setSwapVisible] = useState<boolean>(false);
   const [dailyRows, setDailyRows] = useState<any[]>([]);
@@ -404,15 +407,15 @@ const WalletScreen: React.FC = () => {
         
         // Check 2: First wallet visit today (if queue hasn't already triggered)
         if (!shouldShow) {
-          const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-          const lastWalletVisitKey = `lastWalletVisit_${currentUserId}`;
-          const UserPreferencesService = require('../services/UserPreferencesService').default;
-          const lastVisit = await UserPreferencesService.getInstance().getString(lastWalletVisitKey);
-          
-          if (lastVisit !== today) {
+        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+        const lastWalletVisitKey = `lastWalletVisit_${currentUserId}`;
+        const UserPreferencesService = require('../services/UserPreferencesService').default;
+        const lastVisit = await UserPreferencesService.getInstance().getString(lastWalletVisitKey);
+        
+        if (lastVisit !== today) {
             shouldShow = true;
             triggerReason = 'first_visit';
-            await UserPreferencesService.getInstance().setString(lastWalletVisitKey, today);
+          await UserPreferencesService.getInstance().setString(lastWalletVisitKey, today);
           }
         }
         
@@ -668,8 +671,9 @@ const WalletScreen: React.FC = () => {
             const walletId = pid.replace('wallet_', '');
             setSelectedProviderForPane(`Wallet: ${walletId}`);
           } else {
-            // OAuth provider
-            setSelectedProviderForPane(pid);
+            // OAuth provider - open management screen
+            setSelectedOAuthProvider(pid);
+            setShowOAuthManagement(true);
           }
         }}
         onAddWallet={() => setShowExtendedWalletModal(true)}
@@ -1944,7 +1948,11 @@ const WalletScreen: React.FC = () => {
                   <View style={styles.influxTypeGrid}>
                     {pyWindowData.influxByType.donations > 0 && (
                       <View style={styles.influxTypeItem}>
-                        <Text style={styles.influxTypeLabel}>💝 Donations</Text>
+                        <View style={styles.donationSymbolContainer}>
+                          <View style={styles.donationSymbolCircle} />
+                          <Text style={styles.donationSymbolText}>$</Text>
+                        </View>
+                        <Text style={styles.influxTypeLabel}>Donations</Text>
                         <Text style={styles.influxTypeValue}>{pyWindowData.influxByType.donations.toFixed(2)} Py</Text>
                       </View>
                     )}
@@ -1997,13 +2005,13 @@ const WalletScreen: React.FC = () => {
                 {pyWindowData.rewards.map((reward) => {
                   // Get icon and color based on type
                   const typeConfig = {
-                    donation: { icon: '💝', color: '#EC4899' },
-                    raiding: { icon: '⚔️', color: '#F59E0B' },
-                    loading: { icon: '⏳', color: '#3B82F6' },
-                    airdrop: { icon: '🎁', color: '#10B981' },
-                    receive: { icon: '📥', color: '#6366F1' },
-                    mining: { icon: '⛏️', color: '#8B5CF6' },
-                    bonus: { icon: '⭐', color: '#F59E0B' },
+                    donation: { icon: '$', useCircle: true, color: '#EC4899' },
+                    raiding: { icon: '⚔️', useCircle: false, color: '#F59E0B' },
+                    loading: { icon: '⏳', useCircle: false, color: '#3B82F6' },
+                    airdrop: { icon: '🎁', useCircle: false, color: '#10B981' },
+                    receive: { icon: '📥', useCircle: false, color: '#6366F1' },
+                    mining: { icon: '⛏️', useCircle: false, color: '#8B5CF6' },
+                    bonus: { icon: '⭐', useCircle: false, color: '#F59E0B' },
                   };
                   const config = typeConfig[reward.type] || typeConfig.mining;
                   
@@ -2011,7 +2019,14 @@ const WalletScreen: React.FC = () => {
                     <View key={reward.id} style={[styles.pyRewardItem, { borderLeftColor: config.color }]}>
                       <View style={styles.pyRewardInfo}>
                         <View style={styles.pyRewardHeader}>
-                          <Text style={styles.pyRewardIcon}>{config.icon}</Text>
+                          {config.useCircle ? (
+                            <View style={styles.rewardIconCircleContainer}>
+                              <View style={styles.rewardIconCircle} />
+                              <Text style={styles.rewardIconCircleText}>{config.icon}</Text>
+                            </View>
+                          ) : (
+                            <Text style={styles.pyRewardIcon}>{config.icon}</Text>
+                          )}
                           <Text style={styles.pyRewardToken}>{reward.token}</Text>
                           <Text style={[styles.pyRewardType, { color: config.color }]}>
                             {reward.type.toUpperCase()}
@@ -2049,6 +2064,17 @@ const WalletScreen: React.FC = () => {
       <OAuthConnectionsPage
         visible={showOAuthConnectionsModal}
         onClose={() => setShowOAuthConnectionsModal(false)}
+      />
+
+      {/* OAuth Management Screen - 3x7 Grid Management */}
+      <OAuthManagementScreen
+        visible={showOAuthManagement}
+        onClose={() => {
+          setShowOAuthManagement(false);
+          setSelectedOAuthProvider('');
+        }}
+        oauthProvider={selectedOAuthProvider}
+        walletAddress={claimingAddress}
       />
 
       {/* Wallet Connections Modal */}
@@ -2450,6 +2476,50 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#3B82F6',
+  },
+  donationSymbolContainer: {
+    position: 'relative',
+    width: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  donationSymbolCircle: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#3B82F6',
+  },
+  donationSymbolText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#3B82F6',
+    zIndex: 1,
+  },
+  rewardIconCircleContainer: {
+    position: 'relative',
+    width: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  rewardIconCircle: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#EC4899',
+  },
+  rewardIconCircleText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#EC4899',
+    zIndex: 1,
   },
   pyRewardsList: {
     marginBottom: 20,

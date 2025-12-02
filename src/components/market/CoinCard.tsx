@@ -7,6 +7,8 @@ import MiningSystemService from '../../services/MiningSystemService';
 import SwapButton from '../SwapButton';
 import { formatTrophyCount } from '../../utils/trophyFormatting';
 import TrophyNFTService from '../../services/TrophyNFTService';
+import FearGreedIndexService, { type FearGreedValue, type MarketClass } from '../../services/FearGreedIndexService';
+import FearGreedBadge from './FearGreedBadge';
 
 interface CoinCardProps {
   asset: any;
@@ -40,6 +42,8 @@ const CoinCard: React.FC<CoinCardProps> = ({
   const [tickerCount, setTickerCount] = useState(0);
   const [isTicking, setIsTicking] = useState(false);
   const [trophyCount, setTrophyCount] = useState(0);
+  const [fearGreed, setFearGreed] = useState<FearGreedValue | null>(null);
+  const fearGreedService = FearGreedIndexService.getInstance();
 
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
@@ -62,7 +66,44 @@ const CoinCard: React.FC<CoinCardProps> = ({
       loadTickerData();
     }
     loadTrophyCount();
+    loadFearGreed();
   }, [isAuthenticated, user?.userId, currentTab, asset]);
+
+  const loadFearGreed = async () => {
+    let cancelled = false;
+    try {
+      // Try to get coin-specific fear/greed
+      const coinValue = await fearGreedService.getForCoin(asset.id || asset.symbol, asset.symbol);
+      if (cancelled) return;
+      
+      if (coinValue) {
+        setFearGreed(coinValue);
+        return;
+      }
+      
+      // Fallback to global for current tab
+      const marketClass = getMarketClassFromTab(currentTab);
+      const globalValue = await fearGreedService.getGlobalForClass(marketClass);
+      if (!cancelled) {
+        setFearGreed(globalValue);
+      }
+    } catch (error) {
+      console.error('Error loading fear/greed index:', error);
+      if (!cancelled) setFearGreed(null);
+    }
+    
+    return () => { cancelled = true; };
+  };
+
+  const getMarketClassFromTab = (tab: string): MarketClass => {
+    switch (tab) {
+      case 'co': return 'co';
+      case 'py': return 'py';
+      case 'fun': return 'fun';
+      case 'stocks': return 'stocks';
+      default: return 'all';
+    }
+  };
 
   const loadTrophyCount = async () => {
     try {
@@ -319,6 +360,12 @@ const CoinCard: React.FC<CoinCardProps> = ({
               <View style={styles.trophyBadge}>
                 <Text style={styles.trophyEmoji}>🏆</Text>
                 <Text style={styles.trophyCountText}>{formatTrophyCount(trophyCount)}</Text>
+              </View>
+            )}
+            {/* Fear & Greed Badge - Speed dial style */}
+            {fearGreed && (
+              <View style={styles.fearGreedBadgeContainer}>
+                <FearGreedBadge value={fearGreed} size="small" />
               </View>
             )}
           </View>
@@ -603,6 +650,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     color: '#92400E',
+  },
+  fearGreedBadgeContainer: {
+    marginLeft: 4,
   },
   priceSection: {
     flex: 1,

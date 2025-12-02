@@ -267,7 +267,7 @@ export default function SettingsModal({ visible, onClose, user }: SettingsModalP
                 </View>
                 
                 <View style={styles.timeoutOptions}>
-                  {([1, 3, 7, 15] as TimeoutMinutesOption[]).map((minutes) => (
+                  {([1, 3, 7, 15, 60] as TimeoutMinutesOption[]).map((minutes) => (
                     <TouchableOpacity
                       key={minutes}
                       style={[

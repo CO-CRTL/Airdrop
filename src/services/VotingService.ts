@@ -203,47 +203,141 @@ export default class VotingService {
   }
 
   /**
-   * Get CO equivalent of 10 PY based on current exchange rate
-   * Public method for UI to display current CO cost
+   * Get CO equivalent of 10 PY based on on-chain price action
+   * - PY price: From lowest price pool (on-chain)
+   * - CO price: Based on ADA value (on-chain price action)
+   * Uses multi-API system from coin market page
    */
   async getCOEquivalentOf10PY(): Promise<number> {
     try {
-      const CoinGeckoService = (await import('./CoinGeckoService')).default;
-      const coinGecko = CoinGeckoService.getInstance();
+      const MultiExchangePriceService = (await import('./MultiExchangePriceService')).default;
+      const multiPriceService = MultiExchangePriceService.getInstance();
       
-      // Try to get PY and CO prices in USD
-      const prices = await coinGecko.getPrices(['py', 'co', 'cardano']);
-      
-      const pyPriceUSD = prices['py']?.usd;
-      const coPriceUSD = prices['co']?.usd;
-      const adaPriceUSD = prices['cardano']?.usd;
-      
-      // If we have both PY and CO prices, use direct conversion
-      if (pyPriceUSD && coPriceUSD && coPriceUSD > 0) {
-        // Calculate: 10 PY * (PY price / CO price) = CO equivalent
-        return (this.PROPOSAL_CREATION_COST_PY * pyPriceUSD) / coPriceUSD;
+      // Get PY price from lowest price pool (on-chain)
+      const pyPriceResult = await multiPriceService.getMultiExchangePrices('PY', true);
+      if (!pyPriceResult || pyPriceResult.prices.length === 0) {
+        throw new Error('No PY prices available');
       }
       
-      // Fallback: Use ADA as common denominator
-      // If PY and CO are both Cardano tokens, they might be priced relative to ADA
-      if (adaPriceUSD && adaPriceUSD > 0) {
-        // Get PY and CO prices in ADA terms
-        const pyPriceADA = prices['py']?.ada;
-        const coPriceADA = prices['co']?.ada;
-        
-        if (pyPriceADA && coPriceADA && coPriceADA > 0) {
-          // Calculate: 10 PY * (PY price in ADA / CO price in ADA) = CO equivalent
-          return (this.PROPOSAL_CREATION_COST_PY * pyPriceADA) / coPriceADA;
+      // Find lowest price from pools (on-chain DEX prices)
+      // PY is always from the lowest price pool
+      const poolPrices = pyPriceResult.prices.filter(p => 
+        p.type === 'dex' && p.status === 'active'
+      );
+      
+      let pyPriceADA: number;
+      if (poolPrices.length === 0) {
+        // Fallback to any available price
+        const lowestPrice = pyPriceResult.prices.reduce((lowest, current) => 
+          current.price < lowest.price ? current : lowest
+        );
+        pyPriceADA = lowestPrice.price;
+      } else {
+        // Get lowest price from pools (on-chain)
+        const lowestPoolPrice = poolPrices.reduce((lowest, current) => 
+          current.price < lowest.price ? current : lowest
+        );
+        pyPriceADA = lowestPoolPrice.price;
+      }
+      
+      // Get CO price based on ADA value (on-chain price action)
+      // CO price is read from on-chain price action based on ADA value
+      const coPriceResult = await multiPriceService.getMultiExchangePrices('CO', true);
+      if (!coPriceResult || coPriceResult.prices.length === 0) {
+        throw new Error('No CO prices available');
+      }
+      
+      // Get CO prices from on-chain DEX (price action based on ADA)
+      const coPoolPrices = coPriceResult.prices.filter(p => 
+        p.type === 'dex' && p.status === 'active'
+      );
+      
+      let coPriceADA: number;
+      if (coPoolPrices.length === 0) {
+        // Fallback to any available CO price
+        const coPrices = coPriceResult.prices.filter(p => p.status === 'active');
+        if (coPrices.length === 0) {
+          throw new Error('No active CO prices');
+        }
+        // If prices are in USD, we need ADA price to convert
+        // For now, assume prices might already be in ADA terms from on-chain
+        coPriceADA = coPrices[0].price;
+      } else {
+        // Get CO price from on-chain pools (based on ADA value)
+        // On-chain price action means prices are relative to ADA
+        coPriceADA = coPoolPrices.reduce((lowest, current) => 
+          current.price < lowest.price ? current : lowest
+        ).price;
+      }
+      
+      // If CO price appears to be in USD (very large number), convert using ADA price
+      // On-chain prices should already be in ADA terms, but check if conversion needed
+      if (coPriceADA > 100) {
+        // Likely in USD, need to convert
+        const adaPriceResult = await multiPriceService.getMultiExchangePrices('ADA', true);
+        if (adaPriceResult && adaPriceResult.prices.length > 0) {
+          const adaPrices = adaPriceResult.prices.filter(p => p.status === 'active');
+          const avgAdaPriceUSD = adaPrices.length > 0
+            ? adaPrices.reduce((sum, p) => sum + p.price, 0) / adaPrices.length
+            : 1;
+          // Convert: CO_price_USD / ADA_price_USD = CO_price_ADA
+          coPriceADA = coPriceADA / avgAdaPriceUSD;
         }
       }
       
-      // Final fallback: If prices unavailable, use 1:1 (should be updated with actual rate)
-      // This is a temporary fallback - in production, should always have prices
-      console.warn('PY/CO prices unavailable, using fallback 1:1 rate. Update with actual exchange rate.');
-      return this.PROPOSAL_CREATION_COST_PY;
+      if (pyPriceADA <= 0 || coPriceADA <= 0) {
+        throw new Error('Invalid price data');
+      }
+      
+      // Calculate: 10 PY * (PY price in ADA / CO price in ADA) = CO equivalent
+      const coEquivalent = (this.PROPOSAL_CREATION_COST_PY * pyPriceADA) / coPriceADA;
+      
+      return coEquivalent;
     } catch (error) {
-      console.error('Error calculating CO equivalent:', error);
-      // Fallback: If error, assume 1:1 (should be updated with actual rate)
+      console.error('Error calculating CO equivalent from on-chain prices:', error);
+      
+      // Fallback: Try to get prices from on-chain directly
+      try {
+        const ComprehensiveSwapService = (await import('./ComprehensiveSwapService')).default;
+        const swapService = ComprehensiveSwapService.getInstance();
+        
+        // Get PY/ADA swap quote (from lowest pool)
+        const pyToAdaQuote = await swapService.getSwapQuote(
+          'minswap', // Example: MinSwap for on-chain pools
+          'PY',
+          'ADA',
+          10 // 10 PY
+        );
+        
+        if (pyToAdaQuote) {
+          const pyPriceADA = pyToAdaQuote.priceImpact ? 
+            pyToAdaQuote.amountOut / 10 : // Price per PY in ADA
+            0.001; // Fallback
+          
+          // Get CO/ADA swap quote
+          const coToAdaQuote = await swapService.getSwapQuote(
+            'minswap',
+            'CO',
+            'ADA',
+            1 // 1 CO
+          );
+          
+          if (coToAdaQuote) {
+            const coPriceADA = coToAdaQuote.priceImpact ?
+              coToAdaQuote.amountOut : // Price per CO in ADA
+              0.001; // Fallback
+            
+            if (pyPriceADA > 0 && coPriceADA > 0) {
+              return (this.PROPOSAL_CREATION_COST_PY * pyPriceADA) / coPriceADA;
+            }
+          }
+        }
+      } catch (swapError) {
+        console.error('Error getting on-chain swap quotes:', swapError);
+      }
+      
+      // Final fallback: Use 1:1 (should be updated with actual on-chain rate)
+      console.warn('On-chain prices unavailable, using fallback 1:1 rate. Update with actual on-chain exchange rate.');
       return this.PROPOSAL_CREATION_COST_PY;
     }
   }

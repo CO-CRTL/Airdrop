@@ -63,6 +63,7 @@ export type MainTabParamList = {
   Creative: undefined;
   CloudCompute: undefined;
   Apps: { initialCategory?: string; initialOAuthProviderId?: string } | undefined;
+  Memes: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> = 

@@ -24,10 +24,13 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import PredictionPageService, { Prediction } from '../services/PredictionPageService';
 import RaidButton from '../components/raiding/RaidButton';
+import { useNavigation } from '@react-navigation/native';
+import { openChatWithChartShare, generatePredictionDeepLink } from '../utils/chatSharing';
 
 const PredictionScreen: React.FC = () => {
   const { theme } = useTheme();
   const { user } = useAuth();
+  const navigation = useNavigation();
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,6 +58,16 @@ const PredictionScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSharePrediction = (prediction: Prediction) => {
+    openChatWithChartShare(navigation, {
+      kind: 'prediction',
+      id: prediction.predictionId,
+      title: prediction.question,
+      timeframe: prediction.timeframe as '24h' | '7d' | '30d' | '1M' | 'ALL',
+      deepLink: generatePredictionDeepLink(prediction.predictionId),
+    });
   };
 
   const createPrediction = async () => {
@@ -130,10 +143,18 @@ const PredictionScreen: React.FC = () => {
                 <Text style={[styles.predictionQuestion, { color: theme.colors.text }]}>
                   {prediction.question}
                 </Text>
-                <View style={styles.predictionBadge}>
-                  <Text style={[styles.badgeText, { color: theme.colors.primary }]}>
-                    {prediction.outcome || 'Pending'}
-                  </Text>
+                <View style={styles.predictionHeaderRight}>
+                  <TouchableOpacity
+                    style={styles.shareButton}
+                    onPress={() => handleSharePrediction(prediction)}
+                  >
+                    <Ionicons name="share-outline" size={18} color={theme.colors.textSecondary} />
+                  </TouchableOpacity>
+                  <View style={styles.predictionBadge}>
+                    <Text style={[styles.badgeText, { color: theme.colors.primary }]}>
+                      {prediction.outcome || 'Pending'}
+                    </Text>
+                  </View>
                 </View>
               </View>
               <Text style={[styles.dataSource, { color: theme.colors.textSecondary }]}>
@@ -297,6 +318,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+  },
+  predictionHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  shareButton: {
+    padding: 4,
   },
   predictionQuestion: {
     fontSize: 16,

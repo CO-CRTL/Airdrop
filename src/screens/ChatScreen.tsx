@@ -13,6 +13,7 @@ import {
   ScrollView
 } from 'react-native';
 import { useAuth } from '../context/UnifiedAuthContext';
+import { useRoute } from '@react-navigation/native';
 // Import components that might not be available in all React Native versions
 const FlatList = (require('react-native') as any).FlatList;
 const Keyboard = (require('react-native') as any).Keyboard;
@@ -53,6 +54,7 @@ type RetainedMessage = Message & { saved?: boolean };
 
 const ChatScreen = () => {
   const { isAuthenticated } = useAuth();
+  const route = useRoute<any>();
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
   const [hasMoreMessagesToLoad, setHasMoreMessagesToLoad] = useState(true);
@@ -219,6 +221,22 @@ const ChatScreen = () => {
     return () => clearInterval(interval);
   }, [selectedChat?.isAnnouncement, selectedChat?.memberCount]);
 
+  // Handle pre-filled chart share from navigation
+  useEffect(() => {
+    const prefillChartShare = route.params?.prefillChartShare;
+    if (prefillChartShare && selectedChat) {
+      // Auto-send the chart share message
+      sendMessage(
+        '', // Empty text, chart info is in chartShare
+        'chart',
+        prefillChartShare.imageUrl,
+        { chartShare: prefillChartShare }
+      );
+      // Clear the param to avoid re-sending
+      route.params = { ...route.params, prefillChartShare: undefined };
+    }
+  }, [route.params?.prefillChartShare, selectedChat]);
+
   const toggleSaveMessage = (messageId: string) => {
     setMessages(prev => prev.map(m => (m.id === messageId) ? ({ ...(m as RetainedMessage), saved: !(m as RetainedMessage).saved }) : m));
   };
@@ -358,7 +376,7 @@ const ChatScreen = () => {
     }));
   };
 
-  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' = 'text', attachmentUrl?: string, metadata?: any) => {
+  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' | 'chart' = 'text', attachmentUrl?: string, metadata?: any) => {
     // Handle AI chat messages
     if (chatType === 'ai_chat' && selectedChat && currentUser.id) {
       try {
@@ -445,6 +463,7 @@ const ChatScreen = () => {
       gameInvite: metadata?.gameInvite,
       terminalCommand: metadata?.terminalCommand,
       aiPrompt: metadata?.aiPrompt,
+      chartShare: metadata?.chartShare,
     };
 
     setMessages(prev => [...prev, newMessage]);

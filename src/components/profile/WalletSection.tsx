@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import WalletQRModal from '../WalletQRModal';
+import FavoriteChatService from '../../services/FavoriteChatService';
+import { useAuth } from '../../context/AuthContext';
+import { useNavigation } from '@react-navigation/native';
 
 interface WalletSectionProps {
   walletAddress: string | null;
@@ -27,6 +31,29 @@ const WalletSection: React.FC<WalletSectionProps> = ({
   onConnect,
 }) => {
   const [showQRModal, setShowQRModal] = useState(false);
+  const [favoriteChat, setFavoriteChat] = useState<{ chatId: string; chatName: string; chatImage?: string } | null>(null);
+  const { user } = useAuth();
+  const navigation = useNavigation();
+  const favoriteChatService = FavoriteChatService.getInstance();
+
+  useEffect(() => {
+    const loadFavoriteChat = async () => {
+      if (!user?.userId) return;
+      try {
+        const favorite = await favoriteChatService.getFavoriteChat(user.userId);
+        if (favorite) {
+          setFavoriteChat({
+            chatId: favorite.chatId,
+            chatName: favorite.chatName,
+            chatImage: favorite.chatImage,
+          });
+        }
+      } catch (error) {
+        console.error('Error loading favorite chat:', error);
+      }
+    };
+    loadFavoriteChat();
+  }, [user?.userId]);
 
   const formatWalletAddress = (address: string) => {
     if (address.length <= 20) return address;
@@ -76,6 +103,28 @@ const WalletSection: React.FC<WalletSectionProps> = ({
               </TouchableOpacity>
             )}
           </View>
+
+          {favoriteChat && (
+            <View style={styles.favoriteChatSection}>
+              <Text style={styles.favoriteChatLabel}>Favorite Chat</Text>
+              <TouchableOpacity
+                style={styles.favoriteChatContainer}
+                onPress={() => {
+                  navigation.navigate('Chat' as never, { chatId: favoriteChat.chatId } as never);
+                }}
+              >
+                {favoriteChat.chatImage ? (
+                  <Image source={{ uri: favoriteChat.chatImage }} style={styles.favoriteChatImage} />
+                ) : (
+                  <View style={styles.favoriteChatImagePlaceholder}>
+                    <Ionicons name="chatbubble" size={20} color="#3154A5" />
+                  </View>
+                )}
+                <Text style={styles.favoriteChatText}>{favoriteChat.chatName}</Text>
+                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       ) : (
         <View style={styles.noWallet}>
@@ -214,6 +263,48 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 8,
+  },
+  favoriteChatSection: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  favoriteChatLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+  favoriteChatContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  favoriteChatImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 12,
+  },
+  favoriteChatImagePlaceholder: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  favoriteChatText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
   },
 });
 

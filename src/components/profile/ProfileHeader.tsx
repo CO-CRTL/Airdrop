@@ -20,6 +20,8 @@ import { Platform } from 'react-native';
 import TrophyService from '../../services/TrophyService';
 import TrophyNFTService from '../../services/TrophyNFTService';
 import { useAuth } from '../../context/AuthContext';
+import FavoriteChatService from '../../services/FavoriteChatService';
+import { useNavigation } from '@react-navigation/native';
 
 interface ProfileHeaderProps {
   user: {
@@ -64,7 +66,10 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const [showProfileViewer, setShowProfileViewer] = React.useState(false);
   const [trophies, setTrophies] = React.useState<any[]>([]);
   const [trophiesReceived, setTrophiesReceived] = React.useState(0);
+  const [favoriteChat, setFavoriteChat] = React.useState<{ chatId: string; chatName: string; chatImage?: string } | null>(null);
   const { user: authUser } = useAuth();
+  const navigation = useNavigation();
+  const favoriteChatService = FavoriteChatService.getInstance();
 
   // Build rotating sources from equipped NFT badges
   const nftImageSources = React.useMemo(() => {
@@ -108,6 +113,26 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       }
     };
     loadTrophies();
+  }, [authUser?.userId]);
+
+  // Load favorite chat
+  React.useEffect(() => {
+    const loadFavoriteChat = async () => {
+      if (!authUser?.userId) return;
+      try {
+        const favorite = await favoriteChatService.getFavoriteChat(authUser.userId);
+        if (favorite) {
+          setFavoriteChat({
+            chatId: favorite.chatId,
+            chatName: favorite.chatName,
+            chatImage: favorite.chatImage,
+          });
+        }
+      } catch (error) {
+        console.error('Error loading favorite chat:', error);
+      }
+    };
+    loadFavoriteChat();
   }, [authUser?.userId]);
 
   const startEdit = () => {
@@ -229,6 +254,19 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <Text style={styles.email}>{user.email}</Text>
         {user.adaHandle && (
           <Text style={styles.email}>Display: {user.nickname} • Rewards: {user.walletAddress && user.walletAddress.substring(0,8)}…{user.walletAddress && user.walletAddress.substring(user.walletAddress.length-8)}</Text>
+        )}
+        {favoriteChat && (
+          <TouchableOpacity
+            style={styles.favoriteChatContainer}
+            onPress={() => {
+              // Navigate to chat screen with the favorite chat
+              navigation.navigate('Chat' as never, { chatId: favoriteChat.chatId } as never);
+            }}
+          >
+            <Ionicons name="chatbubble" size={16} color="#3154A5" />
+            <Text style={styles.favoriteChatText}>{favoriteChat.chatName}</Text>
+            <Ionicons name="chevron-forward" size={16} color="#6B7280" />
+          </TouchableOpacity>
         )}
       </View>
 
@@ -430,6 +468,24 @@ const styles = StyleSheet.create({
   email: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  favoriteChatContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  favoriteChatText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
+    marginLeft: 8,
   },
   editButton: {
     backgroundColor: '#F3F4F6',

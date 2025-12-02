@@ -51,6 +51,7 @@ import PredictionScreen from '../screens/PredictionScreen';
 import VotingScreen from '../screens/VotingScreen';
 import CloudComputeScreen from '../screens/CloudComputeScreen';
 import CreativeScreen from '../screens/CreativeScreen';
+import MemesScreen from '../screens/MemesScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -99,6 +100,7 @@ const MainNavigator = () => {
       { name: 'Calendar', component: CalendarScreen },
       { name: 'Voting', component: VotingScreen, options: { title: 'Voting' } },
       { name: 'Prediction', component: PredictionScreen, options: { title: 'Predictions' } },
+      { name: 'Memes', component: MemesScreen, options: { title: 'Memes' } },
     ];
   };
 
@@ -195,6 +197,7 @@ const MainNavigator = () => {
       { name: 'Property', component: PropertyScreen, options: { title: 'Property' } },
       { name: 'Creative', component: CreativeScreen, options: { title: 'Creative' } },
       { name: 'CloudCompute', component: CloudComputeScreen, options: { title: 'Cloud Compute' } },
+      { name: 'Memes', component: MemesScreen, options: { title: 'Memes' } },
     ];
 
     // Add web-only screens for connected users

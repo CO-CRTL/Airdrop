@@ -87,6 +87,9 @@ export default function TimeoutOverlay({ visible, onStayLoggedIn, onSignOut }: T
         <Text style={styles.message}>
           Your session will expire due to inactivity.
         </Text>
+        <Text style={styles.hintMessage}>
+          You can increase the logout timer in Settings to stay logged in longer.
+        </Text>
         
         <View style={styles.buttonContainer}>
           <TouchableOpacity
@@ -197,6 +200,13 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  hintMessage: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 8,
+    fontStyle: 'italic',
   },
 });
 

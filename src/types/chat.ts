@@ -28,7 +28,7 @@ export interface Message {
     username: string;
     message: string;
   };
-  messageType?: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt';
+  messageType?: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' | 'chart';
   attachmentUrl?: string;
   gameInvite?: {
     gameId: string;
@@ -46,6 +46,14 @@ export interface Message {
   aiPrompt?: {
     prompt: string;
     response?: string;
+  };
+  chartShare?: {
+    kind: 'coin' | 'prediction' | 'poll';
+    id: string;
+    title: string;
+    timeframe?: '24h' | '7d' | '30d' | '1M' | 'ALL';
+    imageUrl?: string; // Static chart snapshot if available
+    deepLink?: string; // Deep link to view the chart (e.g., cohw://coin/BTC or https://...)
   };
 }
 

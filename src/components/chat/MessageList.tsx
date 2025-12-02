@@ -169,6 +169,9 @@ const MessageList: React.FC<MessageListProps> = ({
       }
       avatar={item.sender.avatar}
       reactions={item.reactions}
+      messageType={item.messageType}
+      attachmentUrl={item.attachmentUrl}
+      chartShare={item.chartShare}
       isDelivered={item.isDelivered}
       isRead={item.isRead}
       replyTo={item.replyTo}

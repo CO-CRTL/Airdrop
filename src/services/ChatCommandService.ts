@@ -451,6 +451,109 @@ class ChatCommandService {
       },
     });
 
+    // //meme command
+    this.registerCommand({
+      command: 'meme',
+      description: 'Generate a random meme',
+      category: 'fun',
+      handler: async (args, context) => {
+        try {
+          const MemeService = (await import('./MemeService')).default;
+          const memeService = MemeService.getInstance();
+          const category = args[0] as any;
+          const randomMeme = await memeService.getRandomMeme(category);
+          
+          if (randomMeme) {
+            return {
+              success: true,
+              output: `🎭 Random Meme: ${randomMeme.title || 'Enjoy!'}\n${randomMeme.url}`,
+              data: {
+                type: 'meme',
+                memeId: randomMeme.id,
+                memeUrl: randomMeme.url,
+                memeTitle: randomMeme.title,
+              },
+            };
+          } else {
+            return {
+              success: false,
+              output: 'No memes available',
+              error: 'No memes found',
+            };
+          }
+        } catch (error) {
+          return {
+            success: false,
+            output: 'Failed to generate meme',
+            error: error instanceof Error ? error.message : 'Unknown error',
+          };
+        }
+      },
+    });
+
+    // //poll command
+    this.registerCommand({
+      command: 'poll',
+      description: 'Create a poll in chat',
+      category: 'other',
+      handler: async (args, context) => {
+        if (!context.chatId) {
+          return {
+            success: false,
+            output: 'Poll can only be created in a chat',
+            error: 'No chat context',
+          };
+        }
+
+        // Parse: //poll "Question?" "Option1" "Option2" [--discord-free] [--coins=10] [--nft]
+        const questionMatch = args.find(arg => arg.startsWith('"') && arg.endsWith('"'));
+        const optionMatches = args.filter(arg => arg.startsWith('"') && arg.endsWith('"')).slice(1);
+        
+        if (!questionMatch || optionMatches.length < 2) {
+          return {
+            success: false,
+            output: 'Usage: //poll "Question?" "Option1" "Option2" [--discord-free] [--coins=10] [--nft]',
+            error: 'Invalid poll format',
+          };
+        }
+
+        try {
+          const ChatPollService = (await import('./ChatPollService')).default;
+          const pollService = ChatPollService.getInstance();
+          
+          const isDiscordFree = args.includes('--discord-free');
+          const coinsArg = args.find(arg => arg.startsWith('--coins='));
+          const requiresCoins = coinsArg ? parseInt(coinsArg.split('=')[1]) : undefined;
+          const requiresNFT = args.includes('--nft');
+
+          const poll = await pollService.createPoll({
+            chatId: context.chatId,
+            createdBy: context.userId,
+            question: questionMatch.replace(/"/g, ''),
+            options: optionMatches.map(opt => opt.replace(/"/g, '')),
+            isDiscordFree,
+            requiresCoins,
+            requiresNFT,
+          });
+
+          return {
+            success: true,
+            output: `📊 Poll created: ${poll.question}\nOptions: ${poll.options.join(', ')}\nPoll ID: ${poll.id}`,
+            data: {
+              type: 'poll',
+              pollId: poll.id,
+            },
+          };
+        } catch (error) {
+          return {
+            success: false,
+            output: 'Failed to create poll',
+            error: error instanceof Error ? error.message : 'Unknown error',
+          };
+        }
+      },
+    });
+
     // //help command
     this.registerCommand({
       command: 'help',
@@ -479,6 +582,10 @@ class ChatCommandService {
 🎲 Fun:
   //fun - Funny video from provider
   //cheese - Funny content (outside OAuth)
+  //meme [category] - Generate random meme
+
+📊 Polls:
+  //poll "Question?" "Option1" "Option2" [--discord-free] [--coins=10] [--nft] - Create poll
 
 🎲 Random:
   //random - Show random menu

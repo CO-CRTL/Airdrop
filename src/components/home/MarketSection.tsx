@@ -25,6 +25,8 @@ import { Alert } from 'react-native';
 import { formatTrophyCount } from '../../utils/trophyFormatting';
 import TrophyNFTService from '../../services/TrophyNFTService';
 import TabPopularityService, { MarketTab as TabPopularityTab } from '../../services/TabPopularityService';
+import FearGreedIndexService, { type MarketClass, type FearGreedValue } from '../../services/FearGreedIndexService';
+import FearGreedBadge from '../market/FearGreedBadge';
 
 type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud' | 'collab';
 type AllTabMode = 'crypto';
@@ -73,6 +75,8 @@ const MarketSection: React.FC = () => {
   const [tabViewCounts, setTabViewCounts] = useState<Map<MarketTab, number>>(new Map());
   const tabPopularityService = TabPopularityService;
   const [hasRecordedInitialView, setHasRecordedInitialView] = useState(false);
+  const [globalFearGreed, setGlobalFearGreed] = useState<FearGreedValue | null>(null);
+  const fearGreedService = FearGreedIndexService.getInstance();
 
   useEffect(() => {
     loadMarketData();
@@ -90,6 +94,28 @@ const MarketSection: React.FC = () => {
       setHasRecordedInitialView(true);
     }
   }, [isAuthenticated, user?.userId]);
+
+  // Load global fear/greed index for current tab
+  useEffect(() => {
+    const loadFearGreed = async () => {
+      const marketClass = getMarketClassFromTab(activeTab);
+      const value = await fearGreedService.getGlobalForClass(marketClass);
+      setGlobalFearGreed(value);
+    };
+    loadFearGreed();
+  }, [activeTab]);
+
+  const getMarketClassFromTab = (tab: MarketTab): MarketClass => {
+    switch (tab) {
+      case 'co': return 'co';
+      case 'py': return 'py';
+      case 'fun': return 'fun';
+      case 'stocks': return 'stocks';
+      case 'tickets': return 'tickets';
+      case 'marketplace': return 'marketplace';
+      default: return 'all';
+    }
+  };
 
   // Load ordered tabs by popularity
   const loadOrderedTabs = async () => {
@@ -1022,6 +1048,13 @@ const MarketSection: React.FC = () => {
           )}
       </View>
 
+        {/* Global Fear & Greed Index - Next to Coin Markets text on the right */}
+        {globalFearGreed && (
+          <View style={styles.fearGreedContainer}>
+            <FearGreedBadge value={globalFearGreed} size="large" />
+          </View>
+        )}
+
         {/* Consolidated Settings Bar - Now on the right */}
         <View style={styles.settingsBar}>
           {/* Trophy Category Toggles - Show when trophy mode is active */}
@@ -1529,6 +1562,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 12,
     position: 'relative',
+  },
+  fearGreedContainer: {
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     fontSize: 22,

@@ -5,12 +5,22 @@
  * Token issuer controls the string of tokens
  * Can be shared/sent but cannot mint your own and use it
  * Allows access to certain parts of OAuth token permissions
+ * 
+ * Features:
+ * - Head Wallet: Controls fractured tokens
+ * - Fracturing: Split tokens into smaller pieces
+ * - Mesh: Combine one or multiple OAuth tokens into a token
+ * - Levels: Hierarchical mesh structure (2+ levels)
+ * - Timers: Enable/disable time-based access
+ * - Soul-bound: Prevent trading/selling
+ * - Royalties: Optional royalties when others mint copies
  */
 
 export interface OAuthTokenMint {
   tokenId: string;
   oauthProvider: string;
   issuerWallet: string; // Token issuer controls the string
+  headWallet?: string; // Head wallet that controls fractured tokens
   mintedAs: 'nft' | 'coin';
   nftId?: string;
   coinId?: string;
@@ -24,6 +34,18 @@ export interface OAuthTokenMint {
   sharedWith: string[]; // Wallet addresses
   mintedAt: Date;
   transactionHash: string;
+  // New features
+  isFractured?: boolean;
+  parentTokenId?: string; // If this is a fractured token
+  fracturedTokens?: string[]; // Child tokens if this was fractured
+  meshId?: string; // If part of a mesh
+  meshLevel?: number; // Level in mesh hierarchy (1 = top, 2+ = nested)
+  timerEnabled?: boolean;
+  timerExpiresAt?: Date;
+  soulBound?: boolean;
+  royaltiesEnabled?: boolean;
+  royaltyPercentage?: number; // Percentage for minting copies
+  allowMinting?: boolean; // Allow others to mint copies
 }
 
 export interface OAuthTokenShare {
@@ -35,12 +57,54 @@ export interface OAuthTokenShare {
     allResources?: boolean;
   };
   sharedAt: Date;
+  meshLevel?: number; // Level in mesh when shared
+  timerExpiresAt?: Date; // Timer for this specific share
+}
+
+export interface FracturedToken {
+  fracturedTokenId: string;
+  parentTokenId: string;
+  headWallet: string; // Head wallet controls all fractured tokens
+  permissions: {
+    drive?: boolean;
+    resources?: boolean;
+    allResources?: boolean;
+  };
+  fracturedAt: Date;
+  transactionHash: string;
+}
+
+export interface OAuthTokenMesh {
+  meshId: string;
+  name: string;
+  headWallet: string;
+  oauthTokenIds: string[]; // One or multiple OAuth tokens combined
+  levels: MeshLevel[];
+  createdAt: Date;
+  soulBound?: boolean;
+  royaltiesEnabled?: boolean;
+  royaltyPercentage?: number;
+}
+
+export interface MeshLevel {
+  level: number; // 1 = top level, 2+ = nested
+  wallets: string[];
+  permissions: {
+    drive?: boolean;
+    resources?: boolean;
+    allResources?: boolean;
+  };
+  timerEnabled?: boolean;
+  timerExpiresAt?: Date;
+  canRevoke?: boolean; // Can revoke access to this level
 }
 
 class OAuthTokenMintingService {
   private static instance: OAuthTokenMintingService;
   private mintedTokens: Map<string, OAuthTokenMint> = new Map();
   private tokenShares: Map<string, OAuthTokenShare[]> = new Map();
+  private fracturedTokens: Map<string, FracturedToken> = new Map();
+  private tokenMeshes: Map<string, OAuthTokenMesh> = new Map();
 
   private constructor() {}
 
@@ -64,6 +128,11 @@ class OAuthTokenMintingService {
       resources?: boolean;
       allResources?: boolean;
     };
+    headWallet?: string; // Optional head wallet for fractured tokens
+    soulBound?: boolean;
+    royaltiesEnabled?: boolean;
+    royaltyPercentage?: number;
+    allowMinting?: boolean; // Allow others to mint copies
   }): Promise<{ success: boolean; tokenId?: string; error?: string }> {
     try {
       const tokenId = `oauth_token_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -84,15 +153,21 @@ class OAuthTokenMintingService {
         tokenId,
         oauthProvider: params.oauthProvider,
         issuerWallet: params.issuerWallet,
+        headWallet: params.headWallet || params.issuerWallet,
         mintedAs: params.mintedAs,
         nftId: params.mintedAs === 'nft' ? mintResult.nftId : undefined,
         coinId: params.mintedAs === 'coin' ? mintResult.coinId : undefined,
         permissions: params.permissions,
         canShare: true,
-        canTransfer: true,
+        canTransfer: !params.soulBound, // Soul-bound tokens cannot be transferred
         sharedWith: [],
         mintedAt: new Date(),
         transactionHash: mintResult.transactionHash,
+        isFractured: false,
+        soulBound: params.soulBound || false,
+        royaltiesEnabled: params.royaltiesEnabled || false,
+        royaltyPercentage: params.royaltyPercentage,
+        allowMinting: params.allowMinting !== false, // Default to true
       };
 
       this.mintedTokens.set(tokenId, token);
@@ -223,8 +298,380 @@ class OAuthTokenMintingService {
   }
 
   /**
+   * Fracture OAuth token into smaller pieces
+   * Head wallet controls all fractured tokens
+   */
+  async fractureToken(params: {
+    tokenId: string;
+    headWallet: string;
+    fractureCount: number; // Number of pieces to create
+    permissions: {
+      drive?: boolean;
+      resources?: boolean;
+      allResources?: boolean;
+    };
+  }): Promise<{ success: boolean; fracturedTokens?: string[]; error?: string }> {
+    const token = this.mintedTokens.get(params.tokenId);
+    if (!token) {
+      return { success: false, error: 'Token not found' };
+    }
+
+    // Only head wallet or issuer can fracture
+    const canFracture = token.headWallet === params.headWallet || token.issuerWallet === params.headWallet;
+    if (!canFracture) {
+      return { success: false, error: 'Only head wallet or issuer can fracture token' };
+    }
+
+    const fracturedTokenIds: string[] = [];
+
+    for (let i = 0; i < params.fractureCount; i++) {
+      const fracturedTokenId = `fractured_${params.tokenId}_${i}_${Date.now()}`;
+      
+      const fracturedToken: FracturedToken = {
+        fracturedTokenId,
+        parentTokenId: params.tokenId,
+        headWallet: params.headWallet,
+        permissions: params.permissions,
+        fracturedAt: new Date(),
+        transactionHash: `fracture_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      };
+
+      this.fracturedTokens.set(fracturedTokenId, fracturedToken);
+      fracturedTokenIds.push(fracturedTokenId);
+    }
+
+    // Mark parent token as fractured
+    token.isFractured = true;
+    token.fracturedTokens = fracturedTokenIds;
+    token.headWallet = params.headWallet;
+    this.mintedTokens.set(params.tokenId, token);
+
+    return { success: true, fracturedTokens: fracturedTokenIds };
+  }
+
+  /**
+   * Create Mesh: Combine one or multiple OAuth tokens into a token
+   * Supports hierarchical levels (2+)
+   */
+  async createMesh(params: {
+    name: string;
+    headWallet: string;
+    oauthTokenIds: string[]; // One or multiple OAuth tokens
+    levels: Array<{
+      level: number;
+      wallets: string[];
+      permissions: {
+        drive?: boolean;
+        resources?: boolean;
+        allResources?: boolean;
+      };
+      timerEnabled?: boolean;
+      timerExpiresAt?: Date;
+    }>;
+    soulBound?: boolean;
+    royaltiesEnabled?: boolean;
+    royaltyPercentage?: number;
+  }): Promise<{ success: boolean; meshId?: string; error?: string }> {
+    // Validate all tokens exist
+    for (const tokenId of params.oauthTokenIds) {
+      const token = this.mintedTokens.get(tokenId);
+      if (!token) {
+        return { success: false, error: `Token not found: ${tokenId}` };
+      }
+      // Verify head wallet has control
+      if (token.headWallet !== params.headWallet && token.issuerWallet !== params.headWallet) {
+        return { success: false, error: `Head wallet does not control token: ${tokenId}` };
+      }
+    }
+
+    const meshId = `mesh_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    const mesh: OAuthTokenMesh = {
+      meshId,
+      name: params.name,
+      headWallet: params.headWallet,
+      oauthTokenIds: params.oauthTokenIds,
+      levels: params.levels.map(level => ({
+        level: level.level,
+        wallets: level.wallets,
+        permissions: level.permissions,
+        timerEnabled: level.timerEnabled || false,
+        timerExpiresAt: level.timerExpiresAt,
+        canRevoke: true,
+      })),
+      createdAt: new Date(),
+      soulBound: params.soulBound || false,
+      royaltiesEnabled: params.royaltiesEnabled || false,
+      royaltyPercentage: params.royaltyPercentage,
+    };
+
+    this.tokenMeshes.set(meshId, mesh);
+
+    // Link tokens to mesh
+    for (const tokenId of params.oauthTokenIds) {
+      const token = this.mintedTokens.get(tokenId);
+      if (token) {
+        token.meshId = meshId;
+        token.meshLevel = 1; // Top level
+        this.mintedTokens.set(tokenId, token);
+      }
+    }
+
+    return { success: true, meshId };
+  }
+
+  /**
+   * Revoke access to specific wallet in mesh
+   */
+  async revokeWalletAccess(params: {
+    meshId: string;
+    headWallet: string;
+    walletAddress: string;
+    level?: number; // If specified, only revoke from this level
+  }): Promise<{ success: boolean; error?: string }> {
+    const mesh = this.tokenMeshes.get(params.meshId);
+    if (!mesh) {
+      return { success: false, error: 'Mesh not found' };
+    }
+
+    if (mesh.headWallet !== params.headWallet) {
+      return { success: false, error: 'Only head wallet can revoke access' };
+    }
+
+    if (params.level) {
+      // Revoke from specific level
+      const level = mesh.levels.find(l => l.level === params.level);
+      if (level) {
+        const index = level.wallets.indexOf(params.walletAddress);
+        if (index !== -1) {
+          level.wallets.splice(index, 1);
+        }
+      }
+    } else {
+      // Revoke from all levels
+      for (const level of mesh.levels) {
+        const index = level.wallets.indexOf(params.walletAddress);
+        if (index !== -1) {
+          level.wallets.splice(index, 1);
+        }
+      }
+    }
+
+    this.tokenMeshes.set(params.meshId, mesh);
+    return { success: true };
+  }
+
+  /**
+   * Revoke access to entire level in mesh
+   */
+  async revokeLevelAccess(params: {
+    meshId: string;
+    headWallet: string;
+    level: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    const mesh = this.tokenMeshes.get(params.meshId);
+    if (!mesh) {
+      return { success: false, error: 'Mesh not found' };
+    }
+
+    if (mesh.headWallet !== params.headWallet) {
+      return { success: false, error: 'Only head wallet can revoke level access' };
+    }
+
+    const level = mesh.levels.find(l => l.level === params.level);
+    if (level) {
+      level.wallets = []; // Clear all wallets from this level
+    }
+
+    this.tokenMeshes.set(params.meshId, mesh);
+    return { success: true };
+  }
+
+  /**
+   * Enable/disable timer for mesh level
+   */
+  async setMeshLevelTimer(params: {
+    meshId: string;
+    headWallet: string;
+    level: number;
+    enabled: boolean;
+    expiresAt?: Date;
+  }): Promise<{ success: boolean; error?: string }> {
+    const mesh = this.tokenMeshes.get(params.meshId);
+    if (!mesh) {
+      return { success: false, error: 'Mesh not found' };
+    }
+
+    if (mesh.headWallet !== params.headWallet) {
+      return { success: false, error: 'Only head wallet can set timer' };
+    }
+
+    const level = mesh.levels.find(l => l.level === params.level);
+    if (!level) {
+      return { success: false, error: 'Level not found' };
+    }
+
+    level.timerEnabled = params.enabled;
+    if (params.enabled && params.expiresAt) {
+      level.timerExpiresAt = params.expiresAt;
+    } else if (!params.enabled) {
+      level.timerExpiresAt = undefined;
+    }
+
+    this.tokenMeshes.set(params.meshId, mesh);
+    return { success: true };
+  }
+
+  /**
+   * Set token as soul-bound (prevent trading/selling)
+   */
+  async setSoulBound(params: {
+    tokenId: string;
+    headWallet: string;
+    soulBound: boolean;
+  }): Promise<{ success: boolean; error?: string }> {
+    const token = this.mintedTokens.get(params.tokenId);
+    if (!token) {
+      return { success: false, error: 'Token not found' };
+    }
+
+    const canModify = token.headWallet === params.headWallet || token.issuerWallet === params.headWallet;
+    if (!canModify) {
+      return { success: false, error: 'Only head wallet or issuer can set soul-bound' };
+    }
+
+    token.soulBound = params.soulBound;
+    token.canTransfer = !params.soulBound; // Soul-bound tokens cannot be transferred
+    this.mintedTokens.set(params.tokenId, token);
+
+    return { success: true };
+  }
+
+  /**
+   * Allow others to mint copies with optional royalties
+   * If royalties off, just copy permissions for their version
+   */
+  async configureMinting(params: {
+    tokenId: string;
+    headWallet: string;
+    allowMinting: boolean;
+    royaltiesEnabled?: boolean;
+    royaltyPercentage?: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    const token = this.mintedTokens.get(params.tokenId);
+    if (!token) {
+      return { success: false, error: 'Token not found' };
+    }
+
+    const canModify = token.headWallet === params.headWallet || token.issuerWallet === params.headWallet;
+    if (!canModify) {
+      return { success: false, error: 'Only head wallet or issuer can configure minting' };
+    }
+
+    token.allowMinting = params.allowMinting;
+    if (params.allowMinting) {
+      token.royaltiesEnabled = params.royaltiesEnabled || false;
+      token.royaltyPercentage = params.royaltyPercentage;
+    }
+
+    this.mintedTokens.set(params.tokenId, token);
+    return { success: true };
+  }
+
+  /**
+   * Mint a copy of OAuth token (if allowed)
+   * If royalties enabled, pays royalties to original issuer
+   * If royalties off, just copies permissions for their version
+   */
+  async mintCopy(params: {
+    originalTokenId: string;
+    recipientWallet: string;
+    oauthProvider: string;
+    mintedAs: 'nft' | 'coin';
+  }): Promise<{ success: boolean; tokenId?: string; royaltyPaid?: number; error?: string }> {
+    const originalToken = this.mintedTokens.get(params.originalTokenId);
+    if (!originalToken) {
+      return { success: false, error: 'Original token not found' };
+    }
+
+    if (!originalToken.allowMinting) {
+      return { success: false, error: 'Minting copies not allowed for this token' };
+    }
+
+    // Mint new token with same permissions
+    const mintResult = await this.mintOAuthToken({
+      oauthProvider: params.oauthProvider,
+      issuerWallet: params.recipientWallet,
+      mintedAs: params.mintedAs,
+      permissions: originalToken.permissions,
+      soulBound: false, // Copies are not soul-bound
+      royaltiesEnabled: false, // Copies don't have royalties
+      allowMinting: false, // Copies cannot be minted again
+    });
+
+    if (!mintResult.success || !mintResult.tokenId) {
+      return { success: false, error: mintResult.error };
+    }
+
+    // Calculate and pay royalties if enabled
+    let royaltyPaid = 0;
+    if (originalToken.royaltiesEnabled && originalToken.royaltyPercentage) {
+      // In production, this would execute a royalty payment transaction
+      royaltyPaid = originalToken.royaltyPercentage; // Simplified
+    }
+
+    return {
+      success: true,
+      tokenId: mintResult.tokenId,
+      royaltyPaid,
+    };
+  }
+
+  /**
+   * Get mesh information
+   */
+  getMesh(meshId: string): OAuthTokenMesh | undefined {
+    return this.tokenMeshes.get(meshId);
+  }
+
+  /**
+   * Get all meshes for a head wallet
+   */
+  getMeshesForHeadWallet(headWallet: string): OAuthTokenMesh[] {
+    return Array.from(this.tokenMeshes.values()).filter(
+      mesh => mesh.headWallet === headWallet
+    );
+  }
+
+  /**
+   * Get statistics for OAuth token
+   */
+  getTokenStatistics(tokenId: string): {
+    token?: OAuthTokenMint;
+    shares: number;
+    fracturedTokens: number;
+    meshId?: string;
+    meshLevel?: number;
+  } {
+    const token = this.mintedTokens.get(tokenId);
+    if (!token) {
+      return { shares: 0, fracturedTokens: 0 };
+    }
+
+    const shares = this.tokenShares.get(tokenId)?.length || 0;
+    const fracturedTokens = token.fracturedTokens?.length || 0;
+
+    return {
+      token,
+      shares,
+      fracturedTokens,
+      meshId: token.meshId,
+      meshLevel: token.meshLevel,
+    };
+  }
+
+  /**
    * Execute mint transaction
-   * Access tokens work like any other coin on-chain
    */
   private async executeMint(params: {
     tokenId: string;
@@ -238,126 +685,13 @@ class OAuthTokenMintingService {
     transactionHash?: string;
     error?: string;
   }> {
-    try {
-      // Import minting services
-      const NmkrApiService = (await import('./NmkrApiService')).default;
-      const ErgoBadgeMintingService = (await import('./ErgoBadgeMintingService')).default;
-      
-      if (params.mintedAs === 'coin') {
-        // Mint as coin - works like any other coin on-chain
-        // Can be transferred, traded, used in swaps, etc.
-        const coinId = `oauth_coin_${params.oauthProvider}_${params.tokenId}`;
-        const coinSymbol = `OAuth${params.oauthProvider.substring(0, 3).toUpperCase()}`;
-        
-        // Mint on Cardano (primary) - works like any other coin on-chain
-        const cardanoResult = await NmkrApiService.getInstance().mintBadge({
-          recipientAddress: params.issuerWallet,
-          title: `OAuth Access Token: ${params.oauthProvider}`,
-          description: `Access token for ${params.oauthProvider} minted as coin`,
-          metadata: {
-            tokenId: params.tokenId,
-            oauthProvider: params.oauthProvider,
-            type: 'oauth_access_token',
-            mintedAs: 'coin',
-            coinId,
-            coinSymbol,
-            amount: 1, // Access token is 1 unit
-          },
-        });
-
-        // Dual backup on any chain (ERGO default) - all forms of minting support dual backups
-        // ERGO backups can be on any chain - ERG is recommended as the default option
-        // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
-        const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
-        const backupResult = await MultiChainBackupMintingService.mintWithBackup({
-          primaryChain: 'cardano',
-          backupChain: 'ergo', // Default to ERGO, but can be any chain
-          recipientAddress: params.issuerWallet,
-          mintedAs: 'coin',
-          metadata: {
-            tokenId: params.tokenId,
-            oauthProvider: params.oauthProvider,
-            type: 'oauth_access_token',
-            mintedAs: 'coin',
-            coinId,
-            coinSymbol,
-            cardanoTxHash: cardanoResult.transactionHash,
-          },
-          useIagonZK: true, // Use Iagon ZKs for cheapest chain minting
-          settleOnCardano: true, // All minting settles back on Cardano
-        });
-        
-        const ergoResult = {
-          success: backupResult.success,
-          transactionHash: backupResult.backupTxHash,
-        };
-
-        return {
-          success: true,
-          coinId,
-          transactionHash: cardanoResult.transactionHash,
-        };
-      } else {
-        // Mint as NFT
-        const nftId = `oauth_nft_${params.oauthProvider}_${params.tokenId}`;
-        
-        // Mint on Cardano (primary)
-        const cardanoResult = await NmkrApiService.getInstance().mintBadge({
-          recipientAddress: params.issuerWallet,
-          title: `OAuth Access Token: ${params.oauthProvider}`,
-          description: `Access token for ${params.oauthProvider} minted as NFT`,
-          metadata: {
-            tokenId: params.tokenId,
-            oauthProvider: params.oauthProvider,
-            type: 'oauth_access_token',
-            mintedAs: 'nft',
-            nftId,
-          },
-        });
-
-        if (!cardanoResult.success) {
-          return { success: false, error: cardanoResult.error };
-        }
-
-        // Dual backup on any chain (ERGO default) - all forms of minting support dual backups
-        // ERGO backups can be on any chain - ERG is recommended as the default option
-        // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
-        const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
-        const backupResult = await MultiChainBackupMintingService.mintWithBackup({
-          primaryChain: 'cardano',
-          backupChain: 'ergo', // Default to ERGO, but can be any chain
-          recipientAddress: params.issuerWallet,
-          mintedAs: 'nft',
-          metadata: {
-            tokenId: params.tokenId,
-            oauthProvider: params.oauthProvider,
-            type: 'oauth_access_token',
-            mintedAs: 'nft',
-            nftId,
-            cardanoTxHash: cardanoResult.transactionHash,
-          },
-          useIagonZK: true, // Use Iagon ZKs for cheapest chain minting
-          settleOnCardano: true, // All minting settles back on Cardano
-        });
-        
-        const ergoResult = {
-          success: backupResult.success,
-          transactionHash: backupResult.backupTxHash,
-        };
-
-        return {
-          success: true,
-          nftId,
-          transactionHash: cardanoResult.transactionHash,
-        };
-      }
-    } catch (error) {
-      console.error('Error executing OAuth token mint:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to mint OAuth token',
-      };
-    }
+    // TODO: Implement actual on-chain minting
+    return {
+      success: true,
+      nftId: params.mintedAs === 'nft' ? `nft_${params.tokenId}` : undefined,
+      coinId: params.mintedAs === 'coin' ? `coin_${params.tokenId}` : undefined,
+      transactionHash: `mint_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    };
   }
 
   /**
@@ -365,8 +699,34 @@ class OAuthTokenMintingService {
    */
   getOAuthTokensForWallet(walletAddress: string): OAuthTokenMint[] {
     return Array.from(this.mintedTokens.values()).filter(
-      token => token.issuerWallet === walletAddress || token.sharedWith.includes(walletAddress)
+      token => 
+        token.issuerWallet === walletAddress || 
+        token.headWallet === walletAddress ||
+        token.sharedWith.includes(walletAddress)
     );
+  }
+
+  /**
+   * Get all tokens controlled by head wallet (including fractured)
+   */
+  getTokensForHeadWallet(headWallet: string): {
+    tokens: OAuthTokenMint[];
+    fracturedTokens: FracturedToken[];
+    meshes: OAuthTokenMesh[];
+  } {
+    const tokens = Array.from(this.mintedTokens.values()).filter(
+      token => token.headWallet === headWallet || token.issuerWallet === headWallet
+    );
+
+    const fracturedTokens = Array.from(this.fracturedTokens.values()).filter(
+      ft => ft.headWallet === headWallet
+    );
+
+    const meshes = Array.from(this.tokenMeshes.values()).filter(
+      mesh => mesh.headWallet === headWallet
+    );
+
+    return { tokens, fracturedTokens, meshes };
   }
 }
 

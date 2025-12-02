@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Alert
 } from 'react-native';
+import * as Linking from 'expo-linking';
 // @ts-ignore
 import { Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,8 +48,16 @@ interface ChatBubbleProps {
   onRetry?: () => void;
   onUsernamePress?: () => void;
   onShareUser?: () => void;
-  messageType?: 'text' | 'image' | 'voice' | 'file';
+  messageType?: 'text' | 'image' | 'voice' | 'file' | 'chart';
   attachmentUrl?: string;
+  chartShare?: {
+    kind: 'coin' | 'prediction' | 'poll';
+    id: string;
+    title: string;
+    timeframe?: '24h' | '7d' | '30d' | '1M' | 'ALL';
+    imageUrl?: string;
+    deepLink?: string;
+  };
 }
 
 const ChatBubble = ({
@@ -74,6 +83,7 @@ const ChatBubble = ({
   onShareUser,
   messageType = 'text',
   attachmentUrl,
+  chartShare,
 }: ChatBubbleProps) => {
   const [showReactions, setShowReactions] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
@@ -287,6 +297,108 @@ const ChatBubble = ({
               color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
             />
             </TouchableOpacity>
+          </View>
+        );
+      case 'chart':
+        const handleOpenChart = () => {
+          if (chartShare?.deepLink) {
+            Linking.openURL(chartShare.deepLink).catch(err => {
+              console.error('Error opening chart deep link:', err);
+              Alert.alert('Error', 'Could not open chart link');
+            });
+          }
+        };
+
+        const getChartIcon = () => {
+          switch (chartShare?.kind) {
+            case 'coin': return 'trending-up';
+            case 'prediction': return 'analytics';
+            case 'poll': return 'bar-chart';
+            default: return 'stats-chart';
+          }
+        };
+
+        const getChartLabel = () => {
+          switch (chartShare?.kind) {
+            case 'coin': return 'Coin chart';
+            case 'prediction': return 'Prediction chart';
+            case 'poll': return 'Poll chart';
+            default: return 'Chart';
+          }
+        };
+
+        return (
+          <View>
+            {attachmentUrl && (
+              <View style={styles.imageContainer}>
+                <Image 
+                  source={{ uri: attachmentUrl }} 
+                  style={styles.imageMessage}
+                  resizeMode="cover" 
+                />
+                <View style={styles.imageOverlay}>
+                  <TouchableOpacity 
+                    style={styles.imageAction}
+                    onPress={handleOpenChart}
+                  >
+                    <Ionicons name="open-outline" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+            {chartShare && (
+              <TouchableOpacity
+                style={[
+                  styles.chartMessage,
+                  isCurrentUser ? styles.chartMessageCurrentUser : styles.chartMessageOtherUser
+                ]}
+                onPress={handleOpenChart}
+                activeOpacity={0.7}
+              >
+                <View style={styles.chartIconContainer}>
+                  <Ionicons 
+                    name={getChartIcon() as any} 
+                    size={20} 
+                    color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
+                  />
+                </View>
+                <View style={styles.chartInfo}>
+                  <Text style={[
+                    styles.chartLabel,
+                    isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+                  ]}>
+                    {getChartLabel()}
+                  </Text>
+                  <Text style={[
+                    styles.chartTitle,
+                    isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+                  ]} numberOfLines={2}>
+                    {chartShare.title}
+                  </Text>
+                  {chartShare.timeframe && (
+                    <Text style={[
+                      styles.chartTimeframe,
+                      isCurrentUser ? styles.currentUserSubtext : styles.otherUserSubtext,
+                    ]}>
+                      {chartShare.timeframe}
+                    </Text>
+                  )}
+                </View>
+                <Ionicons 
+                  name="chevron-forward" 
+                  size={16} 
+                  color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
+                />
+              </TouchableOpacity>
+            )}
+            {message && (
+              <Text style={[
+                styles.message,
+                isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+              ]}>
+                {message}
+              </Text>
+            )}
           </View>
         );
       default:
