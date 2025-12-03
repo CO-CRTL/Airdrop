@@ -1,30 +1,29 @@
 /**
- * Copy Trading Service
+ * CopyTradingService - Handles copy trading functionality
  * 
  * Features:
- * - Nunet and Talos register on-chain transactions
- * - On-chain actions from wallets trigger the same move to mirror trade
- * - Copy trading across wallets
+ * - Copy: Copy whole wallet (all trades)
+ * - Call: Apply to x402 (single transaction)
+ * - AI-based transaction registration: Any AI can register on-chain transactions
+ * - On-chain actions from wallets trigger mirror trades
  */
 
-export interface CopyTradingConfig {
-  id: string;
-  followerWallet: string; // Wallet that wants to copy
-  leaderWallet: string; // Wallet to copy from
-  enabled: boolean;
-  copyPercentage: number; // 0-100, percentage of trades to copy
-  maxAmount?: number; // Maximum amount per trade
-  minAmount?: number; // Minimum amount per trade
-  allowedTokens?: string[]; // Only copy trades for these tokens
-  excludedTokens?: string[]; // Don't copy trades for these tokens
-  createdAt: string;
-  lastCopiedAt?: string;
-  totalCopied: number;
-  totalProfit?: number;
+export interface CopyTradeSettings {
+  walletAddress: string;
+  autoCopy: boolean; // Automatically copy all trades
+  notifyOnCopy: boolean; // Notify when trades are copied
+  royalties?: number; // Royalty percentage (0-100)
+}
+
+export interface CallTrade {
+  transactionHash: string;
+  tokenSymbol: string;
+  amount: number;
+  action: 'buy' | 'sell';
+  timestamp: Date;
 }
 
 export interface OnChainTransaction {
-  id: string;
   walletAddress: string;
   transactionHash: string;
   chain: string;
@@ -33,32 +32,16 @@ export interface OnChainTransaction {
   tokenOut?: string;
   amountIn?: number;
   amountOut?: number;
+  registeredBy: string; // AI service name (e.g., 'openai', 'anthropic', 'custom-ai')
   timestamp: string;
-  blockNumber?: number;
-  registeredBy: 'nunet' | 'talos' | 'manual';
-}
-
-export interface MirrorTrade {
-  id: string;
-  originalTransactionId: string;
-  originalWallet: string;
-  followerWallet: string;
-  copiedTransactionHash?: string;
-  status: 'pending' | 'executed' | 'failed' | 'skipped';
-  copiedAt?: string;
-  amount: number;
-  token: string;
-  chain: string;
-  error?: string;
 }
 
 class CopyTradingService {
   private static instance: CopyTradingService;
-  private configs: Map<string, CopyTradingConfig> = new Map();
-  private transactions: Map<string, OnChainTransaction> = new Map();
-  private mirrorTrades: Map<string, MirrorTrade> = new Map();
-  private nunetEnabled: boolean = false;
-  private talosEnabled: boolean = false;
+  private copySettings: Map<string, CopyTradeSettings> = new Map();
+  private copiedTrades: Map<string, CallTrade[]> = new Map(); // userId -> trades
+  private registeredTransactions: Map<string, OnChainTransaction> = new Map(); // txHash -> transaction
+  private mirrorTrades: Map<string, OnChainTransaction[]> = new Map(); // followerWallet -> trades
 
   private constructor() {}
 
@@ -70,23 +53,138 @@ class CopyTradingService {
   }
 
   /**
-   * Enable Nunet integration
+   * Copy whole wallet (all trades)
    */
-  enableNunet(): void {
-    this.nunetEnabled = true;
+  async copyWallet(params: {
+    userId: string;
+    sourceWalletAddress: string;
+    autoCopy?: boolean;
+    notifyOnCopy?: boolean;
+    royalties?: number;
+  }): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      const settings: CopyTradeSettings = {
+        walletAddress: params.sourceWalletAddress,
+        autoCopy: params.autoCopy ?? false,
+        notifyOnCopy: params.notifyOnCopy ?? true,
+        royalties: params.royalties,
+      };
+
+      this.copySettings.set(params.userId, settings);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to copy wallet',
+      };
+    }
   }
 
   /**
-   * Enable Talos integration
+   * Call a transaction (apply to x402)
    */
-  enableTalos(): void {
-    this.talosEnabled = true;
+  async callTransaction(params: {
+    userId: string;
+    transactionHash: string;
+    tokenSymbol: string;
+    amount: number;
+    action: 'buy' | 'sell';
+  }): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    try {
+      const callTrade: CallTrade = {
+        transactionHash: params.transactionHash,
+        tokenSymbol: params.tokenSymbol,
+        amount: params.amount,
+        action: params.action,
+        timestamp: new Date(),
+      };
+
+      const trades = this.copiedTrades.get(params.userId) || [];
+      trades.push(callTrade);
+      this.copiedTrades.set(params.userId, trades);
+
+      // Apply to x402 if user has cloud connection
+      const X402AcceptService = require('./X402AcceptService').default;
+      const x402Service = X402AcceptService.getInstance();
+      const hasCloud = await x402Service.hasCloudConnection(params.userId);
+
+      if (!hasCloud) {
+        return {
+          success: false,
+          error: 'Cloud connection required for x402',
+        };
+      }
+
+      // Check if token should be accepted
+      const shouldAccept = await x402Service.shouldAcceptToken(params.userId, {
+        tokenId: params.transactionHash,
+        tokenSymbol: params.tokenSymbol,
+        chain: 'qp', // Default to QP chain
+      });
+
+      if (!shouldAccept.accepted) {
+        return {
+          success: false,
+          error: shouldAccept.reason || 'Token not accepted',
+        };
+      }
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to call transaction',
+      };
+    }
   }
 
   /**
-   * Register on-chain transaction from Nunet or Talos
+   * Get copy settings for a user
    */
-  async registerTransaction(params: {
+  async getCopySettings(userId: string): Promise<CopyTradeSettings | null> {
+    return this.copySettings.get(userId) || null;
+  }
+
+  /**
+   * Get copied trades for a user
+   */
+  async getCopiedTrades(userId: string): Promise<CallTrade[]> {
+    return this.copiedTrades.get(userId) || [];
+  }
+
+  /**
+   * Stop copying wallet
+   */
+  async stopCopying(userId: string): Promise<void> {
+    this.copySettings.delete(userId);
+  }
+
+  /**
+   * Update copy settings
+   */
+  async updateCopySettings(
+    userId: string,
+    updates: Partial<CopyTradeSettings>
+  ): Promise<void> {
+    const current = await this.getCopySettings(userId);
+    if (current) {
+      const updated = { ...current, ...updates };
+      this.copySettings.set(userId, updated);
+    }
+  }
+
+  /**
+   * Register on-chain transaction from any AI
+   * AI services can register transactions they detect on-chain
+   */
+  async registerAITransaction(params: {
     walletAddress: string;
     transactionHash: string;
     chain: string;
@@ -95,22 +193,10 @@ class CopyTradingService {
     tokenOut?: string;
     amountIn?: number;
     amountOut?: number;
-    blockNumber?: number;
-    registeredBy: 'nunet' | 'talos';
-  }): Promise<{ success: boolean; transactionId?: string; error?: string }> {
+    aiServiceName: string; // Name of the AI service registering this
+  }): Promise<{ success: boolean; error?: string }> {
     try {
-      if (params.registeredBy === 'nunet' && !this.nunetEnabled) {
-        return { success: false, error: 'Nunet not enabled' };
-      }
-
-      if (params.registeredBy === 'talos' && !this.talosEnabled) {
-        return { success: false, error: 'Talos not enabled' };
-      }
-
-      const transactionId = `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      
       const transaction: OnChainTransaction = {
-        id: transactionId,
         walletAddress: params.walletAddress,
         transactionHash: params.transactionHash,
         chain: params.chain,
@@ -119,17 +205,16 @@ class CopyTradingService {
         tokenOut: params.tokenOut,
         amountIn: params.amountIn,
         amountOut: params.amountOut,
+        registeredBy: params.aiServiceName,
         timestamp: new Date().toISOString(),
-        blockNumber: params.blockNumber,
-        registeredBy: params.registeredBy,
       };
 
-      this.transactions.set(transactionId, transaction);
+      this.registeredTransactions.set(params.transactionHash, transaction);
 
-      // Check if any wallets are copying this wallet
-      await this.processCopyTrading(params.walletAddress, transaction);
+      // Check if any wallets are copying this wallet and trigger mirror trades
+      await this.processMirrorTrades(params.walletAddress, transaction);
 
-      return { success: true, transactionId };
+      return { success: true };
     } catch (error) {
       return {
         success: false,
@@ -139,222 +224,47 @@ class CopyTradingService {
   }
 
   /**
-   * Process copy trading for a transaction
+   * Process mirror trades for followers
    */
-  private async processCopyTrading(
+  private async processMirrorTrades(
     leaderWallet: string,
     transaction: OnChainTransaction
   ): Promise<void> {
-    // Find all configs that follow this wallet
-    const followerConfigs = Array.from(this.configs.values()).filter(
-      c => c.leaderWallet === leaderWallet && c.enabled
+    // Find all users copying this wallet
+    const followers = Array.from(this.copySettings.entries()).filter(
+      ([_, settings]) => settings.walletAddress === leaderWallet && settings.autoCopy
     );
 
-    for (const config of followerConfigs) {
-      // Check if we should copy this trade
-      if (!this.shouldCopyTrade(config, transaction)) {
+    for (const [userId, settings] of followers) {
+      // Only mirror buy/sell/swap transactions
+      if (!['buy', 'sell', 'swap'].includes(transaction.type)) {
         continue;
       }
 
       // Create mirror trade
-      await this.createMirrorTrade(config, transaction);
+      const mirrorTrades = this.mirrorTrades.get(userId) || [];
+      mirrorTrades.push(transaction);
+      this.mirrorTrades.set(userId, mirrorTrades);
+
+      // In production, would execute the actual mirror trade on-chain
+      // For now, just record it
     }
   }
 
   /**
-   * Check if a trade should be copied
-   */
-  private shouldCopyTrade(
-    config: CopyTradingConfig,
-    transaction: OnChainTransaction
-  ): boolean {
-    // Only copy buy/sell/swap transactions
-    if (!['buy', 'sell', 'swap'].includes(transaction.type)) {
-      return false;
-    }
-
-    // Check copy percentage (random chance)
-    const shouldCopy = Math.random() * 100 <= config.copyPercentage;
-    if (!shouldCopy) {
-      return false;
-    }
-
-    // Check token filters
-    const token = transaction.tokenOut || transaction.tokenIn;
-    if (!token) {
-      return false;
-    }
-
-    if (config.allowedTokens && config.allowedTokens.length > 0) {
-      if (!config.allowedTokens.includes(token)) {
-        return false;
-      }
-    }
-
-    if (config.excludedTokens && config.excludedTokens.includes(token)) {
-      return false;
-    }
-
-    // Check amount limits
-    const amount = transaction.amountIn || transaction.amountOut || 0;
-    if (config.maxAmount && amount > config.maxAmount) {
-      return false;
-    }
-
-    if (config.minAmount && amount < config.minAmount) {
-      return false;
-    }
-
-    return true;
-  }
-
-  /**
-   * Create a mirror trade
-   */
-  private async createMirrorTrade(
-    config: CopyTradingConfig,
-    originalTransaction: OnChainTransaction
-  ): Promise<void> {
-    try {
-      const mirrorTradeId = `mirror_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      
-      const mirrorTrade: MirrorTrade = {
-        id: mirrorTradeId,
-        originalTransactionId: originalTransaction.id,
-        originalWallet: originalTransaction.walletAddress,
-        followerWallet: config.followerWallet,
-        status: 'pending',
-        amount: originalTransaction.amountIn || originalTransaction.amountOut || 0,
-        token: originalTransaction.tokenOut || originalTransaction.tokenIn || '',
-        chain: originalTransaction.chain,
-      };
-
-      this.mirrorTrades.set(mirrorTradeId, mirrorTrade);
-
-      // Execute the mirror trade
-      await this.executeMirrorTrade(mirrorTrade, config);
-    } catch (error) {
-      console.error('Error creating mirror trade:', error);
-    }
-  }
-
-  /**
-   * Execute a mirror trade
-   */
-  private async executeMirrorTrade(
-    mirrorTrade: MirrorTrade,
-    config: CopyTradingConfig
-  ): Promise<void> {
-    try {
-      // In production, would execute the actual trade on-chain
-      // For now, simulate execution
-
-      mirrorTrade.status = 'executed';
-      mirrorTrade.copiedAt = new Date().toISOString();
-      mirrorTrade.copiedTransactionHash = `copied_tx_${Date.now()}_${Math.random().toString(36).substr(2, 16)}`;
-
-      this.mirrorTrades.set(mirrorTrade.id, mirrorTrade);
-
-      // Update config stats
-      config.lastCopiedAt = new Date().toISOString();
-      config.totalCopied += 1;
-      this.configs.set(config.id, config);
-    } catch (error) {
-      mirrorTrade.status = 'failed';
-      mirrorTrade.error = error instanceof Error ? error.message : 'Execution failed';
-      this.mirrorTrades.set(mirrorTrade.id, mirrorTrade);
-    }
-  }
-
-  /**
-   * Create copy trading config
-   */
-  async createConfig(params: {
-    followerWallet: string;
-    leaderWallet: string;
-    copyPercentage: number;
-    maxAmount?: number;
-    minAmount?: number;
-    allowedTokens?: string[];
-    excludedTokens?: string[];
-  }): Promise<{ success: boolean; config?: CopyTradingConfig; error?: string }> {
-    try {
-      if (params.copyPercentage < 0 || params.copyPercentage > 100) {
-        return { success: false, error: 'Copy percentage must be between 0 and 100' };
-      }
-
-      const configId = `config_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      
-      const config: CopyTradingConfig = {
-        id: configId,
-        followerWallet: params.followerWallet,
-        leaderWallet: params.leaderWallet,
-        enabled: true,
-        copyPercentage: params.copyPercentage,
-        maxAmount: params.maxAmount,
-        minAmount: params.minAmount,
-        allowedTokens: params.allowedTokens,
-        excludedTokens: params.excludedTokens,
-        createdAt: new Date().toISOString(),
-        totalCopied: 0,
-      };
-
-      this.configs.set(configId, config);
-
-      return { success: true, config };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to create config',
-      };
-    }
-  }
-
-  /**
-   * Get configs for a follower wallet
-   */
-  getFollowerConfigs(followerWallet: string): CopyTradingConfig[] {
-    return Array.from(this.configs.values()).filter(
-      c => c.followerWallet === followerWallet
-    );
-  }
-
-  /**
-   * Get configs for a leader wallet
-   */
-  getLeaderConfigs(leaderWallet: string): CopyTradingConfig[] {
-    return Array.from(this.configs.values()).filter(
-      c => c.leaderWallet === leaderWallet
-    );
-  }
-
-  /**
-   * Enable/disable a config
-   */
-  setConfigEnabled(configId: string, enabled: boolean): void {
-    const config = this.configs.get(configId);
-    if (config) {
-      config.enabled = enabled;
-      this.configs.set(configId, config);
-    }
-  }
-
-  /**
-   * Get mirror trades for a wallet
-   */
-  getMirrorTrades(walletAddress: string): MirrorTrade[] {
-    return Array.from(this.mirrorTrades.values()).filter(
-      t => t.followerWallet === walletAddress || t.originalWallet === walletAddress
-    );
-  }
-
-  /**
-   * Get transactions for a wallet
+   * Get registered transactions for a wallet
    */
   getWalletTransactions(walletAddress: string): OnChainTransaction[] {
-    return Array.from(this.transactions.values()).filter(
+    return Array.from(this.registeredTransactions.values()).filter(
       t => t.walletAddress === walletAddress
     );
+  }
+
+  /**
+   * Get mirror trades for a user
+   */
+  getMirrorTrades(userId: string): OnChainTransaction[] {
+    return this.mirrorTrades.get(userId) || [];
   }
 }
 

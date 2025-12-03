@@ -134,3 +134,5 @@ class FearGreedIndexService {
 
 export default FearGreedIndexService;
 
+
+

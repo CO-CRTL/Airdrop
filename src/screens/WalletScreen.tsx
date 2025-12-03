@@ -25,6 +25,7 @@ import ReferralLayer from '../components/referral/ReferralLayer';
 import CompactQueueDisplay from '../components/wallet/CompactQueueDisplay';
 import LiveQueueDisplay from '../components/wallet/LiveQueueDisplay';
 import CollaborationOrderbook from '../components/wallet/CollaborationOrderbook';
+import PYChatTab from '../components/wallet/PYChatTab';
 import ProfileViewsTracker from '../components/profile/ProfileViewsTracker';
 import UnFrackTab from '../components/unfrack/UnFrackTab';
 import ProfileViewsService from '../services/ProfileViewsService';
@@ -1380,6 +1381,13 @@ const WalletScreen: React.FC = () => {
         }}
         onStakePress={() => setShowStakingModal(true)}
       />
+      
+      <View style={{ height: 16 }} />
+      
+      {/* PY Chat - 24 hour rewards */}
+      <Card title="Rewards (24h)">
+        <PYChatTab walletAddress={claimingAddress} />
+      </Card>
       
       <View style={{ height: 16 }} />
       

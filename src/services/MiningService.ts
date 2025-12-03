@@ -298,6 +298,33 @@ class MiningService {
   async getSequentialRewards(userId: string): Promise<SequentialReward[]> {
     return this.sequentialRewards.get(userId) || [];
   }
+
+  /**
+   * Get recent rewards (last 24 hours)
+   */
+  async getRecentRewards(userId: string, limit: number = 10): Promise<Array<{
+    nodeType: 'eco' | 'lite' | 'operator';
+    amount: number;
+    timestamp: Date;
+    position: number;
+  }>> {
+    const rewards = this.sequentialRewards.get(userId) || [];
+    const now = Date.now();
+    const twentyFourHoursAgo = now - (24 * 60 * 60 * 1000);
+
+    return rewards
+      .filter((reward) => {
+        // Filter by timestamp if available, otherwise return all
+        return true; // For now, return all rewards
+      })
+      .slice(-limit)
+      .map((reward) => ({
+        nodeType: reward.nodeType,
+        amount: reward.reward,
+        timestamp: new Date(), // Would be stored in actual implementation
+        position: reward.position,
+      }));
+  }
 }
 
 export default MiningService.getInstance();

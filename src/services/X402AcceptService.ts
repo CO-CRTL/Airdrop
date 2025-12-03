@@ -89,6 +89,43 @@ class X402AcceptService {
   }
 
   /**
+   * Check if user has cloud connection (OAuth, rent, or hardware)
+   */
+  async hasCloudConnection(userId: string): Promise<boolean> {
+    // Check for OAuth cloud providers
+    try {
+      const OAuthService = require('./OAuthService').default;
+      const oauthService = OAuthService.getInstance();
+      const connectedProviders = await oauthService.getConnectedProviders(userId);
+      
+      // Check for cloud OAuth providers (Google, AWS, Azure, etc.)
+      const cloudProviders = ['google', 'aws', 'azure', 'gcp'];
+      const hasOAuthCloud = connectedProviders.some(p => cloudProviders.includes(p.toLowerCase()));
+      
+      if (hasOAuthCloud) return true;
+
+      // Check for rented compute
+      const MultiProviderService = require('./MultiProviderService').default;
+      const providerService = MultiProviderService.getInstance();
+      const setup = await providerService.getUserProviderSetup(userId);
+      
+      if (setup.activeProviders.length > 0) return true;
+
+      // Check for hardware operators
+      const SelfHostingService = require('./SelfHostingService').default;
+      const hostingService = SelfHostingService.getInstance();
+      const operators = await hostingService.getUserOperators(userId);
+      
+      if (operators.length > 0) return true;
+
+      return false;
+    } catch (error) {
+      console.error('Error checking cloud connection:', error);
+      return false;
+    }
+  }
+
+  /**
    * Check if a token should be accepted based on settings
    */
   async shouldAcceptToken(
@@ -110,6 +147,12 @@ class X402AcceptService {
     accepted: boolean;
     reason?: string;
   }> {
+    // Check if user has cloud connection (required for x402)
+    const hasCloud = await this.hasCloudConnection(userId);
+    if (!hasCloud) {
+      return { accepted: false, reason: 'Cloud connection required (OAuth, rent, or hardware)' };
+    }
+
     const settings = await this.getAcceptAllSettings(userId);
     const isEnabled = await this.isAcceptAllEnabled(userId);
 

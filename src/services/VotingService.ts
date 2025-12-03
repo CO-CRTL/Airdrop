@@ -1,8 +1,10 @@
 /**
  * Voting Service
  * 
+ * PY ONLY VOTING - No CO voting allowed
  * Voting is just Py
  * Available to everyone at fair, equal rates
+ * You get 1 PY a day
  */
 
 export type VoteOption = 'yes' | 'no' | 'abstain'; // Cardano style
@@ -11,8 +13,8 @@ export interface Vote {
   voteId: string;
   proposalId: string;
   voterWallet: string;
-  // Voting is just Py
-  pyAmount: number; // Py used for voting (fair, equal rates)
+  // PY ONLY VOTING - No CO voting allowed
+  pyAmount: number; // PY ONLY - Used for voting (fair, equal rates, 1 PY minimum)
   vote: VoteOption;
   timestamp: string;
   transactionHash: string;
@@ -384,6 +386,7 @@ export default class VotingService {
 
   /**
    * Vote on proposal
+   * PY ONLY VOTING - No CO voting allowed
    * Voting: 1 PY minimum, fully flexible
    * Always one vote per voter, but weight varies by PY amount
    * Mainly interesting when you're a holder or have to burn/pay to treasury
@@ -392,7 +395,7 @@ export default class VotingService {
     proposalId: string;
     voterWallet: string;
     vote: VoteOption;
-    pyAmount: number; // PY used for voting (1 minimum, can add more for weight)
+    pyAmount: number; // PY ONLY - Used for voting (1 minimum, can add more for weight)
   }): Promise<VotingResult> {
     const proposal = this.proposals.get(params.proposalId);
     if (!proposal) {

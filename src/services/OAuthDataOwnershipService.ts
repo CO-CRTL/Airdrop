@@ -30,6 +30,8 @@ export interface OAuthDataAccess {
   grantedTo?: string; // Wallet or service that has access
   expiresAt?: string;
   createdAt: string;
+  revokedAt?: string; // When access was revoked
+  isRevoked: boolean; // Whether access has been revoked for future data
 }
 
 export interface DataOffer {
@@ -288,7 +290,7 @@ class OAuthDataOwnershipService {
       offer.acceptedAt = new Date().toISOString();
       this.offers.set(offerId, offer);
 
-      // Grant data access
+      // Grant data access (can be revoked anytime for future data)
       await this.grantDataAccess({
         userId,
         provider: offer.provider,
@@ -333,6 +335,7 @@ class OAuthDataOwnershipService {
       grantedTo: params.grantedTo,
       expiresAt,
       createdAt: new Date().toISOString(),
+      isRevoked: false,
     };
 
     const userAccess = this.dataAccess.get(params.userId) || [];
@@ -400,22 +403,112 @@ class OAuthDataOwnershipService {
       return null;
     }
 
-    // Check if requester has access
+    // Check if requester has access (including revocation check)
     if (requesterWallet) {
-      const userAccess = this.dataAccess.get(userId) || [];
-      const hasAccess = userAccess.some(
-        a =>
-          a.provider === provider &&
-          a.grantedTo === requesterWallet &&
-          (!a.expiresAt || new Date(a.expiresAt) > new Date())
-      );
-
-      if (!hasAccess) {
+      if (!this.hasActiveAccess(userId, provider, requesterWallet)) {
         return null;
       }
     }
 
     return data;
+  }
+
+  /**
+   * Revoke data access (stops future data access, but past data already delivered remains)
+   * Users can revoke access anytime for future data
+   */
+  async revokeDataAccess(
+    userId: string,
+    accessId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const userAccess = this.dataAccess.get(userId) || [];
+      const access = userAccess.find(a => a.id === accessId);
+
+      if (!access) {
+        return { success: false, error: 'Access not found' };
+      }
+
+      if (access.userId !== userId) {
+        return { success: false, error: 'Not authorized' };
+      }
+
+      // Revoke access for future data
+      access.isRevoked = true;
+      access.revokedAt = new Date().toISOString();
+
+      // Update in map
+      const updatedAccess = userAccess.map(a => (a.id === accessId ? access : a));
+      this.dataAccess.set(userId, updatedAccess);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to revoke access',
+      };
+    }
+  }
+
+  /**
+   * Revoke all data access for a specific buyer/wallet
+   */
+  async revokeAllAccessForBuyer(
+    userId: string,
+    buyerWallet: string
+  ): Promise<{ success: boolean; revokedCount?: number; error?: string }> {
+    try {
+      const userAccess = this.dataAccess.get(userId) || [];
+      let revokedCount = 0;
+
+      const updatedAccess = userAccess.map(access => {
+        if (access.grantedTo === buyerWallet && !access.isRevoked) {
+          access.isRevoked = true;
+          access.revokedAt = new Date().toISOString();
+          revokedCount++;
+        }
+        return access;
+      });
+
+      this.dataAccess.set(userId, updatedAccess);
+
+      return { success: true, revokedCount };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to revoke access',
+      };
+    }
+  }
+
+  /**
+   * Get active (non-revoked) data access for a user
+   */
+  getActiveDataAccess(userId: string): OAuthDataAccess[] {
+    const userAccess = this.dataAccess.get(userId) || [];
+    return userAccess.filter(
+      a =>
+        !a.isRevoked &&
+        (!a.expiresAt || new Date(a.expiresAt) > new Date())
+    );
+  }
+
+  /**
+   * Check if requester has active access (updated to check revocation)
+   */
+  private hasActiveAccess(
+    userId: string,
+    provider: string,
+    requesterWallet: string
+  ): boolean {
+    const userAccess = this.dataAccess.get(userId) || [];
+    return userAccess.some(
+      a =>
+        a.provider === provider &&
+        a.grantedTo === requesterWallet &&
+        !a.isRevoked && // Check revocation
+        (!a.expiresAt || new Date(a.expiresAt) > new Date())
+    );
   }
 }
 

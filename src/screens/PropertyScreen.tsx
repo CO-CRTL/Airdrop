@@ -12,12 +12,14 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from '../components/AppHeader';
 import PropertyBrandService, { BrandGroup } from '../services/PropertyBrandService';
 import UnifiedApplianceService, { Appliance, ApplianceBrand } from '../services/UnifiedApplianceService';
+import PropertyAPIService, { PropertyData, MortgageData } from '../services/PropertyAPIService';
 
 const PropertyScreen: React.FC = () => {
   const [brands, setBrands] = useState<BrandGroup[]>([]);
@@ -25,13 +27,62 @@ const PropertyScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedBrand, setSelectedBrand] = useState<ApplianceBrand | null>(null);
   const [selectedDevice, setSelectedDevice] = useState<Appliance | null>(null);
+  const [propertyData, setPropertyData] = useState<PropertyData | null>(null);
+  const [mortgageData, setMortgageData] = useState<MortgageData | null>(null);
+  const [showPropertySearch, setShowPropertySearch] = useState(false);
+  const [propertySearchQuery, setPropertySearchQuery] = useState('');
 
   const brandService = PropertyBrandService.getInstance();
   const applianceService = UnifiedApplianceService.getInstance();
+  const propertyService = PropertyAPIService;
 
   useEffect(() => {
     loadBrands();
+    loadPropertyData();
   }, []);
+
+  const loadPropertyData = async () => {
+    try {
+      // In production, would get property address from user settings or location
+      // For now, just initialize the service
+      // Users can search for properties using the search functionality
+    } catch (error) {
+      console.error('Error loading property data:', error);
+    }
+  };
+
+  const handlePropertySearch = async () => {
+    if (!propertySearchQuery.trim()) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      // Parse address (simple implementation - in production would be more robust)
+      const results = await propertyService.searchProperties({
+        address: propertySearchQuery,
+      });
+
+      if (results.properties.length > 0) {
+        const property = results.properties[0];
+        setPropertyData(property);
+
+        // Get mortgage data if property found
+        if (property.estimatedValue) {
+          const mortgage = await propertyService.getMortgageData(
+            property.id,
+            property.estimatedValue * 0.8, // 80% LTV
+            750 // Example credit score
+          );
+          setMortgageData(mortgage);
+        }
+      }
+    } catch (error) {
+      console.error('Error searching property:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loadBrands = async () => {
     try {
@@ -242,6 +293,88 @@ const PropertyScreen: React.FC = () => {
           <Text style={styles.subtitle}>
             Manage your property appliances organized by brand
           </Text>
+          
+          {/* Property Search */}
+          <TouchableOpacity
+            style={styles.propertySearchButton}
+            onPress={() => setShowPropertySearch(!showPropertySearch)}
+          >
+            <Ionicons name="search" size={20} color="#3154A5" />
+            <Text style={styles.propertySearchText}>
+              {propertyData ? `Property: ${propertyData.address.street}` : 'Search Property (FreddieMac/Fannie Mae)'}
+            </Text>
+          </TouchableOpacity>
+
+          {showPropertySearch && (
+            <View style={styles.propertySearchContainer}>
+              <View style={styles.searchInputContainer}>
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Enter property address"
+                  value={propertySearchQuery}
+                  onChangeText={setPropertySearchQuery}
+                  onSubmitEditing={handlePropertySearch}
+                />
+                <TouchableOpacity
+                  style={styles.searchButton}
+                  onPress={handlePropertySearch}
+                >
+                  <Ionicons name="search" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* Property Data Display */}
+          {propertyData && (
+            <View style={styles.propertyCard}>
+              <View style={styles.propertyHeader}>
+                <Ionicons name="home" size={24} color="#3154A5" />
+                <View style={styles.propertyInfo}>
+                  <Text style={styles.propertyAddress}>
+                    {propertyData.address.street}, {propertyData.address.city}, {propertyData.address.state}
+                  </Text>
+                  {propertyData.estimatedValue && (
+                    <Text style={styles.propertyValue}>
+                      Estimated Value: ${propertyData.estimatedValue.toLocaleString()}
+                    </Text>
+                  )}
+                  {propertyData.bedrooms && propertyData.bathrooms && (
+                    <Text style={styles.propertyDetails}>
+                      {propertyData.bedrooms} bed, {propertyData.bathrooms} bath
+                      {propertyData.squareFeet && ` • ${propertyData.squareFeet.toLocaleString()} sq ft`}
+                    </Text>
+                  )}
+                </View>
+              </View>
+
+              {mortgageData && (
+                <View style={styles.mortgageSection}>
+                  <Text style={styles.mortgageTitle}>Mortgage Information</Text>
+                  <View style={styles.mortgageDetails}>
+                    <View style={styles.mortgageRow}>
+                      <Text style={styles.mortgageLabel}>Monthly Payment:</Text>
+                      <Text style={styles.mortgageValue}>
+                        ${mortgageData.monthlyPayment?.toLocaleString()}
+                      </Text>
+                    </View>
+                    <View style={styles.mortgageRow}>
+                      <Text style={styles.mortgageLabel}>Interest Rate:</Text>
+                      <Text style={styles.mortgageValue}>
+                        {mortgageData.interestRate?.toFixed(2)}%
+                      </Text>
+                    </View>
+                    <View style={styles.mortgageRow}>
+                      <Text style={styles.mortgageLabel}>Loan Type:</Text>
+                      <Text style={styles.mortgageValue}>
+                        {mortgageData.loanType}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Brands List */}
@@ -581,6 +714,108 @@ const styles = StyleSheet.create({
   availableBrandTypes: {
     fontSize: 10,
     color: '#6B7280',
+  },
+  propertySearchButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 12,
+    gap: 8,
+  },
+  propertySearchText: {
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
+  },
+  propertySearchContainer: {
+    marginTop: 12,
+  },
+  searchInputContainer: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 14,
+  },
+  searchButton: {
+    backgroundColor: '#3154A5',
+    padding: 12,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  propertyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  propertyHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  propertyInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  propertyAddress: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  propertyValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3154A5',
+    marginBottom: 4,
+  },
+  propertyDetails: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  mortgageSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  mortgageTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  mortgageDetails: {
+    gap: 6,
+  },
+  mortgageRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  mortgageLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  mortgageValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#111827',
   },
 });
 

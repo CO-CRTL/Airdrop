@@ -259,6 +259,28 @@ class AutoSignOutService {
   }
 
   /**
+   * Check if user has active nodes (ECO, LITE, OP)
+   */
+  private async hasActiveNodes(): Promise<boolean> {
+    if (!this.currentUserId) return false;
+    
+    try {
+      const MiningService = require('./MiningService').default;
+      const miningService = MiningService.getInstance();
+      const status = await miningService.getMiningStatus(this.currentUserId);
+      
+      return (
+        (status.ecoNode?.enabled ?? false) ||
+        (status.liteNode?.enabled ?? false) ||
+        (status.operator?.enabled ?? false)
+      );
+    } catch (error) {
+      console.error('Error checking active nodes:', error);
+      return false;
+    }
+  }
+
+  /**
    * Start warning and sign-out timers
    */
   private async startTimers(): Promise<void> {
@@ -271,7 +293,10 @@ class AutoSignOutService {
       return;
     }
 
-    const timeoutMs = this.config.timeoutMinutes * 60 * 1000;
+    // Check if user has active nodes - if yes, use 60 mins, otherwise 7 mins
+    const hasNodes = await this.hasActiveNodes();
+    const timeoutMinutes = hasNodes ? 60 : 7;
+    const timeoutMs = timeoutMinutes * 60 * 1000;
     const warningMs = this.config.warningSeconds * 1000;
 
     // Start warning timer (20 seconds before sign out)

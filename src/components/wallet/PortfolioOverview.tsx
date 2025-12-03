@@ -20,6 +20,9 @@ interface Props {
   // New: toggles for value source (Holdings vs Plays)
   valueSource?: 'wallet' | 'unclaimed';
   onValueSourceChange?: (s: 'wallet' | 'unclaimed') => void;
+  // Portfolio mode: PY (default) or BAR (value tracking over time)
+  portfolioMode?: 'PY' | 'BAR';
+  onPortfolioModeChange?: (mode: 'PY' | 'BAR') => void;
   // OAuth stats
   oauthStats?: {
     connected: number;
@@ -45,6 +48,8 @@ const PortfolioOverview: React.FC<Props> = ({
   onStakePress,
   valueSource = 'wallet',
   onValueSourceChange,
+  portfolioMode = 'PY',
+  onPortfolioModeChange,
   oauthStats,
 }) => {
   const pnlColor = useMemo(() => (pnlAda >= 0 ? '#10B981' : '#EF4444'), [pnlAda]);
@@ -115,6 +120,24 @@ const PortfolioOverview: React.FC<Props> = ({
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Portfolio mode toggle (PY/BAR) */}
+      {onPortfolioModeChange && (
+        <View style={styles.toggleRow}>
+          <TouchableOpacity
+            style={[styles.toggleBtn, portfolioMode === 'PY' && styles.toggleActive]}
+            onPress={() => onPortfolioModeChange('PY')}
+          >
+            <Text style={[styles.toggleText, portfolioMode === 'PY' && styles.toggleTextActive]}>PY</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toggleBtn, portfolioMode === 'BAR' && styles.toggleActive]}
+            onPress={() => onPortfolioModeChange('BAR')}
+          >
+            <Text style={[styles.toggleText, portfolioMode === 'BAR' && styles.toggleTextActive]}>BAR</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Value source toggle (Holdings vs Plays) */}
       <View style={styles.toggleRow}>

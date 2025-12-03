@@ -422,6 +422,65 @@ const LoadingSymbolDropdown: React.FC<LoadingSymbolDropdownProps> = ({
                       )}
                     </View>
 
+                    {/* Recent Rewards */}
+                    {recentRewards.length > 0 && (
+                      <View style={styles.rewardsCard}>
+                        <Text
+                          style={[styles.rewardsTitle, { color: theme.colors.text }]}
+                        >
+                          Recent Rewards
+                        </Text>
+                        {(showAllRewards ? recentRewards : recentRewards.slice(0, 3)).map((reward, index) => (
+                          <View key={index} style={styles.rewardItem}>
+                            <View style={styles.rewardLeft}>
+                              <Ionicons
+                                name={
+                                  reward.nodeType === 'eco'
+                                    ? 'leaf'
+                                    : reward.nodeType === 'lite'
+                                    ? 'flash'
+                                    : 'server'
+                                }
+                                size={16}
+                                color={
+                                  reward.nodeType === 'eco'
+                                    ? '#10B981'
+                                    : reward.nodeType === 'lite'
+                                    ? '#F59E0B'
+                                    : '#3B82F6'
+                                }
+                              />
+                              <Text
+                                style={[styles.rewardType, { color: theme.colors.text }]}
+                              >
+                                {reward.nodeType.toUpperCase()}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[styles.rewardAmount, { color: theme.colors.text }]}
+                            >
+                              +{reward.amount} QP
+                            </Text>
+                          </View>
+                        ))}
+                        {recentRewards.length > 3 && (
+                          <TouchableOpacity
+                            style={styles.viewMoreButton}
+                            onPress={() => setShowAllRewards(!showAllRewards)}
+                          >
+                            <Text
+                              style={[
+                                styles.viewMoreText,
+                                { color: theme.colors.primary },
+                              ]}
+                            >
+                              {showAllRewards ? 'Show Less' : 'View More'}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    )}
+
                     {/* Mining Stats */}
                     {miningStatus && (
                       <View style={styles.statsCard}>
@@ -622,6 +681,49 @@ const createStyles = (theme: any) =>
     },
     airdropDescription: {
       fontSize: 14,
+    },
+    rewardsCard: {
+      backgroundColor: theme.colors.cardBackground || theme.colors.background,
+      borderRadius: 12,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      marginTop: 8,
+    },
+    rewardsTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 12,
+    },
+    rewardItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    rewardLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    rewardType: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    rewardAmount: {
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    viewMoreButton: {
+      marginTop: 12,
+      paddingVertical: 8,
+      alignItems: 'center',
+    },
+    viewMoreText: {
+      fontSize: 14,
+      fontWeight: '600',
     },
   });
 
