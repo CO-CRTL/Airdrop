@@ -9,6 +9,7 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import MultiProviderService from '../services/MultiProviderService';
 import MultiProviderSyncService from '../services/MultiProviderSyncService';
 import OAuthService from '../services/OAuthService';
+import TutorialService from '../services/TutorialService';
 import type { OAuthProvider, CloudProvider } from '../services/MultiProviderService';
 
 export interface OAuthProviderManagerResult {
@@ -101,6 +102,30 @@ export const useOAuthProviderManager = (): OAuthProviderManagerResult => {
         
         // Sync data after provider change (safe sync with conflict resolution)
         await syncService.syncUserData(user.userId, true);
+        
+        // Check if this is the first OAuth connection and mint Soul-bound HP
+        try {
+          const tutorialService = TutorialService.getInstance();
+          const hasReceived = await tutorialService.hasReceivedFirstOAuthReward(user.userId);
+          
+          if (!hasReceived && user.walletAddress) {
+            // This is the first OAuth connection - mint Soul-bound HP
+            const mintResult = await tutorialService.handleFirstOAuthConnection(
+              user.userId,
+              user.walletAddress,
+              oauthProvider
+            );
+            
+            if (mintResult.success) {
+              console.log('First OAuth connection reward: Soul-bound HP minted!', mintResult.tokenId);
+            } else {
+              console.warn('Failed to mint Soul-bound HP for first OAuth:', mintResult.error);
+            }
+          }
+        } catch (error) {
+          console.error('Error checking first OAuth reward:', error);
+          // Don't fail the OAuth connection if reward minting fails
+        }
         
         return { success: true };
       }

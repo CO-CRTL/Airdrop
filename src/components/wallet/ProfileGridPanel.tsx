@@ -4,6 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import { OAUTH_PROVIDERS } from '../../config/OAuthProviderConfig';
 import WalletProviderService, { ConnectedWallet } from '../../services/WalletProviderService';
+import FriendNumberDisplay from './FriendNumberDisplay';
+import PlatformFriendCountModal from './PlatformFriendCountModal';
+import GGFriendsService, { PlatformProvider } from '../../services/GGFriendsService';
 
 type AutoLockPreset = 'off' | '5m' | '15m' | '1h';
 
@@ -11,12 +14,22 @@ interface ProfileGridPanelProps {
   onSelectProvider: (providerId: string) => void;
   onAddWallet?: () => void;
   refreshTrigger?: number; // Triggers refresh when changed
+  targetWalletId?: string; // If viewing someone else's wallet
+  isViewingOtherWallet?: boolean; // Whether viewing someone else's wallet
 }
 
-const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, onAddWallet, refreshTrigger }) => {
+const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ 
+  onSelectProvider, 
+  onAddWallet, 
+  refreshTrigger,
+  targetWalletId,
+  isViewingOtherWallet = false,
+}) => {
   const { getAutoSignOutConfig, configureAutoSignOut, user } = useAuth();
   const [autoLock, setAutoLock] = useState<AutoLockPreset>('off');
   const [connectedWallets, setConnectedWallets] = useState<Set<string>>(new Set());
+  const [showPlatformFriendModal, setShowPlatformFriendModal] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<PlatformProvider | undefined>();
 
   useEffect(() => {
     const cfg = getAutoSignOutConfig?.();
@@ -157,8 +170,39 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
   const totalItems = 3 + walletProviders.length + (onAddWallet ? 1 : 0) + oauthTiles.length;
   const remainingSlots = Math.max(0, 21 - totalItems);
 
+  const handleOAuthTileClick = (providerId: string) => {
+    if (isViewingOtherWallet && targetWalletId) {
+      // When viewing someone else's wallet, show platform friend count
+      setSelectedPlatform(providerId as PlatformProvider);
+      setShowPlatformFriendModal(true);
+    } else {
+      // Normal behavior - show music/video player for YouTube/Google or open management
+      if (providerId === 'youtube' || providerId === 'google') {
+        onSelectProvider(providerId);
+      } else {
+        onSelectProvider(providerId);
+      }
+    }
+  };
+
   return (
     <View style={styles.container}>
+      {/* Friend Number Display - shown when viewing someone else's wallet */}
+      {isViewingOtherWallet && targetWalletId && user?.userId && (
+        <View style={styles.friendNumberContainer}>
+          <FriendNumberDisplay
+            currentUserId={user.userId}
+            targetWalletId={targetWalletId}
+            onRefresh={() => {
+              // Trigger refresh
+              if (refreshTrigger !== undefined) {
+                // This will trigger a re-render
+              }
+            }}
+          />
+        </View>
+      )}
+
       <View style={styles.topControls}>
         <TouchableOpacity style={[styles.controlBtn, { backgroundColor: '#3154A5' }]} onPress={() => Alert.alert('Post', 'Post to all allowed platforms')}>
           <Ionicons name="add" size={18} color="#fff" />
@@ -168,10 +212,12 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
           <Ionicons name="gift" size={18} color="#fff" />
           <Text style={styles.controlBtnText}>Gift</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.controlBtn, { backgroundColor: '#6B7280' }]} onPress={cycleAutoLock}>
-          <Ionicons name="time" size={18} color="#fff" />
-          <Text style={styles.controlBtnText}>{autoLock.toUpperCase()}</Text>
-        </TouchableOpacity>
+        {!isViewingOtherWallet && (
+          <TouchableOpacity style={[styles.controlBtn, { backgroundColor: '#6B7280' }]} onPress={cycleAutoLock}>
+            <Ionicons name="time" size={18} color="#fff" />
+            <Text style={styles.controlBtnText}>{autoLock.toUpperCase()}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={styles.grid}>
@@ -237,17 +283,7 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
             <TouchableOpacity 
               key={p.id} 
               style={styles.tile} 
-              onPress={() => {
-                // Show music/video player for YouTube/Google
-                if (p.id === 'youtube' || p.id === 'google') {
-                  // Open music/video player modal
-                  const OAuthMusicVideoPlayer = require('../wallet/OAuthMusicVideoPlayer').default;
-                  // This would be handled by parent component
-                  onSelectProvider(p.id);
-                } else {
-                  onSelectProvider(p.id);
-                }
-              }}
+              onPress={() => handleOAuthTileClick(p.id)}
             >
               <View style={styles.oauthTileHeader}>
                 <Ionicons name={p.icon as any} size={20} color={p.color} />
@@ -260,9 +296,13 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
               </View>
               <Text style={styles.tileTitle}>{p.displayName}</Text>
               <Text style={styles.tileSub}>
-                {trophyCount > 0 ? `${trophyCount} trophies` : 'Settings'}
+                {isViewingOtherWallet && targetWalletId
+                  ? 'View friends'
+                  : trophyCount > 0
+                  ? `${trophyCount} trophies`
+                  : 'Settings'}
               </Text>
-              {(p.id === 'youtube' || p.id === 'google') && (
+              {(p.id === 'youtube' || p.id === 'google') && !isViewingOtherWallet && (
                 <View style={styles.musicIndicator}>
                   <Ionicons name="musical-notes" size={12} color={p.color} />
                 </View>
@@ -280,6 +320,19 @@ const ProfileGridPanel: React.FC<ProfileGridPanelProps> = ({ onSelectProvider, o
           </View>
         ))}
       </View>
+
+      {/* Platform Friend Count Modal */}
+      {isViewingOtherWallet && targetWalletId && (
+        <PlatformFriendCountModal
+          visible={showPlatformFriendModal}
+          onClose={() => {
+            setShowPlatformFriendModal(false);
+            setSelectedPlatform(undefined);
+          }}
+          targetWalletId={targetWalletId}
+          selectedPlatform={selectedPlatform}
+        />
+      )}
     </View>
   );
 };
@@ -376,6 +429,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     color: '#92400E',
+  },
+  friendNumberContainer: {
+    marginBottom: 12,
   },
 });
 

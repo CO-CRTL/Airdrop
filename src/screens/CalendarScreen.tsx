@@ -21,6 +21,7 @@ import NotionCalendarService, { NotionCalendarEvent } from '../services/NotionCa
 import AirtableCalendarService, { AirtableCalendarEvent } from '../services/AirtableCalendarService';
 import SavingStateIndicator from '../components/SavingStateIndicator';
 import SavingStateOverlay from '../components/SavingStateOverlay';
+import EngagementStatsCard from '../components/calendar/EngagementStatsCard';
 
 interface CalendarEvent {
   id: string;
@@ -91,7 +92,8 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
   useEffect(() => {
     initializeProviders();
     loadEvents();
-  }, []);
+    loadWindows(); // Load Windows for calendar
+  }, [user?.userId]);
 
   const initializeProviders = () => {
     const providerConfigs: CalendarProvider[] = [
@@ -178,6 +180,65 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
     ];
 
     setProviders(providerConfigs);
+  };
+
+  const loadWindows = async () => {
+    if (!user?.userId) return;
+    
+    try {
+      const CustomQueueService = require('../services/CustomQueueService').default;
+      const queueService = CustomQueueService.getInstance();
+      const windows = await queueService.getAllWindows();
+      
+      // Convert Windows to Calendar Events
+      const windowEvents: CalendarEvent[] = windows.map((window) => {
+        // Get queue entries for this window to show wallet addresses and amounts
+        const queueEntries = queueService.getQueueEntries(window.queueId);
+        const windowWallets = Array.from(window.uniqueWallets);
+        const walletInfo = windowWallets.slice(0, 10).map(wallet => {
+          const entry = queueEntries.find(e => 
+            e.walletAddress === wallet
+          );
+          return {
+            wallet,
+            amount: 0, // Would need to get from entry if available
+          };
+        });
+        
+        // Format description with wallet addresses and amounts
+        const description = `Queue: ${window.queueName || window.queueId}\n` +
+          `Epoch: ${window.epochNumber} (Cardano)\n` +
+          `UTC: ${window.windowStart.toISOString()}\n` +
+          `Wallets: ${windowWallets.length}\n` +
+          walletInfo.map(w => `${w.wallet.substring(0, 8)}...`).join(', ');
+        
+        // Use window times directly (they're already in UTC, will be displayed in user's timezone)
+        const windowStart = new Date(window.windowStart);
+        const windowEnd = new Date(window.windowEnd);
+        
+        return {
+          id: `window_${window.queueId}_${window.windowNumber}`,
+          title: `Window ${window.windowNumber} (Epoch ${window.epochNumber})`,
+          description,
+          start: windowStart,
+          end: windowEnd,
+          allDay: false,
+          location: `Queue: ${window.queueName || window.queueId}`,
+          attendees: [],
+          provider: 'google' as const, // Windows use Google Calendar provider
+          color: '#10B981',
+          isOnline: false,
+        };
+      });
+      
+      setEvents(prev => {
+        // Remove old window events and add new ones
+        const nonWindowEvents = prev.filter(e => !e.id.startsWith('window_'));
+        return [...nonWindowEvents, ...windowEvents];
+      });
+    } catch (error) {
+      console.error('Error loading Windows:', error);
+    }
   };
 
   const loadEvents = async () => {
@@ -760,6 +821,15 @@ const CalendarScreen: React.FC<CalendarScreenProps> = () => {
             </Text>
           </TouchableOpacity>
         ))}
+      </View>
+
+      {/* Engagement Stats Section */}
+      <View style={styles.sectionContainer}>
+        <EngagementStatsCard 
+          onMintPress={() => {
+            Alert.alert('Mint Engagement', 'Mint your engagement stats on-chain');
+          }}
+        />
       </View>
 
       {/* Calendar Providers */}

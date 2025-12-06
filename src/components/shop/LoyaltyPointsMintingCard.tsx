@@ -1,6 +1,7 @@
 /**
  * LoyaltyPointsMintingCard
- * Allows users to mint airline and supermarket points as crypto tokens
+ * Allows users to mint proof/claim data to publicly show loyalty points balance
+ * Note: We cannot mint the actual points themselves - we mint verifiable proof/claim data
  * Requires OAuth verification to prove identity ownership
  */
 
@@ -25,7 +26,6 @@ const LoyaltyPointsMintingCard: React.FC<LoyaltyPointsMintingCardProps> = ({
   const [balance, setBalance] = useState<number>(0);
   const [mintable, setMintable] = useState<{ available: number; canMint: boolean; oauthRequired?: string } | null>(null);
   const [minting, setMinting] = useState(false);
-  const [mintAmount, setMintAmount] = useState<string>('');
 
   useEffect(() => {
     loadBalance();
@@ -55,22 +55,16 @@ const LoyaltyPointsMintingCard: React.FC<LoyaltyPointsMintingCardProps> = ({
   const handleMint = async () => {
     if (!mintable?.canMint) {
       Alert.alert(
-        'Cannot Mint',
+        'Cannot Mint Proof',
         mintable?.oauthRequired
           ? `Please connect ${mintable.oauthRequired} OAuth first to prove identity ownership.`
-          : 'No points available to mint.'
+          : 'No points available to create proof for.'
       );
       return;
     }
 
-    const pointsToMint = parseInt(mintAmount);
-    if (isNaN(pointsToMint) || pointsToMint <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid number of points to mint.');
-      return;
-    }
-
-    if (pointsToMint > balance) {
-      Alert.alert('Insufficient Points', `You only have ${balance} points available.`);
+    if (balance <= 0) {
+      Alert.alert('No Points', 'You need to have points to create a proof.');
       return;
     }
 
@@ -91,23 +85,21 @@ const LoyaltyPointsMintingCard: React.FC<LoyaltyPointsMintingCardProps> = ({
       const result = await mintingService.mintLoyaltyPoints({
         userId,
         providerId,
-        points: pointsToMint,
         oauthProvider,
       });
 
       if (result.success) {
         Alert.alert(
-          'Success!',
-          `Minted ${result.tokenAmount?.toFixed(4)} ${result.tokenSymbol} tokens!\n\nTransaction: ${result.txHash?.slice(0, 16)}...`
+          'Proof Minted Successfully!',
+          `Created verifiable proof for ${result.balanceSnapshot?.toLocaleString()} ${providerName} points.\n\nTransaction: ${result.txHash?.slice(0, 16)}...\n\nNote: This proof shows your points balance at the time of minting. The actual points remain with ${providerName}.`
         );
-        setMintAmount('');
         await loadBalance();
         await loadMintable();
       } else {
         Alert.alert('Minting Failed', result.error || 'Unknown error occurred.');
       }
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to mint points');
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to mint proof');
     } finally {
       setMinting(false);
     }
@@ -138,41 +130,36 @@ const LoyaltyPointsMintingCard: React.FC<LoyaltyPointsMintingCardProps> = ({
           <Ionicons name="warning" size={20} color="#FF8C00" />
           <Text style={styles.warningText}>
             {mintable.oauthRequired
-              ? `Connect ${mintable.oauthRequired} OAuth to mint points`
-              : 'No points available to mint'}
+              ? `Connect ${mintable.oauthRequired} OAuth to mint proof`
+              : 'No points available to create proof for'}
           </Text>
         </View>
       )}
 
       {mintable.canMint && (
         <View style={styles.mintContainer}>
-          <Text style={styles.mintLabel}>Points to Mint</Text>
-          <View style={styles.inputContainer}>
-            <TextInput
-              style={styles.input}
-              value={mintAmount}
-              onChangeText={setMintAmount}
-              placeholder="Enter amount"
-              keyboardType="numeric"
-              editable={!minting}
-            />
-            <TouchableOpacity
-              style={[styles.mintButton, minting && styles.mintButtonDisabled]}
-              onPress={handleMint}
-              disabled={minting}
-            >
+          <View style={styles.infoContainer}>
+            <Ionicons name="information-circle" size={20} color="#00D4AA" />
+            <Text style={styles.infoText}>
+              Mint proof/claim data to publicly verify your {balance.toLocaleString()} points balance
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.mintButton, minting && styles.mintButtonDisabled]}
+            onPress={handleMint}
+            disabled={minting}
+          >
               {minting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Ionicons name="flash" size={18} color="#FFFFFF" />
+                  <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
                   <Text style={styles.mintButtonText}>Mint</Text>
                 </>
               )}
-            </TouchableOpacity>
-          </View>
+          </TouchableOpacity>
           <Text style={styles.mintHint}>
-            1 point = 0.01 tokens (minimum 100 points)
+            This creates a verifiable on-chain proof of your points balance. The actual points remain with {providerName}.
           </Text>
         </View>
       )}
@@ -236,25 +223,20 @@ const styles = StyleSheet.create({
   mintContainer: {
     marginTop: 8,
   },
-  mintLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1A1A1A',
-    marginBottom: 8,
-  },
-  inputContainer: {
+  infoContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
+    alignItems: 'flex-start',
+    backgroundColor: '#E8F5E9',
     borderRadius: 8,
     padding: 12,
-    fontSize: 16,
-    marginRight: 8,
+    marginBottom: 12,
+  },
+  infoText: {
+    fontSize: 13,
+    color: '#2E7D32',
+    marginLeft: 8,
+    flex: 1,
+    lineHeight: 18,
   },
   mintButton: {
     flexDirection: 'row',

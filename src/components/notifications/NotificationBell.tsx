@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import { useAccessibility } from '../../context/AccessibilityContext';
 import ClaudeUpgradeNotificationService, { ClaudeUpgradeNotification } from '../../services/ClaudeUpgradeNotificationService';
 import RemindersService from '../../services/RemindersService';
 import ValidatorNotificationService from '../../services/ValidatorNotificationService';
@@ -27,6 +28,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   onNotificationPress
 }) => {
   const { theme } = useTheme();
+  const { checkForDeviceSetup, transferSettings } = useAccessibility();
   const [notifications, setNotifications] = useState<ClaudeUpgradeNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -34,6 +36,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [remindersDueCount, setRemindersDueCount] = useState(0);
   const [hasCriticalNotification, setHasCriticalNotification] = useState(false);
+  const [needsDeviceSetup, setNeedsDeviceSetup] = useState(false);
   const [showBell, setShowBell] = useState(true); // Toggle between bell and !
   const bellOpacity = useRef(new Animated.Value(1)).current;
 
@@ -44,11 +47,29 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
     if (userId) {
       loadNotifications();
       checkCriticalNotifications();
+      checkDeviceSetup();
       // Check for critical notifications every 30 seconds
-      const interval = setInterval(checkCriticalNotifications, 30000);
+      const interval = setInterval(() => {
+        checkCriticalNotifications();
+        checkDeviceSetup();
+      }, 30000);
       return () => clearInterval(interval);
     }
   }, [userId]);
+
+  const checkDeviceSetup = async () => {
+    if (!userId) return;
+    try {
+      const needsSetup = await checkForDeviceSetup();
+      setNeedsDeviceSetup(needsSetup);
+      // Device setup is also a critical notification
+      if (needsSetup) {
+        setHasCriticalNotification(true);
+      }
+    } catch (error) {
+      console.error('Error checking device setup:', error);
+    }
+  };
 
   // Toggle bell/! icon every 1 second for critical notifications
   useEffect(() => {
@@ -299,6 +320,58 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
               </View>
             ) : (
               <>
+                {/* Device Setup Notification - Critical */}
+                {needsDeviceSetup && (
+                  <View style={[styles.notificationItem, { 
+                    backgroundColor: theme.colors.error + '20',
+                    borderLeftColor: theme.colors.error,
+                    borderLeftWidth: 4,
+                    marginBottom: 12
+                  }]}>
+                    <View style={styles.notificationHeader}>
+                      <View style={styles.notificationTitleContainer}>
+                        <Ionicons name="alert-circle" size={20} color={theme.colors.error} />
+                        <Text style={[styles.notificationTitle, { color: theme.colors.text, marginLeft: 8 }]}>
+                          New Device Detected
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.notificationMessage, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+                      Would you like to transfer your accessibility settings from cloud save? This will help set up your new device with your preferred language, display, and accessibility options.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.setupButton, { backgroundColor: theme.colors.primary, marginTop: 12 }]}
+                      onPress={async () => {
+                        try {
+                          // Check if auth is required
+                          const result = await transferSettings();
+                          if (result.requiresAuth) {
+                            Alert.alert(
+                              'Authentication Required',
+                              'Settings transfer must be signed. Please use the Accessibility button in the header to authenticate and transfer settings.',
+                              [{ text: 'OK' }]
+                            );
+                          } else if (result.success) {
+                            Alert.alert('Success', 'Settings transferred successfully!');
+                            setNeedsDeviceSetup(false);
+                            setHasCriticalNotification(false);
+                            await checkDeviceSetup();
+                          } else {
+                            Alert.alert('Error', result.error || 'Failed to transfer settings');
+                          }
+                        } catch (error) {
+                          Alert.alert('Error', 'Failed to transfer settings');
+                        }
+                      }}
+                    >
+                      <Ionicons name="cloud-download" size={16} color="#FFFFFF" />
+                      <Text style={[styles.setupButtonText, { color: '#FFFFFF', marginLeft: 8 }]}>
+                        Transfer Settings
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
                 {/* Reminders section */}
                 <View style={{ marginBottom: 12 }}>
                   <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Reminders {remindersDueCount > 0 ? `(${remindersDueCount} due)` : ''}</Text>
@@ -461,6 +534,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  setupButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  setupButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   notificationItem: {
     padding: 15,

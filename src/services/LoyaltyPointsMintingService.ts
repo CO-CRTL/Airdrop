@@ -1,11 +1,17 @@
 /**
  * LoyaltyPointsMintingService
- * Mints airline and supermarket points as crypto tokens
+ * Mints proof/claim data to publicly show loyalty points balance and legitimize the claim
+ * 
+ * Note: We cannot mint the actual supermarket/airline points themselves (they are owned by the provider)
+ * Instead, we mint verifiable proof/claim data that:
+ * - Shows how many points the user has at a specific point in time
+ * - Legitimizes the claim through OAuth verification
+ * - Makes the claim publicly verifiable on-chain
  * 
  * Requirements:
  * - Through secure OAuth channels
  * - Person owns that identity (OAuth verified)
- * - Points can be minted as crypto tokens
+ * - Proof data is minted as NFT/metadata on-chain
  */
 
 import OAuthService from './OAuthService';
@@ -13,47 +19,58 @@ import LoyaltyPointsService from './LoyaltyPointsService';
 import CardanoActiveSignService from './CardanoActiveSignService';
 import ErgoDispenserService from './ErgoDispenserService';
 
-export interface LoyaltyPointsMintRequest {
+export interface LoyaltyPointsProofMintRequest {
   userId: string;
   providerId: string; // airline or supermarket provider
-  points: number;
   oauthProvider: string; // OAuth provider that owns the identity
 }
 
 export interface LoyaltyPointsMintResult {
   success: boolean;
-  tokenAmount?: number;
   txHash?: string;
-  tokenSymbol?: string;
+  proofId?: string; // Unique identifier for the proof
+  nftId?: string; // NFT asset ID if minted as NFT
+  balanceSnapshot?: number; // Points balance at time of minting
+  providerId?: string;
   error?: string;
+}
+
+export interface MintedProof {
+  proofId: string;
+  userId: string;
+  providerId: string;
+  balanceSnapshot: number;
+  mintedAt: Date;
+  txHash: string;
+  oauthProvider: string;
 }
 
 export default class LoyaltyPointsMintingService {
   private static instance: LoyaltyPointsMintingService;
   
-  // Token symbols for minted points
-  private readonly TOKEN_SYMBOLS = {
+  // Provider names for proof metadata
+  private readonly PROVIDER_NAMES = {
     // Airlines
-    'united-airlines': 'UAL_MILES',
-    'american-airlines': 'AAL_MILES',
-    'delta': 'DAL_MILES',
-    'southwest': 'LUV_MILES',
-    'british-airways': 'BA_MILES',
-    'lufthansa': 'LH_MILES',
-    'air-france-klm': 'AF_MILES',
-    'emirates': 'EK_MILES',
-    'singapore-airlines': 'SQ_MILES',
-    'qantas': 'QF_MILES',
+    'united-airlines': 'United Airlines',
+    'american-airlines': 'American Airlines',
+    'delta': 'Delta Airlines',
+    'southwest': 'Southwest Airlines',
+    'british-airways': 'British Airways',
+    'lufthansa': 'Lufthansa',
+    'air-france-klm': 'Air France-KLM',
+    'emirates': 'Emirates',
+    'singapore-airlines': 'Singapore Airlines',
+    'qantas': 'Qantas',
     // Supermarkets
-    'tesco': 'TESCO_POINTS',
-    'sainsburys': 'SAINSBURYS_POINTS',
-    'asda': 'ASDA_POINTS',
-    'morrisons': 'MORRISONS_POINTS',
-    'waitrose': 'WAITROSE_POINTS',
+    'tesco': 'Tesco',
+    'sainsburys': 'Sainsbury\'s',
+    'asda': 'ASDA',
+    'morrisons': 'Morrisons',
+    'waitrose': 'Waitrose',
   };
   
-  // Conversion rate: 1 point/mile = 0.01 tokens
-  private readonly POINTS_TO_TOKEN_RATE = 0.01;
+  // Track minted proofs (in production, store in database)
+  private mintedProofs: Map<string, MintedProof[]> = new Map();
   
   public static getInstance(): LoyaltyPointsMintingService {
     if (!LoyaltyPointsMintingService.instance) {
@@ -63,10 +80,12 @@ export default class LoyaltyPointsMintingService {
   }
 
   /**
-   * Mint Loyalty Points as Crypto Tokens
+   * Mint Proof/Claim Data for Loyalty Points Balance
+   * Creates a verifiable on-chain proof that legitimizes the claim of having X points
+   * Note: We do NOT mint the points themselves - we mint proof data
    * Requires OAuth verification to prove identity ownership
    */
-  async mintLoyaltyPoints(request: LoyaltyPointsMintRequest): Promise<LoyaltyPointsMintResult> {
+  async mintLoyaltyPoints(request: LoyaltyPointsProofMintRequest): Promise<LoyaltyPointsMintResult> {
     try {
       // Step 1: Verify OAuth connection (proves identity ownership)
       const oauthVerified = await this.verifyOAuthConnection(request.userId, request.oauthProvider);
@@ -77,23 +96,22 @@ export default class LoyaltyPointsMintingService {
         };
       }
       
-      // Step 2: Get loyalty points balance
+      // Step 2: Get current loyalty points balance (snapshot)
       const loyaltyService = LoyaltyPointsService.getInstance();
       const balance = await loyaltyService.getLoyaltyPointsBalance(request.userId, request.providerId);
       
-      const availableToMint = balance?.availableToMint || (balance?.points || 0) - (balance?.mintedPoints || 0);
-      if (!balance || availableToMint < request.points) {
+      if (!balance || balance.points <= 0) {
         return {
           success: false,
-          error: `Insufficient points. Available: ${availableToMint}, Requested: ${request.points}`,
+          error: 'No points available to create proof for.',
         };
       }
       
       // Step 3: Get user's wallet address from OAuth
       const oauthService = OAuthService.getInstance();
       const oauthUsers = await oauthService.getAllOAuthUsers(request.userId);
-      const walletAddress = oauthUsers.find(u => u.provider === request.oauthProvider)?.walletAddress ||
-                            oauthUsers[0]?.walletAddress;
+      const oauthUser = oauthUsers.find(u => u.provider === request.oauthProvider) || oauthUsers[0];
+      const walletAddress = oauthUser?.walletAddress;
       
       if (!walletAddress) {
         return {
@@ -102,51 +120,52 @@ export default class LoyaltyPointsMintingService {
         };
       }
       
-      // Step 4: Calculate token amount
-      const tokenAmount = request.points * this.POINTS_TO_TOKEN_RATE;
-      const tokenSymbol = this.TOKEN_SYMBOLS[request.providerId as keyof typeof this.TOKEN_SYMBOLS];
+      // Step 4: Get OAuth verification proof
+      const oauthProof = await this.getOAuthProof(request.userId, request.oauthProvider, oauthUser);
       
-      if (!tokenSymbol) {
-        return {
-          success: false,
-          error: `Unknown provider: ${request.providerId}`,
-        };
-      }
-      
-      // Step 5: Mint tokens on-chain
-      const mintResult = await this.mintTokensOnChain(
+      // Step 5: Mint proof/claim data on-chain
+      const mintResult = await this.mintProofOnChain(
         walletAddress,
-        tokenSymbol,
-        tokenAmount,
         request.providerId,
-        request.points
+        balance.points,
+        oauthProof,
+        request.userId
       );
       
       if (!mintResult.success) {
         return {
           success: false,
-          error: mintResult.error || 'Failed to mint tokens',
+          error: mintResult.error || 'Failed to mint proof',
         };
       }
       
-      // Step 6: Update loyalty points balance (deduct minted points)
-      // This marks points as minted, preventing double-counting
-      await loyaltyService.trackLoyaltyPoints(
-        request.userId,
-        request.providerId,
-        -request.points, // Deduct from available (marks as minted)
-        balance.currency || 'points',
-        balance.connectionType || 'oauth'
-      );
+      // Step 6: Track minted proof (do NOT deduct points - we're minting proof, not points)
+      const proofId = mintResult.proofId || `proof_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const proof: MintedProof = {
+        proofId,
+        userId: request.userId,
+        providerId: request.providerId,
+        balanceSnapshot: balance.points,
+        mintedAt: new Date(),
+        txHash: mintResult.txHash!,
+        oauthProvider: request.oauthProvider,
+      };
+      
+      const proofKey = `${request.userId}_${request.providerId}`;
+      const existingProofs = this.mintedProofs.get(proofKey) || [];
+      existingProofs.push(proof);
+      this.mintedProofs.set(proofKey, existingProofs);
       
       return {
         success: true,
-        tokenAmount,
         txHash: mintResult.txHash,
-        tokenSymbol,
+        proofId,
+        nftId: mintResult.nftId,
+        balanceSnapshot: balance.points,
+        providerId: request.providerId,
       };
     } catch (error) {
-      console.error('Error minting loyalty points:', error);
+      console.error('Error minting loyalty points proof:', error);
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -177,41 +196,66 @@ export default class LoyaltyPointsMintingService {
   }
 
   /**
-   * Mint Tokens On-Chain
-   * Mints loyalty points as crypto tokens
+   * Get OAuth Proof Data
+   * Creates verification proof from OAuth connection
    */
-  private async mintTokensOnChain(
+  private async getOAuthProof(
+    userId: string,
+    oauthProvider: string,
+    oauthUser: any
+  ): Promise<{
+    provider: string;
+    verifiedAt: string;
+    userId: string;
+    email?: string;
+    walletAddress: string;
+  }> {
+    return {
+      provider: oauthProvider,
+      verifiedAt: new Date().toISOString(),
+      userId,
+      email: oauthUser?.email,
+      walletAddress: oauthUser?.walletAddress || '',
+    };
+  }
+
+  /**
+   * Mint Proof/Claim Data On-Chain
+   * Mints an NFT/metadata that contains proof of loyalty points balance
+   */
+  private async mintProofOnChain(
     walletAddress: string,
-    tokenSymbol: string,
-    amount: number,
     providerId: string,
-    originalPoints: number
-  ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+    balanceSnapshot: number,
+    oauthProof: any,
+    userId: string
+  ): Promise<{ success: boolean; txHash?: string; proofId?: string; nftId?: string; error?: string }> {
     try {
       // Determine chain (Cardano or ERGO)
       // For now, use Cardano for all mints
       const cardanoService = CardanoActiveSignService.getInstance();
       
-      // Build minting transaction
-      // In production, this would use a proper minting contract
-      const txHash = await this.buildLoyaltyTokenMintTx(
+      // Build proof minting transaction
+      const mintResult = await this.buildProofMintTx(
         walletAddress,
-        tokenSymbol,
-        amount,
         providerId,
-        originalPoints
+        balanceSnapshot,
+        oauthProof,
+        userId
       );
       
-      if (!txHash) {
-        return { success: false, error: 'Failed to build mint transaction' };
+      if (!mintResult.txHash) {
+        return { success: false, error: 'Failed to build proof mint transaction' };
       }
       
       return {
         success: true,
-        txHash,
+        txHash: mintResult.txHash,
+        proofId: mintResult.proofId,
+        nftId: mintResult.nftId,
       };
     } catch (error) {
-      console.error('Error minting tokens on-chain:', error);
+      console.error('Error minting proof on-chain:', error);
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -220,42 +264,62 @@ export default class LoyaltyPointsMintingService {
   }
 
   /**
-   * Build Loyalty Token Mint Transaction
+   * Build Proof/Claim Mint Transaction
+   * Creates NFT/metadata containing verifiable proof of points balance
    */
-  private async buildLoyaltyTokenMintTx(
+  private async buildProofMintTx(
     walletAddress: string,
-    tokenSymbol: string,
-    amount: number,
     providerId: string,
-    originalPoints: number
-  ): Promise<string> {
+    balanceSnapshot: number,
+    oauthProof: any,
+    userId: string
+  ): Promise<{ txHash: string; proofId: string; nftId?: string }> {
     try {
-      // Create NFT/metadata for loyalty token
+      const providerName = this.PROVIDER_NAMES[providerId as keyof typeof this.PROVIDER_NAMES] || providerId;
+      const proofId = `proof_${providerId}_${userId}_${Date.now()}`;
+      const timestamp = new Date().toISOString();
+      
+      // Create NFT/metadata for proof/claim
       const metadata = {
-        name: `${tokenSymbol} Token`,
-        description: `Minted from ${providerId} loyalty points`,
+        name: `${providerName} Points Proof`,
+        description: `Verifiable proof of ${balanceSnapshot.toLocaleString()} ${providerName} loyalty points balance`,
         image: `https://api.cardano.online/loyalty/${providerId}/icon.png`,
         attributes: {
+          type: 'loyalty_points_proof',
           provider: providerId,
-          originalPoints,
-          tokenAmount: amount,
-          mintedAt: new Date().toISOString(),
-          type: 'loyalty_points',
+          providerName,
+          balanceSnapshot,
+          currency: 'points',
+          mintedAt: timestamp,
+          proofId,
+          // OAuth verification data
+          oauthProof: {
+            provider: oauthProof.provider,
+            verifiedAt: oauthProof.verifiedAt,
+            userId: oauthProof.userId,
+          },
+          // Note: This is proof/claim data, NOT the points themselves
+          disclaimer: 'This NFT represents verifiable proof of loyalty points balance at time of minting. The actual points remain with the provider.',
         },
       };
       
       // In production, this would build an actual Cardano transaction
       // For now, return a placeholder
-      return `tx_loyalty_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const txHash = `tx_proof_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const nftId = `nft_${proofId}`;
+      
+      return { txHash, proofId, nftId };
     } catch (error) {
-      console.error('Error building loyalty token mint transaction:', error);
-      return '';
+      console.error('Error building proof mint transaction:', error);
+      throw error;
     }
   }
 
   /**
-   * Get Mintable Points
-   * Returns points available for minting
+   * Get Mintable Proof Status
+   * Returns whether user can mint proof/claim data for their points balance
+   * Note: User can mint proof if they have points, regardless of previous mints
+   * (since we're minting proof, not the points themselves)
    */
   async getMintablePoints(userId: string, providerId: string): Promise<{
     available: number;
@@ -266,7 +330,7 @@ export default class LoyaltyPointsMintingService {
       const loyaltyService = LoyaltyPointsService.getInstance();
       const balance = await loyaltyService.getLoyaltyPointsBalance(userId, providerId);
       
-      if (!balance) {
+      if (!balance || balance.points <= 0) {
         return { available: 0, canMint: false };
       }
       
@@ -287,18 +351,42 @@ export default class LoyaltyPointsMintingService {
         oauthRequired = oauthUsers[0]?.provider;
       }
       
-      const availableToMint = balance.availableToMint || (balance.points - (balance.mintedPoints || 0));
-      const canMint = availableToMint > 0 && oauthRequired !== undefined;
+      // User can mint proof if they have points and OAuth connection
+      // Note: We don't check for "availableToMint" since we're minting proof, not points
+      const canMint = balance.points > 0 && oauthRequired !== undefined;
       
       return {
-        available: availableToMint,
+        available: balance.points,
         canMint,
         oauthRequired,
       };
     } catch (error) {
-      console.error('Error getting mintable points:', error);
+      console.error('Error getting mintable proof status:', error);
       return { available: 0, canMint: false };
     }
+  }
+
+  /**
+   * Get Minted Proofs for User
+   * Returns all proofs minted for a specific provider
+   */
+  async getMintedProofs(userId: string, providerId: string): Promise<MintedProof[]> {
+    const proofKey = `${userId}_${providerId}`;
+    return this.mintedProofs.get(proofKey) || [];
+  }
+
+  /**
+   * Get All Minted Proofs for User
+   * Returns all proofs minted across all providers
+   */
+  async getAllMintedProofs(userId: string): Promise<MintedProof[]> {
+    const allProofs: MintedProof[] = [];
+    this.mintedProofs.forEach((proofs, key) => {
+      if (key.startsWith(`${userId}_`)) {
+        allProofs.push(...proofs);
+      }
+    });
+    return allProofs;
   }
 }
 

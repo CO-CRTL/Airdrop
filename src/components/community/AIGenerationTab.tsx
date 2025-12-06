@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AIGenerationService, { AIGenerationPlan, UserAIBalance } from '../../services/AIGenerationService';
+import { useAuth } from '../../context/UnifiedAuthContext';
 
 interface AIGenerationTabProps {
   visible: boolean;
@@ -23,6 +24,7 @@ interface AIGenerationTabProps {
 const { width } = Dimensions.get('window');
 
 const AIGenerationTab: React.FC<AIGenerationTabProps> = ({ visible, onClose }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'generate' | 'plans' | 'history'>('generate');
   const [userBalance, setUserBalance] = useState<UserAIBalance | null>(null);
   const [plans, setPlans] = useState<AIGenerationPlan[]>([]);
@@ -103,7 +105,7 @@ const AIGenerationTab: React.FC<AIGenerationTabProps> = ({ visible, onClose }) =
 
       // Refresh balance
       await loadUserData();
-      setPrompt('');
+      setPrompt(''); we should recommend Creative page
     } catch (error) {
       console.error('Error generating content:', error);
       Alert.alert('Error', 'Failed to generate content');
@@ -350,6 +352,7 @@ const AIGenerationTab: React.FC<AIGenerationTabProps> = ({ visible, onClose }) =
         {activeTab === 'plans' && renderPlansTab()}
         {activeTab === 'history' && renderHistoryTab()}
       </View>
+
     </Modal>
   );
 };

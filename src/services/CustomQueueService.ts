@@ -1009,6 +1009,13 @@ class CustomQueueService {
 
   private async saveQueues(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping queue save');
+        return;
+      }
+      
       const queues = Array.from(this.queues.values()).map(q => ({
         ...q,
         createdAt: q.createdAt.toISOString(),
@@ -1049,6 +1056,13 @@ class CustomQueueService {
 
   private async saveEntries(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping entries save');
+        return;
+      }
+      
       const entriesMap: Record<string, any[]> = {};
       this.queueEntries.forEach((entries, queueId) => {
         entriesMap[queueId] = entries.map(e => ({
@@ -1316,6 +1330,37 @@ class CustomQueueService {
   private getEpochStartTime(epochNumber: number): Date {
     const cardanoEpoch0Start = new Date('2017-09-23T21:44:51Z').getTime();
     return new Date(cardanoEpoch0Start + (epochNumber * this.EPOCH_DURATION_MS));
+  }
+
+  /**
+   * Get all Windows for a queue (for Calendar display)
+   */
+  public async getQueueWindows(queueId: string): Promise<QueueWindow[]> {
+    const windows = this.queueWindows.get(queueId);
+    if (!windows) return [];
+    
+    return Array.from(windows.values()).sort((a, b) => a.windowNumber - b.windowNumber);
+  }
+
+  /**
+   * Get all Windows for all queues (for Calendar display)
+   */
+  public async getAllWindows(): Promise<Array<QueueWindow & { queueName?: string }>> {
+    const allWindows: Array<QueueWindow & { queueName?: string }> = [];
+    
+    for (const [queueId, windows] of this.queueWindows.entries()) {
+      const queue = this.queues.get(queueId);
+      const queueName = queue?.name;
+      
+      for (const window of windows.values()) {
+        allWindows.push({
+          ...window,
+          queueName,
+        });
+      }
+    }
+    
+    return allWindows.sort((a, b) => a.windowStart.getTime() - b.windowStart.getTime());
   }
 
   /**
@@ -2331,6 +2376,13 @@ class CustomQueueService {
 
   private async saveMainQueue(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping main queue save');
+        return;
+      }
+      
       await AsyncStorage.setItem(
         this.MAIN_QUEUE_KEY,
         this.mainQueueId || 'null'
@@ -2362,6 +2414,13 @@ class CustomQueueService {
 
   private async saveMintActivities(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping mint activities save');
+        return;
+      }
+      
       const activitiesMap: Record<string, any[]> = {};
       this.mintActivities.forEach((activities, queueId) => {
         activitiesMap[queueId] = activities.map(a => ({
@@ -2400,6 +2459,13 @@ class CustomQueueService {
 
   private async saveQueueWindows(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping queue windows save');
+        return;
+      }
+      
       const windowsMap: Record<string, Record<number, any>> = {};
       this.queueWindows.forEach((windows, queueId) => {
         const windowsObj: Record<number, any> = {};
@@ -2438,6 +2504,13 @@ class CustomQueueService {
 
   private async saveQueueProposals(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping queue proposals save');
+        return;
+      }
+      
       const proposalsMap: Record<string, any> = {};
       this.queueProposals.forEach((proposal, queueId) => {
         proposalsMap[queueId] = {
@@ -2471,6 +2544,13 @@ class CustomQueueService {
 
   private async saveQueueFirstSigns(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping queue first signs save');
+        return;
+      }
+      
       const signsMap: Record<string, any> = {};
       this.queueFirstSigns.forEach((sign, queueId) => {
         signsMap[queueId] = {
@@ -2507,6 +2587,13 @@ class CustomQueueService {
 
   private async saveFavorites(): Promise<void> {
     try {
+      // Only save if cloud save is enabled
+      const cloudSaveEnabled = await this.checkCloudSaveEnabled();
+      if (!cloudSaveEnabled) {
+        console.log('Cloud save not enabled, skipping favorites save');
+        return;
+      }
+      
       const favoritesMap: Record<string, any[]> = {};
       this.userFavorites.forEach((favorites, userId) => {
         favoritesMap[userId] = favorites.map(f => ({

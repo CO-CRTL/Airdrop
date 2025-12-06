@@ -1,7 +1,8 @@
 /**
  * UnifiedLoyaltyPointsMinting
  * Unified list of connected parent providers with holdings
- * Single "Mint" button to mint all available points
+ * Single "Mint Proof" button to mint proof/claim data for all providers
+ * Note: We mint proof/claim data, not the points themselves
  * Provider names are clickable to navigate to landing page coins
  */
 
@@ -22,8 +23,6 @@ interface ProviderBalance {
   providerId: string;
   providerName: string;
   totalPoints: number;
-  mintedPoints: number;
-  availableToMint: number;
   currency: string;
   oauthConnected: boolean;
   tokenSymbol?: string;
@@ -81,8 +80,6 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
             providerId: balance.providerId,
             providerName: balance.providerName,
             totalPoints: balance.points,
-            mintedPoints: balance.mintedPoints || 0,
-            availableToMint: balance.availableToMint,
             currency: balance.currency || 'points',
             oauthConnected: balance.oauthConnected,
             tokenSymbol: tokenSymbols[balance.providerId],
@@ -117,19 +114,19 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
 
   const handleMintAll = async () => {
     if (providers.length === 0) {
-      Alert.alert('No Points', 'No points available to mint.');
+      Alert.alert('No Providers', 'No connected providers available to mint proof for.');
       return;
     }
 
-    const totalPoints = providers.reduce((sum, p) => sum + p.availableToMint, 0);
-    if (totalPoints === 0) {
-      Alert.alert('No Points', 'All points have already been minted.');
+    const providersWithPoints = providers.filter(p => p.totalPoints > 0);
+    if (providersWithPoints.length === 0) {
+      Alert.alert('No Points', 'No points available to create proof for.');
       return;
     }
 
     Alert.alert(
-      'Mint All Points',
-      `Mint ${totalPoints.toLocaleString()} points across ${providers.length} provider(s)?\n\nThis will mint all available points (1:1 ratio).`,
+      'Mint Proof for All Providers',
+      `Create verifiable proof/claim data for ${providersWithPoints.length} provider(s)?\n\nThis will mint proof showing your current points balance. The actual points remain with each provider.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -145,8 +142,8 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
               let failCount = 0;
               const results: string[] = [];
 
-              for (const provider of providers) {
-                if (provider.availableToMint <= 0) continue;
+              for (const provider of providersWithPoints) {
+                if (provider.totalPoints <= 0) continue;
 
                 // Get OAuth provider for this loyalty provider
                 let oauthProvider = oauthUsers.find(u => 
@@ -163,14 +160,13 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
                   const result = await mintingService.mintLoyaltyPoints({
                     userId,
                     providerId: provider.providerId,
-                    points: provider.availableToMint,
                     oauthProvider,
                   });
 
                   if (result.success) {
                     successCount++;
                     results.push(
-                      `${provider.providerName}: ✅ ${result.tokenAmount?.toFixed(4)} ${result.tokenSymbol}`
+                      `${provider.providerName}: ✅ Proof created for ${result.balanceSnapshot?.toLocaleString()} points`
                     );
                   } else {
                     failCount++;
@@ -188,12 +184,12 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
               await loadProviders();
 
               Alert.alert(
-                'Minting Complete',
+                'Proof Minting Complete',
                 `Success: ${successCount}\nFailed: ${failCount}\n\n${results.join('\n')}`,
                 [{ text: 'OK' }]
               );
             } catch (error) {
-              Alert.alert('Error', error instanceof Error ? error.message : 'Failed to mint points');
+              Alert.alert('Error', error instanceof Error ? error.message : 'Failed to mint proof');
             } finally {
               setMinting(false);
             }
@@ -218,15 +214,14 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
         <Ionicons name="airplane-outline" size={64} color="#D1D5DB" />
         <Text style={styles.emptyTitle}>No Connected Providers</Text>
         <Text style={styles.emptySubtitle}>
-          Connect OAuth providers with loyalty points to mint them as crypto tokens
+          Connect OAuth providers with loyalty points to mint verifiable proof/claim data
         </Text>
       </View>
     );
   }
 
-  const totalPointsToMint = providers.reduce((sum, p) => sum + p.availableToMint, 0);
-  const totalMinted = providers.reduce((sum, p) => sum + p.mintedPoints, 0);
   const totalPoints = providers.reduce((sum, p) => sum + p.totalPoints, 0);
+  const providersWithPoints = providers.filter(p => p.totalPoints > 0);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -237,12 +232,12 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
           <Text style={styles.summaryValue}>{totalPoints.toLocaleString()}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Minted</Text>
-          <Text style={styles.summaryValueMinted}>{totalMinted.toLocaleString()}</Text>
+          <Text style={styles.summaryLabel}>Providers</Text>
+          <Text style={styles.summaryValue}>{providers.length}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Available to Mint</Text>
-          <Text style={styles.summaryValueAvailable}>{totalPointsToMint.toLocaleString()}</Text>
+          <Text style={styles.summaryLabel}>Can Mint Proof</Text>
+          <Text style={styles.summaryValueAvailable}>{providersWithPoints.length}</Text>
         </View>
       </View>
 
@@ -268,13 +263,11 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
                 <View style={styles.providerInfo}>
                   <Text style={styles.providerName}>{provider.providerName}</Text>
                   <Text style={styles.providerHoldings}>
-                    {provider.availableToMint.toLocaleString()} {provider.currency} available
+                    {provider.totalPoints.toLocaleString()} {provider.currency}
                   </Text>
-                  {provider.mintedPoints > 0 && (
-                    <Text style={styles.providerMinted}>
-                      {provider.mintedPoints.toLocaleString()} already minted
-                    </Text>
-                  )}
+                  <Text style={styles.providerMinted}>
+                    Can mint proof for this balance
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
               </View>
@@ -283,21 +276,21 @@ const UnifiedLoyaltyPointsMinting: React.FC<UnifiedLoyaltyPointsMintingProps> = 
         })}
       </View>
 
-      {/* Mint Button */}
+      {/* Mint Proof Button */}
       <TouchableOpacity
-        style={[styles.mintButton, (minting || totalPointsToMint === 0) && styles.mintButtonDisabled]}
+        style={[styles.mintButton, (minting || providersWithPoints.length === 0) && styles.mintButtonDisabled]}
         onPress={handleMintAll}
-        disabled={minting || totalPointsToMint === 0}
+        disabled={minting || providersWithPoints.length === 0}
       >
         {minting ? (
           <ActivityIndicator size="small" color="#FFFFFF" />
         ) : (
           <>
-            <Ionicons name="flash" size={24} color="#FFFFFF" />
+            <Ionicons name="shield-checkmark" size={24} color="#FFFFFF" />
             <View style={styles.mintButtonTextContainer}>
               <Text style={styles.mintButtonText}>Mint</Text>
               <Text style={styles.mintButtonSubtext}>
-                {totalPointsToMint.toLocaleString()} points (1:1 ratio)
+                {providersWithPoints.length} provider(s) with points
               </Text>
             </View>
           </>

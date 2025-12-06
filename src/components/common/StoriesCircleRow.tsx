@@ -22,6 +22,12 @@ export interface StorySource {
   avatar?: string;
   hasNewStories?: boolean;
   type: 'live' | 'story';
+  discordOverlay?: boolean; // Discord overlay (default unless custom)
+  customOverlay?: string; // Custom overlay created on Creative or AI
+  badge?: string; // Badge ID (separate from outer ring)
+  outerRing?: string; // Outer ring ID (separate from badge - badge doesn't correlate to ring)
+  onChain?: boolean; // On-chain indicator
+  storyLine?: string; // Editable story line
 }
 
 interface StoriesCircleRowProps {
@@ -68,11 +74,14 @@ const StoriesCircleRow: React.FC<StoriesCircleRowProps> = ({
                   {
                     width: circleSize,
                     height: circleSize,
-                    borderColor: story.hasNewStories ? story.color : theme.colors.border,
+                    borderColor: story.onChain ? '#4CAF50' : (story.hasNewStories ? story.color : theme.colors.border),
                     borderWidth: story.hasNewStories ? 3 : 2,
                   }
                 ]}
               >
+                {/* Pixel art texture outline - Layer 1 */}
+                <View style={[styles.pixelArtOutline, { width: circleSize, height: circleSize }]} />
+                
                 {story.avatar ? (
                   <Image
                     source={{ uri: story.avatar }}
@@ -88,6 +97,21 @@ const StoriesCircleRow: React.FC<StoriesCircleRowProps> = ({
                     />
                   </View>
                 )}
+                
+                {/* Discord overlay - Layer 2 (default unless custom) */}
+                {story.discordOverlay !== false && !story.customOverlay && (
+                  <View style={[styles.discordOverlay, { width: circleSize * 0.35, height: circleSize * 0.35 }]}>
+                    <Ionicons name="logo-discord" size={circleSize * 0.25} color="#5865F2" />
+                  </View>
+                )}
+                
+                {/* Custom overlay - Layer 2 (if created on Creative or AI) */}
+                {story.customOverlay && (
+                  <View style={styles.customOverlay}>
+                    <Image source={{ uri: story.customOverlay }} style={styles.customOverlayImage} />
+                  </View>
+                )}
+                
                 {story.type === 'live' && (
                   <View style={[styles.liveBadge, { backgroundColor: '#FF0000' }]}>
                     <Text style={styles.liveBadgeText}>LIVE</Text>
@@ -227,6 +251,45 @@ const styles = StyleSheet.create({
   },
   expandedIcon: {
     marginTop: 20,
+  },
+  pixelArtOutline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(0,0,0,0.2)',
+    // Pixel art effect via border pattern
+  },
+  discordOverlay: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: circleSize * 0.35,
+    height: circleSize * 0.35,
+    borderRadius: 999,
+    backgroundColor: 'rgba(88, 101, 242, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  customOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  customOverlayImage: {
+    width: '100%',
+    height: '100%',
+    opacity: 0.7,
   },
 });
 

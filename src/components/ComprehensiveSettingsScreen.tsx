@@ -30,6 +30,7 @@ import ImmutableSection from './settings/ImmutableSection';
 import SmartContractsSection from './settings/SmartContractsSection';
 import AddOAuthSection from './settings/AddOAuthSection';
 import AlgoSection from './settings/AlgoSection';
+import HiddenWalletsSection from './settings/HiddenWalletsSection';
 
 interface SearchResult {
   pageId: ScreenType | 'global';
@@ -444,105 +445,7 @@ const ComprehensiveSettingsScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* 1. Downloads */}
-        <CrossPlatformDownloadsSection />
-
-        {/* 2. FREE */}
-        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
-                FREE Mode
-              </Text>
-              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                Only show PLAY button when enough ADA/ERG is earned from Tasks
-              </Text>
-            </View>
-            <Switch
-              value={settings.freeToggle}
-              onValueChange={async (value) => {
-                await settingsService.updateSettings(user!.userId, { freeToggle: value });
-                await loadSettings();
-              }}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-            />
-          </View>
-        </View>
-
-        {/* 3. CALL */}
-        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            CALL
-          </Text>
-          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-            Control who can call you and via which platforms
-          </Text>
-          
-          <View style={styles.settingRow}>
-            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-              Who Can Call
-            </Text>
-            <View style={styles.callOptions}>
-              {(['friends', 'anyone', 'none'] as CallPermission[]).map(option => (
-                <TouchableOpacity
-                  key={option}
-                  style={[
-                    styles.callOption,
-                    {
-                      backgroundColor:
-                        settings.callSettings.whoCanCall === option
-                          ? theme.colors.primary
-                          : theme.colors.background,
-                    },
-                  ]}
-                  onPress={async () => {
-                    await settingsService.updateSettings(user!.userId, {
-                      callSettings: { ...settings.callSettings, whoCanCall: option },
-                    });
-                    await loadSettings();
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: settings.callSettings.whoCanCall === option ? '#fff' : theme.colors.text,
-                    }}
-                  >
-                    {option.charAt(0).toUpperCase() + option.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          <View style={styles.settingRow}>
-            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
-              Show Calls on Wallet
-            </Text>
-            <Switch
-              value={settings.callSettings.showOnWallet}
-              onValueChange={async (value) => {
-                await settingsService.updateSettings(user!.userId, {
-                  callSettings: { ...settings.callSettings, showOnWallet: value },
-                });
-                await loadSettings();
-              }}
-            />
-          </View>
-        </View>
-
-        {/* 4. IMMUTIBLE */}
-        <ImmutableSection />
-
-        {/* 5. SMART CONTRACTS */}
-        <SmartContractsSection />
-
-        {/* 6. ADD OAUTH */}
-        <AddOAuthSection onOAuthAdded={loadSettings} />
-
-        {/* 7. ALGO */}
-        <AlgoSection />
-
-        {/* 8. Accessibility */}
+        {/* 1. Accessibility - Moved to Top */}
         <View
           style={[
             styles.section,
@@ -561,7 +464,7 @@ const ComprehensiveSettingsScreen: React.FC = () => {
                 Accessibility
               </Text>
               <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
-                Per-OAuth language, currency, display & content quick actions.
+                Text to Speech, Grayscale Mode, Subtitles, Text Size, Voice Activation & Settings Transfer
               </Text>
             </View>
             <TouchableOpacity
@@ -580,10 +483,7 @@ const ComprehensiveSettingsScreen: React.FC = () => {
           <View style={[styles.infoPill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
             <Ionicons name="information-circle" size={16} color={theme.colors.primary} />
             <Text style={[styles.infoPillText, { color: theme.colors.textSecondary }]}>
-              Changes apply to{' '}
-              {activeOAuthContext === 'global'
-                ? 'all connected OAuth providers'
-                : getProviderDisplayName(activeOAuthContext)}
+              Accessibility settings can be transferred across devices and OAuth providers via cloud save
             </Text>
           </View>
 
@@ -851,6 +751,107 @@ const ComprehensiveSettingsScreen: React.FC = () => {
             )}
           </View>
         </View>
+
+        {/* 2. Downloads */}
+        <CrossPlatformDownloadsSection />
+
+        {/* 2. FREE */}
+        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
+          <View style={styles.settingRow}>
+            <View style={styles.settingInfo}>
+              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+                FREE Mode
+              </Text>
+              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+                Only show PLAY button when enough ADA/ERG is earned from Tasks
+              </Text>
+            </View>
+            <Switch
+              value={settings.freeToggle}
+              onValueChange={async (value) => {
+                await settingsService.updateSettings(user!.userId, { freeToggle: value });
+                await loadSettings();
+              }}
+              trackColor={{ false: '#767577', true: theme.colors.primary }}
+            />
+          </View>
+        </View>
+
+        {/* 3. CALL */}
+        <View style={[styles.section, { backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, marginBottom: 24 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+            CALL
+          </Text>
+          <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+            Control who can call you and via which platforms
+          </Text>
+          
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
+              Who Can Call
+            </Text>
+            <View style={styles.callOptions}>
+              {(['friends', 'anyone', 'none'] as CallPermission[]).map(option => (
+                <TouchableOpacity
+                  key={option}
+                  style={[
+                    styles.callOption,
+                    {
+                      backgroundColor:
+                        settings.callSettings.whoCanCall === option
+                          ? theme.colors.primary
+                          : theme.colors.background,
+                    },
+                  ]}
+                  onPress={async () => {
+                    await settingsService.updateSettings(user!.userId, {
+                      callSettings: { ...settings.callSettings, whoCanCall: option },
+                    });
+                    await loadSettings();
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: settings.callSettings.whoCanCall === option ? '#fff' : theme.colors.text,
+                    }}
+                  >
+                    {option.charAt(0).toUpperCase() + option.slice(1)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.settingRow}>
+            <Text style={[styles.settingLabel, { color: theme.colors.text }]}>
+              Show Calls on Wallet
+            </Text>
+            <Switch
+              value={settings.callSettings.showOnWallet}
+              onValueChange={async (value) => {
+                await settingsService.updateSettings(user!.userId, {
+                  callSettings: { ...settings.callSettings, showOnWallet: value },
+                });
+                await loadSettings();
+              }}
+            />
+          </View>
+        </View>
+
+        {/* 4. IMMUTIBLE */}
+        <ImmutableSection />
+
+        {/* 5. SMART CONTRACTS */}
+        <SmartContractsSection />
+
+        {/* 6. ADD OAUTH */}
+        <AddOAuthSection onOAuthAdded={loadSettings} />
+
+        {/* 7. ALGO */}
+        <AlgoSection />
+
+        {/* 8. Hidden Wallets (only shows when cloud save is active) */}
+        <HiddenWalletsSection />
 
         {/* 9. Danger Zone */}
         <DangerZoneSection settings={settings} onUpdate={loadSettings} />

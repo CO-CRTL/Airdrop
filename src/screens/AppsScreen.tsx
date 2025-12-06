@@ -27,6 +27,10 @@ import AppsService, {
 } from '../services/AppsService';
 import TickerVotingService from '../services/TickerVotingService';
 import PlatformSDKService from '../services/PlatformSDKService';
+import AppStorePostingService from '../services/AppStorePostingService';
+import AppPostingAPIService from '../services/AppPostingAPIService';
+import OAuthAppVotingService from '../services/OAuthAppVotingService';
+import { useAuth } from '../context/UnifiedAuthContext';
 import type { RootStackParamList } from '../navigation/types';
 
 const { width } = Dimensions.get('window');
@@ -36,9 +40,13 @@ type AppsScreenRouteProp = RouteProp<RootStackParamList, 'Apps'>;
 const AppsScreen: React.FC = () => {
   const route = useRoute<AppsScreenRouteProp>();
   const { theme } = useTheme();
+  const { user } = useAuth();
   const appsService = AppsService.getInstance();
   const tickerService = TickerVotingService.getInstance();
   const sdkService = PlatformSDKService.getInstance();
+  const postingService = AppStorePostingService.getInstance();
+  const apiService = AppPostingAPIService.getInstance();
+  const oauthVotingService = OAuthAppVotingService.getInstance();
 
   const initialCategory = route.params?.initialCategory as AppCategory | undefined;
   const initialOAuthProviderId = route.params?.initialOAuthProviderId;
@@ -141,6 +149,34 @@ const AppsScreen: React.FC = () => {
 
   const handleVote = async (app: App) => {
     try {
+      if (!user?.userId) {
+        Alert.alert('Login Required', 'Please login to vote');
+        return;
+      }
+
+      // Try OAuth voting first (vote with all connected OAuth providers)
+      const oauthVoteResult = await oauthVotingService.voteForAppWithAllOAuth(user.userId, app.id);
+      
+      if (oauthVoteResult.success && oauthVoteResult.votesCreated > 0) {
+        // Also do regular ticker vote
+        const canVote = await tickerService.canUserVote();
+        if (canVote) {
+          await appsService.voteForApp(app.id);
+        }
+
+        // Update local state
+        setApps(prev => prev.map(a => 
+          a.id === app.id ? { ...a, tickerVotes: a.tickerVotes + oauthVoteResult.votesCreated } : a
+        ));
+        
+        Alert.alert(
+          'Vote Submitted', 
+          `Your vote has been recorded with ${oauthVoteResult.votesCreated} OAuth provider(s)!`
+        );
+        return;
+      }
+
+      // Fallback to regular voting
       const canVote = await tickerService.canUserVote();
       if (!canVote) {
         Alert.alert('Daily Vote Limit Reached', 'You can only vote a limited number of times per day.');
@@ -556,6 +592,60 @@ const AppsScreen: React.FC = () => {
                   </Text>
                 </View>
               )}
+
+              <View style={styles.modalSection}>
+                <Text style={[styles.modalSectionTitle, { color: theme.colors.text }]}>App Store Posting</Text>
+                <Text style={[styles.oauthInfo, { color: theme.colors.textSecondary, marginBottom: 12 }]}>
+                  Post this app to all app stores via API or on-chain wallet transaction.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.postButton, { backgroundColor: theme.colors.primary }]}
+                  onPress={async () => {
+                    if (!user?.userId) {
+                      Alert.alert('Login Required', 'Please login to post apps');
+                      return;
+                    }
+                    Alert.alert(
+                      'Post App',
+                      'Choose posting method:',
+                      [
+                        {
+                          text: 'Via API',
+                          onPress: async () => {
+                            const apiKeyResult = await apiService.generateAPIKey(user.userId);
+                            if (apiKeyResult.success && apiKeyResult.apiKey) {
+                              Alert.alert('API Key Generated', `Your API key: ${apiKeyResult.apiKey}\n\nUse this to post apps via API.`);
+                            }
+                          },
+                        },
+                        {
+                          text: 'On-Chain (All Stores)',
+                          onPress: () => {
+                            Alert.alert(
+                              'On-Chain Posting',
+                              'Posting on-chain will automatically post to all app stores. Please complete the on-chain transaction first.',
+                              [
+                                { text: 'Cancel', style: 'cancel' },
+                                {
+                                  text: 'Continue',
+                                  onPress: () => {
+                                    // In a real implementation, this would trigger wallet connection
+                                    // and on-chain transaction
+                                    Alert.alert('Info', 'On-chain posting requires wallet connection and transaction. This feature will be available after wallet integration.');
+                                  },
+                                },
+                              ]
+                            );
+                          },
+                        },
+                        { text: 'Cancel', style: 'cancel' },
+                      ]
+                    );
+                  }}
+                >
+                  <Text style={styles.postButtonText}>Post to App Stores</Text>
+                </TouchableOpacity>
+              </View>
             </ScrollView>
 
             <View style={styles.modalFooter}>
@@ -1155,6 +1245,18 @@ const styles = StyleSheet.create({
   oauthInfo: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  postButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  postButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
   modalFooter: {
     padding: 20,

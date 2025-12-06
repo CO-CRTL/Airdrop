@@ -35,6 +35,8 @@ import ArchiveDataService from '../services/ArchiveDataService';
 import CustomWidgetService from '../services/CustomWidgetService';
 import CoinMarketCustomizationEditor from '../components/market/CoinMarketCustomizationEditor';
 import CustomWidgetBuilder from '../components/creative/CustomWidgetBuilder';
+import MessageAnimationBuilder from '../components/creative/MessageAnimationBuilder';
+import MessageAnimationService, { MessageAnimation } from '../services/MessageAnimationService';
 
 type Tab = 'build' | 'marketplace' | 'my_models' | 'palantir' | 'animations' | 'layouts' | 'datasets' | 'widgets' | 'coin_market' | 'builder';
 
@@ -60,9 +62,12 @@ const CreativeScreen: React.FC = () => {
   const [listings, setListings] = useState<any[]>([]);
   const [myModels, setMyModels] = useState<any[]>([]);
 
-  // Animations tab state (Lottie files + Adobe suite)
+  // Animations tab state (Lottie files + Adobe suite + Message animations)
   const [lottieFiles, setLottieFiles] = useState<any[]>([]);
   const [adobeTools, setAdobeTools] = useState<string[]>(['Photoshop', 'Illustrator', 'After Effects', 'Premiere Pro']);
+  const [messageAnimations, setMessageAnimations] = useState<MessageAnimation[]>([]);
+  const [showAnimationBuilder, setShowAnimationBuilder] = useState(false);
+  const [editingAnimation, setEditingAnimation] = useState<MessageAnimation | null>(null);
 
   // Layouts tab state (doesn't save state - similar to Custom screen)
   const [tempLayouts, setTempLayouts] = useState<any[]>([]); // In-memory only, doesn't persist
@@ -101,6 +106,8 @@ const CreativeScreen: React.FC = () => {
   // Coin Market tab state
   const [showCoinMarketEditor, setShowCoinMarketEditor] = useState(false);
 
+  const animationService = MessageAnimationService.getInstance();
+
   useEffect(() => {
     if (user?.userId) {
       checkPalantirConnection();
@@ -108,6 +115,7 @@ const CreativeScreen: React.FC = () => {
       loadMarketplace();
       loadDatasets();
       loadWidgets();
+      loadMessageAnimations();
     }
   }, [user?.userId]);
 
@@ -126,6 +134,14 @@ const CreativeScreen: React.FC = () => {
       const userWebsites = widgetService.getUserWebsites(user.userId);
       setWidgets(userWidgets);
       setWebsites(userWebsites);
+    }
+  };
+
+  const loadMessageAnimations = async () => {
+    if (user?.userId) {
+      const userAnims = await animationService.getUserAnimations(user.userId);
+      const sharedAnims = await animationService.getSharedAnimations();
+      setMessageAnimations([...userAnims, ...sharedAnims]);
     }
   };
 
@@ -526,6 +542,75 @@ const CreativeScreen: React.FC = () => {
   const renderAnimationsTab = () => (
     <ScrollView style={styles.tabContent}>
       <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Message Animations</Text>
+        <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+          Create custom message animations and sounds. Share them on the Creative page.
+        </Text>
+        <TouchableOpacity
+          style={[styles.uploadButton, { backgroundColor: theme.colors.primary }]}
+          onPress={() => {
+            setEditingAnimation(null);
+            setShowAnimationBuilder(true);
+          }}
+        >
+          <Ionicons name="add-circle-outline" size={20} color="#FFF" />
+          <Text style={styles.uploadButtonText}>Create Message Animation</Text>
+        </TouchableOpacity>
+
+        {messageAnimations.length > 0 && (
+          <View style={styles.animationsList}>
+            {messageAnimations.map((anim) => (
+              <View key={anim.id} style={[styles.animationCard, { backgroundColor: theme.colors.surface }]}>
+                <View style={styles.animationCardHeader}>
+                  <Text style={[styles.animationName, { color: theme.colors.text }]}>{anim.name}</Text>
+                  {anim.shared && (
+                    <View style={styles.sharedBadge}>
+                      <Ionicons name="share-social" size={12} color="#4CAF50" />
+                      <Text style={styles.sharedBadgeText}>Shared</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.animationType, { color: theme.colors.textSecondary }]}>
+                  Type: {anim.type}
+                </Text>
+                {anim.soundName && (
+                  <Text style={[styles.animationSound, { color: theme.colors.textSecondary }]}>
+                    Sound: {anim.soundName}
+                  </Text>
+                )}
+                <View style={styles.animationActions}>
+                  <TouchableOpacity
+                    style={styles.editButton}
+                    onPress={() => {
+                      setEditingAnimation(anim);
+                      setShowAnimationBuilder(true);
+                    }}
+                  >
+                    <Ionicons name="create-outline" size={16} color={theme.colors.primary} />
+                    <Text style={[styles.editButtonText, { color: theme.colors.primary }]}>Edit</Text>
+                  </TouchableOpacity>
+                  {anim.isCustom && (
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={async () => {
+                        if (user?.userId) {
+                          await animationService.deleteAnimation(user.userId, anim.id);
+                          await loadMessageAnimations();
+                        }
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={theme.colors.error} />
+                      <Text style={[styles.deleteButtonText, { color: theme.colors.error }]}>Delete</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Lottie Files</Text>
         <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
           Off-chain animation files. Upload and manage Lottie animations.
@@ -557,6 +642,19 @@ const CreativeScreen: React.FC = () => {
           ))}
         </View>
       </View>
+
+      <MessageAnimationBuilder
+        visible={showAnimationBuilder}
+        onClose={() => {
+          setShowAnimationBuilder(false);
+          setEditingAnimation(null);
+          loadMessageAnimations();
+        }}
+        onSave={async () => {
+          await loadMessageAnimations();
+        }}
+        editingAnimation={editingAnimation}
+      />
     </ScrollView>
   );
 

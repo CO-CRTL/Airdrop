@@ -14,9 +14,16 @@ import * as Device from 'expo-device';
 import './src/aws-config';
 
 // Import unified auth provider
-import { AuthProvider } from './src/context/UnifiedAuthContext';
+import { AuthProvider, useAuth } from './src/context/UnifiedAuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { EpochProvider } from './src/context/EpochContext';
+import { AccessibilityProvider } from './src/context/AccessibilityContext';
+
+// Wrapper to provide userId to AccessibilityProvider
+const AccessibilityProviderWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  return <AccessibilityProvider userId={user?.userId}>{children}</AccessibilityProvider>;
+};
 import { PhishingProtectionProvider } from './src/components/PhishingProtectionProvider';
 import Button from './src/components/Button';
 
@@ -228,19 +235,21 @@ export default function App() {
           <ThemeProvider>
             <EpochProvider>
               <AuthProvider>
-                <ThemeSync />
-                <PhishingProtectionProvider>
-                  <NetworkCheckWrapper>
-                    <NavigationContainer>
-                      <StatusBar style="auto" />
-                        <AppNavigator />
-                    </NavigationContainer>
-                    <ReviewPromptWrapper />
-                    <TimeoutOverlayWrapper />
-                    <OverlayRenderer />
-                    <PWAInstallPromptWrapper />
-                  </NetworkCheckWrapper>
-                </PhishingProtectionProvider>
+                <AccessibilityProviderWrapper>
+                  <ThemeSync />
+                  <PhishingProtectionProvider>
+                    <NetworkCheckWrapper>
+                      <NavigationContainer>
+                        <StatusBar style="auto" />
+                          <AppNavigator />
+                      </NavigationContainer>
+                      <ReviewPromptWrapper />
+                      <TimeoutOverlayWrapper />
+                      <OverlayRenderer />
+                      <PWAInstallPromptWrapper />
+                    </NetworkCheckWrapper>
+                  </PhishingProtectionProvider>
+                </AccessibilityProviderWrapper>
               </AuthProvider>
             </EpochProvider>
           </ThemeProvider>

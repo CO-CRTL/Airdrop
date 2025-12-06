@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../context/UnifiedAuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { OAUTH_PROVIDERS } from '../config/OAuthProviderConfig';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import ClaimAirdropPanel from '../components/ClaimAirdropPanel';
 import WindowRewardsPanel from '../components/WindowRewardsPanel';
 import CredentialMintPanel from '../components/credential/CredentialMintPanel';
@@ -84,11 +84,19 @@ import CreditsDisplayCard from '../components/credits/CreditsDisplayCard';
 import EnhancedCreditPurchaseModal from '../components/credits/EnhancedCreditPurchaseModal';
 import SnekBurnStats from '../components/credits/SnekBurnStats';
 
-type TabType = 'portfolio' | 'daily' | 'onchain' | 'offchain' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'showcase' | 'temp' | 'utilities' | 'check' | 'operator';
+type TabType = 'portfolio' | 'transactions' | 'dispense' | 'claim' | 'stake' | 'zap' | 'py' | 'bridge' | 'documents' | 'credits' | 'display' | 'showcase' | 'temp' | 'utilities' | 'check' | 'operator';
 
 const WalletScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<MainTabParamList>>();
-  const { isAuthenticated } = useAuth();
+  const route = useRoute();
+  const { isAuthenticated, user } = useAuth();
+  
+  // Check if viewing someone else's wallet
+  const routeParams = route.params as { userId?: string; walletAddress?: string } | undefined;
+  const viewingOtherWallet = routeParams?.userId && routeParams.userId !== user?.userId;
+  const targetWalletId = viewingOtherWallet 
+    ? (routeParams?.walletAddress || routeParams?.userId || '')
+    : undefined;
   
   // Language state
   const [selectedLanguage, setSelectedLanguage] = useState<'en' | 'es' | 'fr' | 'de' | 'it' | 'pt' | 'ru'>('en');
@@ -114,7 +122,6 @@ const WalletScreen: React.FC = () => {
   const [selectedOAuthProvider, setSelectedOAuthProvider] = useState<string>('');
   const [hideSwap, setHideSwap] = useState<boolean>(false);
   const [swapVisible, setSwapVisible] = useState<boolean>(false);
-  const [dailyRows, setDailyRows] = useState<any[]>([]);
   const [txRows, setTxRows] = useState<any[]>([]);
   const [pieSlices, setPieSlices] = useState<Array<{ label: string; value: number; color: string }>>([]);
   const [unclaimedTotalAda, setUnclaimedTotalAda] = useState<number>(0);
@@ -299,13 +306,30 @@ const WalletScreen: React.FC = () => {
         const zapService = ZapService.getInstance();
         const zapTxs = zapService.getUserTransactions(claimingAddress);
         
-        // Combine regular and ZAP transactions
-        const allTxs = [...txs, ...zapTxs.map(zapTx => ({
-          id: zapTx.id,
-          type: zapTx.type,
-          adaAmount: zapTx.amountA + zapTx.amountB, // Approximate ADA value
-          timestamp: zapTx.timestamp
-        }))].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        // Load daily breakdown for transactions
+        const dailyBreakdown = await portfolio.getDailyBreakdown(currentUserId);
+        const dailyTxs = dailyBreakdown.flatMap(day => 
+          day.items.map(item => ({
+            id: item.id,
+            type: 'claim' as const,
+            adaAmount: item.adaAmount,
+            timestamp: item.at,
+            chain: 'cardano' as const,
+          }))
+        );
+        
+        // Combine regular, ZAP, and daily transactions
+        const allTxs = [
+          ...txs, 
+          ...zapTxs.map(zapTx => ({
+            id: zapTx.id,
+            type: zapTx.type,
+            adaAmount: zapTx.amountA + zapTx.amountB, // Approximate ADA value
+            timestamp: zapTx.timestamp,
+            chain: 'cardano' as const,
+          })),
+          ...dailyTxs
+        ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
         
         // Apply portfolio filter based on selected type
         let filteredHoldings;
@@ -679,6 +703,8 @@ const WalletScreen: React.FC = () => {
         }}
         onAddWallet={() => setShowExtendedWalletModal(true)}
         refreshTrigger={walletRefreshTrigger}
+        targetWalletId={targetWalletId}
+        isViewingOtherWallet={viewingOtherWallet}
       />
 
       <PortfolioToggle
@@ -954,100 +980,18 @@ const WalletScreen: React.FC = () => {
     </View>
   );
 
-  // Off-chain providers (external links; OAuth buttons where supported)
-  const offchainProviders: Array<{
-    id: string;
-    name: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    url?: string;
-    oauth?: boolean | 'refer' | 'rss';
-    taxUrl?: string;
-  }> = [
-    { id: 'stripe', name: 'Stripe', icon: 'card-outline', url: 'https://dashboard.stripe.com', oauth: true, taxUrl: 'https://stripe.com/tax' },
-    { id: 'square', name: 'Square', icon: 'square-outline', url: 'https://squareup.com', oauth: true },
-    { id: 'paypal', name: 'PayPal', icon: 'wallet-outline', url: 'https://www.paypal.com', oauth: true },
-    { id: 'gpay', name: 'Google Pay', icon: 'logo-google', url: 'https://pay.google.com', oauth: false },
-    { id: 'applepay', name: 'Apple Pay', icon: 'logo-apple', url: 'https://www.apple.com/apple-pay/', oauth: false },
-    { id: 'moonpay', name: 'MoonPay', icon: 'moon', url: 'https://buy.moonpay.com', oauth: false },
-    { id: 'monzo', name: 'Monzo', icon: 'card', url: 'https://monzo.com', oauth: 'refer' },
-    { id: 'revolut', name: 'Revolut', icon: 'wallet', url: 'https://www.revolut.com', oauth: 'refer' },
-    { id: 'sofi', name: 'SoFi', icon: 'trending-up', url: 'https://www.sofi.com', oauth: 'refer' },
-    { id: 'starling', name: 'Starling', icon: 'star', url: 'https://www.starlingbank.com', oauth: 'refer' },
-    { id: 'chime', name: 'Chime', icon: 'time', url: 'https://www.chime.com', oauth: 'refer' },
-    { id: 'wise', name: 'Wise', icon: 'globe-outline', url: 'https://wise.com', oauth: 'refer' },
-    { id: 'n26', name: 'N26', icon: 'cash-outline', url: 'https://n26.com', oauth: 'refer' },
-    { id: 'venmo', name: 'Venmo', icon: 'people-outline', url: 'https://venmo.com', oauth: 'refer' },
-    { id: 'cashapp', name: 'Cash App', icon: 'cash', url: 'https://cash.app', oauth: 'refer' },
-    { id: 'zelle', name: 'Zelle', icon: 'send-outline', url: 'https://www.zellepay.com', oauth: 'refer' },
-    // Tax / analytics (external)
-    { id: 'taptools', name: 'TapTools (RSS)', icon: 'stats-chart', url: 'https://www.taptools.io/', oauth: 'rss' },
-    { id: 'sage', name: 'Sage', icon: 'calculator-outline', url: 'https://www.sage.com', oauth: false },
-    { id: 'xero', name: 'Xero', icon: 'list-outline', url: 'https://www.xero.com', oauth: false },
-    { id: 'quickbooks', name: 'QuickBooks', icon: 'receipt-outline', url: 'https://quickbooks.intuit.com', oauth: false },
-  ];
-
-  const renderOffchainTab = () => (
-    <View style={styles.tabContent}>
-      <Text style={styles.sectionHeader}>Payments & Banking (Off-chain)</Text>
-      {offchainProviders.map((p) => (
-        <View key={p.id} style={styles.providerRow}>
-          <Ionicons name={p.icon} size={20} color="#3154A5" />
-          <Text style={styles.providerName}>{p.name}</Text>
-          {p.taxUrl ? (
-            <TouchableOpacity onPress={() => Linking.openURL(p.taxUrl!)}>
-              <Text style={styles.providerAction}>Tax</Text>
-            </TouchableOpacity>
-          ) : null}
-          {p.oauth === true ? (
-            <TouchableOpacity onPress={async () => {
-              try {
-                const oauthService = OAuthService.getInstance();
-                if (p.id === 'stripe' && (oauthService as any).signInWithStripe) {
-                  await (oauthService as any).signInWithStripe();
-                } else if (p.id === 'paypal' && (oauthService as any).signInWithPayPal) {
-                  await (oauthService as any).signInWithPayPal();
-                } else {
-                  if (p.url) Linking.openURL(p.url);
-                }
-              } catch (e) {
-                console.error('OAuth error', e);
-                if (p.url) Linking.openURL(p.url);
-              }
-            }}>
-              <Text style={styles.providerAction}>OAuth</Text>
-            </TouchableOpacity>
-          ) : p.url ? (
-            <TouchableOpacity onPress={() => Linking.openURL(p.url!)}>
-              <Text style={styles.providerAction}>Open</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      ))}
-      <Text style={styles.disclaimer}>
-        Redirects via official providers (OAuth 2.0/API when available). We do not custody funds.
-      </Text>
-    </View>
-  );
 
   const renderActiveTab = () => {
     switch (activeTab) {
       case 'portfolio':
         return renderPortfolioTab();
-      case 'daily':
+      case 'transactions':
         return (
           <View style={styles.tabContent}>
-            <PortfolioDaily rows={dailyRows} />
-          </View>
-        );
-      case 'onchain':
-        return (
-          <View style={styles.tabContent}>
-            {/* Lazy import to avoid circular */}
+            {/* Consolidated Transactions - includes all on-chain, off-chain, and daily transactions */}
             {React.createElement(require('../components/wallet/PortfolioTransactions').default, { rows: txRows })}
           </View>
         );
-      case 'offchain':
-        return renderOffchainTab();
       case 'dispense':
         return renderDispenseTab();
       case 'claim':

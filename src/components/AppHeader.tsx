@@ -6,6 +6,9 @@ import navigationDefault from '@react-navigation/native';
 import { useAuth } from '../context/UnifiedAuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import AccessibilityButton from './AccessibilityButton';
+import AccessibilitySettingsModal from './AccessibilitySettingsModal';
+import LanguageSelector from './LanguageSelector';
 import AuthenticationService from '../services/AuthenticationService';
 import BlockfrostService from '../services/BlockfrostService';
 import WalletConnectionModal from './WalletConnectionModal';
@@ -32,6 +35,7 @@ import AdvancedOverlaySettings from './settings/AdvancedOverlaySettings';
 import NotificationBell from './notifications/NotificationBell';
 import CommandModal from './CommandModal';
 import NetInfo, { NetInfoState, NetInfoStateType } from '@react-native-community/netinfo';
+import TutorialManager from './tutorial/TutorialManager';
 
 interface Bond {
   id: string;
@@ -83,8 +87,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   const [showQuickActionsSettings, setShowQuickActionsSettings] = useState(false);
   const [showCommandModal, setShowCommandModal] = useState(false);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
+  const [showAccessibilityModal, setShowAccessibilityModal] = useState(false);
   const [showHostingModal, setShowHostingModal] = useState(false);
   const [showAdvancedOverlaySettings, setShowAdvancedOverlaySettings] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const { currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
   const [pendingWalletId, setPendingWalletId] = useState<string | null>(null);
   const [epochNumber, setEpochNumber] = useState<number | null>(null);
@@ -601,6 +607,30 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <Ionicons name="terminal-outline" size={20} color="#3154A5" />
           </TouchableOpacity>
         )}
+        {/* Tutorial Button */}
+        <TouchableOpacity
+          onPress={() => setShowTutorial(true)}
+          style={styles.tutorialButton}
+        >
+          <Text style={styles.tutorialButtonText}>{'>>'}</Text>
+        </TouchableOpacity>
+        
+        {/* Accessibility Button - Left of Language */}
+        <AccessibilityButton 
+          onPress={() => setShowAccessibilityModal(true)}
+          showNotification={true}
+        />
+        
+        {/* Language Selector */}
+        <LanguageSelector
+          selectedLanguage={currentLanguage.split('-')[0].toUpperCase()}
+          onLanguageChange={(lang) => {
+            // Convert language code back to full format if needed
+            const fullLang = lang.includes('-') ? lang : `${lang.toLowerCase()}-${lang === 'EN' ? 'US' : lang}`;
+            setLanguage(fullLang);
+          }}
+        />
+        
         <NotificationBell userId={user?.userId || ''} />
       </View>
 
@@ -695,6 +725,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             userId={user.userId}
           />
         )}
+
+        {/* Tutorial Manager */}
+        <TutorialManager
+          visible={showTutorial}
+          onClose={() => setShowTutorial(false)}
+        />
 
         {/* Hosting Info Modal */}
         <Modal
@@ -1808,6 +1844,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       <AdvancedOverlaySettings
         visible={showAdvancedOverlaySettings}
         onClose={() => setShowAdvancedOverlaySettings(false)}
+      />
+
+      {/* Accessibility Settings Modal */}
+      <AccessibilitySettingsModal
+        visible={showAccessibilityModal}
+        onClose={() => setShowAccessibilityModal(false)}
       />
 
       {/* Language Selector Modal */}
@@ -3029,6 +3071,20 @@ const styles = StyleSheet.create({
     marginRight: 8,
     borderRadius: 8,
     backgroundColor: '#F3F4F6',
+  },
+  tutorialButton: {
+    padding: 8,
+    marginRight: 8,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    minWidth: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tutorialButtonText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3154A5',
   },
 });
 

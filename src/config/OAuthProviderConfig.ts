@@ -1714,6 +1714,38 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'Toolbit exchange OAuth and price data',
     recommended: true,
   },
+  // 🗺️ TRANSPORTATION & MAPPING SERVICES
+  {
+    id: 'mta',
+    name: 'MTA',
+    displayName: 'MTA',
+    tier: 'safe',
+    icon: 'train',
+    color: '#0039A6',
+    description: 'Metropolitan Transportation Authority - Transit and mapping services',
+    recommended: true,
+  },
+  // 🗣️ LANGUAGE LEARNING PLATFORMS
+  {
+    id: 'lingvano',
+    name: 'Lingvano',
+    displayName: 'Lingvano',
+    tier: 'safe',
+    icon: 'language',
+    color: '#4A90E2',
+    description: 'Lingvano sign language learning platform',
+    recommended: true,
+  },
+  {
+    id: 'vexo',
+    name: 'Vexo',
+    displayName: 'Vexo',
+    tier: 'safe',
+    icon: 'school',
+    color: '#FF6B35',
+    description: 'Vexo educational platform and learning services',
+    recommended: true,
+  },
 ];
 
 export const getProviderConfig = (providerId: string): OAuthProviderConfig | undefined => {

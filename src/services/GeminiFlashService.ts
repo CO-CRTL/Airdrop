@@ -20,7 +20,8 @@ export interface GeminiFlashResponse {
 class GeminiFlashService {
   private static instance: GeminiFlashService;
   private readonly apiKey: string;
-  private readonly baseUrl: string = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+  // Using latest Gemini API - always up to date via API
+  private readonly baseUrl: string = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
   
   private constructor() {
     this.apiKey = process.env.GEMINI_API_KEY || '';
