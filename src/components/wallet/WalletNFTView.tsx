@@ -9,11 +9,13 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Switch, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import OnChainNFTShopService, { OnChainNFTListing } from '../../services/OnChainNFTShopService';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import TapToolsService from '../../services/TapToolsService';
+import CryptoVoucherService, { CryptoVoucher } from '../../services/CryptoVoucherService';
+import AddNFTModal from './AddNFTModal';
 
 interface WalletNFTViewProps {
   walletAddress: string;
@@ -28,6 +30,9 @@ interface WalletNFT {
   chain: 'cardano' | 'ergo';
   isOnSale?: boolean;
   listing?: OnChainNFTListing;
+  isVoucher?: boolean;
+  voucher?: CryptoVoucher;
+  verified?: boolean; // Verification status for vouchers
 }
 
 const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
@@ -38,14 +43,59 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
   const [loading, setLoading] = useState(false);
   const [showOnSaleOnly, setShowOnSaleOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'name' | 'recent_starred'>('name');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [vouchers, setVouchers] = useState<CryptoVoucher[]>([]);
 
   useEffect(() => {
     loadWalletNFTs();
     loadListings();
+    loadVouchers();
     if (user?.userId) {
       loadStarredNFTs();
     }
   }, [walletAddress, user?.userId]);
+  
+  const loadVouchers = async () => {
+    try {
+      const voucherService = CryptoVoucherService.getInstance();
+      const userVouchers = await voucherService.getUserVouchers(walletAddress);
+      setVouchers(userVouchers);
+      
+      // Add vouchers as NFTs
+      const voucherNFTs: WalletNFT[] = userVouchers.map(voucher => {
+        // Verify voucher is held by wallet
+        voucherService.verifyVoucherHeldByWallet(voucher.id, walletAddress).then(verification => {
+          if (verification.verified) {
+            setNfts(prev => prev.map(nft => 
+              nft.isVoucher && nft.voucher?.id === voucher.id
+                ? { ...nft, verified: true }
+                : nft
+            ));
+          }
+        });
+        
+        return {
+          assetId: voucher.policyId + voucher.assetName,
+          policyId: voucher.policyId,
+          name: `Voucher: ${voucher.amount} ${voucher.currency}`,
+          image: voucher.qrCodeUrl,
+          quantity: 1,
+          chain: voucher.chain,
+          isVoucher: true,
+          voucher,
+          verified: false, // Will be updated by verification
+        };
+      });
+      
+      setNfts(prev => {
+        // Remove old vouchers and add new ones
+        const nonVouchers = prev.filter(nft => !nft.isVoucher);
+        return [...nonVouchers, ...voucherNFTs];
+      });
+    } catch (error) {
+      console.error('Error loading vouchers:', error);
+    }
+  };
 
   const loadWalletNFTs = async () => {
     setLoading(true);
@@ -133,6 +183,50 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
     // This would open a modal or screen to create listing
     console.log('List NFT:', nft);
   };
+  
+  const handleRedeemVoucher = async (nft: WalletNFT) => {
+    if (!nft.isVoucher || !nft.voucher || !user?.userId) {
+      return;
+    }
+    
+    Alert.alert(
+      'Redeem Voucher',
+      `Redeem ${nft.voucher.amount} ${nft.voucher.currency}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Redeem',
+          onPress: async () => {
+            try {
+              const voucherService = CryptoVoucherService.getInstance();
+              const result = await voucherService.redeemVoucher({
+                voucherId: nft.voucher!.id,
+                userId: user.userId,
+                walletAddress,
+                verificationMethod: 'oauth', // Would allow user to choose
+                verificationProvider: 'google', // Would allow user to choose
+              });
+              
+              if (result.success) {
+                Alert.alert('Success', `Voucher redeemed! Proof minted: ${result.proofTxHash?.slice(0, 10)}...`);
+                loadVouchers();
+                loadWalletNFTs();
+              } else {
+                Alert.alert('Error', result.error || 'Failed to redeem voucher');
+              }
+            } catch (error) {
+              Alert.alert('Error', error instanceof Error ? error.message : 'Failed to redeem voucher');
+            }
+          },
+        },
+      ]
+    );
+  };
+  
+  const handleNFTAdded = (nftId: string) => {
+    loadWalletNFTs();
+    loadVouchers();
+  };
 
   const filteredNFTs = nfts.filter(nft => {
     if (showOnSaleOnly) {
@@ -162,6 +256,12 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
         <View style={styles.headerTop}>
           <Ionicons name="images" size={24} color="#3154A5" />
           <Text style={styles.title}>Wallet NFTs</Text>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => setShowAddModal(true)}
+          >
+            <Ionicons name="add" size={20} color="#3154A5" />
+          </TouchableOpacity>
         </View>
 
         {/* Toggle: Show On Sale Only */}
@@ -243,7 +343,31 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
                 </View>
               )}
 
-              {nft.isOnSale && nft.listing ? (
+              {nft.isVoucher ? (
+                <View style={styles.voucherInfo}>
+                  <View style={styles.voucherAmountRow}>
+                    <Text style={styles.voucherAmount}>{nft.voucher?.amount}</Text>
+                    <Text style={styles.voucherCurrency}>{nft.voucher?.currency}</Text>
+                  </View>
+                  <View style={styles.voucherMeta}>
+                    {nft.verified && (
+                      <View style={styles.verifiedBadge}>
+                        <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                        <Text style={styles.verifiedText}>Verified</Text>
+                      </View>
+                    )}
+                    {nft.voucher?.status === 'active' && (
+                      <TouchableOpacity
+                        style={styles.redeemButton}
+                        onPress={() => handleRedeemVoucher(nft)}
+                      >
+                        <Ionicons name="gift" size={16} color="#FFFFFF" />
+                        <Text style={styles.redeemButtonText}>Redeem</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ) : nft.isOnSale && nft.listing ? (
                 <View style={styles.saleInfo}>
                   <View style={styles.priceRow}>
                     <Text style={styles.price}>{nft.listing.price}</Text>
@@ -268,6 +392,13 @@ const WalletNFTView: React.FC<WalletNFTViewProps> = ({ walletAddress }) => {
           ))}
         </ScrollView>
       )}
+      
+      <AddNFTModal
+        visible={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        walletAddress={walletAddress}
+        onNFTAdded={handleNFTAdded}
+      />
     </View>
   );
 };
@@ -435,6 +566,60 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#3154A5',
+  },
+  addButton: {
+    padding: 4,
+  },
+  voucherInfo: {
+    marginTop: 8,
+  },
+  voucherAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: 8,
+  },
+  voucherAmount: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  voucherCurrency: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginLeft: 4,
+  },
+  voucherMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: '#ECFDF5',
+  },
+  verifiedText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#10B981',
+  },
+  redeemButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#3154A5',
+  },
+  redeemButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });
 

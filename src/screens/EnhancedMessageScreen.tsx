@@ -24,6 +24,8 @@ import NotionMessagingService, { NotionMessage, NotionPage, NotionDatabase } fro
 import AirtableMessagingService, { AirtableMessage, AirtableBase, AirtableTable } from '../services/AirtableMessagingService';
 import SkypeMessagingService, { SkypeMessage, SkypeChat } from '../services/SkypeMessagingService';
 import UnifiedMessagingService, { UnifiedMessage } from '../services/UnifiedMessagingService';
+import TopAirdroppedCoinsService from '../services/TopAirdroppedCoinsService';
+import ChatLeaderboardService from '../services/ChatLeaderboardService';
 
 interface EnhancedMessageScreenProps {}
 
@@ -73,6 +75,8 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
     subject: '',
     body: ''
   });
+  const [topAirdroppedCoins, setTopAirdroppedCoins] = useState<any[]>([]);
+  const [chatLeaderboard, setChatLeaderboard] = useState<any[]>([]);
 
   const outlookService = OutlookEmailService.getInstance();
   const yahooService = YahooEmailService.getInstance();
@@ -84,7 +88,29 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
 
   useEffect(() => {
     loadData();
+    loadTopAirdroppedCoins();
+    loadChatLeaderboard();
   }, [activeTab, selectedFolder]);
+
+  const loadTopAirdroppedCoins = async () => {
+    try {
+      const topCoinsService = TopAirdroppedCoinsService.getInstance();
+      const topCoins = await topCoinsService.getTop3AirdroppedCoins();
+      setTopAirdroppedCoins(topCoins);
+    } catch (error) {
+      console.error('Error loading top airdropped coins:', error);
+    }
+  };
+
+  const loadChatLeaderboard = async () => {
+    try {
+      const leaderboardService = ChatLeaderboardService.getInstance();
+      const leaderboard = await leaderboardService.getChatLeaderboard(10);
+      setChatLeaderboard(leaderboard);
+    } catch (error) {
+      console.error('Error loading chat leaderboard:', error);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -676,6 +702,51 @@ const EnhancedMessageScreen: React.FC<EnhancedMessageScreenProps> = () => {
         {renderTabButton('twitter', 'Twitter', 'logo-twitter')}
       </View>
 
+      {/* Gold, Silver, Bronze Trophy Slots - Top 3 Airdropped Coins Chats */}
+      {topAirdroppedCoins.length > 0 && (
+        <View style={styles.trophySlotsContainer}>
+          {topAirdroppedCoins.map((coin) => (
+            <TouchableOpacity
+              key={coin.coinId}
+              style={[
+                styles.trophySlot,
+                {
+                  backgroundColor: coin.trophySlot === 'gold' ? '#FFD700' :
+                                   coin.trophySlot === 'silver' ? '#C0C0C0' : '#CD7F32',
+                }
+              ]}
+              onPress={() => {
+                // Navigate to coin chat
+                console.log(`Opening chat for ${coin.coinName}`);
+              }}
+            >
+              <View style={styles.trophySlotContent}>
+                <Ionicons 
+                  name="trophy" 
+                  size={24} 
+                  color={coin.trophySlot === 'gold' ? '#FFA500' : '#FFFFFF'} 
+                />
+                <View style={styles.trophySlotInfo}>
+                  <Text style={styles.trophySlotRank}>
+                    {coin.trophySlot === 'gold' ? '🥇' : coin.trophySlot === 'silver' ? '🥈' : '🥉'}
+                  </Text>
+                  <Text style={styles.trophySlotName} numberOfLines={1}>
+                    {coin.coinName}
+                  </Text>
+                  <Text style={styles.trophySlotSymbol} numberOfLines={1}>
+                    {coin.coinSymbol}
+                  </Text>
+                  <Text style={styles.trophySlotAda}>
+                    ₳{coin.adaValueAirdropped.toFixed(2)}
+                  </Text>
+                </View>
+                <Ionicons name="chatbubble" size={20} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
       {/* Folder Selector for Email */}
       {activeTab === 'email' && (
         <View style={styles.folderSelector}>
@@ -743,6 +814,45 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
+  },
+  trophySlotsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  trophySlot: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 12,
+    minHeight: 100,
+  },
+  trophySlotContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  trophySlotInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  trophySlotRank: {
+    fontSize: 20,
+  },
+  trophySlotName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  trophySlotSymbol: {
+    fontSize: 10,
+    color: '#FFFFFF',
+    opacity: 0.9,
+  },
+  trophySlotAda: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   tabContainer: {
     flexDirection: 'row',

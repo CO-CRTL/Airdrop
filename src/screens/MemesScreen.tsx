@@ -28,7 +28,12 @@ import Animated, {
 } from 'react-native-reanimated';
 
 const { width: screenWidth } = Dimensions.get('window');
-const MEME_CATEGORIES: Meme['category'][] = ['all', 'gif', 'crypto', 'stickers', 'pepe', 'cat', 'dog', 'space', 'favourites'];
+const MEME_CATEGORIES: Meme['category'][] = [
+  'all', 'gif', 'crypto', 'stickers', 'pepe', 'cat', 'dog', 'space', 
+  'reactions', 'emotions', 'actions', 'animals', 'anime', 'cartoons', 
+  'celebrities', 'food', 'gaming', 'movies', 'music', 'sports', 'tv', 
+  'favourites'
+];
 
 const MemesScreen: React.FC = () => {
   const { theme } = useTheme();

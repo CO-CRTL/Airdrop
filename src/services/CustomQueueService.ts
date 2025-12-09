@@ -1412,47 +1412,23 @@ class CustomQueueService {
 
   /**
    * Check if queue should start/continue a proposal to topple main queue
-   * Requires 7 consecutive windows of unique wallet majority
-   * Compares queues by overlapping time windows (each queue has its own timeline)
+   * Main queue is swapped based on 1 unique play per window (wallet)
+   * Requires 1 unique wallet per window (not majority)
    */
   private async checkQueueProposal(queueId: string, windowNumber: number): Promise<void> {
     try {
       const currentWindow = this.getCurrentWindowForQueue(queueId);
-      const allQueues = Array.from(this.queues.keys());
+      if (!currentWindow) return;
       
-      // Get all queues' unique wallet counts for windows that overlap with current window
-      // Each queue has its own timeline, so we compare by time overlap
-      const queueCounts: Array<{ queueId: string; uniqueWallets: number }> = [];
-      const now = new Date();
-      
-      for (const qId of allQueues) {
-        // Get the window for this queue that overlaps with current time
-        const qWindow = this.getCurrentWindowForQueue(qId);
-        
-        // Check if windows overlap in time (within same 24h period from their respective first signs)
-        // We compare by checking if they're in similar time periods
-        // For simplicity, compare current windows of all queues
-        if (qWindow && qWindow.uniqueWallets.size > 0) {
-          queueCounts.push({
-            queueId: qId,
-            uniqueWallets: qWindow.uniqueWallets.size,
-          });
-        }
-      }
-
-      // Sort by unique wallets (descending)
-      queueCounts.sort((a, b) => b.uniqueWallets - a.uniqueWallets);
-      
-      // Check if this queue has majority (most unique wallets)
-      const hasMajority = queueCounts.length > 0 && 
-        queueCounts[0].queueId === queueId && 
-        queueCounts[0].uniqueWallets > 0;
+      // Main queue swap logic: 1 unique play per window (wallet)
+      // Check if this window has at least 1 unique wallet
+      const hasUniquePlay = currentWindow.uniqueWallets.size >= 1;
 
       let proposal = this.queueProposals.get(queueId);
       
-      if (hasMajority) {
+      if (hasUniquePlay) {
         if (!proposal) {
-          // Start new proposal
+          // Start new proposal (1 unique play per window)
           proposal = {
             queueId,
             startedAt: currentWindow.windowStart,
@@ -1480,7 +1456,7 @@ class CustomQueueService {
           proposal.startedAt = currentWindow.windowStart;
         }
       } else {
-        // Lost majority, deactivate proposal
+        // No unique play in this window, deactivate proposal
         if (proposal) {
           proposal.isActive = false;
         }
@@ -1488,8 +1464,10 @@ class CustomQueueService {
 
       await this.saveQueueProposals();
 
-      // Check if proposal is ready to topple main queue (7 consecutive windows)
-      if (proposal && proposal.isActive && proposal.consecutiveWindows >= this.WINDOWS_TO_TOPPLE) {
+      // Check if proposal is ready to topple main queue
+      // Main queue swaps when queue has 1 unique play per window
+      // Swap immediately when condition is met (no need for 7 consecutive windows)
+      if (proposal && proposal.isActive && hasUniquePlay) {
         await this.toppleMainQueue(queueId);
       }
     } catch (error) {
@@ -1498,7 +1476,8 @@ class CustomQueueService {
   }
 
   /**
-   * Topple main queue (queue has maintained 7 consecutive windows of majority)
+   * Topple main queue (queue has 1 unique play per window)
+   * Main queue swaps based on 1 unique play per window (wallet)
    */
   private async toppleMainQueue(newMainQueueId: string): Promise<void> {
     try {
@@ -1517,7 +1496,7 @@ class CustomQueueService {
       }
 
       console.log(
-        `👑 Queue ${newMainQueueId} toppled main queue after 7 consecutive windows of majority!`
+        `👑 Queue ${newMainQueueId} toppled main queue with 1 unique play per window!`
       );
     } catch (error) {
       console.error('Error toppling main queue:', error);

@@ -390,11 +390,19 @@ class HealthService {
   // Apple Health Integration
   private async fetchAppleHealthData(userId: string, dateRange?: { start: Date; end: Date }): Promise<HealthData[]> {
     try {
-      // This would use HealthKit on iOS
-      // For now, return mock data that would come from HealthKit
+      // Check if user has Apple Health OAuth connected
+      const appleHealthToken = await this.getProviderToken(userId, 'apple-health');
+      
+      // Only return data if OAuth is connected - device-based data is private
+      if (!appleHealthToken) {
+        return [];
+      }
+
+      // This would use HealthKit on iOS via OAuth
+      // For now, return mock data that would come from HealthKit via OAuth
       const data: HealthData[] = [];
 
-      // Steps data - from device HealthKit
+      // Steps data - from OAuth-connected HealthKit
       data.push({
         id: `apple_steps_${Date.now()}`,
         userId,
@@ -403,11 +411,12 @@ class HealthService {
         value: Math.floor(Math.random() * 5000) + 5000,
         unit: 'steps',
         timestamp: new Date(),
-        sourceId: `apple_device_${userId}`, // Device source identifier
-        metadata: { source: 'HealthKit', readFrom: 'device' }
+        sourceId: `apple_oauth_${userId}`, // OAuth source identifier
+        metadata: { source: 'HealthKit', readFrom: 'oauth' },
+        readFrom: 'oauth'
       });
 
-      // Heart rate data - from device HealthKit
+      // Heart rate data - from OAuth-connected HealthKit
       data.push({
         id: `apple_hr_${Date.now()}`,
         userId,
@@ -416,8 +425,9 @@ class HealthService {
         value: Math.floor(Math.random() * 20) + 60,
         unit: 'bpm',
         timestamp: new Date(),
-        sourceId: `apple_device_${userId}`, // Device source identifier
-        metadata: { source: 'HealthKit', readFrom: 'device' }
+        sourceId: `apple_oauth_${userId}`, // OAuth source identifier
+        metadata: { source: 'HealthKit', readFrom: 'oauth' },
+        readFrom: 'oauth'
       });
 
       return data;

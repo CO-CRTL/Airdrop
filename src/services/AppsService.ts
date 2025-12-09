@@ -53,6 +53,20 @@ export interface App {
   featured: boolean;
   createdAt: Date;
   updatedAt: Date;
+  // New properties for enhanced filtering
+  isWebApp?: boolean; // Web apps are on-chain, everything else is API
+  isStandalone?: boolean; // Standalone downloadable app
+  crossPlatform?: boolean; // Cross-platform support
+  devices?: AppPlatform[]; // Specific device compatibility
+  price?: number; // Price in USD (0 for free, null for freemium)
+  supportsCrypto?: boolean; // Play-to-earn / crypto support
+  requiresOnline?: boolean; // Online/Offline requirement
+  gameMode?: 'singleplayer' | 'multiplayer' | 'both' | null; // For gaming apps
+  totalDownloads?: number;
+  totalClicks?: number;
+  activeUsers?: number;
+  activeUsersTimeFrame?: { [key in PopularityTimeFrame]?: number };
+  liveFrom?: string; // Live streaming source
 }
 
 export type PopularityTimeFrame = 'all' | '24h' | '7d' | '30d' | '90d' | '1y';
@@ -76,7 +90,12 @@ class AppsService {
 
   private initializeApps(): void {
     // Initialize apps from OAuth providers
+    // Web apps are on-chain, everything else is API
     const oauthApps: App[] = OAUTH_PROVIDERS.map(provider => {
+      const isWebApp = provider.id === 'discord' || provider.id === 'github' || provider.id === 'google' || 
+                       provider.id === 'microsoft' || provider.id === 'twitter' || provider.id === 'spotify' ||
+                       provider.id === 'youtube' || provider.id === 'twitch'; // Common web-based OAuth apps
+      
       const app: App = {
         id: `oauth_${provider.id}`,
         name: provider.displayName,
@@ -97,6 +116,12 @@ class AppsService {
         featured: provider.recommended,
         createdAt: new Date(),
         updatedAt: new Date(),
+        // Mark web apps (on-chain) vs API apps
+        isWebApp: isWebApp,
+        isStandalone: !isWebApp, // Non-web apps are standalone/API-based
+        crossPlatform: this.getOAuthPlatforms(provider.id).length > 1,
+        devices: this.getOAuthPlatforms(provider.id),
+        requiresOnline: true, // OAuth apps require online
       };
       return app;
     });
@@ -126,6 +151,12 @@ class AppsService {
         featured: true,
         createdAt: new Date(),
         updatedAt: new Date(),
+        isWebApp: true, // Web version available
+        isStandalone: true, // Also has standalone console app
+        crossPlatform: true,
+        devices: ['playstation', 'web'],
+        gameMode: 'both',
+        requiresOnline: true,
       },
       {
         id: 'xbox',
@@ -803,6 +834,15 @@ class AppsService {
     isInPlatform?: boolean;
     isOutPlatform?: boolean;
     featured?: boolean;
+    // New filter options
+    isWebApp?: boolean;
+    isStandalone?: boolean;
+    crossPlatform?: boolean;
+    maxBudget?: number; // Budget filter (0+ to $100, or null for infinite)
+    supportsCrypto?: boolean;
+    requiresOnline?: boolean;
+    gameMode?: 'singleplayer' | 'multiplayer' | 'both';
+    devices?: AppPlatform[];
   }): App[] {
     let filtered = [...this.apps];
 
@@ -840,6 +880,50 @@ class AppsService {
 
     if (filters.featured !== undefined) {
       filtered = filtered.filter(app => app.featured === filters.featured);
+    }
+
+    // New filters
+    if (filters.isWebApp !== undefined) {
+      filtered = filtered.filter(app => app.isWebApp === filters.isWebApp);
+    }
+
+    if (filters.isStandalone !== undefined) {
+      filtered = filtered.filter(app => app.isStandalone === filters.isStandalone);
+    }
+
+    if (filters.crossPlatform !== undefined) {
+      filtered = filtered.filter(app => app.crossPlatform === filters.crossPlatform);
+    }
+
+    if (filters.maxBudget !== undefined && filters.maxBudget !== null) {
+      filtered = filtered.filter(app => {
+        if (app.pricing === 'free') return true;
+        if (app.price === undefined || app.price === null) return true; // Freemium or unknown
+        return app.price <= filters.maxBudget!;
+      });
+    }
+
+    if (filters.supportsCrypto !== undefined) {
+      filtered = filtered.filter(app => app.supportsCrypto === filters.supportsCrypto);
+    }
+
+    if (filters.requiresOnline !== undefined) {
+      filtered = filtered.filter(app => app.requiresOnline === filters.requiresOnline);
+    }
+
+    if (filters.gameMode) {
+      filtered = filtered.filter(app => {
+        if (!app.gameMode) return false;
+        if (filters.gameMode === 'both') return app.gameMode === 'both';
+        return app.gameMode === filters.gameMode || app.gameMode === 'both';
+      });
+    }
+
+    if (filters.devices && filters.devices.length > 0) {
+      filtered = filtered.filter(app => {
+        if (!app.devices || app.devices.length === 0) return app.platforms.some(p => filters.devices!.includes(p));
+        return app.devices.some(d => filters.devices!.includes(d));
+      });
     }
 
     return filtered;

@@ -47,6 +47,8 @@ import OverlayRenderer from './src/components/OverlayRenderer';
 import PWAInstallPromptWrapper from './src/components/PWAInstallPromptWrapper';
 // Import network check wrapper
 import NetworkCheckWrapper from './src/components/NetworkCheckWrapper';
+// Import loading screen with cost breakdown
+import LoadingScreen from './src/components/LoadingScreen';
 
 // Error Boundary Component
 interface ErrorBoundaryState {
@@ -210,15 +212,15 @@ export default function App() {
     );
   }
 
-  // If not ready, show loading
+  // If not ready, show loading with cost breakdown
   if (!isReady) {
     return (
       <ErrorBoundary>
         <SafeAreaProvider>
           <GestureHandlerRootView style={styles.container}>
-            <View style={styles.loadingContainer}>
-              <Text>Loading...</Text>
-            </View>
+            <ThemeProvider>
+              <LoadingScreen isLoading={true} />
+            </ThemeProvider>
           </GestureHandlerRootView>
         </SafeAreaProvider>
       </ErrorBoundary>

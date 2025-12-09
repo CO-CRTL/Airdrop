@@ -32,6 +32,8 @@ interface OAuthLoginModalProps {
   onCreateWallet: () => void;
   onNumberLogin: () => void;
   onEmailLogin: () => void;
+  excludeProviders?: string[]; // Provider IDs to exclude from the modal
+  allowVPNForLogin?: boolean; // Allow VPN providers for login (Key) even if excluded from settings
 }
 
 
@@ -82,6 +84,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   onCreateWallet,
   onNumberLogin,
   onEmailLogin,
+  excludeProviders = [],
+  allowVPNForLogin = false,
 }) => {
   const { theme } = useTheme();
   const { t, currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
@@ -639,23 +643,47 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'qantas':
           result = await oauthService.signInWithQantas();
           break;
-        // 🔒 VPN PROVIDERS
+        // 🔒 VPN PROVIDERS - Allowed for login (Key) but excluded from settings
         case 'nordvpn':
+          if (excludeProviders.includes('nordvpn') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithNordVPN();
           break;
         case 'expressvpn':
+          if (excludeProviders.includes('expressvpn') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithExpressVPN();
           break;
         case 'protonvpn':
+          if (excludeProviders.includes('protonvpn') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithProtonVPN();
           break;
         case 'surfshark':
+          if (excludeProviders.includes('surfshark') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithSurfshark();
           break;
         case 'mullvad':
+          if (excludeProviders.includes('mullvad') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithMullvad();
           break;
         case 'cyberghost':
+          if (excludeProviders.includes('cyberghost') && !allowVPNForLogin) {
+            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
+            return;
+          }
           result = await oauthService.signInWithCyberghost();
           break;
         // 🛒 SUPERMARKETS
@@ -720,6 +748,11 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       color: theme.colors.primary,
     };
   };
+
+  // Filter out excluded providers from oauthProviders array
+  const filteredOAuthProviders = oauthProviders.map(row => 
+    row.filter(providerId => !excludeProviders.includes(providerId))
+  ).filter(row => row.length > 0);
 
   const renderProviderButton = (providerId: string) => {
     const provider = getProviderConfig(providerId);
@@ -959,7 +992,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
 
             {/* OAuth Providers Grid - Real OAuth Providers Only */}
             <View style={styles.providersContainer}>
-              {oauthProviders.map(renderProviderRow)}
+              {filteredOAuthProviders.map(renderProviderRow)}
             </View>
 
             {/* Discovered Tokens/Coins Section - Auto-appearing from OAuth and on-chain */}

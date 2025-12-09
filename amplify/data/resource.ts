@@ -1095,6 +1095,101 @@ const schema = a.schema({
     .authorization((allow) => [
       allow.publicApiKey().to(['read']),
     ]),
+
+  // Location-based airdrop system
+  LocationAirdrop: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      coinId: a.string(),
+      coinName: a.string(),
+      coinSymbol: a.string(),
+      coinImage: a.string(), // Coin image URL for AR display
+      rewardType: a.enum(['crypto', 'non_crypto', 'gift']),
+      rewardValue: a.float().required(), // Minimum 0.01 (1c) for crypto coins
+      rewardCurrency: a.string().required(),
+      locationLat: a.float().required(),
+      locationLng: a.float().required(),
+      locationRadius: a.float().required(), // in meters
+      placementType: a.enum(['random', 'tourist_spot', 'vicinity', 'custom']),
+      mode: a.enum(['physical', 'digital', 'both']).default('both'),
+      scanRadius: a.float().default(100), // 100m default
+      maxClaims: a.integer().default(1),
+      currentClaims: a.integer().default(0),
+      requiresCameraScan: a.boolean().default(true),
+      linkedQueueId: a.string(),
+      customWidgetScreenId: a.string(),
+      advertisementContent: a.string(),
+      expiresAt: a.datetime(),
+      createdAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  LocationAirdropClaim: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      airdropId: a.string().required(),
+      claimedAt: a.datetime().required(),
+      rewardReceived: a.boolean().default(false),
+      mode: a.enum(['physical', 'digital']),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('airdropId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
+
+  TouristLocation: a
+    .model({
+      name: a.string().required(),
+      address: a.string(),
+      lat: a.float().required(),
+      lng: a.float().required(),
+      category: a.string().required(),
+      apiSource: a.string(),
+      apiId: a.string(),
+    })
+    .authorization((allow) => [allow.publicApiKey().to(['read'])]),
+
+  // GeoGuesser game with wagering
+  GeoGuesserGame: a
+    .model({
+      locationName: a.string().required(),
+      locationAddress: a.string(),
+      locationLat: a.float().required(),
+      locationLng: a.float().required(),
+      category: a.string().required(),
+      difficulty: a.enum(['easy', 'medium', 'hard']).default('medium'),
+      wagerAmount: a.float(),
+      wagerCurrency: a.string(),
+      wagerPool: a.float().default(0),
+      wagerParticipants: a.integer().default(0),
+      createdAt: a.datetime().required(),
+      expiresAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.publicApiKey().to(['read'])]),
+
+  GeoGuesserSubmission: a
+    .model({
+      owner: a.string(),
+      userId: a.string().required(),
+      gameId: a.string().required(),
+      answerIndex: a.integer().required(),
+      wagerAmount: a.float(),
+      wagerCurrency: a.string(),
+      isCorrect: a.boolean(),
+      rewardReceived: a.boolean().default(false),
+      submittedAt: a.datetime().required(),
+    })
+    .secondaryIndexes((index) => [
+      index('userId'),
+      index('gameId'),
+    ])
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

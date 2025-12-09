@@ -172,11 +172,10 @@ const MessageList: React.FC<MessageListProps> = ({
       messageType={item.messageType}
       attachmentUrl={item.attachmentUrl}
       chartShare={item.chartShare}
+      chatTitle={item.chatTitle}
       isDelivered={item.isDelivered}
       isRead={item.isRead}
       replyTo={item.replyTo}
-      messageType={item.messageType}
-      attachmentUrl={item.attachmentUrl}
       isFailed={item.isFailed}
       isRetrying={item.isRetrying}
       onReact={(emoji) => {

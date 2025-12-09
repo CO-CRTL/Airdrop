@@ -5,7 +5,7 @@ export interface Meme {
   id: string;
   url: string;
   type: 'gif' | 'image';
-  category: 'all' | 'gif' | 'crypto' | 'stickers' | 'pepe' | 'cat' | 'dog' | 'space';
+  category: 'all' | 'gif' | 'crypto' | 'stickers' | 'pepe' | 'cat' | 'dog' | 'space' | 'reactions' | 'emotions' | 'actions' | 'animals' | 'anime' | 'cartoons' | 'celebrities' | 'food' | 'gaming' | 'movies' | 'music' | 'sports' | 'tv';
   title?: string;
   tags: string[];
   votes: number;
@@ -13,7 +13,7 @@ export interface Meme {
   createdAt: Date;
   favoritedBy: string[];
   source: 'api' | 'minted'; // API meme or on-chain minted
-  sourceProvider?: string; // giphy, tenor, reddit, etc.
+  sourceProvider?: string; // giphy, tenor, reddit, discord, pinterest
   mintedAs?: 'nft' | 'coin'; // If minted on-chain
   mintTxHash?: string; // Transaction hash if minted
   policyId?: string; // Policy ID if minted
@@ -36,6 +36,72 @@ export interface MemeMintParams {
   policyId?: string;
 }
 
+// API Category mappings
+const GIPHY_CATEGORIES = {
+  trending: 'trending',
+  reactions: 'reactions',
+  emotions: 'emotions',
+  actions: 'actions',
+  animals: 'animals',
+  anime: 'anime',
+  cartoons: 'cartoons',
+  celebrities: 'celebrities',
+  food: 'food',
+  gaming: 'gaming',
+  movies: 'movies',
+  music: 'music',
+  sports: 'sports',
+  tv: 'tv',
+  stickers: 'stickers',
+  crypto: 'crypto',
+  pepe: 'pepe',
+  cat: 'cat',
+  dog: 'dog',
+  space: 'space',
+};
+
+const TENOR_CATEGORIES = {
+  trending: 'trending',
+  reactions: 'reactions',
+  emotions: 'emotions',
+  actions: 'actions',
+  animals: 'animals',
+  anime: 'anime',
+  cartoons: 'cartoons',
+  celebrities: 'celebrities',
+  food: 'food',
+  gaming: 'gaming',
+  movies: 'movies',
+  music: 'music',
+  sports: 'sports',
+  tv: 'tv',
+  stickers: 'stickers',
+};
+
+const REDDIT_SUBREDDITS = {
+  all: 'memes',
+  gif: 'gifs',
+  crypto: 'cryptomemes',
+  stickers: 'stickers',
+  pepe: 'pepe',
+  cat: 'catmemes',
+  dog: 'dogmemes',
+  space: 'spacememes',
+  reactions: 'reactiongifs',
+  emotions: 'wholesomememes',
+  actions: 'actiongifs',
+  animals: 'animalmemes',
+  anime: 'animememes',
+  cartoons: 'cartoonmemes',
+  celebrities: 'celebritymemes',
+  food: 'foodmemes',
+  gaming: 'gamingmemes',
+  movies: 'moviememes',
+  music: 'musicmemes',
+  sports: 'sportsmemes',
+  tv: 'tvmemes',
+};
+
 class MemeService {
   private static instance: MemeService;
   private memes: Map<string, Meme> = new Map();
@@ -50,6 +116,8 @@ class MemeService {
   // API Keys (can be configured)
   private giphyApiKey: string | null = null;
   private tenorApiKey: string | null = null;
+  private discordBotToken: string | null = null;
+  private pinterestAccessToken: string | null = null;
 
   private constructor() {
     this.loadMemes();
@@ -67,90 +135,113 @@ class MemeService {
   /**
    * Configure API keys
    */
-  public configureAPIs(config: { giphyApiKey?: string; tenorApiKey?: string }): void {
+  public configureAPIs(config: { 
+    giphyApiKey?: string; 
+    tenorApiKey?: string;
+    discordBotToken?: string;
+    pinterestAccessToken?: string;
+  }): void {
     if (config.giphyApiKey) this.giphyApiKey = config.giphyApiKey;
     if (config.tenorApiKey) this.tenorApiKey = config.tenorApiKey;
+    if (config.discordBotToken) this.discordBotToken = config.discordBotToken;
+    if (config.pinterestAccessToken) this.pinterestAccessToken = config.pinterestAccessToken;
   }
 
   /**
-   * Fetch memes from Giphy API
+   * Fetch memes from Giphy API with supported categories
    */
   private async fetchFromGiphy(query?: string, category?: Meme['category'], limit: number = 20): Promise<Meme[]> {
-    if (!this.giphyApiKey) {
-      // Use public API key as fallback
-      const publicKey = 'MhAodEJIJxQMxW9XqxKjyXfNYdLoOIym';
-      try {
-        const searchQuery = query || this.mapCategoryToGiphyTag(category);
-        const url = `https://api.giphy.com/v1/gifs/${query ? 'search' : 'trending'}?api_key=${publicKey}&q=${encodeURIComponent(searchQuery || '')}&limit=${limit}&rating=g`;
-        
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Giphy API error');
-        
-        const data = await response.json();
-        return (data.data || []).map((gif: any) => ({
-          id: `giphy_${gif.id}`,
-          url: gif.images?.original?.url || gif.images?.downsized?.url || '',
-          type: 'gif' as const,
-          category: category || 'gif',
-          title: gif.title || gif.slug,
-          tags: [gif.slug, ...(gif.tags || [])].slice(0, 5),
-          votes: 0,
-          dailyVotes: 0,
-          createdAt: new Date(gif.import_datetime || Date.now()),
-          favoritedBy: [],
-          source: 'api' as const,
-          sourceProvider: 'giphy',
-        })).filter((m: Meme) => m.url);
-      } catch (error) {
-        console.error('Error fetching from Giphy:', error);
-        return [];
+    const publicKey = this.giphyApiKey || 'MhAodEJIJxQMxW9XqxKjyXfNYdLoOIym';
+    try {
+      let url: string;
+      const categoryTag = category && category !== 'all' && category !== 'gif' 
+        ? GIPHY_CATEGORIES[category as keyof typeof GIPHY_CATEGORIES] || category
+        : undefined;
+      
+      if (query) {
+        url = `https://api.giphy.com/v1/gifs/search?api_key=${publicKey}&q=${encodeURIComponent(query)}&limit=${limit}&rating=g`;
+      } else if (categoryTag && categoryTag !== 'trending') {
+        url = `https://api.giphy.com/v1/gifs/search?api_key=${publicKey}&q=${encodeURIComponent(categoryTag)}&limit=${limit}&rating=g`;
+      } else {
+        url = `https://api.giphy.com/v1/gifs/trending?api_key=${publicKey}&limit=${limit}&rating=g`;
       }
+      
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Giphy API error');
+      
+      const data = await response.json();
+      return (data.data || []).map((gif: any) => ({
+        id: `giphy_${gif.id}`,
+        url: gif.images?.original?.url || gif.images?.downsized?.url || '',
+        type: 'gif' as const,
+        category: category || 'gif',
+        title: gif.title || gif.slug,
+        tags: [gif.slug, ...(gif.tags || [])].slice(0, 5),
+        votes: 0,
+        dailyVotes: 0,
+        createdAt: new Date(gif.import_datetime || Date.now()),
+        favoritedBy: [],
+        source: 'api' as const,
+        sourceProvider: 'giphy',
+      })).filter((m: Meme) => m.url);
+    } catch (error) {
+      console.error('Error fetching from Giphy:', error);
+      return [];
     }
-    return [];
   }
 
   /**
-   * Fetch memes from Tenor API
+   * Fetch memes from Tenor API with supported categories
    */
   private async fetchFromTenor(query?: string, category?: Meme['category'], limit: number = 20): Promise<Meme[]> {
-    if (!this.tenorApiKey) {
-      // Use public API key as fallback
-      const publicKey = 'AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ';
-      try {
-        const searchQuery = query || this.mapCategoryToTenorTag(category);
-        const url = `https://tenor.googleapis.com/v2/${query ? 'search' : 'trending'}?key=${publicKey}&q=${encodeURIComponent(searchQuery || '')}&limit=${limit}&media_filter=gif`;
-        
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Tenor API error');
-        
-        const data = await response.json();
-        return (data.results || []).map((gif: any) => ({
-          id: `tenor_${gif.id}`,
-          url: gif.media_formats?.gif?.url || gif.media_formats?.tinygif?.url || '',
-          type: 'gif' as const,
-          category: category || 'gif',
-          title: gif.content_description || gif.title,
-          tags: [gif.content_description, ...(gif.tags || [])].slice(0, 5),
-          votes: 0,
-          dailyVotes: 0,
-          createdAt: new Date(),
-          favoritedBy: [],
-          source: 'api' as const,
-          sourceProvider: 'tenor',
-        })).filter((m: Meme) => m.url);
-      } catch (error) {
-        console.error('Error fetching from Tenor:', error);
-        return [];
+    const publicKey = this.tenorApiKey || 'AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ';
+    try {
+      let url: string;
+      const categoryTag = category && category !== 'all' && category !== 'gif'
+        ? TENOR_CATEGORIES[category as keyof typeof TENOR_CATEGORIES] || category
+        : undefined;
+      
+      if (query) {
+        url = `https://tenor.googleapis.com/v2/search?key=${publicKey}&q=${encodeURIComponent(query)}&limit=${limit}&media_filter=gif`;
+      } else if (categoryTag && categoryTag !== 'trending') {
+        url = `https://tenor.googleapis.com/v2/search?key=${publicKey}&q=${encodeURIComponent(categoryTag)}&limit=${limit}&media_filter=gif`;
+      } else {
+        url = `https://tenor.googleapis.com/v2/featured?key=${publicKey}&limit=${limit}&media_filter=gif`;
       }
+      
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Tenor API error');
+      
+      const data = await response.json();
+      return (data.results || []).map((gif: any) => ({
+        id: `tenor_${gif.id}`,
+        url: gif.media_formats?.gif?.url || gif.media_formats?.tinygif?.url || '',
+        type: 'gif' as const,
+        category: category || 'gif',
+        title: gif.content_description || gif.title,
+        tags: [gif.content_description, ...(gif.tags || [])].slice(0, 5),
+        votes: 0,
+        dailyVotes: 0,
+        createdAt: new Date(),
+        favoritedBy: [],
+        source: 'api' as const,
+        sourceProvider: 'tenor',
+      })).filter((m: Meme) => m.url);
+    } catch (error) {
+      console.error('Error fetching from Tenor:', error);
+      return [];
     }
-    return [];
   }
 
   /**
-   * Fetch memes from Reddit API
+   * Fetch memes from Reddit API with category-specific subreddits
    */
-  private async fetchFromReddit(subreddit: string = 'memes', limit: number = 20): Promise<Meme[]> {
+  private async fetchFromReddit(category?: Meme['category'], limit: number = 20): Promise<Meme[]> {
     try {
+      const subreddit = category && category !== 'all' && category !== 'gif'
+        ? REDDIT_SUBREDDITS[category as keyof typeof REDDIT_SUBREDDITS] || 'memes'
+        : 'memes';
+      
       const url = `https://www.reddit.com/r/${subreddit}/hot.json?limit=${limit}`;
       const response = await fetch(url);
       if (!response.ok) throw new Error('Reddit API error');
@@ -159,13 +250,13 @@ class MemeService {
       return (data.data?.children || []).map((post: any) => {
         const postData = post.data;
         const url = postData.url;
-        const isGif = url.includes('.gif') || postData.post_hint === 'image';
+        const isGif = url.includes('.gif') || postData.post_hint === 'image' || postData.domain === 'i.redd.it' || postData.domain === 'i.imgur.com';
         
         return {
           id: `reddit_${postData.id}`,
           url: url,
           type: (isGif ? 'gif' : 'image') as 'gif' | 'image',
-          category: this.inferCategoryFromReddit(postData.subreddit),
+          category: this.inferCategoryFromReddit(postData.subreddit) || category || 'all',
           title: postData.title,
           tags: [postData.subreddit, ...(postData.link_flair_text ? [postData.link_flair_text] : [])],
           votes: postData.ups || 0,
@@ -175,7 +266,7 @@ class MemeService {
           source: 'api' as const,
           sourceProvider: 'reddit',
         };
-      }).filter((m: Meme) => m.url && (m.url.includes('.jpg') || m.url.includes('.png') || m.url.includes('.gif')));
+      }).filter((m: Meme) => m.url && (m.url.includes('.jpg') || m.url.includes('.png') || m.url.includes('.gif') || m.url.includes('i.redd.it') || m.url.includes('i.imgur.com')));
     } catch (error) {
       console.error('Error fetching from Reddit:', error);
       return [];
@@ -183,20 +274,174 @@ class MemeService {
   }
 
   /**
-   * Get live feed of memes from APIs
+   * Fetch memes from Discord channels (meme-related channels)
+   */
+  private async fetchFromDiscord(category?: Meme['category'], limit: number = 20): Promise<Meme[]> {
+    try {
+      const DiscordService = (await import('./DiscordService')).default;
+      const discordService = DiscordService.getInstance();
+      
+      if (!discordService.isAuthenticated()) {
+        return [];
+      }
+
+      // Get user's guilds (servers)
+      const guilds = await discordService.getGuilds();
+      if (guilds.length === 0) {
+        return [];
+      }
+
+      const allMemes: Meme[] = [];
+      const memeChannelNames = ['memes', 'funny', 'gifs', 'reactions', 'animals', 'gaming', 'meme', 'humor'];
+      
+      // Search through guilds for meme channels
+      for (const guild of guilds.slice(0, 5)) { // Limit to 5 guilds to avoid rate limits
+        try {
+          const channels = await discordService.getGuildChannels(guild.id);
+          const memeChannels = channels.filter(ch => 
+            memeChannelNames.some(name => ch.name.toLowerCase().includes(name)) &&
+            (ch.type === 0 || ch.type === 5) // Text or news channels
+          );
+
+          // For each meme channel, try to get recent messages with attachments
+          for (const channel of memeChannels.slice(0, 2)) { // Limit to 2 channels per guild
+            try {
+              // Use Discord API to get messages with attachments
+              // Note: This requires proper Discord bot token or user token with message read permissions
+              const response = await fetch(`https://discord.com/api/v10/channels/${channel.id}/messages?limit=${Math.floor(limit / memeChannels.length)}`, {
+                headers: {
+                  'Authorization': `Bot ${this.discordBotToken || ''}`,
+                },
+              });
+
+              if (response.ok) {
+                const messages = await response.json();
+                messages.forEach((msg: any) => {
+                  // Check for image/GIF attachments
+                  if (msg.attachments && msg.attachments.length > 0) {
+                    msg.attachments.forEach((att: any) => {
+                      const url = att.url;
+                      const isImage = att.content_type?.startsWith('image/');
+                      const isGif = url.includes('.gif') || att.content_type === 'image/gif';
+                      
+                      if (isImage) {
+                        allMemes.push({
+                          id: `discord_${msg.id}_${att.id}`,
+                          url: url,
+                          type: (isGif ? 'gif' : 'image') as 'gif' | 'image',
+                          category: category || this.inferCategoryFromDiscord(channel.name),
+                          title: msg.content || `Discord Meme from #${channel.name}`,
+                          tags: [channel.name, guild.name, ...(msg.content?.split(' ') || [])].slice(0, 5),
+                          votes: 0,
+                          dailyVotes: 0,
+                          createdAt: new Date(msg.timestamp),
+                          favoritedBy: [],
+                          source: 'api' as const,
+                          sourceProvider: 'discord',
+                        });
+                      }
+                    });
+                  }
+                });
+              }
+            } catch (error) {
+              // Skip channel if error (likely permission issue)
+              continue;
+            }
+          }
+        } catch (error) {
+          // Skip guild if error
+          continue;
+        }
+      }
+
+      return allMemes.slice(0, limit);
+    } catch (error) {
+      console.error('Error fetching from Discord:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Infer category from Discord channel name
+   */
+  private inferCategoryFromDiscord(channelName: string): Meme['category'] {
+    const name = channelName.toLowerCase();
+    if (name.includes('crypto')) return 'crypto';
+    if (name.includes('pepe')) return 'pepe';
+    if (name.includes('cat')) return 'cat';
+    if (name.includes('dog')) return 'dog';
+    if (name.includes('space')) return 'space';
+    if (name.includes('reaction')) return 'reactions';
+    if (name.includes('emotion') || name.includes('wholesome')) return 'emotions';
+    if (name.includes('action')) return 'actions';
+    if (name.includes('animal')) return 'animals';
+    if (name.includes('anime')) return 'anime';
+    if (name.includes('cartoon')) return 'cartoons';
+    if (name.includes('celebrity')) return 'celebrities';
+    if (name.includes('food')) return 'food';
+    if (name.includes('gaming') || name.includes('game')) return 'gaming';
+    if (name.includes('movie')) return 'movies';
+    if (name.includes('music')) return 'music';
+    if (name.includes('sport')) return 'sports';
+    if (name.includes('tv') || name.includes('television')) return 'tv';
+    if (name.includes('gif')) return 'gif';
+    return 'all';
+  }
+
+  /**
+   * Fetch memes from Pinterest
+   */
+  private async fetchFromPinterest(query?: string, category?: Meme['category'], limit: number = 20): Promise<Meme[]> {
+    try {
+      const PinterestService = (await import('./PinterestService')).default;
+      const pinterestService = PinterestService.getInstance();
+      
+      if (!pinterestService.isAuthenticated()) {
+        return [];
+      }
+
+      const searchQuery = query || (category && category !== 'all' && category !== 'gif' ? category : 'memes');
+      const pins = await pinterestService.searchPins(searchQuery, limit);
+      
+      return pins.map((pin: any) => ({
+        id: `pinterest_${pin.id}`,
+        url: pin.media?.images?.originals?.url || pin.media?.images?.['564x']?.url || '',
+        type: (pin.media?.images?.originals?.url?.includes('.gif') ? 'gif' : 'image') as 'gif' | 'image',
+        category: category || 'all',
+        title: pin.title || pin.description || 'Pinterest Pin',
+        tags: [searchQuery, ...(pin.description?.split(' ') || [])].slice(0, 5),
+        votes: pin.stats?.saves || 0,
+        dailyVotes: 0,
+        createdAt: new Date(),
+        favoritedBy: [],
+        source: 'api' as const,
+        sourceProvider: 'pinterest',
+      })).filter((m: Meme) => m.url);
+    } catch (error) {
+      console.error('Error fetching from Pinterest:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get live feed of memes from all APIs
    */
   public async getLiveFeed(category: Meme['category'] = 'all', searchQuery?: string, limit: number = 50): Promise<Meme[]> {
     try {
       const allMemes: Meme[] = [];
+      const perSourceLimit = Math.floor(limit / 5); // Divide among 5 sources
       
       // Fetch from multiple APIs in parallel
-      const [giphyMemes, tenorMemes, redditMemes] = await Promise.all([
-        this.fetchFromGiphy(searchQuery, category, Math.floor(limit / 3)),
-        this.fetchFromTenor(searchQuery, category, Math.floor(limit / 3)),
-        this.fetchFromReddit(this.mapCategoryToRedditSubreddit(category), Math.floor(limit / 3)),
+      const [giphyMemes, tenorMemes, redditMemes, discordMemes, pinterestMemes] = await Promise.all([
+        this.fetchFromGiphy(searchQuery, category, perSourceLimit),
+        this.fetchFromTenor(searchQuery, category, perSourceLimit),
+        this.fetchFromReddit(category, perSourceLimit),
+        this.fetchFromDiscord(category, perSourceLimit),
+        this.fetchFromPinterest(searchQuery, category, perSourceLimit),
       ]);
       
-      allMemes.push(...giphyMemes, ...tenorMemes, ...redditMemes);
+      allMemes.push(...giphyMemes, ...tenorMemes, ...redditMemes, ...discordMemes, ...pinterestMemes);
       
       // Also get minted memes
       const mintedMemes = await this.getMintedMemes(category);
@@ -461,40 +706,27 @@ class MemeService {
   }
 
   // Helper methods
-  private mapCategoryToGiphyTag(category?: Meme['category']): string {
-    const map: Record<string, string> = {
-      crypto: 'crypto',
-      pepe: 'pepe',
-      cat: 'cat',
-      dog: 'dog',
-      space: 'space',
-    };
-    return map[category || ''] || 'funny';
-  }
-
-  private mapCategoryToTenorTag(category?: Meme['category']): string {
-    return this.mapCategoryToGiphyTag(category);
-  }
-
-  private mapCategoryToRedditSubreddit(category?: Meme['category']): string {
-    const map: Record<string, string> = {
-      crypto: 'cryptomemes',
-      pepe: 'pepe',
-      cat: 'catmemes',
-      dog: 'dogmemes',
-      space: 'spacememes',
-    };
-    return map[category || ''] || 'memes';
-  }
-
-  private inferCategoryFromReddit(subreddit: string): Meme['category'] {
+  private inferCategoryFromReddit(subreddit: string): Meme['category'] | null {
     const sub = subreddit.toLowerCase();
     if (sub.includes('crypto')) return 'crypto';
     if (sub.includes('pepe')) return 'pepe';
     if (sub.includes('cat')) return 'cat';
     if (sub.includes('dog')) return 'dog';
     if (sub.includes('space')) return 'space';
-    return 'all';
+    if (sub.includes('reaction')) return 'reactions';
+    if (sub.includes('emotion') || sub.includes('wholesome')) return 'emotions';
+    if (sub.includes('action')) return 'actions';
+    if (sub.includes('animal')) return 'animals';
+    if (sub.includes('anime')) return 'anime';
+    if (sub.includes('cartoon')) return 'cartoons';
+    if (sub.includes('celebrity')) return 'celebrities';
+    if (sub.includes('food')) return 'food';
+    if (sub.includes('gaming') || sub.includes('game')) return 'gaming';
+    if (sub.includes('movie')) return 'movies';
+    if (sub.includes('music')) return 'music';
+    if (sub.includes('sport')) return 'sports';
+    if (sub.includes('tv') || sub.includes('television')) return 'tv';
+    return null;
   }
 
   private getCurrentDateUTC(): string {
@@ -582,4 +814,3 @@ class MemeService {
 }
 
 export default MemeService;
-

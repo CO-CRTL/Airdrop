@@ -24,9 +24,9 @@ import HealthService, {
   type HealthSourceConfig,
   type AggregatedHealthData
 } from '../services/HealthService';
-import BetterHelpService, { type BetterHelpRSSItem } from '../services/BetterHelpService';
 import { useAuth } from '../context/UnifiedAuthContext';
 import SmartOAuthRouter from '../components/SmartOAuthRouter';
+import ComprehensiveSettingsService from '../services/ComprehensiveSettingsService';
 
 const { width } = Dimensions.get('window');
 
@@ -46,19 +46,21 @@ const HealthScreen: React.FC = () => {
   const [costResources, setCostResources] = useState<HealthCostResource[]>([]);
   const [sourceConfigs, setSourceConfigs] = useState<HealthSourceConfig[]>([]);
   const [showSourceConfig, setShowSourceConfig] = useState(false);
-  const [betterHelpItems, setBetterHelpItems] = useState<BetterHelpRSSItem[]>([]);
-  const [betterHelpLoading, setBetterHelpLoading] = useState(false);
   const [showOAuthRouter, setShowOAuthRouter] = useState(false);
+  const [showPrivacySettings, setShowPrivacySettings] = useState(false);
+  const [healthPrivacy, setHealthPrivacy] = useState({
+    showOnWallet: false,
+    showPublicly: false
+  });
 
   const healthService = HealthService.getInstance();
-  const betterHelpService = BetterHelpService.getInstance();
 
   useEffect(() => {
     loadGoals();
     loadInsights();
     loadCostResources();
     checkProviderConnections();
-    loadBetterHelpRSS();
+    loadHealthPrivacySettings();
   }, []);
 
   useEffect(() => {
@@ -81,7 +83,9 @@ const HealthScreen: React.FC = () => {
     try {
       setLoading(true);
       const data = await healthService.getHealthData('user1');
-      setHealthData(data);
+      // Filter to only show OAuth-connected data
+      const oauthData = data.filter(d => d.readFrom === 'oauth');
+      setHealthData(oauthData);
     } catch (error) {
       console.error('Error loading health data:', error);
       Alert.alert('Error', 'Failed to load health data');
@@ -154,17 +158,18 @@ const HealthScreen: React.FC = () => {
 
   const loadAdvancedAnalytics = async () => {
     try {
-      // Only load analytics if user has connected providers and data
-      if (healthData.length === 0 || connectedProviders.size === 0) {
+      // Only load analytics if user has connected providers and OAuth data
+      const oauthData = healthData.filter(d => d.readFrom === 'oauth');
+      if (oauthData.length === 0 || connectedProviders.size === 0) {
         return;
       }
 
-      // Load health metrics from provider data
-      const signals = await healthService.generateHealthMetrics('user1', healthData);
+      // Load health metrics from OAuth provider data only
+      const signals = await healthService.generateHealthMetrics('user1', oauthData);
       setTradingSignals(signals);
 
-      // Load health stats from provider data
-      const statsData = await healthService.getHealthStats('user1', healthData);
+      // Load health stats from OAuth provider data only
+      const statsData = await healthService.getHealthStats('user1', oauthData);
       setHealthStats(statsData);
     } catch (error) {
       console.error('Error loading advanced analytics:', error);
@@ -192,44 +197,45 @@ const HealthScreen: React.FC = () => {
     }
   };
 
-  const loadBetterHelpRSS = async () => {
+  const loadHealthPrivacySettings = async () => {
     try {
-      setBetterHelpLoading(true);
-      const items = await betterHelpService.fetchRSSFeed();
-      setBetterHelpItems(items);
+      const settingsService = ComprehensiveSettingsService.getInstance();
+      const settings = await settingsService.getUserSettings('user1');
+      const healthSettings = settings.pageSettings['Health']?.healthPrivacy;
+      if (healthSettings) {
+        setHealthPrivacy(healthSettings);
+      }
     } catch (error) {
-      console.error('Error loading BetterHelp RSS:', error);
-    } finally {
-      setBetterHelpLoading(false);
+      console.error('Error loading health privacy settings:', error);
     }
   };
 
-  const handleBetterHelpRedirect = async () => {
+  const saveHealthPrivacySettings = async (updates: { showOnWallet?: boolean; showPublicly?: boolean }) => {
     try {
-      const url = betterHelpService.getRedirectUrl();
-      const canOpen = await Linking.canOpenURL(url);
-      if (canOpen) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert('Error', 'Cannot open BetterHelp website');
+      const settingsService = ComprehensiveSettingsService.getInstance();
+      const settings = await settingsService.getUserSettings('user1');
+      const updatedPrivacy = { ...healthPrivacy, ...updates };
+      setHealthPrivacy(updatedPrivacy);
+      
+      if (!settings.pageSettings['Health']) {
+        settings.pageSettings['Health'] = {
+          pageId: 'Health',
+          pageName: 'Health',
+          oauthConfigs: {},
+          walletDisplay: {
+            showOnChain: false,
+            showOffChain: false,
+            highlightItems: [],
+            showBadgesAlways: false
+          },
+          tabs: []
+        };
       }
+      
+      settings.pageSettings['Health'].healthPrivacy = updatedPrivacy;
+      await settingsService.updateSettings('user1', settings);
     } catch (error) {
-      console.error('Error opening BetterHelp:', error);
-      Alert.alert('Error', 'Failed to open BetterHelp website');
-    }
-  };
-
-  const handleBetterHelpItemClick = async (item: BetterHelpRSSItem) => {
-    try {
-      const canOpen = await Linking.canOpenURL(item.link);
-      if (canOpen) {
-        await Linking.openURL(item.link);
-      } else {
-        Alert.alert('Error', 'Cannot open this link');
-      }
-    } catch (error) {
-      console.error('Error opening BetterHelp item:', error);
-      Alert.alert('Error', 'Failed to open link');
+      console.error('Error saving health privacy settings:', error);
     }
   };
 
@@ -416,7 +422,19 @@ const HealthScreen: React.FC = () => {
 
   const renderOverview = () => (
     <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
-      {/* Daily Summary from Providers */}
+      {/* Privacy Settings Button */}
+      <View style={styles.privacySettingsContainer}>
+        <TouchableOpacity 
+          style={styles.privacySettingsButton}
+          onPress={() => setShowPrivacySettings(true)}
+        >
+          <Ionicons name="lock-closed" size={20} color="#3154A5" />
+          <Text style={styles.privacySettingsText}>Privacy & Wallet Display</Text>
+          <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Daily Summary from OAuth Providers */}
       <View style={styles.summaryCard}>
         <View style={styles.summaryHeader}>
           <Text style={styles.summaryTitle}>Today's Summary</Text>
@@ -485,17 +503,17 @@ const HealthScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Recent Health Data from Providers */}
+      {/* Recent Health Data from OAuth Providers */}
       <View style={styles.sectionContainer}>
-        <Text style={styles.sectionTitle}>Recent Data from Providers</Text>
+        <Text style={styles.sectionTitle}>Recent Data from OAuth-Connected Providers</Text>
         {connectedProviders.size > 0 && healthData.length > 0 ? (
           healthData.slice(0, 4).map(renderHealthCard)
         ) : (
           <View style={styles.emptyState}>
             <Ionicons name="pulse" size={48} color="#D1D5DB" />
-            <Text style={styles.emptyStateText}>No health data available</Text>
+            <Text style={styles.emptyStateText}>No OAuth-connected health data available</Text>
             <Text style={styles.emptyStateSubtext}>
-              Connect a health provider (Strava, Apple Health, Fitbit, etc.) to start tracking your health data
+              Connect a health provider via OAuth (Strava, Fitbit, Google Fit) to start tracking your health data
             </Text>
             <TouchableOpacity 
               style={styles.connectProviderButton}
@@ -533,78 +551,6 @@ const HealthScreen: React.FC = () => {
             <Text style={styles.emptyStateSubtext}>Connect providers for personalized insights</Text>
           </View>
         )}
-      </View>
-
-      {/* BetterHelp Section */}
-      <View style={styles.sectionContainer}>
-        <View style={styles.betterHelpHeader}>
-          <View style={styles.betterHelpHeaderLeft}>
-            <View style={[styles.betterHelpIcon, { backgroundColor: betterHelpService.getInfo().color }]}>
-              <Ionicons name={betterHelpService.getInfo().icon as any} size={24} color="#FFFFFF" />
-            </View>
-            <View style={styles.betterHelpHeaderText}>
-              <Text style={styles.sectionTitle}>BetterHelp</Text>
-              <Text style={styles.betterHelpSubtitle}>Online Therapy & Counseling</Text>
-            </View>
-          </View>
-        </View>
-        
-        <View style={styles.betterHelpCard}>
-          <Text style={styles.betterHelpDescription}>
-            {betterHelpService.getServiceDescription()}
-          </Text>
-          
-          <View style={styles.betterHelpFeatures}>
-            {betterHelpService.getKeyFeatures().map((feature, index) => (
-              <View key={index} style={styles.betterHelpFeatureItem}>
-                <Ionicons name="checkmark-circle" size={16} color="#10B981" />
-                <Text style={styles.betterHelpFeatureText}>{feature}</Text>
-              </View>
-            ))}
-          </View>
-
-          <TouchableOpacity 
-            style={styles.betterHelpButton}
-            onPress={handleBetterHelpRedirect}
-          >
-            <Text style={styles.betterHelpButtonText}>Visit BetterHelp</Text>
-            <Ionicons name="open-outline" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-
-        {/* BetterHelp RSS Feed Items */}
-        {betterHelpLoading ? (
-          <View style={styles.betterHelpLoadingContainer}>
-            <ActivityIndicator size="small" color="#4A90E2" />
-            <Text style={styles.betterHelpLoadingText}>Loading resources...</Text>
-          </View>
-        ) : betterHelpItems.length > 0 ? (
-          <>
-            <Text style={styles.betterHelpRSSTitle}>Resources & Articles</Text>
-            {betterHelpItems.slice(0, 5).map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.betterHelpRSSItem}
-                onPress={() => handleBetterHelpItemClick(item)}
-              >
-                <View style={styles.betterHelpRSSItemContent}>
-                  <Text style={styles.betterHelpRSSItemTitle}>{item.title}</Text>
-                  {item.description && (
-                    <Text style={styles.betterHelpRSSItemDescription} numberOfLines={2}>
-                      {item.description}
-                    </Text>
-                  )}
-                  <View style={styles.betterHelpRSSItemFooter}>
-                    <Text style={styles.betterHelpRSSItemDate}>
-                      {new Date(item.publishedAt).toLocaleDateString()}
-                    </Text>
-                    <Ionicons name="arrow-forward" size={16} color="#4A90E2" />
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </>
-        ) : null}
       </View>
 
       {/* Quick Actions */}
@@ -1173,6 +1119,59 @@ const HealthScreen: React.FC = () => {
       ) : (
         renderContent()
       )}
+
+      {/* Privacy Settings Modal */}
+      <Modal visible={showPrivacySettings} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.configModal}>
+            <View style={styles.configModalHeader}>
+              <Text style={styles.configModalTitle}>Health Data Privacy</Text>
+              <TouchableOpacity onPress={() => setShowPrivacySettings(false)}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.configModalContent}>
+              <Text style={styles.configModalSubtitle}>
+                Control how your OAuth-connected health data is displayed. Data is private by default.
+              </Text>
+
+              <View style={styles.privacySettingRow}>
+                <View style={styles.privacySettingInfo}>
+                  <Ionicons name="wallet" size={20} color="#3154A5" />
+                  <View style={styles.privacySettingText}>
+                    <Text style={styles.privacySettingLabel}>Show on Wallet Display</Text>
+                    <Text style={styles.privacySettingDescription}>
+                      Allow your health data to appear on your wallet display when customizing
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.toggleSwitch,
+                    { backgroundColor: healthPrivacy.showOnWallet ? '#10B981' : '#9CA3AF' }
+                  ]}
+                  onPress={() => saveHealthPrivacySettings({ showOnWallet: !healthPrivacy.showOnWallet })}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      { transform: [{ translateX: healthPrivacy.showOnWallet ? 20 : 0 }] }
+                    ]}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.dataDisclaimerContainer}>
+                <Ionicons name="information-circle" size={20} color="#6B7280" />
+                <Text style={styles.dataDisclaimerText}>
+                  Only OAuth-connected health data can be displayed. Device-based data remains private.
+                </Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -2142,6 +2141,70 @@ const styles = StyleSheet.create({
   betterHelpRSSItemDate: {
     fontSize: 12,
     color: '#9CA3AF',
+  },
+  privacySettingsContainer: {
+    marginVertical: 16,
+  },
+  privacySettingsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  privacySettingsText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#111827',
+    marginLeft: 12,
+  },
+  privacySettingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  privacySettingInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 16,
+  },
+  privacySettingText: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  privacySettingLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  privacySettingDescription: {
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 18,
+  },
+  toggleSwitch: {
+    width: 44,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  toggleThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
   },
 });
 

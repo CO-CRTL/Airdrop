@@ -53,6 +53,7 @@ interface AppHeaderProps {
   onSettingsPress?: () => void;
   showSettings?: boolean;
   showFriendsChip?: boolean;
+  rightComponent?: React.ReactNode;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -687,10 +688,18 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         </View>
       </Modal>
 
-        {/* Claude Help Chat Modal */}
+        {/* Claude Help Chat Modal with AI Research Assistant */}
         <ClaudeHelpChatModal
           visible={showClaudeHelpModal}
           onClose={() => setShowClaudeHelpModal(false)}
+          currentPage={title || 'Home'}
+          currentView={showSettings ? 'Settings' : showFriendsModal ? 'Friends' : undefined}
+          contextData={{
+            userBalance: userPYBalance,
+            isAuthenticated,
+            networkLatency,
+            latencyStatus,
+          }}
         />
 
         {/* Currency Selector Modal */}

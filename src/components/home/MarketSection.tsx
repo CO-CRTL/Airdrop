@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, TextInput } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -27,6 +27,9 @@ import TrophyNFTService from '../../services/TrophyNFTService';
 import TabPopularityService, { MarketTab as TabPopularityTab } from '../../services/TabPopularityService';
 import FearGreedIndexService, { type MarketClass, type FearGreedValue } from '../../services/FearGreedIndexService';
 import FearGreedBadge from '../market/FearGreedBadge';
+import ChatLeaderboardService from '../../services/ChatLeaderboardService';
+import CollabList from '../market/CollabList';
+import CloudExpansionView from '../market/CloudExpansionView';
 
 type MarketTab = 'all' | 'co' | 'py' | 'fun' | 'stocks' | 'ticker' | 'tickets' | 'marketplace' | 'cloud' | 'collab';
 type AllTabMode = 'crypto';
@@ -71,6 +74,9 @@ const MarketSection: React.FC = () => {
   const [trophyMode, setTrophyMode] = useState(false);
   const [trophyCategory, setTrophyCategory] = useState<TrophyCategory>('all');
   const [trophyData, setTrophyData] = useState<any[]>([]);
+  const [adMode, setAdMode] = useState(false);
+  const [adTimeSlot, setAdTimeSlot] = useState<string>('');
+  const [chatLeaderboard, setChatLeaderboard] = useState<any[]>([]);
   const [orderedTabs, setOrderedTabs] = useState<MarketTab[]>([]);
   const [tabViewCounts, setTabViewCounts] = useState<Map<MarketTab, number>>(new Map());
   const tabPopularityService = TabPopularityService;
@@ -86,6 +92,7 @@ const MarketSection: React.FC = () => {
     loadTickets();
     loadMarketplace();
     loadOrderedTabs();
+    loadChatLeaderboard();
     
     // Record initial tab view once on mount
     if (!hasRecordedInitialView) {
@@ -94,6 +101,16 @@ const MarketSection: React.FC = () => {
       setHasRecordedInitialView(true);
     }
   }, [isAuthenticated, user?.userId]);
+
+  const loadChatLeaderboard = async () => {
+    try {
+      const leaderboardService = ChatLeaderboardService.getInstance();
+      const leaderboard = await leaderboardService.getChatLeaderboard(10);
+      setChatLeaderboard(leaderboard);
+    } catch (error) {
+      console.error('Error loading chat leaderboard:', error);
+    }
+  };
 
   // Load global fear/greed index for current tab
   useEffect(() => {
@@ -991,21 +1008,37 @@ const MarketSection: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Trophy Toggle - Top Left */}
-      <TouchableOpacity
-        style={[styles.trophyToggle, trophyMode && styles.trophyToggleActive]}
-        onPress={() => setTrophyMode(!trophyMode)}
-      >
-        <Ionicons 
-          name="trophy" 
-          size={24} 
-          color={trophyMode ? "#F59E0B" : "#6B7280"} 
-        />
-        {trophyMode && (
-          <View style={styles.trophyToggleBadge}>
-            <Ionicons name="checkmark" size={12} color="#fff" />
-          </View>
-        )}
-      </TouchableOpacity>
+      <View style={styles.trophyAdContainer}>
+        <TouchableOpacity
+          style={[styles.trophyToggle, trophyMode && styles.trophyToggleActive]}
+          onPress={() => {
+            setTrophyMode(!trophyMode);
+            setAdMode(false);
+          }}
+        >
+          <Ionicons 
+            name="trophy" 
+            size={24} 
+            color={trophyMode ? "#F59E0B" : "#6B7280"} 
+          />
+          {trophyMode && (
+            <View style={styles.trophyToggleBadge}>
+              <Ionicons name="checkmark" size={12} color="#fff" />
+            </View>
+          )}
+        </TouchableOpacity>
+        
+        {/* AD Tab - Next to Trophy */}
+        <TouchableOpacity
+          style={[styles.adToggle, adMode && styles.adToggleActive]}
+          onPress={() => {
+            setAdMode(!adMode);
+            setTrophyMode(false);
+          }}
+        >
+          <Text style={[styles.adToggleText, adMode && styles.adToggleTextActive]}>AD</Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.header}>
         <View style={styles.titleContainer}>
@@ -1102,49 +1135,52 @@ const MarketSection: React.FC = () => {
               </TouchableOpacity>
             </View>
           ) : (
-            /* Tab Buttons - Ordered by Popularity (View Count Descending) */
-            <View style={styles.settingsGroup}>
-              {orderedTabs.length > 0 ? (
-                // Render tabs in popularity order with view counts
-                orderedTabs.map((tab) => {
-                  const tabLabels: Record<MarketTab, string> = {
-                    'all': 'ALL',
-                    'co': 'CO',
-                    'py': 'Py',
-                    'fun': 'FUN',
-                    'ticker': 'TICKER',
-                    'tickets': 'TICKETS',
-                    'marketplace': 'MARKETPLACE',
-                    'stocks': 'STOCKS',
-                    'cloud': 'CLOUD',
-                    'collab': 'COLLAB',
-                  };
+            <>
+              {/* Tab Buttons - Ordered by Popularity (View Count Descending) */}
+              <View style={styles.settingsGroup}>
+                {orderedTabs.length > 0 ? (
+                  // Render tabs in popularity order with view counts
+                  orderedTabs.map((tab) => {
+                    const tabLabels: Record<MarketTab, string> = {
+                      'all': 'ALL',
+                      'co': 'CO',
+                      'py': 'Py',
+                      'fun': 'FUN',
+                      'ticker': 'TICKER',
+                      'tickets': 'TICKETS',
+                      'marketplace': 'MARKETPLACE',
+                      'stocks': 'STOCKS',
+                      'cloud': 'CLOUD',
+                      'collab': 'COLLAB',
+                    };
 
-                  const viewCount = tabViewCounts.get(tab) || 0;
+                    const viewCount = tabViewCounts.get(tab) || 0;
 
-                  return (
-                    <TouchableOpacity
-                      key={tab}
-                      style={[styles.settingButton, activeTab === tab && styles.settingButtonActive]}
-                      onPress={() => handleTabChange(tab)}
-                    >
-                      <View style={styles.tabButtonContent}>
-                        <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
-                          {tabLabels[tab]}
-                        </Text>
-                        {viewCount > 0 && (
-                          <Text style={[styles.tabViewCount, activeTab === tab && styles.tabViewCountActive]}>
-                            {viewCount}
+                    return (
+                      <TouchableOpacity
+                        key={tab}
+                        style={[styles.settingButton, activeTab === tab && styles.settingButtonActive]}
+                        onPress={() => handleTabChange(tab)}
+                      >
+                        <View style={styles.tabButtonContent}>
+                          <Text style={[styles.settingButtonText, activeTab === tab && styles.settingButtonTextActive]}>
+                            {tabLabels[tab]}
                           </Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })
-              ) : null}
-            </View>
+                          {viewCount > 0 && (
+                            <Text style={[styles.tabViewCount, activeTab === tab && styles.tabViewCountActive]}>
+                              {viewCount}
+                            </Text>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })
+                ) : null}
+              </View>
 
-          <View style={styles.divider} />
+              <View style={styles.divider} />
+            </>
+          )}
 
           {/* Crypto-only view */}
           {activeTab === 'all' && (
@@ -1400,6 +1436,33 @@ const MarketSection: React.FC = () => {
               </View>
             )}
           </ScrollView>
+        ) : adMode ? (
+          /* AD Mode - Active ADs ordered per page in 60 min time slots */
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollContent}>
+            <View style={styles.adModeContainer}>
+              <Text style={styles.adModeTitle}>Active ADs</Text>
+              <Text style={styles.adModeSubtitle}>
+                Order per page in 60 min time slots
+              </Text>
+              {/* Search mechanic to search your time */}
+              <View style={styles.adSearchContainer}>
+                <TextInput
+                  style={styles.adSearchInput}
+                  placeholder="Search time slot (e.g., 14:00)"
+                  value={adTimeSlot}
+                  onChangeText={setAdTimeSlot}
+                />
+                <TouchableOpacity style={styles.adSearchButton}>
+                  <Ionicons name="search" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+              {/* AD slots would be rendered here */}
+              <View style={styles.emptyContainer}>
+                <Ionicons name="megaphone-outline" size={48} color="#D1D5DB" />
+                <Text style={styles.emptyText}>No active ADs found</Text>
+              </View>
+            </View>
+          </ScrollView>
         ) : activeTab === 'collab' ? (
           <CollabList currentSiteId={user?.siteId} />
         ) : activeTab === 'cloud' ? (
@@ -1423,7 +1486,7 @@ const MarketSection: React.FC = () => {
                 </Text>
               </TouchableOpacity>
             </View>
-            <CloudList sortBy={cloudSortBy} />
+            <CloudExpansionView sortBy={cloudSortBy} />
           </View>
         ) : currentData.length > 0 ? (
           <>
@@ -2126,6 +2189,14 @@ const styles = StyleSheet.create({
     borderColor: '#F59E0B',
     backgroundColor: '#FEF3C7',
   },
+  trophyAdContainer: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    zIndex: 1000,
+    flexDirection: 'row',
+    gap: 8,
+  },
   trophyToggleBadge: {
     position: 'absolute',
     top: -2,
@@ -2138,6 +2209,119 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: '#FFFFFF',
+  },
+  adToggle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+  },
+  adToggleActive: {
+    borderColor: '#3154A5',
+    backgroundColor: '#EFF6FF',
+  },
+  adToggleText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  adToggleTextActive: {
+    color: '#3154A5',
+  },
+  copyTabContainer: {
+    padding: 16,
+  },
+  copyTabTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  copyTabSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 20,
+  },
+  copyLevelCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  copyLevelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  copyLevelCoin: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  copyLevelName: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  copyLevelStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  copyLevelStat: {
+    alignItems: 'center',
+  },
+  copyLevelStatLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  copyLevelStatValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  adModeContainer: {
+    padding: 16,
+  },
+  adModeTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  adModeSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 20,
+  },
+  adSearchContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 20,
+  },
+  adSearchInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    fontSize: 14,
+  },
+  adSearchButton: {
+    backgroundColor: '#3154A5',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trophyCard: {
     flexDirection: 'row',

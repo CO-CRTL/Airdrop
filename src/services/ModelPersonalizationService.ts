@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import UnifiedTokenService, { ModelLevel } from './UnifiedTokenService';
+import CreativeBoardService, { CreativeBoard } from './CreativeBoardService';
 
 export interface ModelCosmetic {
   id: string;
@@ -16,12 +17,14 @@ export interface ModelCosmetic {
 export interface ModelPersonalization {
   modelId: string;
   userId: string;
+  walletAddress: string;
   level: number;
   xp: number;
   hp: number;
   equippedCosmetics: string[]; // Array of cosmetic IDs
   equippedBadge?: string; // Badge ID (separate from outer ring)
   equippedOuterRing?: string; // Outer ring ID (separate from badge)
+  creativeBoardId?: string; // Creative board ID (displayed next to model level in wallet)
   customFeatures?: Record<string, any>;
   shared: boolean; // Can be shared across models
 }
@@ -39,8 +42,11 @@ class ModelPersonalizationService {
     return ModelPersonalizationService.instance;
   }
 
+  private creativeBoardService: CreativeBoardService;
+
   private constructor() {
     this.tokenService = UnifiedTokenService.getInstance();
+    this.creativeBoardService = CreativeBoardService.getInstance();
   }
 
   /**
@@ -91,6 +97,7 @@ class ModelPersonalizationService {
         personalization = {
           modelId,
           userId,
+          walletAddress: '', // Will be set when updating
           level: modelLevel.level,
           xp: modelLevel.xp,
           hp: modelLevel.hp,
@@ -129,12 +136,16 @@ class ModelPersonalizationService {
       if (existingIndex !== -1) {
         personalizations[existingIndex] = { ...personalizations[existingIndex], ...updates };
       } else {
+        const modelLevel = await this.tokenService.getModelLevel(userId, modelId);
         personalizations.push({
           modelId,
           userId,
-          level: 1,
-          experience: 0,
+          walletAddress: updates.walletAddress || '',
+          level: modelLevel.level,
+          xp: modelLevel.xp,
+          hp: modelLevel.hp,
           equippedCosmetics: [],
+          shared: false,
           ...updates,
         });
       }

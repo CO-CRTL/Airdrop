@@ -22,6 +22,8 @@ import TrophyNFTService from '../../services/TrophyNFTService';
 import { useAuth } from '../../context/AuthContext';
 import FavoriteChatService from '../../services/FavoriteChatService';
 import { useNavigation } from '@react-navigation/native';
+import IGNService from '../../services/IGNService';
+import IGNDisplayEditor from '../wallet/IGNDisplayEditor';
 
 interface ProfileHeaderProps {
   user: {
@@ -67,9 +69,12 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const [trophies, setTrophies] = React.useState<any[]>([]);
   const [trophiesReceived, setTrophiesReceived] = React.useState(0);
   const [favoriteChat, setFavoriteChat] = React.useState<{ chatId: string; chatName: string; chatImage?: string } | null>(null);
+  const [displayName, setDisplayName] = React.useState<string>(user.nickname);
+  const [showIGNDisplayEditor, setShowIGNDisplayEditor] = React.useState(false);
   const { user: authUser } = useAuth();
   const navigation = useNavigation();
   const favoriteChatService = FavoriteChatService.getInstance();
+  const ignService = IGNService.getInstance();
 
   // Build rotating sources from equipped NFT badges
   const nftImageSources = React.useMemo(() => {
@@ -134,6 +139,24 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     };
     loadFavoriteChat();
   }, [authUser?.userId]);
+
+  // Load IGN display name
+  React.useEffect(() => {
+    const loadDisplayName = async () => {
+      if (!user.walletAddress) {
+        setDisplayName(user.adaHandle ? `$${user.adaHandle}` : user.nickname);
+        return;
+      }
+      try {
+        const name = await ignService.getDisplayName(user.walletAddress);
+        setDisplayName(name);
+      } catch (error) {
+        console.error('Error loading display name:', error);
+        setDisplayName(user.adaHandle ? `$${user.adaHandle}` : user.nickname);
+      }
+    };
+    loadDisplayName();
+  }, [user.walletAddress, user.adaHandle, user.nickname]);
 
   const startEdit = () => {
     setDraftName(user.nickname || '');
@@ -213,7 +236,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               </TouchableOpacity>
             </View>
           ) : (
-            <Text style={styles.nickname}>{user.adaHandle ? `$${user.adaHandle}` : user.nickname}</Text>
+            <TouchableOpacity
+              onPress={() => {
+                if (user.walletAddress) {
+                  setShowIGNDisplayEditor(true);
+                }
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.nickname}>{displayName}</Text>
+            </TouchableOpacity>
           )}
           {/* Badges strip: 7 visible + overflow */}
           <BadgeStrip
@@ -333,6 +365,21 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         currentProfileImage={user.profileImage}
         walletAddress={user.walletAddress}
       />
+
+      {/* IGN Display Editor */}
+      {user.walletAddress && (
+        <IGNDisplayEditor
+          visible={showIGNDisplayEditor}
+          walletAddress={user.walletAddress}
+          onClose={() => {
+            setShowIGNDisplayEditor(false);
+            // Reload display name after closing
+            if (user.walletAddress) {
+              ignService.getDisplayName(user.walletAddress).then(setDisplayName);
+            }
+          }}
+        />
+      )}
     </View>
   );
 };

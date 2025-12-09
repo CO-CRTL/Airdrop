@@ -139,7 +139,7 @@ const ChatList: React.FC<ChatListProps> = ({
       <View style={styles.chatInfo}>
         <View style={styles.chatHeader}>
           <View style={styles.chatNameContainer}>
-            <Text style={styles.chatName}>{item.name}</Text>
+          <Text style={styles.chatName}>{item.name}</Text>
             {favoriteChatId === item.id && (
               <Ionicons name="star" size={16} color="#F59E0B" style={styles.favoriteIcon} />
             )}

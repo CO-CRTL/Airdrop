@@ -52,6 +52,7 @@ import VotingScreen from '../screens/VotingScreen';
 import CloudComputeScreen from '../screens/CloudComputeScreen';
 import CreativeScreen from '../screens/CreativeScreen';
 import MemesScreen from '../screens/MemesScreen';
+import OperatorBlocksScreen from '../screens/OperatorBlocksScreen';
 
 // Create navigators
 const Stack = createStackNavigator<RootStackParamList>();
@@ -198,6 +199,7 @@ const MainNavigator = () => {
       { name: 'Creative', component: CreativeScreen, options: { title: 'Creative' } },
       { name: 'CloudCompute', component: CloudComputeScreen, options: { title: 'Cloud Compute' } },
       { name: 'Memes', component: MemesScreen, options: { title: 'Memes' } },
+      { name: 'OperatorBlocks', component: OperatorBlocksScreen, options: { title: 'Operator Blocks' } },
     ];
 
     // Add web-only screens for connected users

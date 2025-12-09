@@ -119,7 +119,7 @@ class UnifiedTokenService {
   /**
    * Record token usage and award XP
    * Fixed rate based on cost only - no multipliers
-   * Leveling produces real output (not just cosmetic)
+   * Levels are cosmetic (displayed on leaderboard)
    * For decentralized wallets only (multiple cloud solutions or 1+QP operator)
    */
   async recordTokenUsage(
@@ -128,7 +128,7 @@ class UnifiedTokenService {
     inputTokens: number,
     outputTokens: number,
     characterCount: number
-  ): Promise<{ xpEarned: number; hpEarned: number; newLevel: number; outputBonus?: number }> {
+  ): Promise<{ xpEarned: number; hpEarned: number; newLevel: number }> {
     try {
       // Calculate dollar value (fixed rate based on cost only)
       const dollarValue = await this.calculateTokenValue(inputTokens, outputTokens, characterCount);
@@ -149,10 +149,6 @@ class UnifiedTokenService {
       const newTotalXP = currentLevel.xp + xpEarned;
       const newTotalHP = currentLevel.hp + hpEarned;
       const newLevel = this.calculateLevelFromXP(newTotalXP);
-      
-      // Leveling produces real output - calculate output bonus based on level
-      // Higher levels = better output quality/efficiency
-      const outputBonus = this.calculateOutputBonus(newLevel);
       
       // Update level data
       await this.updateModelLevel(userId, modelId, {
@@ -180,23 +176,11 @@ class UnifiedTokenService {
         xpEarned,
         hpEarned,
         newLevel,
-        outputBonus,
       };
     } catch (error) {
       console.error('Error recording token usage:', error);
       throw error;
     }
-  }
-
-  /**
-   * Calculate output bonus based on level
-   * Leveling produces real output - higher levels = better output
-   */
-  private calculateOutputBonus(level: number): number {
-    // Output bonus increases with level (real functional impact)
-    // Level 1 = 1.0x, Level 2 = 1.05x, Level 3 = 1.10x, etc.
-    // Small incremental improvements per level
-    return 1.0 + (level - 1) * 0.05; // 5% improvement per level
   }
 
   /**
@@ -375,12 +359,33 @@ class UnifiedTokenService {
   }
 
   /**
-   * Get output bonus for a model level
-   * Leveling produces real output - returns the multiplier for output quality/efficiency
+   * Get leaderboard data for Coinmarkets MODELS tab
+   * Levels are cosmetic - displayed on leaderboard with time frames
    */
-  async getOutputBonus(userId: string, modelId: string): Promise<number> {
-    const modelLevel = await this.getModelLevel(userId, modelId);
-    return this.calculateOutputBonus(modelLevel.level);
+  async getModelLeaderboard(
+    timeframe: '24h' | '7d' | '30d' | 'all',
+    limit: number = 100
+  ): Promise<Array<ModelLevel & { walletAddress: string; modelName: string }>> {
+    try {
+      // Get all model levels across all users
+      // In production, this would query from a centralized database
+      // For now, we'll need to aggregate from all user storage
+      // This is a placeholder - would need proper database implementation
+      
+      const leaderboard: Array<ModelLevel & { walletAddress: string; modelName: string }> = [];
+      
+      // TODO: Implement proper leaderboard aggregation
+      // Would need to:
+      // 1. Query all users' model levels
+      // 2. Filter by timeframe
+      // 3. Sort by level/XP
+      // 4. Return top N results
+      
+      return leaderboard;
+    } catch (error) {
+      console.error('Error getting model leaderboard:', error);
+      return [];
+    }
   }
 }
 

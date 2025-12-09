@@ -24,11 +24,17 @@ interface ChatMessage {
 interface ClaudeHelpChatModalProps {
   visible: boolean;
   onClose: () => void;
+  currentPage?: string; // Current page/screen name
+  currentView?: string; // Current view/component name
+  contextData?: any; // Additional context about what user is looking at
 }
 
 const ClaudeHelpChatModal: React.FC<ClaudeHelpChatModalProps> = ({
   visible,
   onClose,
+  currentPage,
+  currentView,
+  contextData,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -38,10 +44,24 @@ const ClaudeHelpChatModal: React.FC<ClaudeHelpChatModalProps> = ({
   const claudeService = ClaudeAIService.getInstance();
 
   // Preloaded chat content that changes every time but keeps same navigation points
-  const preloadedMessages = [
-    {
-      id: 'welcome',
-      content: `🤖 **Welcome to CO INDEX Help!**
+  const getContextualWelcome = () => {
+    let contextInfo = '';
+    if (currentPage) {
+      contextInfo += `\n\n**📍 Current Context:**\nYou're currently viewing: **${currentPage}**`;
+      if (currentView) {
+        contextInfo += ` → ${currentView}`;
+      }
+      if (contextData) {
+        try {
+          contextInfo += `\n\n**📊 What you're looking at:**\n${JSON.stringify(contextData, null, 2)}`;
+        } catch {
+          contextInfo += `\n\n**📊 Additional context available**`;
+        }
+      }
+      contextInfo += '\n\nI can provide instant help about what you\'re currently viewing!';
+    }
+    
+    return `🤖 **Welcome to CO INDEX Help!**
 
 I'm Claude, your AI assistant for navigating the platform. I can help you with:
 
@@ -67,21 +87,26 @@ I'm Claude, your AI assistant for navigating the platform. I can help you with:
 • Wallet screen features
 • Community tools
 • Developer tools
-• Settings and preferences
+• Settings and preferences${contextInfo}
 
-What would you like to know about?`,
-      isUser: false,
-      timestamp: new Date().toISOString(),
-    }
-  ];
+What would you like to know about?`;
+  };
 
   useEffect(() => {
-    if (visible && !isInitialized) {
-      // Initialize with preloaded messages
-      setMessages(preloadedMessages);
+    if (visible) {
+      // Update welcome message with current context
+      const updatedMessages = [
+        {
+          id: 'welcome',
+          content: getContextualWelcome(),
+          isUser: false,
+          timestamp: new Date().toISOString(),
+        }
+      ];
+      setMessages(updatedMessages);
       setIsInitialized(true);
     }
-  }, [visible, isInitialized]);
+  }, [visible, currentPage, currentView, contextData]);
 
   useEffect(() => {
     // Scroll to bottom when new messages are added

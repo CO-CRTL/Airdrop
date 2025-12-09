@@ -66,6 +66,16 @@ const AppsScreen: React.FC = () => {
   const [sortBy, setSortBy] = useState<'popularity' | 'name' | 'date' | 'downloads' | 'clicks' | 'active'>('popularity');
   const [activeTab, setActiveTab] = useState<'my-apps' | 'store' | 'live' | 'sdks'>('store');
   const [enableMultiPlatform, setEnableMultiPlatform] = useState(true);
+  // New filter states
+  const [appSource, setAppSource] = useState<'all' | 'web' | 'store'>('all'); // WEB/STORE -> OAuth
+  const [crossPlatform, setCrossPlatform] = useState<boolean | null>(null); // Cross-platform No/Yes
+  const [selectedDevices, setSelectedDevices] = useState<AppPlatform[]>([]); // Devices filter
+  const [isFree, setIsFree] = useState<boolean | null>(null); // Free Yes/No
+  const [maxBudget, setMaxBudget] = useState<number | null>(null); // Budget 0+ <-> $100 (null = infinite)
+  const [supportsCrypto, setSupportsCrypto] = useState<boolean | null>(null); // Crypto toggle (P2E)
+  const [requiresOnline, setRequiresOnline] = useState<boolean | null>(null); // Online/Offline
+  const [gameMode, setGameMode] = useState<'singleplayer' | 'multiplayer' | 'both' | 'all'>('all'); // Singleplayer/Multiplayer
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   useEffect(() => {
     loadApps();
@@ -73,7 +83,10 @@ const AppsScreen: React.FC = () => {
 
   useEffect(() => {
     filterApps();
-  }, [selectedCategory, selectedPricing, selectedType, selectedPlatform, timeFrame, isGlobal, searchQuery, sortBy, apps, activeTab]);
+  }, [
+    selectedCategory, selectedPricing, selectedType, selectedPlatform, timeFrame, isGlobal, searchQuery, sortBy, apps, activeTab,
+    appSource, crossPlatform, selectedDevices, isFree, maxBudget, supportsCrypto, requiresOnline, gameMode
+  ]);
 
   const loadApps = async () => {
     try {
@@ -121,6 +134,42 @@ const AppsScreen: React.FC = () => {
     if (selectedType !== 'all') filters.type = selectedType;
     if (selectedPlatform !== 'all') filters.platform = selectedPlatform;
     if (searchQuery) filters.searchQuery = searchQuery;
+    
+    // New filters
+    if (appSource === 'web') {
+      filters.isWebApp = true;
+      filters.isOAuthProvider = true; // Web apps use OAuth
+    } else if (appSource === 'store') {
+      filters.isWebApp = false;
+    }
+    
+    if (crossPlatform !== null) {
+      filters.crossPlatform = crossPlatform;
+    }
+    
+    if (selectedDevices.length > 0) {
+      filters.devices = selectedDevices;
+    }
+    
+    if (isFree === true) {
+      filters.pricing = 'free';
+    } else if (isFree === false && maxBudget !== null) {
+      filters.maxBudget = maxBudget;
+    } else if (maxBudget !== null) {
+      filters.maxBudget = maxBudget;
+    }
+    
+    if (supportsCrypto !== null) {
+      filters.supportsCrypto = supportsCrypto;
+    }
+    
+    if (requiresOnline !== null) {
+      filters.requiresOnline = requiresOnline;
+    }
+    
+    if (gameMode !== 'all') {
+      filters.gameMode = gameMode;
+    }
 
     filtered = appsService.getFilteredApps(filters);
 
@@ -742,6 +791,15 @@ const AppsScreen: React.FC = () => {
       {renderPricingFilter()}
       {renderTypeFilter()}
       {renderTimeFrameFilter()}
+      
+      {/* New Enhanced Filters */}
+      {renderAppSourceFilter()}
+      {renderCrossPlatformFilter()}
+      {renderFreeBudgetFilter()}
+      {renderCryptoFilter()}
+      {renderOnlineOfflineFilter()}
+      {renderGameModeFilter()}
+      {renderDevicesFilter()}
 
       {/* Regional/Global Toggle */}
       <View style={styles.regionalToggleContainer}>
@@ -1007,6 +1065,39 @@ const styles = StyleSheet.create({
   regionalToggleText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginVertical: 8,
+    gap: 8,
+  },
+  filterLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    minWidth: 100,
+  },
+  filterButtonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flex: 1,
+  },
+  budgetSliderContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingLeft: 100,
+  },
+  budgetLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  budgetInputButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   sortContainer: {
     flexDirection: 'row',

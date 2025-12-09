@@ -21,6 +21,7 @@
 
 import ZKProofService, { ZKProofResult } from './ZKProofService';
 import PlutsTxBuilder from './PlutsTxBuilder';
+import BarterAINegotiatorService from './BarterAINegotiatorService';
 
 export interface BarterItem {
   barterId: string;
@@ -85,10 +86,12 @@ export default class BarterService {
   private notifications: Map<string, BarterNotification[]> = new Map();
   private zkProofService: ZKProofService;
   private txBuilder: PlutsTxBuilder;
+  private aiNegotiator: BarterAINegotiatorService;
 
   private constructor() {
     this.zkProofService = ZKProofService.getInstance();
     this.txBuilder = PlutsTxBuilder.getInstance();
+    this.aiNegotiator = BarterAINegotiatorService.getInstance();
   }
 
   public static getInstance(): BarterService {
@@ -248,9 +251,10 @@ export default class BarterService {
   }
 
   /**
-   * Propose trade
+   * Propose trade with AI negotiator
    * Both parties assess, bargain, and initiate what both think is fair trade
    * Mixing asset values allows assets that don't sell due to demand to have movement
+   * AI helps as unbiased negotiator and explainer
    */
   async proposeTrade(params: {
     barterId: string;
@@ -260,9 +264,13 @@ export default class BarterService {
       items: BarterItem['items'];
     }>;
     assetValueMix: number; // Mixed asset values
+    useAI?: boolean; // Use AI negotiator
+    language?: string; // Language for AI explanations
+    userId?: string; // User ID for AI service
   }): Promise<{
     success: boolean;
     fairTrade: boolean;
+    aiAnalysis?: any; // AI trade analysis if used
   }> {
     const windowId = `${params.barterId}_${params.participantWallet}`;
     const tradeWindow = this.tradeWindows.get(windowId);
@@ -289,9 +297,26 @@ export default class BarterService {
 
     this.tradeWindows.set(windowId, tradeWindow);
 
+    // Use AI negotiator if requested
+    let aiAnalysis;
+    if (params.useAI && params.userId) {
+      try {
+        aiAnalysis = await this.aiNegotiator.analyzeTradeFairness({
+          barterId: params.barterId,
+          barter,
+          tradeWindow,
+          language: params.language,
+          userId: params.userId,
+        });
+      } catch (error) {
+        console.error('Error getting AI analysis:', error);
+      }
+    }
+
     return {
       success: true,
       fairTrade: tradeWindow.negotiation.fairTrade,
+      aiAnalysis,
     };
   }
 

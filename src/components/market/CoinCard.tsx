@@ -9,6 +9,7 @@ import { formatTrophyCount } from '../../utils/trophyFormatting';
 import TrophyNFTService from '../../services/TrophyNFTService';
 import FearGreedIndexService, { type FearGreedValue, type MarketClass } from '../../services/FearGreedIndexService';
 import FearGreedBadge from './FearGreedBadge';
+import CopyTradingService from '../../services/CopyTradingService';
 
 interface CoinCardProps {
   asset: any;
@@ -43,7 +44,11 @@ const CoinCard: React.FC<CoinCardProps> = ({
   const [isTicking, setIsTicking] = useState(false);
   const [trophyCount, setTrophyCount] = useState(0);
   const [fearGreed, setFearGreed] = useState<FearGreedValue | null>(null);
+  const [hasAirdrop, setHasAirdrop] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const [copySettings, setCopySettings] = useState<any>(null);
   const fearGreedService = FearGreedIndexService.getInstance();
+  const copyTradingService = CopyTradingService.getInstance();
 
   const change1h = typeof asset.priceChange1h === 'number' ? asset.priceChange1h : 0;
   const change24h = typeof asset.priceChange24h === 'number' ? asset.priceChange24h : 0;
@@ -67,7 +72,72 @@ const CoinCard: React.FC<CoinCardProps> = ({
     }
     loadTrophyCount();
     loadFearGreed();
+    loadAirdropStatus();
+    if ((currentTab === 'co' || currentTab === 'py') && isAuthenticated && user?.userId) {
+      loadCopyTradingStatus();
+    }
   }, [isAuthenticated, user?.userId, currentTab, asset]);
+
+  const loadCopyTradingStatus = async () => {
+    try {
+      if (!user?.userId) return;
+      const settings = await copyTradingService.getCopySettings(user.userId);
+      setCopySettings(settings);
+      setIsCopying(!!settings);
+    } catch (error) {
+      console.error('Error loading copy trading status:', error);
+    }
+  };
+
+  const handleCopyTrading = async () => {
+    if (!isAuthenticated || !user?.userId) return;
+    
+    try {
+      if (isCopying) {
+        // Stop copying
+        await copyTradingService.stopCopying(user.userId);
+        setIsCopying(false);
+        setCopySettings(null);
+      } else {
+        // Start copying - would need wallet address from asset or user
+        const walletAddress = asset.walletAddress || user.walletAddress || '';
+        if (!walletAddress) {
+          console.error('No wallet address available for copy trading');
+          return;
+        }
+        
+        await copyTradingService.copyWallet({
+          userId: user.userId,
+          sourceWalletAddress: walletAddress,
+          autoCopy: true,
+          notifyOnCopy: true,
+        });
+        setIsCopying(true);
+        await loadCopyTradingStatus();
+      }
+    } catch (error) {
+      console.error('Error toggling copy trading:', error);
+    }
+  };
+
+  const loadAirdropStatus = async () => {
+    try {
+      // Check if asset has active airdrop
+      const FairAirdropQueueService = (await import('../../services/FairAirdropQueueService')).default;
+      const queueService = FairAirdropQueueService.getInstance();
+      const batches = await queueService.getRecentBatches(1);
+      
+      // Check if any batch includes this asset
+      const hasActiveAirdrop = batches.some(batch => 
+        batch.tokens.some(token => token.symbol === asset.symbol || token.name === asset.name)
+      );
+      
+      setHasAirdrop(hasActiveAirdrop);
+    } catch (error) {
+      console.error('Error loading airdrop status:', error);
+      setHasAirdrop(false);
+    }
+  };
 
   const loadFearGreed = async () => {
     let cancelled = false;
@@ -312,6 +382,29 @@ const CoinCard: React.FC<CoinCardProps> = ({
           </TouchableOpacity>
         )}
 
+        {/* Copy Trading Button - Only on CO/PY tabs */}
+        {(currentTab === 'co' || currentTab === 'py') && isAuthenticated && (
+          <TouchableOpacity 
+            style={[
+              styles.copyTradingButton,
+              isCopying && styles.copyTradingButtonActive
+            ]}
+            onPress={handleCopyTrading}
+          >
+            <Ionicons 
+              name={isCopying ? "copy" : "copy-outline"} 
+              size={14} 
+              color={isCopying ? "#10B981" : "#6B7280"} 
+            />
+            <Text style={[
+              styles.copyTradingButtonText,
+              isCopying && styles.copyTradingButtonTextActive
+            ]}>
+              {isCopying ? 'Copying' : 'Copy'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {/* Discord CTA Buttons */}
         <View style={styles.discordButtons}>
           <TouchableOpacity 
@@ -360,6 +453,13 @@ const CoinCard: React.FC<CoinCardProps> = ({
               <View style={styles.trophyBadge}>
                 <Text style={styles.trophyEmoji}>🏆</Text>
                 <Text style={styles.trophyCountText}>{formatTrophyCount(trophyCount)}</Text>
+              </View>
+            )}
+            {/* Airdrop Badge - Represented as badge */}
+            {hasAirdrop && (
+              <View style={styles.airdropBadge}>
+                <Ionicons name="gift" size={12} color="#10B981" />
+                <Text style={styles.airdropBadgeText}>Airdrop</Text>
               </View>
             )}
             {/* Fear & Greed Badge - Speed dial style */}
@@ -593,6 +693,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#6B7280',
   },
+  copyTradingButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+    gap: 2,
+    marginRight: 4,
+  },
+  copyTradingButtonActive: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#10B981',
+  },
+  copyTradingButtonText: {
+    fontSize: 8,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  copyTradingButtonTextActive: {
+    color: '#10B981',
+  },
   rank: {
     fontSize: 13,
     fontWeight: '600',
@@ -650,6 +773,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     color: '#92400E',
+  },
+  airdropBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: '#D1FAE5',
+    gap: 4,
+  },
+  airdropBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#065F46',
   },
   fearGreedBadgeContainer: {
     marginLeft: 4,

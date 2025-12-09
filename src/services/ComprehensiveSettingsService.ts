@@ -92,6 +92,10 @@ export interface PageSpecificSettings {
     highlightItems: string[]; // IDs to highlight
     showBadgesAlways: boolean; // Show badges even when not equipped
   };
+  healthPrivacy?: {
+    showOnWallet: boolean; // Allow health data to be shown on wallet display
+    showPublicly: boolean; // Show health data publicly (default: false)
+  };
   tabs: string[]; // Page-specific tabs
 }
 

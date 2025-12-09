@@ -44,7 +44,10 @@ export interface TrophyNFT {
 
 export interface TrophyMintParams {
   walletAddress: string;
-  qpUsed: number;
+  userId: string;
+  yourHp: number; // User's HP for trophy distribution calculation
+  paymentMethod: 'py' | 'co'; // PY or CO (CO frees PY for voting)
+  qpUsed?: number; // Optional QP if using QP-based fallback
   // Trophies can be soulbound (but don't expire)
   binding?: 'soul_bound' | 'standard';
   // expiresAt removed - trophies don't expire
@@ -53,6 +56,8 @@ export interface TrophyMintParams {
     allowsTransfer: boolean;
     // allowsExpiry removed - trophies don't expire
   };
+  // Trophy cost: 0.0005 PY per play (or CO equivalent)
+  playWindowNumber?: number;
 }
 
 export interface TrophyMintResult {
@@ -77,9 +82,83 @@ export default class TrophyNFTService {
   }
 
   /**
+   * Calculate trophy distribution for a user
+   * 1000 trophies (1M QP equivalent) per epoch based on YourHp/TotalHp
+   */
+  async calculateUserTrophyDistribution(
+    userId: string,
+    walletAddress: string,
+    yourHp: number
+  ): Promise<{ yourTrophies: number; totalTrophies: number; totalHp: number; pyContribution: number }> {
+    try {
+      const PYTrophyCalculationService = (await import('./PYTrophyCalculationService')).default;
+      const pyTrophyService = PYTrophyCalculationService.getInstance();
+      const result = await pyTrophyService.calculateTrophyDistribution(userId, yourHp);
+      
+      return {
+        yourTrophies: result.yourTrophies,
+        totalTrophies: result.totalTrophies,
+        totalHp: result.totalHp,
+        pyContribution: result.pyContribution,
+      };
+    } catch (error) {
+      console.error('Error calculating trophy distribution:', error);
+      return {
+        yourTrophies: 0,
+        totalTrophies: 1000,
+        totalHp: 1000000,
+        pyContribution: 0,
+      };
+    }
+  }
+
+  /**
+   * Calculate trophy cost per play window
+   * Base cost + 0.0005 per play window, scaled by prior epoch
+   * Note: Trophy calculation is now based on PY circulating supply (0.0005 per PY averaged across 5 epochs)
+   */
+  private calculateTrophyCost(
+    baseCost: number,
+    playWindowNumber: number = 0,
+    priorEpochMultiplier: number = 1.0
+  ): number {
+    const playWindowCost = baseCost + (playWindowNumber * 0.0005);
+    return playWindowCost * priorEpochMultiplier;
+  }
+
+  /**
+   * Get prior epoch multiplier for trophy pricing
+   * Scales trophy cost based on prior epoch activity
+   */
+  private async getPriorEpochMultiplier(): Promise<number> {
+    try {
+      // Get prior epoch data from EpochCacheService
+      const EpochCacheService = (await import('./EpochCacheService')).default;
+      const epochService = EpochCacheService.getInstance();
+      const currentEpoch = await epochService.getEpochData();
+      
+      if (!currentEpoch) {
+        return 1.0; // Default multiplier if epoch data unavailable
+      }
+
+      const priorEpoch = currentEpoch.epoch - 1;
+      
+      // Calculate multiplier based on prior epoch activity
+      // This would typically query prior epoch mint activity
+      // For now, return a base multiplier that can be adjusted
+      // Higher activity in prior epoch = higher multiplier
+      return 1.0; // Base multiplier, can be adjusted based on prior epoch data
+    } catch (error) {
+      console.error('Error getting prior epoch multiplier:', error);
+      return 1.0; // Default multiplier on error
+    }
+  }
+
+  /**
    * Mint trophy NFT
    * Check-in then at mint it's on-chain, fully transferable
    * Trophies don't expire - permanent on-chain assets
+   * Trophy calculation: 0.0005 trophies per PY (circulating supply averaged across 5 epochs)
    */
   async mintTrophy(params: TrophyMintParams): Promise<TrophyMintResult> {
     try {
@@ -93,16 +172,46 @@ export default class TrophyNFTService {
 
       // Trophies don't expire - no expiry validation needed
 
+      // Calculate trophy distribution: 1000 trophies per epoch based on YourHp/TotalHp
+      const trophyDistribution = await this.calculateUserTrophyDistribution(
+        params.userId,
+        params.walletAddress,
+        params.yourHp
+      );
+
+      // Trophy minting cost: 0.0005 PY per play (or CO equivalent)
+      const TROPHY_MINT_COST_PY = 0.0005;
+      
+      // Get CO equivalent if using CO payment (frees PY for voting)
+      let finalCost = TROPHY_MINT_COST_PY;
+      if (params.paymentMethod === 'co') {
+        try {
+          const PYTrophyCalculationService = (await import('./PYTrophyCalculationService')).default;
+          const pyTrophyService = PYTrophyCalculationService.getInstance();
+          finalCost = await pyTrophyService.calculateCOEquivalentForTrophy(TROPHY_MINT_COST_PY);
+        } catch (error) {
+          console.error('Error calculating CO equivalent:', error);
+          // Fallback to PY if CO calculation fails
+        }
+      }
+
+      // Your trophy allocation based on HP ratio
+      const yourTrophyAllocation = trophyDistribution.yourTrophies;
+
       // Mint trophy NFT (on-chain, fully transferable, permanent)
       const trophyId = `trophy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const nftId = `nft_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
       // Execute on-chain mint
+      // Payment: 0.0005 PY per play (or CO equivalent if using CO)
+      // Trophy allocation: YourHp/TotalHp * 1000 trophies
       const txHash = await this.executeMintTransaction({
         walletAddress: params.walletAddress,
         trophyId,
         nftId,
-        qpUsed: params.qpUsed,
+        qpUsed: yourTrophyAllocation * this.QP_PER_TROPHY, // QP equivalent (1M QP per trophy)
+        paymentMethod: params.paymentMethod, // PY or CO
+        paymentAmount: finalCost, // 0.0005 PY or CO equivalent
         binding: params.binding,
         // expiresAt removed - trophies don't expire
       });
@@ -123,10 +232,10 @@ export default class TrophyNFTService {
         transactionHash: txHash,
         currentOwner: params.walletAddress,
         originalMinter: params.walletAddress,
-        qpUsed: params.qpUsed,
+        qpUsed: yourTrophyAllocation * this.QP_PER_TROPHY, // QP equivalent (1M QP per trophy)
         arbitrageValue: {
-          qp: params.qpUsed,
-          trophy: params.qpUsed * 1.2, // Example: 20% premium
+          qp: yourTrophyAllocation * this.QP_PER_TROPHY, // 1M QP per trophy
+          trophy: yourTrophyAllocation, // Trophy count (YourHp/TotalHp * 1000)
         },
         allocations: [], // Track allocations
       };

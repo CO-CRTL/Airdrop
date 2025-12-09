@@ -1746,6 +1746,17 @@ export const OAUTH_PROVIDERS: OAuthProviderConfig[] = [
     description: 'Vexo educational platform and learning services',
     recommended: true,
   },
+  // 🎮 SAMSUNG GALAXY STORE - Parent OAuth
+  {
+    id: 'galaxy-store',
+    name: 'Galaxy Store',
+    displayName: 'Galaxy Store',
+    tier: 'safe',
+    icon: 'storefront',
+    color: '#1E88E5',
+    description: 'Samsung Galaxy Store - Parent OAuth for apps and interactive camera games (great for glasses)',
+    recommended: true,
+  },
 ];
 
 export const getProviderConfig = (providerId: string): OAuthProviderConfig | undefined => {

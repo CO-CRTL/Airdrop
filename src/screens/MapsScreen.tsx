@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import ReviewBadgesWeb from '../components/travel/ReviewBadgesWeb';
 import { ReviewData } from '../types/travel';
+import LocationAirdropService, { POICategory } from '../services/LocationAirdropService';
+import GeoGuesserService from '../services/GeoGuesserService';
 
 interface Location {
   id: string;
@@ -34,7 +36,13 @@ const MapsScreen: React.FC = () => {
   const [filteredTypes, setFilteredTypes] = useState<string[]>([]);
   const [mapView, setMapView] = useState<'standard' | 'satellite' | 'terrain'>('standard');
   const [isNavigating, setIsNavigating] = useState(false);
+  const [showAirdropMenu, setShowAirdropMenu] = useState(false);
+  const [showAirdropSection, setShowAirdropSection] = useState(false);
+  const [selectedPOICategories, setSelectedPOICategories] = useState<POICategory[]>([]);
+  const [airdropMode, setAirdropMode] = useState<'physical' | 'digital' | 'both'>('both');
   const mapRef = useRef<HTMLDivElement>(null);
+  const airdropService = LocationAirdropService.getInstance();
+  const geoGuesserService = GeoGuesserService.getInstance();
 
   // Sample locations data
   const locations: Location[] = [
@@ -157,6 +165,71 @@ const MapsScreen: React.FC = () => {
     }
   };
 
+  const handleCreateVicinityAirdrop = async () => {
+    if (!currentLocation) {
+      alert('Location not available');
+      return;
+    }
+    try {
+      // Implementation for creating vicinity airdrop
+      alert('Vicinity Airdrop: Feature coming soon!');
+    } catch (error) {
+      console.error('Error creating vicinity airdrop:', error);
+    }
+  };
+
+  const handleCreateRandomAirdrop = async () => {
+    if (!currentLocation) {
+      alert('Location not available');
+      return;
+    }
+    try {
+      // Implementation for creating random airdrop
+      alert('Random Airdrop: Feature coming soon!');
+    } catch (error) {
+      console.error('Error creating random airdrop:', error);
+    }
+  };
+
+  const handleCreateTouristSpotAirdrop = async () => {
+    if (!currentLocation) {
+      alert('Location not available');
+      return;
+    }
+    try {
+      // Implementation for creating tourist spot airdrop
+      alert('Tourist Spot Airdrop: Feature coming soon!');
+    } catch (error) {
+      console.error('Error creating tourist spot airdrop:', error);
+    }
+  };
+
+  const handleRandomAirdrop = async () => {
+    if (!currentLocation) {
+      alert('Location not available');
+      return;
+    }
+    try {
+      // Implementation for random airdrop
+      alert('Random Airdrop: Feature coming soon!');
+    } catch (error) {
+      console.error('Error creating random airdrop:', error);
+    }
+  };
+
+  const handleCreateGeoGuesserGame = async () => {
+    if (!currentLocation) {
+      alert('Location not available');
+      return;
+    }
+    try {
+      // Implementation for creating GeoGuesser game with wager
+      alert('GeoGuesser Game: Feature coming soon!');
+    } catch (error) {
+      console.error('Error creating GeoGuesser game:', error);
+    }
+  };
+
   return (
     <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
@@ -169,6 +242,12 @@ const MapsScreen: React.FC = () => {
               className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
             >
               <Ionicons name="filter" size={20} color="#6B7280" />
+            </button>
+            <button
+              onClick={() => setShowAirdropMenu(!showAirdropMenu)}
+              className="p-2 rounded-lg hover:bg-gray-100 transition-colors relative"
+            >
+              <Ionicons name="gift" size={20} color="#6B7280" />
             </button>
             <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors">
               <Ionicons name="settings" size={20} color="#6B7280" />
@@ -195,6 +274,59 @@ const MapsScreen: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Airdrop Dropdown Menu */}
+        {showAirdropMenu && (
+          <div className="absolute top-20 right-4 bg-white rounded-lg shadow-lg p-4 z-50 min-w-64">
+            <h3 className="font-semibold mb-3 text-gray-900">Airdrop Options</h3>
+            <button
+              onClick={() => handleCreateVicinityAirdrop()}
+              className="w-full text-left p-2 hover:bg-gray-100 rounded flex items-center space-x-2"
+            >
+              <Ionicons name="location" size={16} color="#3B82F6" />
+              <span>Vicinity Airdrop (100m radius)</span>
+            </button>
+            <button
+              onClick={() => handleCreateRandomAirdrop()}
+              className="w-full text-left p-2 hover:bg-gray-100 rounded flex items-center space-x-2"
+            >
+              <Ionicons name="dice" size={16} color="#8B5CF6" />
+              <span>Random Airdrop (2-5 miles)</span>
+            </button>
+            <button
+              onClick={() => handleCreateTouristSpotAirdrop()}
+              className="w-full text-left p-2 hover:bg-gray-100 rounded flex items-center space-x-2"
+            >
+              <Ionicons name="map" size={16} color="#10B981" />
+              <span>Tourist Spot Airdrop</span>
+            </button>
+            <button
+              onClick={() => setShowAirdropSection(!showAirdropSection)}
+              className="w-full text-left p-2 hover:bg-gray-100 rounded flex items-center space-x-2"
+            >
+              <Ionicons name="settings" size={16} color="#6B7280" />
+              <span>Configure POI Categories</span>
+            </button>
+            <div className="mt-3 pt-3 border-t border-gray-200">
+              <label className="text-sm font-medium text-gray-700 mb-2 block">Mode</label>
+              <div className="flex space-x-2">
+                {(['physical', 'digital', 'both'] as const).map(mode => (
+                  <button
+                    key={mode}
+                    onClick={() => setAirdropMode(mode)}
+                    className={`px-3 py-1 rounded text-sm ${
+                      airdropMode === mode
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    }`}
+                  >
+                    {mode === 'physical' ? '📍 Physical' : mode === 'digital' ? '💻 Digital' : '🌐 Both'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Travel Mode Selector */}
         <div className="mt-4 flex items-center space-x-2">
@@ -404,6 +536,81 @@ const MapsScreen: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Airdrop Section (Bottom Right) */}
+        {showAirdropSection && (
+          <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-lg p-4 w-80 z-50 max-h-96 overflow-y-auto">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-gray-900">Airdrop Settings</h3>
+              <button 
+                onClick={() => setShowAirdropSection(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                ×
+              </button>
+            </div>
+            
+            {/* Country Headers */}
+            <div className="mb-3">
+              <label className="text-sm font-medium text-gray-700 block mb-1">Country</label>
+              <select className="w-full mt-1 p-2 border border-gray-300 rounded text-sm">
+                <option>All Countries</option>
+                <option>United States</option>
+                <option>United Kingdom</option>
+                <option>Canada</option>
+                <option>Australia</option>
+                {/* Add more countries */}
+              </select>
+            </div>
+
+            {/* POI Category Selection */}
+            <div className="mb-3">
+              <label className="text-sm font-medium text-gray-700 block mb-2">Point of Interest Categories</label>
+              <div className="space-y-1 max-h-48 overflow-y-auto">
+                {([
+                  'museum', 'national_park', 'cycle_route', 'walking_route',
+                  'running_route', 'driving_route', 'property_sale', 'community_fridge',
+                  'food_shelter', 'eco_cafe', 'threads_location', 'charging_point',
+                  'supermarket', 'tourist_attraction', 'monument', 'restaurant', 'hotel'
+                ] as POICategory[]).map(category => (
+                  <label key={category} className="flex items-center space-x-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selectedPOICategories.includes(category)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedPOICategories([...selectedPOICategories, category]);
+                        } else {
+                          setSelectedPOICategories(selectedPOICategories.filter(c => c !== category));
+                        }
+                      }}
+                      className="rounded border-gray-300"
+                    />
+                    <span className="text-gray-700 capitalize">{category.replace('_', ' ')}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Random Dice Button */}
+            <button
+              onClick={handleRandomAirdrop}
+              className="w-full p-2 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center justify-center space-x-2"
+            >
+              <Ionicons name="dice" size={16} color="white" />
+              <span>Random Airdrop</span>
+            </button>
+
+            {/* GeoGuesser Wager Button */}
+            <button
+              onClick={handleCreateGeoGuesserGame}
+              className="w-full mt-2 p-2 bg-purple-500 text-white rounded hover:bg-purple-600 flex items-center justify-center space-x-2"
+            >
+              <Ionicons name="map" size={16} color="white" />
+              <span>Create GeoGuesser (Wager)</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

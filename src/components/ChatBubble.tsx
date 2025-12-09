@@ -48,9 +48,22 @@ interface ChatBubbleProps {
   onRetry?: () => void;
   onUsernamePress?: () => void;
   onShareUser?: () => void;
-  messageType?: 'text' | 'image' | 'voice' | 'file' | 'chart';
+  messageType?: 'text' | 'image' | 'voice' | 'file' | 'chart' | 'chat_title';
   attachmentUrl?: string;
   chartShare?: {
+    kind: 'coin' | 'prediction' | 'poll';
+    id: string;
+    title: string;
+    timeframe?: '24h' | '7d' | '30d' | '1M' | 'ALL';
+    imageUrl?: string;
+    deepLink?: string;
+  };
+  chatTitle?: {
+    chatId: string;
+    chatName: string;
+    sharedBy: string;
+    timestamp: Date;
+  };
     kind: 'coin' | 'prediction' | 'poll';
     id: string;
     title: string;
@@ -84,6 +97,7 @@ const ChatBubble = ({
   messageType = 'text',
   attachmentUrl,
   chartShare,
+  chatTitle,
 }: ChatBubbleProps) => {
   const [showReactions, setShowReactions] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
@@ -399,6 +413,40 @@ const ChatBubble = ({
                 {message}
               </Text>
             )}
+          </View>
+        );
+      case 'chat_title':
+        return (
+          <View style={[
+            styles.chatTitleMessage,
+            isCurrentUser ? styles.chatTitleMessageCurrentUser : styles.chatTitleMessageOtherUser
+          ]}>
+            <View style={styles.chatTitleIconContainer}>
+              <Ionicons 
+                name="chatbubbles" 
+                size={20} 
+                color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
+              />
+            </View>
+            <View style={styles.chatTitleInfo}>
+              <Text style={[
+                styles.chatTitleLabel,
+                isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+              ]}>
+                Chat Title
+              </Text>
+              <Text style={[
+                styles.chatTitleName,
+                isCurrentUser ? styles.currentUserMessage : styles.otherUserMessage,
+              ]} numberOfLines={2}>
+                {chatTitle?.chatName || message}
+              </Text>
+            </View>
+            <Ionicons 
+              name="chevron-forward" 
+              size={16} 
+              color={isCurrentUser ? '#FFFFFF' : '#3154A5'} 
+            />
           </View>
         );
       default:
@@ -1114,6 +1162,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
   },
+  chatTitleMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  chatTitleMessageCurrentUser: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  chatTitleMessageOtherUser: {
+    backgroundColor: '#F3F4F6',
+  },
+  chatTitleIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(49, 84, 165, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  chatTitleInfo: {
+    flex: 1,
+  },
+  chatTitleLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  chatTitleName: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
 });
 
 export default ChatBubble;
@@ -2042,6 +2124,40 @@ export default ChatBubble;
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,
+  },
+  chatTitleMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  chatTitleMessageCurrentUser: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  chatTitleMessageOtherUser: {
+    backgroundColor: '#F3F4F6',
+  },
+  chatTitleIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(49, 84, 165, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  chatTitleInfo: {
+    flex: 1,
+  },
+  chatTitleLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  chatTitleName: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

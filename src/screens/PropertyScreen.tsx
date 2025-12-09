@@ -20,8 +20,26 @@ import AppHeader from '../components/AppHeader';
 import PropertyBrandService, { BrandGroup } from '../services/PropertyBrandService';
 import UnifiedApplianceService, { Appliance, ApplianceBrand } from '../services/UnifiedApplianceService';
 import PropertyAPIService, { PropertyData, MortgageData } from '../services/PropertyAPIService';
+import { useAuth } from '../context/AuthContext';
+
+interface PropertyKey {
+  keyId: string;
+  name: string;
+  type: 'physical' | 'digital' | 'code' | 'certificate';
+  description: string;
+  location?: string;
+  documents: Array<{
+    docId: string;
+    name: string;
+    type: 'pdf' | 'image' | 'certificate' | 'other';
+    url?: string;
+    required: boolean;
+  }>;
+  createdAt: Date;
+}
 
 const PropertyScreen: React.FC = () => {
+  const { user } = useAuth();
   const [brands, setBrands] = useState<BrandGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,6 +49,9 @@ const PropertyScreen: React.FC = () => {
   const [mortgageData, setMortgageData] = useState<MortgageData | null>(null);
   const [showPropertySearch, setShowPropertySearch] = useState(false);
   const [propertySearchQuery, setPropertySearchQuery] = useState('');
+  const [showKeysModal, setShowKeysModal] = useState(false);
+  const [propertyKeys, setPropertyKeys] = useState<PropertyKey[]>([]);
+  const [selectedKey, setSelectedKey] = useState<PropertyKey | null>(null);
 
   const brandService = PropertyBrandService.getInstance();
   const applianceService = UnifiedApplianceService.getInstance();
@@ -418,6 +439,99 @@ const PropertyScreen: React.FC = () => {
           </View>
         </View>
       </ScrollView>
+
+      {/* Keys & Documents Modal */}
+      <Modal
+        visible={showKeysModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowKeysModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Keys & Documents</Text>
+              <TouchableOpacity onPress={() => setShowKeysModal(false)}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              {propertyKeys.length === 0 ? (
+                <View style={styles.emptyKeysContainer}>
+                  <Ionicons name="key-outline" size={64} color="#D1D5DB" />
+                  <Text style={styles.emptyKeysText}>No keys or documents</Text>
+                  <Text style={styles.emptyKeysSubtext}>
+                    Add keys and required documents for your property
+                  </Text>
+                </View>
+              ) : (
+                propertyKeys.map(key => (
+                  <TouchableOpacity
+                    key={key.keyId}
+                    style={styles.keyCard}
+                    onPress={() => setSelectedKey(key)}
+                  >
+                    <View style={styles.keyHeader}>
+                      <Ionicons 
+                        name={key.type === 'physical' ? 'key' : key.type === 'digital' ? 'lock-closed' : 'document'} 
+                        size={24} 
+                        color="#3154A5" 
+                      />
+                      <View style={styles.keyInfo}>
+                        <Text style={styles.keyName}>{key.name}</Text>
+                        <Text style={styles.keyDescription}>{key.description}</Text>
+                        {key.location && (
+                          <Text style={styles.keyLocation}>📍 {key.location}</Text>
+                        )}
+                      </View>
+                    </View>
+                    <View style={styles.documentsContainer}>
+                      <Text style={styles.documentsLabel}>
+                        Documents ({key.documents.length})
+                      </Text>
+                      {key.documents.map(doc => (
+                        <View key={doc.docId} style={styles.documentItem}>
+                          <Ionicons 
+                            name={doc.type === 'pdf' ? 'document-text' : doc.type === 'image' ? 'image' : 'document'} 
+                            size={16} 
+                            color="#6B7280" 
+                          />
+                          <Text style={styles.documentName}>{doc.name}</Text>
+                          {doc.required && (
+                            <View style={styles.requiredBadge}>
+                              <Text style={styles.requiredText}>Required</Text>
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+
+              <TouchableOpacity
+                style={styles.addKeyButton}
+                onPress={() => {
+                  // In production, would open add key form
+                  const newKey: PropertyKey = {
+                    keyId: `key_${Date.now()}`,
+                    name: 'New Key',
+                    type: 'physical',
+                    description: 'Property key',
+                    documents: [],
+                    createdAt: new Date(),
+                  };
+                  setPropertyKeys([...propertyKeys, newKey]);
+                }}
+              >
+                <Ionicons name="add-circle" size={20} color="#FFFFFF" />
+                <Text style={styles.addKeyButtonText}>Add Key & Documents</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -816,6 +930,145 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#111827',
+  },
+  keysButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 12,
+    gap: 8,
+  },
+  keysButtonText: {
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '90%',
+    paddingBottom: 32,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  modalScroll: {
+    padding: 20,
+  },
+  emptyKeysContainer: {
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyKeysText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyKeysSubtext: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    textAlign: 'center',
+  },
+  keyCard: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3154A5',
+  },
+  keyHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  keyInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  keyName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  keyDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  keyLocation: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  documentsContainer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  documentsLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  documentItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    gap: 8,
+  },
+  documentName: {
+    flex: 1,
+    fontSize: 14,
+    color: '#374151',
+  },
+  requiredBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  requiredText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  addKeyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3154A5',
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 12,
+    gap: 8,
+  },
+  addKeyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

@@ -25,21 +25,31 @@ export interface TokenAsset {
 class AssetLevelService {
   private static instance: AssetLevelService;
   
-  // Asset Level Definitions - Updated to follow exponential curve
-  // Formula: V = 10,000 × (1.2215)^(L-1)
-  // Allows over $1T for ordering but max level is 100
-  private readonly ASSET_LEVELS: AssetLevel[] = this.generateExponentialLevels();
+  // Asset Level Definitions - Converted to Rank System
+  // Ranks are 100 ADA base: V = 100 ADA × (1.2215)^(L-1)
+  // Rank system: Bronze, Silver, Gold, Platinum, Diamond (old ranks)
+  private readonly ASSET_LEVELS: AssetLevel[] = this.generateRankLevels();
 
   /**
-   * Generate exponential leveling system
-   * V = 10,000 × (1.2215)^(L-1)
-   * Updated to support levels above 100 with 22.15% per level
+   * Generate rank-based leveling system
+   * V = 100 ADA × (1.2215)^(L-1)
+   * Ranks: Bronze, Silver, Gold, Platinum, Diamond
    */
-  private generateExponentialLevels(): AssetLevel[] {
+  private generateRankLevels(): AssetLevel[] {
     const levels: AssetLevel[] = [];
-    const startingValue = 10000;
+    const startingValue = 100; // 100 ADA base for ranks
     const growthRate = 1.2215; // 22.15% per level
     const maxLevel = 200; // Extended to 200 levels
+
+    // Rank names mapping (old ranks)
+    const rankNames = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
+    const getRankName = (level: number): string => {
+      if (level <= 40) return 'Bronze';
+      if (level <= 80) return 'Silver';
+      if (level <= 120) return 'Gold';
+      if (level <= 160) return 'Platinum';
+      return 'Diamond';
+    };
 
     for (let level = 1; level <= maxLevel; level++) {
       const totalAdaDispensed = Math.floor(startingValue * Math.pow(growthRate, level - 1));
@@ -52,8 +62,9 @@ class AssetLevelService {
       // Hide intermediate levels (show every 5th level and key milestones)
       const isHidden = level > 10 && level % 5 !== 0 && level !== 25 && level !== 50 && level !== 75 && level !== 100 && level !== 150 && level !== 200;
       
-      // Simple numeric level names
-      const name = `Level ${level}`;
+      // Rank-based names (old ranks)
+      const rankName = getRankName(level);
+      const name = `${rankName} ${level}`;
       
       // Format description based on value size
       let description = this.formatLevelDescription(totalAdaDispensed, minPlayers, maxPlayers);

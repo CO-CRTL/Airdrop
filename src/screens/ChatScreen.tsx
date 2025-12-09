@@ -35,6 +35,8 @@ import ChatDeletionNotice from '../components/ChatDeletionNotice';
 
 // Import our new components
 import AppHeader from '../components/AppHeader';
+import ChatTitleShareButton from '../components/chat/ChatTitleShareButton';
+import { RoleService } from '../services/RoleService';
 import ChatSettings from '../components/chat/ChatSettings';
 import AttachmentOptions from '../components/chat/AttachmentOptions';
 
@@ -376,7 +378,7 @@ const ChatScreen = () => {
     }));
   };
 
-  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' | 'chart' = 'text', attachmentUrl?: string, metadata?: any) => {
+  const sendMessage = async (text: string, type: 'text' | 'image' | 'voice' | 'file' | 'game' | 'terminal' | 'ai_prompt' | 'chart' | 'chat_title' = 'text', attachmentUrl?: string, metadata?: any) => {
     // Handle AI chat messages
     if (chatType === 'ai_chat' && selectedChat && currentUser.id) {
       try {
@@ -464,6 +466,7 @@ const ChatScreen = () => {
       terminalCommand: metadata?.terminalCommand,
       aiPrompt: metadata?.aiPrompt,
       chartShare: metadata?.chartShare,
+      chatTitle: metadata?.chatTitle,
     };
 
     setMessages(prev => [...prev, newMessage]);
@@ -635,6 +638,20 @@ const ChatScreen = () => {
   // Mock user Py balance
   const userPYBalance = 1250.75;
 
+  const handleShareChatTitle = async () => {
+    if (!selectedChat || !currentUser.id) return;
+    
+    // Share chat title as a message
+    await sendMessage('', 'chat_title', undefined, {
+      chatTitle: {
+        chatId: selectedChat.id,
+        chatName: selectedChat.name,
+        sharedBy: currentUser.id,
+        timestamp: new Date(),
+      }
+    });
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <AppHeader 
@@ -643,6 +660,17 @@ const ChatScreen = () => {
         title={selectedChat ? selectedChat.name : undefined}
         showBondsChip={isAuthenticated}
           />
+      
+      {/* Chat Title Share Button for Owners */}
+      {selectedChat && currentUser.id && (
+        <View style={styles.chatTitleShareContainer}>
+          <ChatTitleShareButton
+            chat={selectedChat}
+            currentUserId={currentUser.id}
+            onShare={handleShareChatTitle}
+          />
+        </View>
+      )}
       
       {/* Show welcome message for non-authenticated users */}
       {!isAuthenticated && (

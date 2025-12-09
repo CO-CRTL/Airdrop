@@ -67,6 +67,7 @@ const AddOAuthSection: React.FC<AddOAuthSectionProps> = ({ onOAuthAdded }) => {
         visible={showOAuthModal}
         onClose={() => setShowOAuthModal(false)}
         onOAuthSuccess={handleOAuthSuccess}
+        excludeProviders={['nordvpn', 'expressvpn', 'protonvpn', 'surfshark', 'mullvad', 'cyberghost']}
       />
     </>
   );
