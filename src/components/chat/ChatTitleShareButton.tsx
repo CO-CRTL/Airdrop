@@ -1,15 +1,14 @@
 /**
  * Chat Title Share Button
  * 
- * Allows chat owners to share the chat title in the chat
- * Similar to a mint button - appears in chat header for owners
+ * Allows anyone to share the chat title in the chat
+ * Similar to a mint button - appears in chat header for all users
  */
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChatGroup } from '../../types/chat';
-import { RoleService } from '../../services/RoleService';
 
 interface ChatTitleShareButtonProps {
   chat: ChatGroup;
@@ -22,13 +21,6 @@ const ChatTitleShareButton: React.FC<ChatTitleShareButtonProps> = ({
   currentUserId,
   onShare,
 }) => {
-  // Check if user is chat owner
-  const isOwner = RoleService.isCreator(currentUserId, chat);
-
-  if (!isOwner) {
-    return null;
-  }
-
   return (
     <TouchableOpacity
       style={styles.container}

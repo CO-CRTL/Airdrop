@@ -60,37 +60,7 @@ const MessageInput: React.FC<MessageInputProps> = ({
   const [showMentionAutocomplete, setShowMentionAutocomplete] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionStartIndex, setMentionStartIndex] = useState(-1);
-  const [showGIFPicker, setShowGIFPicker] = useState(false);
   const inputRef = useRef<TextInput>(null);
-
-  // Handle generate random meme
-  const handleGenerateMeme = async () => {
-    try {
-      const MemeService = (await import('../../services/MemeService')).default;
-      const memeService = MemeService.getInstance();
-      const randomMeme = await memeService.getRandomMeme();
-      
-      if (randomMeme) {
-        onSendMessage(`🎭 Random Meme: ${randomMeme.title || 'Enjoy!'}`, 'image', randomMeme.url, {
-          memeId: randomMeme.id,
-          type: 'meme',
-        });
-      } else {
-        onSendMessage('No memes available at the moment');
-      }
-    } catch (error) {
-      console.error('Error generating meme:', error);
-      onSendMessage('Failed to generate meme');
-    }
-  };
-
-  // Handle open GIF picker
-  const handleOpenGIFPicker = () => {
-    setShowGIFPicker(true);
-    // This would open a modal with GIF search/picker
-    // For now, we'll use the attachment options
-    onShowAttachmentOptions();
-  };
 
   const handleSend = async () => {
     if (inputText.trim() && !disabled) {
@@ -105,20 +75,20 @@ const MessageInput: React.FC<MessageInputProps> = ({
           if (chatCommandService.isChatCommand(messageText)) {
             const result = await chatCommandService.executeChatCommand(messageText, {
               userId: userId || '',
-              chatId,
+            chatId,
               walletAddress: undefined, // Would get from context
             });
-            
-            // Notify parent
-            onCommandExecuted?.(messageText, result);
+        
+        // Notify parent
+        onCommandExecuted?.(messageText, result);
             
             // Handle navigation if result contains navigation data
             if (result.data?.navigateTo) {
               // Would trigger navigation in parent component
               onCommandExecuted?.(messageText, { ...result, shouldNavigate: true });
             }
-            
-            // Send command result as message
+        
+        // Send command result as message
             onSendMessage(result.output || result.error || 'Chat command executed');
             setInputText('');
             setShowCommandSuggestions(false);
@@ -130,28 +100,28 @@ const MessageInput: React.FC<MessageInputProps> = ({
         }
       }
       
-      // Regular message - check for AI todo detection
-      if (userId) {
-        try {
-          const AITodoService = (await import('../../services/AITodoService')).default;
-          const todoResult = await AITodoService.processMessage(userId, messageText);
-          
-          if (todoResult?.success && todoResult.reminder) {
-            // Todo was created automatically - send notification only
-            const notification = `✅ I've created a todo: "${todoResult.reminder.title}"${todoResult.reminder.dueAt ? ` (due: ${new Date(todoResult.reminder.dueAt).toLocaleDateString()})` : ''}`;
-            onSendMessage(notification);
-          } else {
-            // No todo detected, send regular message
+        // Regular message - check for AI todo detection
+        if (userId) {
+          try {
+            const AITodoService = (await import('../../services/AITodoService')).default;
+            const todoResult = await AITodoService.processMessage(userId, messageText);
+            
+            if (todoResult?.success && todoResult.reminder) {
+              // Todo was created automatically - send notification only
+              const notification = `✅ I've created a todo: "${todoResult.reminder.title}"${todoResult.reminder.dueAt ? ` (due: ${new Date(todoResult.reminder.dueAt).toLocaleDateString()})` : ''}`;
+              onSendMessage(notification);
+            } else {
+              // No todo detected, send regular message
+              onSendMessage(messageText);
+            }
+          } catch (error) {
+            // If AI todo service fails, just send the message normally
+            console.error('Error processing AI todo:', error);
             onSendMessage(messageText);
           }
-        } catch (error) {
-          // If AI todo service fails, just send the message normally
-          console.error('Error processing AI todo:', error);
+        } else {
+          // No userId, send regular message
           onSendMessage(messageText);
-        }
-      } else {
-        // No userId, send regular message
-        onSendMessage(messageText);
       }
       setInputText('');
       setShowCommandSuggestions(false);
@@ -434,7 +404,7 @@ const MessageInput: React.FC<MessageInputProps> = ({
           </View>
         )}
         
-        {/* Game, Terminal, AI Prompt, Meme, GIF Buttons */}
+        {/* Game, Terminal, AI Prompt Buttons */}
         <View style={styles.actionButtons}>
           <TouchableOpacity
             style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
@@ -458,24 +428,6 @@ const MessageInput: React.FC<MessageInputProps> = ({
             disabled={disabled}
           >
             <Ionicons name="chatbubble-ellipses" size={20} color={disabled ? "#A0A0A0" : "#F59E0B"} />
-          </TouchableOpacity>
-          
-          {/* Meme Button with Firework */}
-          <TouchableOpacity
-            style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
-            onPress={handleGenerateMeme}
-            disabled={disabled}
-          >
-            <Ionicons name="sparkles" size={20} color={disabled ? "#A0A0A0" : "#FF6B6B"} />
-          </TouchableOpacity>
-          
-          {/* GIF Button */}
-          <TouchableOpacity
-            style={[styles.actionButton, disabled && styles.actionButtonDisabled]}
-            onPress={handleOpenGIFPicker}
-            disabled={disabled}
-          >
-            <Ionicons name="images" size={20} color={disabled ? "#A0A0A0" : "#10B981"} />
           </TouchableOpacity>
         </View>
         

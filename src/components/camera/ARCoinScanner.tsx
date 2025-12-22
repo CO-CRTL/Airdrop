@@ -52,7 +52,7 @@ const ARCoinScanner: React.FC<ARCoinScannerProps> = ({ onCoinScanned, mode }) =>
 
     const airdrops = await airdropService.getNearbyAirdrops({
       location: currentLocation,
-      radius: 1000, // 1km
+      radius: 2000, // ~1.2 miles to surface coindrops (>=1 mile)
       mode: mode || 'both',
     });
     setNearbyAirdrops(airdrops);
@@ -417,4 +417,5 @@ const styles = StyleSheet.create({
 });
 
 export default ARCoinScanner;
+
 

@@ -22,7 +22,8 @@ import HealthService, {
   type HealthStats,
   type HealthCostResource,
   type HealthSourceConfig,
-  type AggregatedHealthData
+  type AggregatedHealthData,
+  type HealthProvider
 } from '../services/HealthService';
 import { useAuth } from '../context/UnifiedAuthContext';
 import SmartOAuthRouter from '../components/SmartOAuthRouter';
@@ -48,10 +49,14 @@ const HealthScreen: React.FC = () => {
   const [showSourceConfig, setShowSourceConfig] = useState(false);
   const [showOAuthRouter, setShowOAuthRouter] = useState(false);
   const [showPrivacySettings, setShowPrivacySettings] = useState(false);
-  const [healthPrivacy, setHealthPrivacy] = useState({
+  const [healthPrivacy, setHealthPrivacy] = useState<{
+    showOnWallet: boolean;
+    providers: Record<string, boolean>;
+  }>({
     showOnWallet: false,
-    showPublicly: false
+    providers: {}
   });
+  const [providers, setProviders] = useState<HealthProvider[]>([]);
 
   const healthService = HealthService.getInstance();
 
@@ -85,7 +90,9 @@ const HealthScreen: React.FC = () => {
       const data = await healthService.getHealthData('user1');
       // Filter to only show OAuth-connected data
       const oauthData = data.filter(d => d.readFrom === 'oauth');
-      setHealthData(oauthData);
+      // Apply privacy toggles: only show when allowed
+      const visibleData = getVisibleHealthData(oauthData);
+      setHealthData(visibleData);
     } catch (error) {
       console.error('Error loading health data:', error);
       Alert.alert('Error', 'Failed to load health data');
@@ -159,7 +166,7 @@ const HealthScreen: React.FC = () => {
   const loadAdvancedAnalytics = async () => {
     try {
       // Only load analytics if user has connected providers and OAuth data
-      const oauthData = healthData.filter(d => d.readFrom === 'oauth');
+      const oauthData = getVisibleHealthData(healthData.filter(d => d.readFrom === 'oauth'));
       if (oauthData.length === 0 || connectedProviders.size === 0) {
         return;
       }
@@ -187,11 +194,12 @@ const HealthScreen: React.FC = () => {
 
   const checkProviderConnections = async () => {
     try {
-      const providers = await healthService.getHealthProviders();
+      const providerList = await healthService.getHealthProviders();
       const connected = new Set(
-        providers.filter(p => p.isConnected).map(p => p.id)
+        providerList.filter(p => p.isConnected).map(p => p.id)
       );
       setConnectedProviders(connected);
+      setProviders(providerList);
     } catch (error) {
       console.error('Error checking provider connections:', error);
     }
@@ -203,18 +211,25 @@ const HealthScreen: React.FC = () => {
       const settings = await settingsService.getUserSettings('user1');
       const healthSettings = settings.pageSettings['Health']?.healthPrivacy;
       if (healthSettings) {
-        setHealthPrivacy(healthSettings);
+        setHealthPrivacy({
+          showOnWallet: healthSettings.showOnWallet ?? false,
+          providers: healthSettings.providers ?? {}
+        });
       }
     } catch (error) {
       console.error('Error loading health privacy settings:', error);
     }
   };
 
-  const saveHealthPrivacySettings = async (updates: { showOnWallet?: boolean; showPublicly?: boolean }) => {
+  const saveHealthPrivacySettings = async (updates: { showOnWallet?: boolean; providers?: Record<string, boolean> }) => {
     try {
       const settingsService = ComprehensiveSettingsService.getInstance();
       const settings = await settingsService.getUserSettings('user1');
-      const updatedPrivacy = { ...healthPrivacy, ...updates };
+      const updatedPrivacy = { 
+        ...healthPrivacy, 
+        ...updates,
+        providers: { ...healthPrivacy.providers, ...(updates.providers || {}) }
+      };
       setHealthPrivacy(updatedPrivacy);
       
       if (!settings.pageSettings['Health']) {
@@ -234,9 +249,21 @@ const HealthScreen: React.FC = () => {
       
       settings.pageSettings['Health'].healthPrivacy = updatedPrivacy;
       await settingsService.updateSettings('user1', settings);
+
+      // Re-apply privacy filter to current data
+      const data = await healthService.getHealthData('user1');
+      const oauthData = data.filter(d => d.readFrom === 'oauth');
+      setHealthData(getVisibleHealthData(oauthData));
     } catch (error) {
       console.error('Error saving health privacy settings:', error);
     }
+  };
+
+  // Visible data based on privacy toggles
+  const getVisibleHealthData = (data: HealthData[]) => {
+    if (!healthPrivacy.showOnWallet) return [];
+    const allowedProviders = healthPrivacy.providers;
+    return data.filter(d => allowedProviders[d.provider.toLowerCase().replace(/\s+/g, '-')] || allowedProviders[d.provider] || allowedProviders[d.sourceId || '']);
   };
 
   const handleConnectProvider = async (providerId: string) => {
@@ -512,9 +539,9 @@ const HealthScreen: React.FC = () => {
           <View style={styles.emptyState}>
             <Ionicons name="pulse" size={48} color="#D1D5DB" />
             <Text style={styles.emptyStateText}>No OAuth-connected health data available</Text>
-            <Text style={styles.emptyStateSubtext}>
-              Connect a health provider via OAuth (Strava, Fitbit, Google Fit) to start tracking your health data
-            </Text>
+              <Text style={styles.emptyStateSubtext}>
+                Connect a health provider via OAuth (Strava, Fitbit, Google Fit) and enable it in Privacy to start tracking your health data
+              </Text>
             <TouchableOpacity 
               style={styles.connectProviderButton}
               onPress={() => setActiveTab('providers')}
@@ -1138,11 +1165,11 @@ const HealthScreen: React.FC = () => {
 
               <View style={styles.privacySettingRow}>
                 <View style={styles.privacySettingInfo}>
-                  <Ionicons name="wallet" size={20} color="#3154A5" />
+                  <Ionicons name="eye-off" size={20} color="#3154A5" />
                   <View style={styles.privacySettingText}>
-                    <Text style={styles.privacySettingLabel}>Show on Wallet Display</Text>
+                    <Text style={styles.privacySettingLabel}>Show Health Data</Text>
                     <Text style={styles.privacySettingDescription}>
-                      Allow your health data to appear on your wallet display when customizing
+                      Master toggle for displaying OAuth-connected health data on this page and wallet display.
                     </Text>
                   </View>
                 </View>
@@ -1161,6 +1188,49 @@ const HealthScreen: React.FC = () => {
                   />
                 </TouchableOpacity>
               </View>
+
+              {providers.filter(p => connectedProviders.has(p.id)).length > 0 && (
+                <>
+                  <Text style={[styles.configModalSubtitle, { marginTop: 12 }]}>
+                    Enable by provider
+                  </Text>
+                  {providers.filter(p => connectedProviders.has(p.id)).map(provider => {
+                    const providerKey = provider.id;
+                    const isEnabled = healthPrivacy.providers[providerKey] ?? false;
+                    return (
+                      <View key={providerKey} style={styles.privacySettingRow}>
+                        <View style={styles.privacySettingInfo}>
+                          <Ionicons name={provider.icon as any} size={20} color={provider.color || '#3154A5'} />
+                          <View style={styles.privacySettingText}>
+                            <Text style={styles.privacySettingLabel}>{provider.displayName}</Text>
+                            <Text style={styles.privacySettingDescription}>
+                              Allow {provider.displayName} OAuth data to be displayed.
+                            </Text>
+                          </View>
+                        </View>
+                        <TouchableOpacity
+                          style={[
+                            styles.toggleSwitch,
+                            { backgroundColor: isEnabled ? '#10B981' : '#9CA3AF' }
+                          ]}
+                          onPress={() =>
+                            saveHealthPrivacySettings({
+                              providers: { [providerKey]: !isEnabled }
+                            })
+                          }
+                        >
+                          <View
+                            style={[
+                              styles.toggleThumb,
+                              { transform: [{ translateX: isEnabled ? 20 : 0 }] }
+                            ]}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </>
+              )}
 
               <View style={styles.dataDisclaimerContainer}>
                 <Ionicons name="information-circle" size={20} color="#6B7280" />

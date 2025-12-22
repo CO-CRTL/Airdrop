@@ -385,6 +385,82 @@ class MultiExchangePriceService {
       enabled: true
     });
 
+    // ANKR - Free version price provider (for coin markets)
+    this.providers.set('ankr', {
+      id: 'ankr',
+      name: 'ANKR (Free)',
+      type: 'aggregator',
+      fetchPrice: async (symbol: string) => {
+        try {
+          // ANKR provides free price data through their multichain API
+          const blockchain = this.symbolToAnkrBlockchain(symbol);
+          const response = await fetch('https://rpc.ankr.com/multichain', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              method: 'ankr_getTokenPrice',
+              params: {
+                blockchain: blockchain,
+                contractAddress: this.symbolToAnkrContract(symbol),
+              },
+              id: 1
+            })
+          });
+
+          if (!response.ok) throw new Error(`ANKR API error: ${response.status}`);
+          
+          const data = await response.json();
+          const price = data.result?.usdPrice || data.result?.price?.usd;
+          
+          if (!price) {
+            // Fallback: try to get price from ANKR's price API
+            const priceResponse = await fetch(`https://api.ankr.com/prices/v1/${symbol.toUpperCase()}`);
+            if (priceResponse.ok) {
+              const priceData = await priceResponse.json();
+              const usdPrice = priceData.data?.price || priceData.price;
+              if (usdPrice) {
+                return {
+                  exchangeId: 'ankr',
+                  exchangeName: 'ANKR (Free)',
+                  price: parseFloat(usdPrice),
+                  lastUpdated: new Date(),
+                  type: 'aggregator',
+                  url: 'https://www.ankr.com',
+                  status: 'active'
+                };
+              }
+            }
+            return null;
+          }
+
+          return {
+            exchangeId: 'ankr',
+            exchangeName: 'ANKR (Free)',
+            price: parseFloat(price),
+            lastUpdated: new Date(),
+            type: 'aggregator',
+            url: 'https://www.ankr.com',
+            status: 'active'
+          };
+        } catch (error) {
+          return {
+            exchangeId: 'ankr',
+            exchangeName: 'ANKR (Free)',
+            price: 0,
+            lastUpdated: new Date(),
+            type: 'aggregator',
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Unknown error'
+          };
+        }
+      },
+      updateInterval: this.AGGREGATOR_INTERVAL,
+      enabled: true // Enabled by default for free version
+    });
+
     // DEXHunter - Optional off-platform DEX aggregator (user can enable if needed)
     // Not used as primary - available as optional external option
     this.providers.set('dexhunter', {
@@ -623,6 +699,41 @@ class MultiExchangePriceService {
       'SOL': 'SOLUSD'
     };
     return mapping[symbol.toUpperCase()] || `${symbol.toUpperCase()}USD`;
+  }
+
+  /**
+   * Helper: Convert symbol to ANKR blockchain
+   */
+  private symbolToAnkrBlockchain(symbol: string): string {
+    const mapping: { [key: string]: string } = {
+      'BTC': 'bitcoin',
+      'ETH': 'eth',
+      'ADA': 'cardano',
+      'SOL': 'solana',
+      'MATIC': 'polygon',
+      'AVAX': 'avalanche',
+      'DOT': 'polkadot',
+      'ATOM': 'cosmos',
+      'BNB': 'bsc',
+      'ARB': 'arbitrum',
+      'OP': 'optimism',
+      'BASE': 'base'
+    };
+    return mapping[symbol.toUpperCase()] || 'eth';
+  }
+
+  /**
+   * Helper: Convert symbol to ANKR contract address (for tokens)
+   */
+  private symbolToAnkrContract(symbol: string): string {
+    // For native tokens, return empty string or native token identifier
+    const nativeTokens = ['BTC', 'ETH', 'ADA', 'SOL', 'MATIC', 'AVAX', 'DOT', 'ATOM', 'BNB'];
+    if (nativeTokens.includes(symbol.toUpperCase())) {
+      return ''; // Native tokens don't need contract address
+    }
+    // For other tokens, would need contract address mapping
+    // This is a placeholder - in production would have full token mapping
+    return '';
   }
 
   /**

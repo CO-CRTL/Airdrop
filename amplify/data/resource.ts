@@ -1108,6 +1108,8 @@ const schema = a.schema({
       rewardType: a.enum(['crypto', 'non_crypto', 'gift']),
       rewardValue: a.float().required(), // Minimum 0.01 (1c) for crypto coins
       rewardCurrency: a.string().required(),
+      totalAmount: a.float(), // Total airdrop pot
+      recipientsCount: a.integer(), // Planned recipients
       locationLat: a.float().required(),
       locationLng: a.float().required(),
       locationRadius: a.float().required(), // in meters

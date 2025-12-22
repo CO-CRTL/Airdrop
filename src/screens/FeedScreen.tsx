@@ -97,6 +97,8 @@ const FeedScreen: React.FC = () => {
   const [stories, setStories] = useState<StorySource[]>([]);
   const [walletProfiles, setWalletProfiles] = useState<Map<string, { avatar?: string; hasStory?: boolean }>>(new Map());
   const [trophyCounts, setTrophyCounts] = useState<Map<string, number>>(new Map());
+  const [isModeSwitchIdle, setIsModeSwitchIdle] = useState(false);
+  const modeSwitchIdleRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load posts with AI recommendation engine
   useEffect(() => {
@@ -208,6 +210,26 @@ const FeedScreen: React.FC = () => {
 
     loadPosts();
   }, [isAuthenticated, user, feedMode]);
+
+  // Mode switch idle timer (70% opacity active, 40% after 10s inactivity)
+  const resetModeSwitchIdleTimer = useCallback(() => {
+    setIsModeSwitchIdle(false);
+    if (modeSwitchIdleRef.current) {
+      clearTimeout(modeSwitchIdleRef.current);
+    }
+    modeSwitchIdleRef.current = setTimeout(() => {
+      setIsModeSwitchIdle(true);
+    }, 10000);
+  }, []);
+
+  useEffect(() => {
+    resetModeSwitchIdleTimer();
+    return () => {
+      if (modeSwitchIdleRef.current) {
+        clearTimeout(modeSwitchIdleRef.current);
+      }
+    };
+  }, [resetModeSwitchIdleTimer]);
 
   // Load stories and wallet profiles
   useEffect(() => {
@@ -591,8 +613,11 @@ const FeedScreen: React.FC = () => {
     
     return (
       <TouchableOpacity
-        style={styles.modeSwitchButton}
-        onPress={() => setScrollMode(isQuickMode ? 'posts' : 'quick')}
+        style={[styles.modeSwitchButton, { opacity: isModeSwitchIdle ? 0.4 : 0.7 }]}
+        onPress={() => {
+          setScrollMode(isQuickMode ? 'posts' : 'quick');
+          resetModeSwitchIdleTimer();
+        }}
         activeOpacity={0.7}
       >
         <View style={styles.modeSwitchContainer}>
@@ -1176,6 +1201,7 @@ const FeedScreen: React.FC = () => {
             trackEngagement(visiblePost.id, 'view');
           }
         }}
+        onScrollBeginDrag={resetModeSwitchIdleTimer}
         viewabilityConfig={{
           itemVisiblePercentThreshold: 50
         }}

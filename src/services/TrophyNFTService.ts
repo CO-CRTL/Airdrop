@@ -45,9 +45,10 @@ export interface TrophyNFT {
 export interface TrophyMintParams {
   walletAddress: string;
   userId: string;
-  yourHp: number; // User's HP for trophy distribution calculation
+  epoch: number; // Epoch for trophy distribution
+  yourSoulBoundHp: number; // Soul-bound HP in corresponding epoch
+  totalSoulBoundHp: number; // Total soul-bound HP across all users in epoch
   paymentMethod: 'py' | 'co'; // PY or CO (CO frees PY for voting)
-  qpUsed?: number; // Optional QP if using QP-based fallback
   // Trophies can be soulbound (but don't expire)
   binding?: 'soul_bound' | 'standard';
   // expiresAt removed - trophies don't expire
@@ -56,8 +57,7 @@ export interface TrophyMintParams {
     allowsTransfer: boolean;
     // allowsExpiry removed - trophies don't expire
   };
-  // Trophy cost: 0.0005 PY per play (or CO equivalent)
-  playWindowNumber?: number;
+  // Cost determined by prior epoch: (totalPlaysPriorEpoch / 5) * 0.0005 PY
 }
 
 export interface TrophyMintResult {
@@ -83,31 +83,47 @@ export default class TrophyNFTService {
 
   /**
    * Calculate trophy distribution for a user
-   * 1000 trophies (1M QP equivalent) per epoch based on YourHp/TotalHp
+   * Unlimited minting, but QP capped at 1B per epoch (1000 trophies max)
+   * Distribution based on soul-bound HP in corresponding epoch
    */
   async calculateUserTrophyDistribution(
     userId: string,
     walletAddress: string,
-    yourHp: number
-  ): Promise<{ yourTrophies: number; totalTrophies: number; totalHp: number; pyContribution: number }> {
+    epoch: number,
+    yourSoulBoundHp: number, // Soul-bound HP in this epoch
+    totalSoulBoundHp: number // Total soul-bound HP across all users in this epoch
+  ): Promise<{ 
+    yourTrophies: number; 
+    maxTrophies: number; 
+    yourQP: number; 
+    maxQP: number;
+    mintingCost: number;
+  }> {
     try {
       const PYTrophyCalculationService = (await import('./PYTrophyCalculationService')).default;
       const pyTrophyService = PYTrophyCalculationService.getInstance();
-      const result = await pyTrophyService.calculateTrophyDistribution(userId, yourHp);
+      const result = await pyTrophyService.calculateTrophyDistribution(
+        userId,
+        epoch,
+        yourSoulBoundHp,
+        totalSoulBoundHp
+      );
       
       return {
         yourTrophies: result.yourTrophies,
-        totalTrophies: result.totalTrophies,
-        totalHp: result.totalHp,
-        pyContribution: result.pyContribution,
+        maxTrophies: result.maxTrophies,
+        yourQP: result.yourQP,
+        maxQP: result.maxQP,
+        mintingCost: result.mintingCost,
       };
     } catch (error) {
       console.error('Error calculating trophy distribution:', error);
       return {
         yourTrophies: 0,
-        totalTrophies: 1000,
-        totalHp: 1000000,
-        pyContribution: 0,
+        maxTrophies: 1000,
+        yourQP: 0,
+        maxQP: 1000000000,
+        mintingCost: 0.0005,
       };
     }
   }
@@ -172,30 +188,34 @@ export default class TrophyNFTService {
 
       // Trophies don't expire - no expiry validation needed
 
-      // Calculate trophy distribution: 1000 trophies per epoch based on YourHp/TotalHp
+      // Calculate trophy distribution: Unlimited minting, QP capped at 1B per epoch
+      // Distribution based on soul-bound HP in corresponding epoch
       const trophyDistribution = await this.calculateUserTrophyDistribution(
         params.userId,
         params.walletAddress,
-        params.yourHp
+        params.epoch,
+        params.yourSoulBoundHp,
+        params.totalSoulBoundHp
       );
 
-      // Trophy minting cost: 0.0005 PY per play (or CO equivalent)
-      const TROPHY_MINT_COST_PY = 0.0005;
+      // Minting cost determined by prior epoch: (totalPlaysPriorEpoch / 5) * 0.0005 PY
+      let finalCost = trophyDistribution.mintingCost;
       
       // Get CO equivalent if using CO payment (frees PY for voting)
-      let finalCost = TROPHY_MINT_COST_PY;
       if (params.paymentMethod === 'co') {
         try {
           const PYTrophyCalculationService = (await import('./PYTrophyCalculationService')).default;
           const pyTrophyService = PYTrophyCalculationService.getInstance();
-          finalCost = await pyTrophyService.calculateCOEquivalentForTrophy(TROPHY_MINT_COST_PY);
+          finalCost = await pyTrophyService.calculateCOEquivalentForTrophy(finalCost);
         } catch (error) {
           console.error('Error calculating CO equivalent:', error);
           // Fallback to PY if CO calculation fails
         }
       }
 
-      // Your trophy allocation based on HP ratio
+      // Your trophy allocation based on soul-bound HP ratio
+      // QP share: (yourSoulBoundHp / totalSoulBoundHp) * 1B QP
+      // Trophy allocation: yourQP / 1M QP (capped at 1000)
       const yourTrophyAllocation = trophyDistribution.yourTrophies;
 
       // Mint trophy NFT (on-chain, fully transferable, permanent)

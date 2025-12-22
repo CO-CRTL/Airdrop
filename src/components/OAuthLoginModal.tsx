@@ -32,8 +32,6 @@ interface OAuthLoginModalProps {
   onCreateWallet: () => void;
   onNumberLogin: () => void;
   onEmailLogin: () => void;
-  excludeProviders?: string[]; // Provider IDs to exclude from the modal
-  allowVPNForLogin?: boolean; // Allow VPN providers for login (Key) even if excluded from settings
 }
 
 
@@ -84,8 +82,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
   onCreateWallet,
   onNumberLogin,
   onEmailLogin,
-  excludeProviders = [],
-  allowVPNForLogin = false,
 }) => {
   const { theme } = useTheme();
   const { t, currentLanguage, setLanguage, getAvailableLanguages } = useLanguage();
@@ -280,22 +276,14 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     ['google', 'discord', 'pinterest'],
     // Secondary OAuth Providers  
     ['unity', 'microsoft', 'twitch', 'github'],
-    // Gaming Platforms
-    ['blizzard', 'kick'],
     // Meta Ecosystem (Facebook OAuth)
     ['instagram', 'threads', 'messenger', 'whatsapp'],
     // Social Media Platforms
     ['snapchat', 'twitter'],
-    // E-Commerce & Marketplace
-    ['amazon', 'shopify'],
-    // Image Sharing Platforms
-    ['flickr', 'imgur'],
-    // Crypto Exchanges
-    ['toolbit'],
     // Web Browsers
     ['bing', 'edge', 'chrome', 'firefox', 'safari', 'brave'],
     // Additional OAuth Providers
-    ['slack', 'reddit', 'stripe'],
+    ['shopify', 'slack', 'reddit', 'stripe'],
   ];
 
   // Additional options (bottom section)
@@ -420,32 +408,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         // 🔍 MUSIC DISCOVERY & SOCIAL PLATFORMS
         case 'lastfm':
           result = await oauthService.signInWithLastfm();
-          break;
-        
-        // 🎮 GAMING PLATFORMS
-        case 'blizzard':
-          result = await oauthService.signInWithBlizzard();
-          break;
-        case 'kick':
-          result = await oauthService.signInWithKick();
-          break;
-        
-        // 🛒 E-COMMERCE & MARKETPLACE
-        case 'amazon':
-          result = await oauthService.signInWithAmazon();
-          break;
-        
-        // 📷 IMAGE SHARING PLATFORMS
-        case 'flickr':
-          result = await oauthService.signInWithFlickr();
-          break;
-        case 'imgur':
-          result = await oauthService.signInWithImgur();
-          break;
-        
-        // 💱 CRYPTO EXCHANGES
-        case 'toolbit':
-          result = await oauthService.signInWithToolbit();
           break;
         
         // 📹 VIDEO PLATFORMS WITH MUSIC CONTENT
@@ -643,47 +605,23 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
         case 'qantas':
           result = await oauthService.signInWithQantas();
           break;
-        // 🔒 VPN PROVIDERS - Allowed for login (Key) but excluded from settings
+        // 🔒 VPN PROVIDERS
         case 'nordvpn':
-          if (excludeProviders.includes('nordvpn') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithNordVPN();
           break;
         case 'expressvpn':
-          if (excludeProviders.includes('expressvpn') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithExpressVPN();
           break;
         case 'protonvpn':
-          if (excludeProviders.includes('protonvpn') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithProtonVPN();
           break;
         case 'surfshark':
-          if (excludeProviders.includes('surfshark') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithSurfshark();
           break;
         case 'mullvad':
-          if (excludeProviders.includes('mullvad') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithMullvad();
           break;
         case 'cyberghost':
-          if (excludeProviders.includes('cyberghost') && !allowVPNForLogin) {
-            Alert.alert('Not Available', 'VPN providers are available in Apps and Shop sections');
-            return;
-          }
           result = await oauthService.signInWithCyberghost();
           break;
         // 🛒 SUPERMARKETS
@@ -748,11 +686,6 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
       color: theme.colors.primary,
     };
   };
-
-  // Filter out excluded providers from oauthProviders array
-  const filteredOAuthProviders = oauthProviders.map(row => 
-    row.filter(providerId => !excludeProviders.includes(providerId))
-  ).filter(row => row.length > 0);
 
   const renderProviderButton = (providerId: string) => {
     const provider = getProviderConfig(providerId);
@@ -821,7 +754,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
     const hasDiscord = providers.includes('discord');
     
     return (
-      <View key={index} style={styles.providerRow}>
+    <View key={index} style={styles.providerRow}>
         {providers.map((providerId) => {
           if (providerId === 'discord') {
             return (
@@ -833,8 +766,8 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
                 >
                   <Ionicons name="qr-code" size={16} color="#FFFFFF" />
                 </TouchableOpacity>
-              </View>
-            );
+    </View>
+  );
           }
           return renderProviderButton(providerId);
         })}
@@ -992,7 +925,7 @@ const OAuthLoginModal: React.FC<OAuthLoginModalProps> = ({
 
             {/* OAuth Providers Grid - Real OAuth Providers Only */}
             <View style={styles.providersContainer}>
-              {filteredOAuthProviders.map(renderProviderRow)}
+              {oauthProviders.map(renderProviderRow)}
             </View>
 
             {/* Discovered Tokens/Coins Section - Auto-appearing from OAuth and on-chain */}

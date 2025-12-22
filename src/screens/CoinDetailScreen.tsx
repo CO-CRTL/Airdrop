@@ -9,7 +9,6 @@ import TapToolsService from '../services/TapToolsService';
 import LeaderboardService from '../services/LeaderboardService';
 import DispenserTokensService from '../services/DispenserTokensService';
 import ChainInteractionChat from '../components/coin/ChainInteractionChat';
-import { openChatWithChartShare, generateCoinDeepLink } from '../utils/chatSharing';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'CoinDetail'>;
 
@@ -59,30 +58,6 @@ const CoinDetailScreen: React.FC = () => {
   };
     run();
   }, [coinId, sourceTab]);
-
-  // Set up header share button
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity
-          style={{ marginRight: 12 }}
-          onPress={handleShareChart}
-        >
-          <Ionicons name="share-outline" size={22} color="#111827" />
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation, coinId, coinData, chart]);
-
-  const handleShareChart = () => {
-    openChatWithChartShare(navigation, {
-      kind: 'coin',
-      id: coinId,
-      title: coinData?.name || coinId,
-      timeframe: '7d',
-      deepLink: generateCoinDeepLink(coinId, coinData?.symbol),
-    });
-  };
 
   useEffect(() => {
     const run = async () => {

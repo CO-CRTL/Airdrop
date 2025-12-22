@@ -1239,6 +1239,20 @@ class CustomQueueService {
         
         // Update current window stats
         await this.updateQueueWindow(queueId, currentWindow.windowNumber, walletAddress);
+        
+        // Record play for trophy calculation
+        // Windows are per-account internal clock (24-hour windows starting from first sign)
+        // All plays within a 24-hour window are contained in that window
+        try {
+          const PYTrophyCalculationService = (await import('./PYTrophyCalculationService')).default;
+          const pyTrophyService = PYTrophyCalculationService.getInstance();
+          const epoch = this.getEpochNumber(now);
+          const windowId = `${queueId}_${currentWindow.windowNumber}_${walletAddress}`; // Unique window ID per account
+          await pyTrophyService.recordPlay(epoch, walletAddress, windowId, queueId);
+        } catch (error) {
+          console.error('Error recording play for trophy calculation:', error);
+          // Don't fail the mint if trophy recording fails
+        }
       }
 
       return { success: true };

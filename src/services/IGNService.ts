@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import CloudSaveService from './CloudSaveService';
 import RealTimeEpochService from './RealTimeEpochService';
 import ADAHandleService from './ADAHandleService';
+import CredentialMintingService from './CredentialMintingService';
 
 export interface IGN {
   id: string;
@@ -181,13 +182,39 @@ class IGNService {
     epoch: number
   ): Promise<{ success: boolean; transactionHash?: string; error?: string }> {
     try {
-      // TODO: Integrate with actual blockchain minting service
-      // For now, return mock transaction hash
-      const transactionHash = `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      
+      const credentialService = CredentialMintingService.getInstance();
+      const credentialData = {
+        certificateNumber: `ign-${epoch}-${ign}`,
+        recipientName: `@${ign}`,
+        recipientWallet: walletAddress,
+        issueDate: new Date().toISOString(),
+        credentialType: 'authenticity' as const,
+        issuer: 'IGN Registry',
+        includeImage: false,
+        metadata: {
+          ign,
+          epoch,
+          mintedAt: new Date().toISOString(),
+        },
+      };
+
+      const result = await credentialService.mintCredential({
+        policyId: `ign_epoch_${epoch}`,
+        recipientWallet: walletAddress,
+        credentialData,
+        mintedAs: 'nft',
+      });
+
+      if (!result.success || !(result.cardanoTxHash || result.ergoBackupTxHash)) {
+        return {
+          success: false,
+          error: result.error || 'Failed to mint on-chain',
+        };
+      }
+
       return {
         success: true,
-        transactionHash,
+        transactionHash: result.cardanoTxHash || result.ergoBackupTxHash,
       };
     } catch (error) {
       return {

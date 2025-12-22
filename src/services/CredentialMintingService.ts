@@ -220,14 +220,14 @@ export default class CredentialMintingService {
         return { success: false, error: cardanoResult.error };
       }
       
-      // 3. Backup mint on any chain (ERGO default, but can be any chain)
-      // ERGO backups can be on any chain - ERG is recommended as the default option
+      // 3. Backup mint on any chain (QP default - cheapest chain, main option)
+      // ERGO backups can be on any chain - QP is the cheapest chain and main option
       // You can mint on any chain, cheapest via Iagon ZKs (settles back on Cardano)
       // Nodes run both chains to be aligned
       const MultiChainBackupMintingService = (await import('./MultiChainBackupMintingService')).default;
       const backupResult = await MultiChainBackupMintingService.mintWithBackup({
         primaryChain: 'cardano',
-        backupChain: 'ergo', // Default to ERGO, but can be any chain
+        backupChain: 'qp', // Default to QP (cheapest chain, main option), but can be any chain
         recipientAddress: params.recipientWallet,
         mintedAs,
         metadata: {

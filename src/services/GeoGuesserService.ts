@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const client = generateClient<Schema>();
 
-export interface GeoGuesserGame {
+export interface TreasureHuntGame {
   id: string;
   location: TouristLocation;
   options: TouristLocation[];
@@ -26,7 +26,7 @@ export interface GeoGuesserGame {
   expiresAt: string;
 }
 
-export interface GeoGuesserSubmission {
+export interface TreasureHuntSubmission {
   gameId: string;
   userId: string;
   answerIndex: number;
@@ -34,21 +34,21 @@ export interface GeoGuesserSubmission {
   submittedAt: string;
 }
 
-class GeoGuesserService {
-  private static instance: GeoGuesserService;
+class TreasureHuntService {
+  private static instance: TreasureHuntService;
   private airdropService = LocationAirdropService.getInstance();
-  private readonly STORAGE_KEY = 'geoguesser_games';
-  private readonly SUBMISSIONS_KEY = 'geoguesser_submissions';
+  private readonly STORAGE_KEY = 'treasurehunt_games';
+  private readonly SUBMISSIONS_KEY = 'treasurehunt_submissions';
 
-  public static getInstance(): GeoGuesserService {
-    if (!GeoGuesserService.instance) {
-      GeoGuesserService.instance = new GeoGuesserService();
+  public static getInstance(): TreasureHuntService {
+    if (!TreasureHuntService.instance) {
+      TreasureHuntService.instance = new TreasureHuntService();
     }
-    return GeoGuesserService.instance;
+    return TreasureHuntService.instance;
   }
 
   /**
-   * Create a GeoGuesser game with optional wagering
+   * Create a Treasure Hunt game with optional wagering
    */
   async createGame(params: {
     categories?: POICategory[];
@@ -56,7 +56,7 @@ class GeoGuesserService {
     location?: { lat: number; lng: number };
     wagerAmount?: number;
     wagerCurrency?: string;
-  }): Promise<GeoGuesserGame> {
+  }): Promise<TreasureHuntGame> {
     try {
       // Load tourist locations
       const userLocation = params.location || { lat: 0, lng: 0 };
@@ -82,8 +82,8 @@ class GeoGuesserService {
       const options = [randomLocation, ...wrongAnswers].sort(() => Math.random() - 0.5);
       const correctAnswer = options.findIndex(l => l.id === randomLocation.id);
 
-      const game: GeoGuesserGame = {
-        id: `geoguesser_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      const game: TreasureHuntGame = {
+        id: `treasurehunt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         location: randomLocation,
         options,
         correctAnswer,
@@ -121,7 +121,7 @@ class GeoGuesserService {
 
       return game;
     } catch (error) {
-      console.error('Error creating GeoGuesser game:', error);
+      console.error('Error creating Treasure Hunt game:', error);
       throw error;
     }
   }
@@ -158,7 +158,7 @@ class GeoGuesserService {
       const isCorrect = params.answerIndex === game.correctAnswer;
 
       // Record submission
-      const submission: GeoGuesserSubmission = {
+      const submission: TreasureHuntSubmission = {
         gameId: params.gameId,
         userId: params.userId,
         answerIndex: params.answerIndex,
@@ -179,10 +179,10 @@ class GeoGuesserService {
       let reward;
       if (isCorrect) {
         if (game.wager && game.wager.pool > 0) {
-          // Winner takes portion of pool (or all if last participant)
+          // Winner takes full pool (peer-to-peer, no platform fee)
           reward = {
             type: 'crypto' as const,
-            value: game.wager.pool * 0.8, // 80% to winner, 20% platform fee
+            value: game.wager.pool,
             currency: game.wager.currency,
           };
         } else if (game.reward) {
@@ -205,7 +205,7 @@ class GeoGuesserService {
 
       return { correct: isCorrect, reward };
     } catch (error) {
-      console.error('Error submitting GeoGuesser answer:', error);
+      console.error('Error submitting Treasure Hunt answer:', error);
       return { correct: false, error: 'Failed to submit answer' };
     }
   }
@@ -216,7 +216,7 @@ class GeoGuesserService {
   async getActiveGames(params?: {
     difficulty?: 'easy' | 'medium' | 'hard';
     hasWager?: boolean;
-  }): Promise<GeoGuesserGame[]> {
+  }): Promise<TreasureHuntGame[]> {
     try {
       const games = await this.getAllGames();
       const now = new Date();
@@ -238,7 +238,7 @@ class GeoGuesserService {
   /**
    * Get game by ID
    */
-  async getGame(gameId: string): Promise<GeoGuesserGame | null> {
+  async getGame(gameId: string): Promise<TreasureHuntGame | null> {
     try {
       const games = await this.getAllGames();
       return games.find(g => g.id === gameId) || null;
@@ -251,7 +251,7 @@ class GeoGuesserService {
   /**
    * Get user's submissions
    */
-  async getUserSubmissions(userId: string): Promise<GeoGuesserSubmission[]> {
+  async getUserSubmissions(userId: string): Promise<TreasureHuntSubmission[]> {
     try {
       const submissions = await this.getAllSubmissions();
       return submissions.filter(s => s.userId === userId);
@@ -271,33 +271,34 @@ class GeoGuesserService {
     }
   }
 
-  private async saveGame(game: GeoGuesserGame): Promise<void> {
+  private async saveGame(game: TreasureHuntGame): Promise<void> {
     const games = await this.getAllGames();
     games.push(game);
     await AsyncStorage.setItem(this.STORAGE_KEY, JSON.stringify(games));
   }
 
-  private async getAllGames(): Promise<GeoGuesserGame[]> {
+  private async getAllGames(): Promise<TreasureHuntGame[]> {
     const data = await AsyncStorage.getItem(this.STORAGE_KEY);
     return data ? JSON.parse(data) : [];
   }
 
-  private async saveSubmission(submission: GeoGuesserSubmission): Promise<void> {
+  private async saveSubmission(submission: TreasureHuntSubmission): Promise<void> {
     const submissions = await this.getAllSubmissions();
     submissions.push(submission);
     await AsyncStorage.setItem(this.SUBMISSIONS_KEY, JSON.stringify(submissions));
   }
 
-  private async getAllSubmissions(): Promise<GeoGuesserSubmission[]> {
+  private async getAllSubmissions(): Promise<TreasureHuntSubmission[]> {
     const data = await AsyncStorage.getItem(this.SUBMISSIONS_KEY);
     return data ? JSON.parse(data) : [];
   }
 
-  private async getSubmission(gameId: string, userId: string): Promise<GeoGuesserSubmission | null> {
+  private async getSubmission(gameId: string, userId: string): Promise<TreasureHuntSubmission | null> {
     const submissions = await this.getAllSubmissions();
     return submissions.find(s => s.gameId === gameId && s.userId === userId) || null;
   }
 }
 
-export default GeoGuesserService;
+export default TreasureHuntService;
+
 

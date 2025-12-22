@@ -126,3 +126,57 @@ Thank you to all contributors and community members who help make this project p
 
 **Remember**: This is a public, open-source project. Fork it, experiment, and contribute back when you're ready. We're all building the future together! 🚀
 
+
+
+
+
+
+
+
+EXPO - (SEPERATE GITHU)
+
+## 🎁 Contributing to Expo
+
+This project contributes **OAuth Wallet Connector** packages to the Expo ecosystem:
+
+### Published Packages
+
+- **`expo-oauth-wallet-connector`** - Connect any OAuth provider to wallet creation
+  - [npm](https://www.npmjs.com/package/expo-oauth-wallet-connector)
+  - [Expo Docs](https://docs.expo.dev/versions/latest/sdk/oauth-wallet-connector/)
+  - [GitHub](https://github.com/expo/expo/tree/main/packages/expo-oauth-wallet-connector)
+
+### Features
+
+- 🔐 OAuth-to-Wallet: Create wallets from Google, Discord, GitHub, Apple, etc.
+- 🔒 Secure: Uses `expo-secure-store` and `expo-crypto` for key management
+- 🌐 Multi-Provider: Supports 50+ OAuth providers
+- 📱 Cross-Platform: Works on iOS, Android, and Web
+- 🎯 Cardano Ready: Generates CIP-30 compatible wallets
+
+### Installation
+
+npx expo install expo-oauth-wallet-connector### Usage
+ript
+import { OAuthWalletConnector } from 'expo-oauth-wallet-connector';
+
+const connector = OAuthWalletConnector.getInstance();
+const result = await connector.connectOAuthToWallet('google', userId, pin);## 🔗 Expo Ecosystem
+
+Built with and for:
+- [Expo SDK 54+](https://docs.expo.dev/)
+- [Expo Secure Store](https://docs.expo.dev/versions/latest/sdk/securestore/)
+- [Expo Crypto](https://docs.expo.dev/versions/latest/sdk/crypto/)
+- [Expo Web Browser](https://docs.expo.dev/versions/latest/sdk/webbrowser/)
+
+
+expo-oauth-wallet-connector/
+├── src/
+│   ├── OAuthWalletConnector.ts    # Main connector service
+│   ├── OnboarderService.ts         # Wallet creation from OAuth
+│   ├── OAuthService.ts             # OAuth provider integrations
+│   └── types.ts                    # TypeScript interfaces
+├── package.json
+├── README.md
+├── LICENSE
+└── expo-module.config.json

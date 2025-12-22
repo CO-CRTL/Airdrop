@@ -27,6 +27,8 @@ export interface LocationAirdrop {
   expiresAt?: string;
   maxClaims: number;
   currentClaims: number;
+  totalAmount?: number; // total pot to be distributed
+  recipientsCount?: number; // planned recipients
   requiresCameraScan: boolean;
   requiresLocationCheck: boolean;
   linkedQueueId?: string;
@@ -69,6 +71,7 @@ class LocationAirdropService {
   private readonly STORAGE_KEY = 'location_airdrops';
   private readonly TOURIST_LOCATIONS_KEY = 'tourist_locations';
   private readonly MIN_COIN_VALUE = 0.01; // 1 cent minimum for coin airdrops
+  private readonly MILE_IN_METERS = 1609.34;
 
   public static getInstance(): LocationAirdropService {
     if (!LocationAirdropService.instance) {
@@ -90,6 +93,8 @@ class LocationAirdropService {
     rewardType: 'crypto' | 'non_crypto' | 'gift';
     rewardValue: number;
     rewardCurrency: string;
+    totalAmount?: number;
+    recipientsCount?: number;
     placementType: 'random' | 'tourist_spot' | 'vicinity' | 'custom';
     location?: { lat: number; lng: number; radius?: number };
     touristSpotId?: string;
@@ -110,33 +115,33 @@ class LocationAirdropService {
       let finalLocation: { lat: number; lng: number; radius: number };
 
       if (params.placementType === 'random' && params.location) {
-        // Random placement within 2-5 mile radius
-        const randomOffset = this.randomOffset(2, 5); // miles
+        // Random placement within 1-3 mile radius for coindrops
+        const randomOffset = this.randomOffset(1, 3); // miles
         finalLocation = {
           lat: params.location.lat + randomOffset.lat,
           lng: params.location.lng + randomOffset.lng,
-          radius: 100, // 100m collection radius
+          radius: this.MILE_IN_METERS, // 1 mile default
         };
       } else if (params.placementType === 'tourist_spot' && params.touristSpotId) {
         const spot = await this.getTouristLocation(params.touristSpotId);
         finalLocation = {
           lat: spot.coordinates.lat,
           lng: spot.coordinates.lng,
-          radius: 100,
+          radius: this.MILE_IN_METERS,
         };
       } else if (params.placementType === 'vicinity' && params.location) {
-        // Random within 100m radius
-        const randomOffset = this.randomOffset(0, 0.062); // ~100m in miles
+        // Vicinity via threads/Bluetooth — keep tight but slightly larger than 100m
+        const randomOffset = this.randomOffset(0, 0.12); // ~200m in miles
         finalLocation = {
           lat: params.location.lat + randomOffset.lat,
           lng: params.location.lng + randomOffset.lng,
-          radius: 100,
+          radius: 200, // ~200m for private vicinity drops
         };
       } else if (params.location) {
         finalLocation = {
           lat: params.location.lat,
           lng: params.location.lng,
-          radius: params.location.radius || 100,
+          radius: params.location.radius || this.MILE_IN_METERS,
         };
       } else {
         throw new Error('Location required for airdrop placement');
@@ -152,10 +157,12 @@ class LocationAirdropService {
         rewardType: params.rewardType,
         rewardValue: params.rewardValue,
         rewardCurrency: params.rewardCurrency,
+        totalAmount: params.totalAmount,
+        recipientsCount: params.recipientsCount,
         location: finalLocation,
         placementType: params.placementType,
         mode: params.mode || 'both',
-        scanRadius: params.scanRadius || 100,
+        scanRadius: params.scanRadius || this.MILE_IN_METERS,
         maxClaims: params.maxClaims || 1,
         currentClaims: 0,
         requiresCameraScan: params.requiresCameraScan ?? true,
@@ -174,15 +181,19 @@ class LocationAirdropService {
           userId: params.userId,
           coinId: params.coinId,
           coinName: params.coinName,
+          coinSymbol: params.coinSymbol,
+          coinImage: params.coinImage,
           rewardType: params.rewardType,
           rewardValue: params.rewardValue,
           rewardCurrency: params.rewardCurrency,
+          totalAmount: params.totalAmount,
+          recipientsCount: params.recipientsCount,
           locationLat: finalLocation.lat,
           locationLng: finalLocation.lng,
           locationRadius: finalLocation.radius,
           placementType: params.placementType,
           mode: params.mode || 'both',
-          scanRadius: params.scanRadius || 100,
+          scanRadius: params.scanRadius || this.MILE_IN_METERS,
           maxClaims: params.maxClaims || 1,
           requiresCameraScan: params.requiresCameraScan ?? true,
           linkedQueueId: params.linkedQueueId,
@@ -229,7 +240,7 @@ class LocationAirdropService {
         return { success: false, error: 'Already claimed' };
       }
 
-      // Check location proximity
+      // Check location proximity (allow >1 mile drops)
       const distance = this.calculateDistance(
         params.userLocation,
         airdrop.location
@@ -473,4 +484,5 @@ class LocationAirdropService {
 }
 
 export default LocationAirdropService;
+
 

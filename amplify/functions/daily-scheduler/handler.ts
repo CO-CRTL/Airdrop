@@ -175,7 +175,7 @@ export const handler: Handler = async (event) => {
       console.error('Error creating SettlementWindow:', e);
     }
 
-    // === Record unique wallet plays for trophy calculation ===
+    // === Record plays for trophy calculation ===
     try {
       // Get current epoch
       const cardanoEpoch0Start = new Date('2017-09-23T21:44:51Z').getTime();
@@ -183,47 +183,52 @@ export const handler: Handler = async (event) => {
       const currentEpoch = Math.floor((Date.now() - cardanoEpoch0Start) / epochDurationMs);
       const priorEpoch = currentEpoch - 1;
       
-      // Trophy system: 1000 trophies (1M QP equivalent) per epoch
-      // Distribution: YourHp/TotalHp * 1000
-      // TotalHp = 1M QP + X PY (X = unique wallets * 0.0005 PY from prior epoch)
-      // Each play = 0.0005 PY
-      // CO can be used instead of PY (frees PY for voting)
+      // Trophy system: Unlimited minting, QP capped at 1B per epoch (1000 trophies max)
+      // Distribution: (yourSoulBoundHp / totalSoulBoundHp) * 1B QP
+      // Cost: (totalPlaysPriorEpoch / 5) * 0.0005 PY
+      // Last epoch's unique window count represents cost for current epoch
+      // Windows are per-account internal clock (24-hour windows starting from first sign)
       
-      // Query unique wallet plays from prior epoch
-      // This would typically query from mining verification or queue activity
+      // Query plays from prior epoch for cost calculation
+      // This would typically query from queue mint activities or verified mining
       // For now, we'll use verified mining users as a proxy
-      const uniqueWallets = new Set<string>();
+      const uniqueWindows = new Set<string>();
+      let totalPlays = 0;
       
-      // Get unique wallets from verified mining data (proxy for unique plays)
+      // Get unique windows and total plays from verified mining data
       if (verifiedMiningData && verifiedMiningData.length > 0) {
         verifiedMiningData.forEach(data => {
-          if (data.userId) {
-            uniqueWallets.add(data.userId);
+          if (data.userId && data.walletAddress) {
+            // Create unique window ID (account-specific 24h window)
+            // In production, this would use actual window tracking from CustomQueueService
+            const windowId = `main_${priorEpoch}_${data.walletAddress}`;
+            if (!uniqueWindows.has(windowId)) {
+              uniqueWindows.add(windowId);
+            }
+            totalPlays += 1;
           }
         });
       }
       
-      const uniqueWalletCount = uniqueWallets.size;
-      const pyContribution = uniqueWalletCount * 0.0005; // X PY from prior epoch
-      const totalHp = 1000000 + pyContribution; // 1M QP + X PY
+      const uniqueWindowCount = uniqueWindows.size;
+      const playsPerDay = totalPlays / 5; // Total plays / 5 days
+      const mintingCost = playsPerDay * 0.0005; // Cost: (totalPlays / 5) * 0.0005 PY
       
       if (process.env.NODE_ENV !== 'production') {
-        console.log(`Epoch ${currentEpoch} Trophy Distribution:`);
-        console.log(`- Prior epoch (${priorEpoch}) unique wallets: ${uniqueWalletCount}`);
-        console.log(`- PY contribution: ${pyContribution} PY`);
-        console.log(`- Total HP: ${totalHp} (1M QP + ${pyContribution} PY)`);
-        console.log(`- Trophies to distribute: 1000 (1M QP equivalent)`);
-        console.log(`- Distribution: YourHp/TotalHp * 1000`);
+        console.log(`Epoch ${currentEpoch} Trophy System:`);
+        console.log(`- Prior epoch (${priorEpoch}) unique windows: ${uniqueWindowCount}`);
+        console.log(`- Prior epoch total plays: ${totalPlays}`);
+        console.log(`- Plays per day: ${playsPerDay}`);
+        console.log(`- Minting cost for current epoch: ${mintingCost} PY`);
+        console.log(`- Max QP per epoch: 1,000,000,000 (1000 trophies max)`);
+        console.log(`- Distribution: (yourSoulBoundHp / totalSoulBoundHp) * 1B QP`);
       }
       
       // In production, this would call PYTrophyCalculationService to record epoch play data
-      // const PYTrophyCalculationService = (await import('../../src/services/PYTrophyCalculationService')).default;
-      // const pyTrophyService = PYTrophyCalculationService.getInstance();
-      // for (const walletId of uniqueWallets) {
-      //   await pyTrophyService.recordWalletPlay(priorEpoch, walletId, windowNumber);
-      // }
+      // Plays are already recorded when recordQueueMint is called
+      // This section is for logging/aggregation purposes
     } catch (e) {
-      console.error('Error recording wallet plays for trophy calculation:', e);
+      console.error('Error recording plays for trophy calculation:', e);
     }
 
     return {

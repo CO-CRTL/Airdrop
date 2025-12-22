@@ -27,10 +27,6 @@ import AppsService, {
 } from '../services/AppsService';
 import TickerVotingService from '../services/TickerVotingService';
 import PlatformSDKService from '../services/PlatformSDKService';
-import AppStorePostingService from '../services/AppStorePostingService';
-import AppPostingAPIService from '../services/AppPostingAPIService';
-import OAuthAppVotingService from '../services/OAuthAppVotingService';
-import { useAuth } from '../context/UnifiedAuthContext';
 import type { RootStackParamList } from '../navigation/types';
 
 const { width } = Dimensions.get('window');
@@ -40,13 +36,9 @@ type AppsScreenRouteProp = RouteProp<RootStackParamList, 'Apps'>;
 const AppsScreen: React.FC = () => {
   const route = useRoute<AppsScreenRouteProp>();
   const { theme } = useTheme();
-  const { user } = useAuth();
   const appsService = AppsService.getInstance();
   const tickerService = TickerVotingService.getInstance();
   const sdkService = PlatformSDKService.getInstance();
-  const postingService = AppStorePostingService.getInstance();
-  const apiService = AppPostingAPIService.getInstance();
-  const oauthVotingService = OAuthAppVotingService.getInstance();
 
   const initialCategory = route.params?.initialCategory as AppCategory | undefined;
   const initialOAuthProviderId = route.params?.initialOAuthProviderId;
@@ -66,16 +58,6 @@ const AppsScreen: React.FC = () => {
   const [sortBy, setSortBy] = useState<'popularity' | 'name' | 'date' | 'downloads' | 'clicks' | 'active'>('popularity');
   const [activeTab, setActiveTab] = useState<'my-apps' | 'store' | 'live' | 'sdks'>('store');
   const [enableMultiPlatform, setEnableMultiPlatform] = useState(true);
-  // New filter states
-  const [appSource, setAppSource] = useState<'all' | 'web' | 'store'>('all'); // WEB/STORE -> OAuth
-  const [crossPlatform, setCrossPlatform] = useState<boolean | null>(null); // Cross-platform No/Yes
-  const [selectedDevices, setSelectedDevices] = useState<AppPlatform[]>([]); // Devices filter
-  const [isFree, setIsFree] = useState<boolean | null>(null); // Free Yes/No
-  const [maxBudget, setMaxBudget] = useState<number | null>(null); // Budget 0+ <-> $100 (null = infinite)
-  const [supportsCrypto, setSupportsCrypto] = useState<boolean | null>(null); // Crypto toggle (P2E)
-  const [requiresOnline, setRequiresOnline] = useState<boolean | null>(null); // Online/Offline
-  const [gameMode, setGameMode] = useState<'singleplayer' | 'multiplayer' | 'both' | 'all'>('all'); // Singleplayer/Multiplayer
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   useEffect(() => {
     loadApps();
@@ -83,10 +65,7 @@ const AppsScreen: React.FC = () => {
 
   useEffect(() => {
     filterApps();
-  }, [
-    selectedCategory, selectedPricing, selectedType, selectedPlatform, timeFrame, isGlobal, searchQuery, sortBy, apps, activeTab,
-    appSource, crossPlatform, selectedDevices, isFree, maxBudget, supportsCrypto, requiresOnline, gameMode
-  ]);
+  }, [selectedCategory, selectedPricing, selectedType, selectedPlatform, timeFrame, isGlobal, searchQuery, sortBy, apps, activeTab]);
 
   const loadApps = async () => {
     try {
@@ -134,42 +113,6 @@ const AppsScreen: React.FC = () => {
     if (selectedType !== 'all') filters.type = selectedType;
     if (selectedPlatform !== 'all') filters.platform = selectedPlatform;
     if (searchQuery) filters.searchQuery = searchQuery;
-    
-    // New filters
-    if (appSource === 'web') {
-      filters.isWebApp = true;
-      filters.isOAuthProvider = true; // Web apps use OAuth
-    } else if (appSource === 'store') {
-      filters.isWebApp = false;
-    }
-    
-    if (crossPlatform !== null) {
-      filters.crossPlatform = crossPlatform;
-    }
-    
-    if (selectedDevices.length > 0) {
-      filters.devices = selectedDevices;
-    }
-    
-    if (isFree === true) {
-      filters.pricing = 'free';
-    } else if (isFree === false && maxBudget !== null) {
-      filters.maxBudget = maxBudget;
-    } else if (maxBudget !== null) {
-      filters.maxBudget = maxBudget;
-    }
-    
-    if (supportsCrypto !== null) {
-      filters.supportsCrypto = supportsCrypto;
-    }
-    
-    if (requiresOnline !== null) {
-      filters.requiresOnline = requiresOnline;
-    }
-    
-    if (gameMode !== 'all') {
-      filters.gameMode = gameMode;
-    }
 
     filtered = appsService.getFilteredApps(filters);
 
@@ -198,34 +141,6 @@ const AppsScreen: React.FC = () => {
 
   const handleVote = async (app: App) => {
     try {
-      if (!user?.userId) {
-        Alert.alert('Login Required', 'Please login to vote');
-        return;
-      }
-
-      // Try OAuth voting first (vote with all connected OAuth providers)
-      const oauthVoteResult = await oauthVotingService.voteForAppWithAllOAuth(user.userId, app.id);
-      
-      if (oauthVoteResult.success && oauthVoteResult.votesCreated > 0) {
-        // Also do regular ticker vote
-        const canVote = await tickerService.canUserVote();
-        if (canVote) {
-          await appsService.voteForApp(app.id);
-        }
-
-        // Update local state
-        setApps(prev => prev.map(a => 
-          a.id === app.id ? { ...a, tickerVotes: a.tickerVotes + oauthVoteResult.votesCreated } : a
-        ));
-        
-        Alert.alert(
-          'Vote Submitted', 
-          `Your vote has been recorded with ${oauthVoteResult.votesCreated} OAuth provider(s)!`
-        );
-        return;
-      }
-
-      // Fallback to regular voting
       const canVote = await tickerService.canUserVote();
       if (!canVote) {
         Alert.alert('Daily Vote Limit Reached', 'You can only vote a limited number of times per day.');
@@ -641,60 +556,6 @@ const AppsScreen: React.FC = () => {
                   </Text>
                 </View>
               )}
-
-              <View style={styles.modalSection}>
-                <Text style={[styles.modalSectionTitle, { color: theme.colors.text }]}>App Store Posting</Text>
-                <Text style={[styles.oauthInfo, { color: theme.colors.textSecondary, marginBottom: 12 }]}>
-                  Post this app to all app stores via API or on-chain wallet transaction.
-                </Text>
-                <TouchableOpacity
-                  style={[styles.postButton, { backgroundColor: theme.colors.primary }]}
-                  onPress={async () => {
-                    if (!user?.userId) {
-                      Alert.alert('Login Required', 'Please login to post apps');
-                      return;
-                    }
-                    Alert.alert(
-                      'Post App',
-                      'Choose posting method:',
-                      [
-                        {
-                          text: 'Via API',
-                          onPress: async () => {
-                            const apiKeyResult = await apiService.generateAPIKey(user.userId);
-                            if (apiKeyResult.success && apiKeyResult.apiKey) {
-                              Alert.alert('API Key Generated', `Your API key: ${apiKeyResult.apiKey}\n\nUse this to post apps via API.`);
-                            }
-                          },
-                        },
-                        {
-                          text: 'On-Chain (All Stores)',
-                          onPress: () => {
-                            Alert.alert(
-                              'On-Chain Posting',
-                              'Posting on-chain will automatically post to all app stores. Please complete the on-chain transaction first.',
-                              [
-                                { text: 'Cancel', style: 'cancel' },
-                                {
-                                  text: 'Continue',
-                                  onPress: () => {
-                                    // In a real implementation, this would trigger wallet connection
-                                    // and on-chain transaction
-                                    Alert.alert('Info', 'On-chain posting requires wallet connection and transaction. This feature will be available after wallet integration.');
-                                  },
-                                },
-                              ]
-                            );
-                          },
-                        },
-                        { text: 'Cancel', style: 'cancel' },
-                      ]
-                    );
-                  }}
-                >
-                  <Text style={styles.postButtonText}>Post to App Stores</Text>
-                </TouchableOpacity>
-              </View>
             </ScrollView>
 
             <View style={styles.modalFooter}>
@@ -791,15 +652,6 @@ const AppsScreen: React.FC = () => {
       {renderPricingFilter()}
       {renderTypeFilter()}
       {renderTimeFrameFilter()}
-      
-      {/* New Enhanced Filters */}
-      {renderAppSourceFilter()}
-      {renderCrossPlatformFilter()}
-      {renderFreeBudgetFilter()}
-      {renderCryptoFilter()}
-      {renderOnlineOfflineFilter()}
-      {renderGameModeFilter()}
-      {renderDevicesFilter()}
 
       {/* Regional/Global Toggle */}
       <View style={styles.regionalToggleContainer}>
@@ -1066,39 +918,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginVertical: 8,
-    gap: 8,
-  },
-  filterLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    minWidth: 100,
-  },
-  filterButtonRow: {
-    flexDirection: 'row',
-    gap: 8,
-    flex: 1,
-  },
-  budgetSliderContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-    paddingLeft: 100,
-  },
-  budgetLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  budgetInputButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
   sortContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1336,18 +1155,6 @@ const styles = StyleSheet.create({
   oauthInfo: {
     fontSize: 14,
     lineHeight: 20,
-  },
-  postButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  postButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
   },
   modalFooter: {
     padding: 20,

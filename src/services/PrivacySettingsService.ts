@@ -12,7 +12,7 @@ export interface ChatDeletionSettings {
   lastCleanup: Date;
 }
 
-export default class PrivacySettingsService {
+exp                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         rt default class PrivacySettingsService {
   private static instance: PrivacySettingsService;
   private settings: PrivacySettings;
   private chatSettings: ChatDeletionSettings;

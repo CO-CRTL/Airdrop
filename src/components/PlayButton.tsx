@@ -61,8 +61,8 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
 
   return (
     <>
-      <TouchableOpacity style={styles.btn} onPress={onLoginRequired}>
-        <Text style={styles.txt}>Play</Text>
+    <TouchableOpacity style={styles.btn} onPress={onLoginRequired}>
+      <Text style={styles.txt}>Play</Text>
         {(pendingUpdate || pendingHardfork) && (
           <View style={styles.notificationBadge}>
             <Ionicons name="alert-circle" size={16} color="#FFFFFF" />
@@ -100,7 +100,7 @@ const PlayButton: React.FC<PlayButtonProps> = ({ onLoginRequired }) => {
               </TouchableOpacity>
               <TouchableOpacity style={styles.viewButton} onPress={handleViewDetails}>
                 <Text style={styles.viewButtonText}>View Details</Text>
-              </TouchableOpacity>
+    </TouchableOpacity>
             </View>
           </View>
         </View>

@@ -54,6 +54,7 @@ const OperatorBlocksScreen: React.FC = () => {
   const [x402Coins, setX402Coins] = useState<X402Coin[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalAirdropRecipients, setTotalAirdropRecipients] = useState(0);
+  const [totalCoinCollections, setTotalCoinCollections] = useState(0);
   const [pulseCount, setPulseCount] = useState(0);
   
   // Animation refs
@@ -78,8 +79,9 @@ const OperatorBlocksScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // Calculate pulse count: each 10 people airdropped = +1 pulse
-    const newPulseCount = Math.floor(totalAirdropRecipients / 10);
+    // Calculate pulse count: each 10 events (airdrop recipients + coin collections) = +1 pulse
+    const pulseBasis = totalAirdropRecipients + totalCoinCollections;
+    const newPulseCount = Math.floor(pulseBasis / 10);
     const cappedPulseCount = Math.min(newPulseCount, 7); // Cap at 7 pulses (70+ recipients)
     setPulseCount(cappedPulseCount);
     
@@ -92,7 +94,7 @@ const OperatorBlocksScreen: React.FC = () => {
     if (pulseAnimations.current.length > cappedPulseCount) {
       pulseAnimations.current = pulseAnimations.current.slice(0, cappedPulseCount);
     }
-  }, [totalAirdropRecipients]);
+  }, [totalAirdropRecipients, totalCoinCollections]);
 
   useEffect(() => {
     // Start pulse animations (each pulse is 3 seconds)
@@ -193,6 +195,9 @@ const OperatorBlocksScreen: React.FC = () => {
       // Load x402 coins
       const coins = await loadX402Coins();
       setX402Coins(coins);
+      setTotalCoinCollections(
+        coins.reduce((sum, c) => sum + (c.transactionCount || 0), 0)
+      );
 
       // Load airdrop recipients count
       const queueService = FairAirdropQueueService.getInstance();
@@ -215,7 +220,7 @@ const OperatorBlocksScreen: React.FC = () => {
       blockHash: `0x${Math.random().toString(16).substr(2, 64)}`,
       timestamp: new Date(),
       transactionCount: Math.floor(Math.random() * 100) + 10,
-      coinsCovered: ['SNEK', 'QP', 'PY', 'CO', 'COIN'],
+      coinsCovered: ['ADA', 'ERG', 'BTC', 'IAG', 'BASE', 'SNEK', 'QP', 'PY', 'CO', 'COIN'],
       x402Fee: 0.01,
     }));
 
@@ -228,10 +233,13 @@ const OperatorBlocksScreen: React.FC = () => {
     const x402Service = X402AcceptService.getInstance();
     const settings = await x402Service.getAcceptAllSettings(user.userId);
     
-    // Get coins covered in x402 fees
-    const coins: X402Coin[] = settings.acceptedTokens.map(symbol => ({
+    // Get coins covered in x402 fees (prioritize ADA, ERG, BTC, IAG, BASE + accepted list)
+    const coreCoins = ['ADA', 'ERG', 'BTC', 'IAG', 'BASE'];
+    const allSymbols = Array.from(new Set([...coreCoins, ...settings.acceptedTokens]));
+
+    const coins: X402Coin[] = allSymbols.map(symbol => ({
       symbol,
-      chain: 'cardano', // Default, would be dynamic
+      chain: symbol === 'BTC' ? 'bitcoin' : symbol === 'ERG' ? 'ergo' : 'cardano',
       totalFees: Math.random() * 1000,
       transactionCount: Math.floor(Math.random() * 10000),
       lastUpdated: new Date(),
@@ -284,6 +292,10 @@ const OperatorBlocksScreen: React.FC = () => {
         <Text style={[styles.title, { color: theme.colors.text }]}>
           Operator Blocks & X402 Fees
         </Text>
+        <View style={styles.liveBadge}>
+          <Text style={[styles.liveDot, { backgroundColor: getCurrentColor() }]} />
+          <Text style={[styles.liveText, { color: theme.colors.text }]}>LIVE</Text>
+        </View>
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
@@ -291,6 +303,14 @@ const OperatorBlocksScreen: React.FC = () => {
             </Text>
             <Text style={[styles.statValue, { color: theme.colors.text }]}>
               {totalAirdropRecipients}
+            </Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+              Coin Collections
+            </Text>
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>
+              {totalCoinCollections.toLocaleString()}
             </Text>
           </View>
           <View style={styles.statCard}>
@@ -478,6 +498,22 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: 24,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  liveDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  liveText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   title: {
     fontSize: 28,

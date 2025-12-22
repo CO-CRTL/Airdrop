@@ -4,40 +4,50 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * PY Trophy Calculation Service
  * 
  * Trophy Distribution System:
- * - 1000 trophies (1M QP equivalent) issued each epoch
- * - Distribution based on YourHp/TotalHp ratio
- * - TotalHp = 1,000,000 QP + X PY
- * - X PY = unique wallet plays per window across prior epoch
- * - Each play = 0.0005 PY
+ * - Unlimited trophy minting, but QP issued capped at 1,000,000,000 per epoch (1000 trophies max)
+ * - Each trophy = 1,000,000 QP (1M QP per trophy)
+ * - Distribution based on soul-bound HP in corresponding epoch
+ * - Cost: 0.0005 PY per total play in epoch / 5 (per day)
+ * - 1 24-hour window (Main queue play) = 0.0005 PY
+ * - Last epoch's unique window count represents cost for current epoch
+ * - Windows are per-account internal clock (start from wallet's first sign)
+ * - All plays within a 24-hour window are contained in that window
+ * - Separate queues still generate 24-hour windows
  * - CO can be used instead of PY (frees PY for voting)
  */
 
 export interface EpochPlayData {
   epoch: number;
-  uniqueWallets: number; // Unique wallets that played in this epoch
+  uniqueWindows: number; // Unique 24-hour windows in this epoch (from prior epoch determines cost)
   totalPlays: number; // Total plays across all windows in epoch
-  pyFromPlays: number; // uniqueWallets * 0.0005 PY
+  playsPerDay: number; // Total plays / 5 (for cost calculation)
+  costPerPlay: number; // 0.0005 PY per play
+  totalCost: number; // (totalPlays / 5) * 0.0005 PY
   timestamp: string;
 }
 
 export interface TrophyDistributionResult {
   epoch: number;
-  totalTrophies: number; // Always 1000 trophies (1M QP equivalent)
-  totalHp: number; // 1M QP + X PY (from prior epoch)
-  pyContribution: number; // X PY from prior epoch unique wallets
-  uniqueWalletsPriorEpoch: number;
-  yourHp: number;
-  yourTrophies: number; // YourHp/TotalHp * 1000
+  maxTrophies: number; // Max 1000 trophies (1B QP cap)
+  maxQP: number; // 1,000,000,000 QP cap per epoch
+  qpPerTrophy: number; // 1,000,000 QP per trophy
+  yourSoulBoundHp: number; // Soul-bound HP in corresponding epoch
+  totalSoulBoundHp: number; // Total soul-bound HP across all users in epoch
+  yourQP: number; // Your share: (yourSoulBoundHp / totalSoulBoundHp) * 1B QP
+  yourTrophies: number; // Your share: yourQP / 1M QP (capped at 1000)
+  mintingCost: number; // Cost to mint: (totalPlaysPriorEpoch / 5) * 0.0005 PY
+  uniqueWindowsPriorEpoch: number; // Last epoch's unique windows (determines cost)
   calculatedAt: string;
 }
 
 class PYTrophyCalculationService {
   private static instance: PYTrophyCalculationService;
   private readonly STORAGE_KEY = 'py_epoch_plays';
-  private readonly PLAY_COST_PY = 0.0005; // Each play = 0.0005 PY
-  private readonly TROPHIES_PER_EPOCH = 1000; // 1000 trophies per epoch
+  private readonly PLAY_COST_PY = 0.0005; // 0.0005 PY per play
+  private readonly DAYS_PER_EPOCH = 5; // 5 days per epoch
+  private readonly MAX_QP_PER_EPOCH = 1000000000; // 1B QP cap per epoch
   private readonly QP_PER_TROPHY = 1000000; // 1M QP per trophy
-  private readonly TOTAL_QP_BASE = 1000000; // 1M QP base for TotalHp
+  private readonly MAX_TROPHIES_PER_EPOCH = 1000; // Max 1000 trophies (1B QP / 1M QP)
 
   public static getInstance(): PYTrophyCalculationService {
     if (!PYTrophyCalculationService.instance) {
@@ -47,40 +57,52 @@ class PYTrophyCalculationService {
   }
 
   /**
-   * Record unique wallet play for an epoch
-   * Tracks unique wallets per window across the epoch
+   * Record play for an epoch
+   * Tracks total plays and unique windows (24-hour windows per account internal clock)
+   * Windows are per-account internal clock starting from wallet's first sign
    */
-  async recordWalletPlay(epoch: number, walletAddress: string, windowNumber: number): Promise<void> {
+  async recordPlay(
+    epoch: number,
+    walletAddress: string,
+    windowId: string, // Unique window ID (account-specific 24h window)
+    queueId: string // Queue ID (main queue or separate queue)
+  ): Promise<void> {
     try {
       const key = `${this.STORAGE_KEY}_${epoch}`;
       const data = await AsyncStorage.getItem(key);
       let epochData: EpochPlayData = data ? JSON.parse(data) : {
         epoch,
-        uniqueWallets: 0,
+        uniqueWindows: 0,
         totalPlays: 0,
-        pyFromPlays: 0,
+        playsPerDay: 0,
+        costPerPlay: this.PLAY_COST_PY,
+        totalCost: 0,
         timestamp: new Date().toISOString(),
       };
 
-      // Track unique wallets per epoch (set-based)
-      const uniqueWalletsKey = `${this.STORAGE_KEY}_${epoch}_wallets`;
-      const walletsData = await AsyncStorage.getItem(uniqueWalletsKey);
-      const uniqueWallets = walletsData ? new Set<string>(JSON.parse(walletsData)) : new Set<string>();
+      // Track unique windows per epoch (set-based)
+      // Each account has its own 24-hour windows starting from first sign
+      const uniqueWindowsKey = `${this.STORAGE_KEY}_${epoch}_windows`;
+      const windowsData = await AsyncStorage.getItem(uniqueWindowsKey);
+      const uniqueWindows = windowsData ? new Set<string>(JSON.parse(windowsData)) : new Set<string>();
       
-      if (!uniqueWallets.has(walletAddress)) {
-        uniqueWallets.add(walletAddress);
-        epochData.uniqueWallets = uniqueWallets.size;
-        epochData.totalPlays += 1;
-        epochData.pyFromPlays = epochData.uniqueWallets * this.PLAY_COST_PY;
-        
-        await AsyncStorage.setItem(uniqueWalletsKey, JSON.stringify(Array.from(uniqueWallets)));
-      } else {
-        epochData.totalPlays += 1;
+      // Add this window if not already tracked
+      if (!uniqueWindows.has(windowId)) {
+        uniqueWindows.add(windowId);
+        epochData.uniqueWindows = uniqueWindows.size;
+        await AsyncStorage.setItem(uniqueWindowsKey, JSON.stringify(Array.from(uniqueWindows)));
       }
+
+      // Increment total plays
+      epochData.totalPlays += 1;
+      
+      // Calculate cost: (totalPlays / 5) * 0.0005 PY
+      epochData.playsPerDay = epochData.totalPlays / this.DAYS_PER_EPOCH;
+      epochData.totalCost = epochData.playsPerDay * this.PLAY_COST_PY;
 
       await AsyncStorage.setItem(key, JSON.stringify(epochData));
     } catch (error) {
-      console.error('Error recording wallet play:', error);
+      console.error('Error recording play:', error);
       throw error;
     }
   }
@@ -113,38 +135,50 @@ class PYTrophyCalculationService {
 
   /**
    * Calculate trophy distribution for current epoch
-   * 1000 trophies (1M QP equivalent) distributed based on YourHp/TotalHp
-   * TotalHp = 1M QP + X PY (X = unique wallets * 0.0005 PY from prior epoch)
+   * Unlimited minting, but QP capped at 1B per epoch (1000 trophies max)
+   * Distribution based on soul-bound HP in corresponding epoch
+   * Cost determined by last epoch's unique window count
    */
   async calculateTrophyDistribution(
     userId: string,
-    yourHp: number
+    epoch: number,
+    yourSoulBoundHp: number, // Soul-bound HP in this epoch
+    totalSoulBoundHp: number // Total soul-bound HP across all users in this epoch
   ): Promise<TrophyDistributionResult> {
     try {
-      const currentEpoch = this.getCurrentEpoch();
-      const priorEpoch = currentEpoch - 1;
+      const priorEpoch = epoch - 1;
       
-      // Get prior epoch play data (unique wallets)
+      // Get prior epoch play data (unique windows determine cost)
       const priorEpochData = await this.getEpochPlayData(priorEpoch);
-      const uniqueWalletsPriorEpoch = priorEpochData?.uniqueWallets || 0;
-      const pyContribution = uniqueWalletsPriorEpoch * this.PLAY_COST_PY; // X PY
+      const uniqueWindowsPriorEpoch = priorEpochData?.uniqueWindows || 0;
+      const totalPlaysPriorEpoch = priorEpochData?.totalPlays || 0;
       
-      // Calculate TotalHp = 1M QP + X PY
-      const totalHp = this.TOTAL_QP_BASE + pyContribution;
+      // Calculate minting cost: (totalPlaysPriorEpoch / 5) * 0.0005 PY
+      // Last epoch's unique windows represent cost for current epoch
+      const mintingCost = (totalPlaysPriorEpoch / this.DAYS_PER_EPOCH) * this.PLAY_COST_PY;
       
-      // Calculate your trophy share: YourHp/TotalHp * 1000 trophies
-      const yourTrophies = totalHp > 0 
-        ? (yourHp / totalHp) * this.TROPHIES_PER_EPOCH
+      // Calculate your QP share: (yourSoulBoundHp / totalSoulBoundHp) * 1B QP
+      const yourQP = totalSoulBoundHp > 0
+        ? (yourSoulBoundHp / totalSoulBoundHp) * this.MAX_QP_PER_EPOCH
         : 0;
+      
+      // Calculate your trophy allocation: yourQP / 1M QP (capped at 1000)
+      const yourTrophies = Math.min(
+        Math.floor(yourQP / this.QP_PER_TROPHY),
+        this.MAX_TROPHIES_PER_EPOCH
+      );
 
       return {
-        epoch: currentEpoch,
-        totalTrophies: this.TROPHIES_PER_EPOCH,
-        totalHp,
-        pyContribution,
-        uniqueWalletsPriorEpoch,
-        yourHp,
+        epoch,
+        maxTrophies: this.MAX_TROPHIES_PER_EPOCH,
+        maxQP: this.MAX_QP_PER_EPOCH,
+        qpPerTrophy: this.QP_PER_TROPHY,
+        yourSoulBoundHp,
+        totalSoulBoundHp,
+        yourQP,
         yourTrophies,
+        mintingCost,
+        uniqueWindowsPriorEpoch,
         calculatedAt: new Date().toISOString(),
       };
     } catch (error) {
@@ -154,21 +188,22 @@ class PYTrophyCalculationService {
   }
 
   /**
-   * Get total HP for current epoch (for display/leaderboard)
+   * Get minting cost for current epoch
+   * Cost is determined by prior epoch's play data
    */
-  async getTotalHpForEpoch(epoch?: number): Promise<number> {
+  async getMintingCostForEpoch(epoch?: number): Promise<number> {
     try {
       const targetEpoch = epoch || this.getCurrentEpoch();
       const priorEpoch = targetEpoch - 1;
       
       const priorEpochData = await this.getEpochPlayData(priorEpoch);
-      const uniqueWalletsPriorEpoch = priorEpochData?.uniqueWallets || 0;
-      const pyContribution = uniqueWalletsPriorEpoch * this.PLAY_COST_PY;
+      const totalPlaysPriorEpoch = priorEpochData?.totalPlays || 0;
       
-      return this.TOTAL_QP_BASE + pyContribution;
+      // Cost: (totalPlaysPriorEpoch / 5) * 0.0005 PY
+      return (totalPlaysPriorEpoch / this.DAYS_PER_EPOCH) * this.PLAY_COST_PY;
     } catch (error) {
-      console.error('Error getting total HP:', error);
-      return this.TOTAL_QP_BASE; // Return base QP if error
+      console.error('Error getting minting cost:', error);
+      return this.PLAY_COST_PY; // Return base cost if error
     }
   }
 

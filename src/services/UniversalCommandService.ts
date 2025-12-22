@@ -2012,8 +2012,6 @@ All commands: ${availableCommands}`;
           'Design a cross-chain NFT marketplace',
         ];
         const randomIdea = ideas[Math.floor(Math.random() * ideas.length)];
-        
-        // Instant reference - no checkpoint needed
         return {
           success: true,
           output: `💡 Random Idea:\n${randomIdea}`,

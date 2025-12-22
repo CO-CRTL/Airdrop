@@ -14,12 +14,16 @@ interface PageManagementPanelProps {
   onCreateFlow: () => void;
   onRunStop: (action: 'run' | 'stop') => void;
   currentFlow: Flow | null;
+  onPageModeChange?: (mode: 'quick' | 'chats') => void;
+  currentPageMode?: 'quick' | 'chats';
 }
 
 const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
   onCreateFlow,
   onRunStop,
   currentFlow,
+  onPageModeChange,
+  currentPageMode = 'quick',
 }) => {
   const { theme } = useTheme();
   const [showNewPageModal, setShowNewPageModal] = useState(false);
@@ -48,6 +52,21 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
 
   return (
     <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderRightColor: theme.colors.border }]}>
+      {/* Page Button */}
+      {onPageModeChange && (
+        <TouchableOpacity
+          style={[styles.pageButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+          onPress={() => onPageModeChange(currentPageMode === 'quick' ? 'chats' : 'quick')}
+        >
+          <Ionicons 
+            name={currentPageMode === 'quick' ? 'flash' : 'chatbubbles'} 
+            size={18} 
+            color={theme.colors.primary} 
+          />
+          <Text style={[styles.pageButtonText, { color: theme.colors.text }]}>Page</Text>
+        </TouchableOpacity>
+      )}
+
       {/* + Button at top */}
       <TouchableOpacity
         style={[styles.createButton, { backgroundColor: theme.colors.primary }]}
@@ -165,6 +184,24 @@ const styles = StyleSheet.create({
   panel: {
     width: 200,
     borderRightWidth: 1,
+  },
+  pageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignSelf: 'center',
+    marginTop: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    gap: 6,
+    minWidth: 100,
+  },
+  pageButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   createButton: {
     width: 40,
