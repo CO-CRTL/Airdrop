@@ -1428,9 +1428,13 @@ const WalletScreen: React.FC = () => {
   const renderTempTab = () => {
     const TempTab = require('../components/customWidgetScreens/TempTab').default;
     // Temp always appears - this is where you can create temp loadouts
+    // Shows DEMO button for non-logged in users or when viewing other wallets
     return (
       <View style={styles.tabContent}>
-        <TempTab />
+        <TempTab 
+          targetWalletId={targetWalletId}
+          isViewingOtherWallet={viewingOtherWallet}
+        />
       </View>
     );
   };

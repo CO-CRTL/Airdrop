@@ -554,7 +554,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <Ionicons name="search" size={18} color="#6B7280" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Ask Claude anything..."
+            placeholder="Ask Claude anything... (Tutorial: Ask questions here!)"
             placeholderTextColor="#9CA3AF"
             returnKeyType="search"
             onSubmitEditing={() => setShowClaudeHelpModal(true)}

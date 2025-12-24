@@ -72,6 +72,9 @@ class LocationAirdropService {
   private readonly TOURIST_LOCATIONS_KEY = 'tourist_locations';
   private readonly MIN_COIN_VALUE = 0.01; // 1 cent minimum for coin airdrops
   private readonly MILE_IN_METERS = 1609.34;
+  private readonly DIGITAL_LIMIT_PER_WINDOW = 100;
+  private readonly PHYSICAL_LIMIT_PER_WINDOW = 100;
+  private readonly WINDOW_DURATION_MS = 24 * 60 * 60 * 1000; // 24h window
 
   public static getInstance(): LocationAirdropService {
     if (!LocationAirdropService.instance) {
@@ -395,6 +398,29 @@ class LocationAirdropService {
     airdrop: LocationAirdrop,
     mode?: 'physical' | 'digital'
   ): Promise<{ success: boolean; reward?: any }> {
+    const claimMode: 'physical' | 'digital' =
+      mode || (airdrop.mode === 'physical' ? 'physical' : 'digital');
+
+    // Enforce per-window limits (digital vs physical)
+    const limits = await this.getClaimCounts(userId);
+    const now = Date.now();
+    const currentWindow = limits[claimMode];
+    if (!currentWindow || now - currentWindow.windowStart > this.WINDOW_DURATION_MS) {
+      limits[claimMode] = { count: 0, windowStart: now };
+    }
+    const limit =
+      claimMode === 'physical'
+        ? this.PHYSICAL_LIMIT_PER_WINDOW
+        : this.DIGITAL_LIMIT_PER_WINDOW;
+    if (limits[claimMode].count >= limit) {
+      return {
+        success: false,
+        error: `Reached ${limit} ${claimMode} airdrop claims for this window`,
+      };
+    }
+    limits[claimMode].count += 1;
+    await this.saveClaimCounts(userId, limits);
+
     // Record claim
     const claimsKey = `airdrop_claims_${userId}`;
     const data = await AsyncStorage.getItem(claimsKey);
@@ -431,6 +457,31 @@ class LocationAirdropService {
         mode: mode || airdrop.mode,
       } 
     };
+  }
+
+  private async getClaimCounts(userId: string): Promise<{
+    digital: { count: number; windowStart: number };
+    physical: { count: number; windowStart: number };
+  }> {
+    const key = `airdrop_claim_counts_${userId}`;
+    const data = await AsyncStorage.getItem(key);
+    if (data) return JSON.parse(data);
+    const now = Date.now();
+    return {
+      digital: { count: 0, windowStart: now },
+      physical: { count: 0, windowStart: now },
+    };
+  }
+
+  private async saveClaimCounts(
+    userId: string,
+    counts: {
+      digital: { count: number; windowStart: number };
+      physical: { count: number; windowStart: number };
+    }
+  ): Promise<void> {
+    const key = `airdrop_claim_counts_${userId}`;
+    await AsyncStorage.setItem(key, JSON.stringify(counts));
   }
 
   private async fetchGooglePlaces(params: any): Promise<TouristLocation[]> {

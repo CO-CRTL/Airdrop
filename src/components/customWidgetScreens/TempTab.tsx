@@ -14,14 +14,23 @@ import { useAuth } from '../../context/UnifiedAuthContext';
 import CustomWidgetScreenService from '../../services/CustomWidgetScreenService';
 import { CustomWidgetScreen } from '../../types/customWidgetScreens';
 import Card from '../Card';
+import DemoModeService from '../../services/DemoModeService';
 
 /**
  * TempTab - Refine custom widget screens to viewer's boundaries
  * Allows users to customize which screens they see and how they're displayed
+ * Shows DEMO button for non-logged in users or when viewing other wallets
  */
-const TempTab: React.FC = () => {
+interface TempTabProps {
+  targetWalletId?: string;
+  isViewingOtherWallet?: boolean;
+}
+
+const TempTab: React.FC<TempTabProps> = ({ targetWalletId, isViewingOtherWallet = false }) => {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const demoModeService = DemoModeService.getInstance();
+  const [isDemoModeActive, setIsDemoModeActive] = useState(false);
   const [screens, setScreens] = useState<CustomWidgetScreen[]>([]);
   const [filteredScreens, setFilteredScreens] = useState<CustomWidgetScreen[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -33,11 +42,47 @@ const TempTab: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    checkDemoMode();
   }, []);
 
   useEffect(() => {
     applyFilters();
   }, [screens, searchQuery, selectedCategory, minVotes, showTrophiesOnly]);
+
+  const checkDemoMode = async () => {
+    const active = await demoModeService.isDemoModeActive();
+    setIsDemoModeActive(active);
+  };
+
+  const handleDemoMode = async () => {
+    if (!targetWalletId) {
+      Alert.alert('Demo Mode', 'Please select a wallet to demo');
+      return;
+    }
+
+    try {
+      const result = await demoModeService.startDemoMode(targetWalletId, user?.userId);
+      if (result.success) {
+        setIsDemoModeActive(true);
+        Alert.alert('Demo Mode Started', 'You can now browse this wallet in read-only mode');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to start demo mode');
+      }
+    } catch (error) {
+      console.error('Error starting demo mode:', error);
+      Alert.alert('Error', 'Failed to start demo mode');
+    }
+  };
+
+  const handleStopDemoMode = async () => {
+    try {
+      await demoModeService.stopDemoMode();
+      setIsDemoModeActive(false);
+      Alert.alert('Demo Mode Stopped', 'Demo mode has been disabled');
+    } catch (error) {
+      console.error('Error stopping demo mode:', error);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -124,6 +169,8 @@ const TempTab: React.FC = () => {
     </TouchableOpacity>
   );
 
+  const showDemoButton = (!isAuthenticated || isViewingOtherWallet) && targetWalletId;
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
@@ -131,6 +178,17 @@ const TempTab: React.FC = () => {
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           Customize which screens you see based on your preferences
         </Text>
+        {showDemoButton && (
+          <TouchableOpacity
+            style={[styles.demoButton, { backgroundColor: theme.colors.primary }]}
+            onPress={isDemoModeActive ? handleStopDemoMode : handleDemoMode}
+          >
+            <Ionicons name={isDemoModeActive ? 'eye-off' : 'eye'} size={16} color="#FFFFFF" />
+            <Text style={styles.demoButtonText}>
+              {isDemoModeActive ? 'Stop Demo' : 'DEMO Wallet'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Filters */}
@@ -447,6 +505,21 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     textAlign: 'center',
+  },
+  demoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginTop: 12,
+    gap: 8,
+  },
+  demoButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

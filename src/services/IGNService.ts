@@ -315,7 +315,7 @@ class IGNService {
 
       // Only save to cloud if connected (web requires this)
       if (userId) {
-        const cloudSaveService = CloudSaveService.getInstance();
+        const cloudSaveService = CloudSaveService;
         const isCloudEnabled = await cloudSaveService.isCloudSaveEnabled(userId);
 
         if (isCloudEnabled || Platform.OS !== 'web') {

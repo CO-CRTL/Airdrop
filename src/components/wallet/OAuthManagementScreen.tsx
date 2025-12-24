@@ -415,14 +415,14 @@ const OAuthManagementScreen: React.FC<OAuthManagementScreenProps> = ({
                                 onPress: () => {
                                   Alert.prompt(
                                     'Royalty Percentage',
-                                    'Enter royalty percentage (0-100)',
+                                    'Enter royalty percentage (any value, >= 0)',
                                     [
                                       { text: 'Cancel', style: 'cancel' },
                                       {
                                         text: 'Set',
                                         onPress: (percentage) => {
                                           const pct = parseFloat(percentage || '0');
-                                          if (!isNaN(pct) && pct >= 0 && pct <= 100) {
+                                          if (!isNaN(pct) && pct >= 0) {
                                             handleConfigureMinting(token.tokenId, true, true, pct);
                                           }
                                         },
@@ -1026,6 +1026,8 @@ const styles = StyleSheet.create({
 });
 
 export default OAuthManagementScreen;
+
+
 
 
 
