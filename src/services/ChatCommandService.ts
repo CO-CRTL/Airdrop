@@ -451,6 +451,178 @@ class ChatCommandService {
       },
     });
 
+    // //ty command - Send random loving symbols
+    this.registerCommand({
+      command: 'ty',
+      description: 'Send random loving symbols',
+      category: 'fun',
+      handler: async (args, context) => {
+        const target = args[0];
+        const count = args[1] ? parseInt(args[1], 10) : 5;
+        
+        if (!target) {
+          return {
+            success: false,
+            output: 'Usage: //ty <@username> [count]',
+            error: 'Missing target user',
+          };
+        }
+
+        try {
+          const TransactionFlowService = (await import('./TransactionFlowService')).default;
+          const lovingSymbols = TransactionFlowService.generateTyResponse(count);
+          
+          return {
+            success: true,
+            output: `//ty ${target} ${lovingSymbols}`,
+          };
+        } catch (error) {
+          // Fallback if service not available
+          const fallbackSymbols = ['❤️', '💕', '💖', '💗', '💓'].slice(0, count).join(' ');
+          return {
+            success: true,
+            output: `//ty ${target} ${fallbackSymbols}`,
+          };
+        }
+      },
+    });
+
+    // //Peace command - Send peace symbols
+    this.registerCommand({
+      command: 'peace',
+      description: 'Send peace symbols',
+      category: 'fun',
+      handler: async (args, context) => {
+        const target = args[0];
+        const count = args[1] ? parseInt(args[1], 10) : 5;
+        
+        if (!target) {
+          return {
+            success: false,
+            output: 'Usage: //peace <@username> [count]',
+            error: 'Missing target user',
+          };
+        }
+
+        const peaceSymbols = ['☮️', '🕊️', '✌️', '🌍', '🌎', '🌏', '🌈', '✨', '💫', '🌟', '⭐', '🕯️', '🕊', '🙏', '🤝', '💙', '💚', '🤍'];
+        const selectedSymbols: string[] = [];
+        const availableSymbols = [...peaceSymbols];
+
+        for (let i = 0; i < Math.min(count, availableSymbols.length); i++) {
+          const randomIndex = Math.floor(Math.random() * availableSymbols.length);
+          selectedSymbols.push(availableSymbols[randomIndex]);
+          availableSymbols.splice(randomIndex, 1);
+        }
+
+        return {
+          success: true,
+          output: `//peace ${target} ${selectedSymbols.join(' ')}`,
+        };
+      },
+    });
+
+    // //Love command - Send love symbols
+    this.registerCommand({
+      command: 'love',
+      description: 'Send love symbols',
+      category: 'fun',
+      handler: async (args, context) => {
+        const target = args[0];
+        const count = args[1] ? parseInt(args[1], 10) : 5;
+        
+        if (!target) {
+          return {
+            success: false,
+            output: 'Usage: //love <@username> [count]',
+            error: 'Missing target user',
+          };
+        }
+
+        const loveSymbols = ['❤️', '💕', '💖', '💗', '💓', '💞', '💝', '💘', '💟', '💜', '💙', '💚', '💛', '🧡', '🤍', '🖤', '🤎', '💋', '😘', '😍', '🥰', '😻', '💑', '👫', '👭', '👬', '💏', '🌹', '🌺', '🌸', '🌻', '🌷', '🌼', '💐', '✨', '🌟', '⭐', '💫', '🌈', '🦄', '🎀', '🎁', '🎂', '🍰', '🍫', '🍬', '🍭', '🍯', '🥨', '🍪'];
+        const selectedSymbols: string[] = [];
+        const availableSymbols = [...loveSymbols];
+
+        for (let i = 0; i < Math.min(count, availableSymbols.length); i++) {
+          const randomIndex = Math.floor(Math.random() * availableSymbols.length);
+          selectedSymbols.push(availableSymbols[randomIndex]);
+          availableSymbols.splice(randomIndex, 1);
+        }
+
+        return {
+          success: true,
+          output: `//love ${target} ${selectedSymbols.join(' ')}`,
+        };
+      },
+    });
+
+    // //Unity command - Send unity symbols
+    this.registerCommand({
+      command: 'unity',
+      description: 'Send unity symbols',
+      category: 'fun',
+      handler: async (args, context) => {
+        const target = args[0];
+        const count = args[1] ? parseInt(args[1], 10) : 5;
+        
+        if (!target) {
+          return {
+            success: false,
+            output: 'Usage: //unity <@username> [count]',
+            error: 'Missing target user',
+          };
+        }
+
+        const unitySymbols = ['🤝', '👥', '👫', '👭', '👬', '🤝', '🤲', '🙌', '👏', '💪', '🤝', '🤜', '🤛', '✊', '👊', '🤝', '🌍', '🌎', '🌏', '🌐', '🔗', '🔗', '⛓️', '💫', '✨', '🌟', '⭐', '🌈', '🕊️', '☮️', '🤝', '💙', '💚', '💛', '🧡', '❤️', '💜', '🖤', '🤍'];
+        const selectedSymbols: string[] = [];
+        const availableSymbols = [...unitySymbols];
+
+        for (let i = 0; i < Math.min(count, availableSymbols.length); i++) {
+          const randomIndex = Math.floor(Math.random() * availableSymbols.length);
+          selectedSymbols.push(availableSymbols[randomIndex]);
+          availableSymbols.splice(randomIndex, 1);
+        }
+
+        return {
+          success: true,
+          output: `//unity ${target} ${selectedSymbols.join(' ')}`,
+        };
+      },
+    });
+
+    // //Respect command - Send respect/collaboration symbols
+    this.registerCommand({
+      command: 'respect',
+      description: 'Send respect/collaboration symbols',
+      category: 'fun',
+      handler: async (args, context) => {
+        const target = args[0];
+        const count = args[1] ? parseInt(args[1], 10) : 5;
+        
+        if (!target) {
+          return {
+            success: false,
+            output: 'Usage: //respect <@username> [count]',
+            error: 'Missing target user',
+          };
+        }
+
+        const respectSymbols = ['🙏', '👏', '💪', '🔥', '⭐', '🏆', '👑', '💎', '🌟', '✨', '🎖️', '🥇', '🥈', '🥉', '🏅', '🎗️', '🎖', '💯', '✅', '👍', '👌', '🤝', '🙌', '✊', '👊', '🤜', '🤛'];
+        const selectedSymbols: string[] = [];
+        const availableSymbols = [...respectSymbols];
+
+        for (let i = 0; i < Math.min(count, availableSymbols.length); i++) {
+          const randomIndex = Math.floor(Math.random() * availableSymbols.length);
+          selectedSymbols.push(availableSymbols[randomIndex]);
+          availableSymbols.splice(randomIndex, 1);
+        }
+
+        return {
+          success: true,
+          output: `//respect ${target} ${selectedSymbols.join(' ')}`,
+        };
+      },
+    });
+
     // //help command
     this.registerCommand({
       command: 'help',
@@ -479,6 +651,11 @@ class ChatCommandService {
 🎲 Fun:
   //fun - Funny video from provider
   //cheese - Funny content (outside OAuth)
+  //ty <@username> [count] - Send random loving symbols
+  //peace <@username> [count] - Send peace symbols
+  //love <@username> [count] - Send love symbols
+  //unity <@username> [count] - Send unity symbols
+  //respect <@username> [count] - Send respect/collaboration symbols
 
 🎲 Random:
   //random - Show random menu
@@ -492,6 +669,8 @@ class ChatCommandService {
   //random name - Name generator
   //random picker - Name picker
   //random [anything] - AI picks up on words
+
+💡 Tip: Type // to see suggestions, then type // again to jump to the second command!
 
 Type //help <command> for more info.`;
 

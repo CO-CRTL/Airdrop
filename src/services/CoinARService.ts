@@ -120,3 +120,4 @@ class CoinARService {
 
 export default CoinARService;
 
+

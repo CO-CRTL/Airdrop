@@ -19,13 +19,14 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  Animated,
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import CloudNetworkService, { Operator } from '../services/CloudNetworkService';
 import X402AcceptService from '../services/X402AcceptService';
 import FairAirdropQueueService from '../services/FairAirdropQueueService';
-import { Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 interface OperatorBlock {
   operatorId: string;
@@ -38,12 +39,26 @@ interface OperatorBlock {
   x402Fee: number;
 }
 
+interface IncomingTransaction {
+  id: string;
+  coinSymbol: string;
+  chain: string;
+  amount: number;
+  fromAddress: string;
+  toAddress: string;
+  transactionHash: string;
+  timestamp: Date;
+  isX402: boolean; // Whether this coin is set as x402 (cloud feature)
+  eventType: 'airdrop' | 'collection' | 'transfer' | 'mining' | 'queue' | 'other';
+}
+
 interface X402Coin {
   symbol: string;
   chain: string;
   totalFees: number;
   transactionCount: number;
   lastUpdated: Date;
+  isX402Enabled: boolean; // Cloud feature - requires cloud connection
 }
 
 const OperatorBlocksScreen: React.FC = () => {
@@ -52,10 +67,12 @@ const OperatorBlocksScreen: React.FC = () => {
   const [operators, setOperators] = useState<Operator[]>([]);
   const [blocks, setBlocks] = useState<OperatorBlock[]>([]);
   const [x402Coins, setX402Coins] = useState<X402Coin[]>([]);
+  const [incomingTransactions, setIncomingTransactions] = useState<IncomingTransaction[]>([]);
+  const [allCoins, setAllCoins] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [totalAirdropRecipients, setTotalAirdropRecipients] = useState(0);
-  const [totalCoinCollections, setTotalCoinCollections] = useState(0);
+  const [totalEvents, setTotalEvents] = useState(0); // All events (transactions, airdrops, collections, etc.)
   const [pulseCount, setPulseCount] = useState(0);
+  const [hasCloudConnection, setHasCloudConnection] = useState(false);
   
   // Animation refs
   const pulseAnimations = useRef<Animated.Value[]>([]);
@@ -79,10 +96,10 @@ const OperatorBlocksScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // Calculate pulse count: each 10 events (airdrop recipients + coin collections) = +1 pulse
-    const pulseBasis = totalAirdropRecipients + totalCoinCollections;
-    const newPulseCount = Math.floor(pulseBasis / 10);
-    const cappedPulseCount = Math.min(newPulseCount, 7); // Cap at 7 pulses (70+ recipients)
+    // Calculate pulse count: each 10 events = +1 pulse
+    // Events include: transactions, airdrops, collections, queue entries, etc.
+    const newPulseCount = Math.floor(totalEvents / 10);
+    const cappedPulseCount = Math.min(newPulseCount, 7); // Cap at 7 pulses (70+ events)
     setPulseCount(cappedPulseCount);
     
     // Initialize pulse animations for all pulses
@@ -94,7 +111,7 @@ const OperatorBlocksScreen: React.FC = () => {
     if (pulseAnimations.current.length > cappedPulseCount) {
       pulseAnimations.current = pulseAnimations.current.slice(0, cappedPulseCount);
     }
-  }, [totalAirdropRecipients, totalCoinCollections]);
+  }, [totalEvents]);
 
   useEffect(() => {
     // Start pulse animations (each pulse is 3 seconds)
@@ -192,18 +209,29 @@ const OperatorBlocksScreen: React.FC = () => {
       const recentBlocks = await loadOperatorBlocks();
       setBlocks(recentBlocks);
 
-      // Load x402 coins
-      const coins = await loadX402Coins();
-      setX402Coins(coins);
-      setTotalCoinCollections(
-        coins.reduce((sum, c) => sum + (c.transactionCount || 0), 0)
-      );
+      // Check cloud connection (required for x402)
+      const x402Service = X402AcceptService;
+      const hasCloud = user?.userId ? await x402Service.hasCloudConnection(user.userId) : false;
+      setHasCloudConnection(hasCloud);
 
-      // Load airdrop recipients count
-      const queueService = FairAirdropQueueService.getInstance();
-      const queueStatus = await queueService.getQueueStatus();
-      const queue = await queueService.getQueue();
-      setTotalAirdropRecipients(queue.length);
+      // Load all incoming transactions for all coins
+      const transactions = await loadIncomingTransactions();
+      setIncomingTransactions(transactions);
+      
+      // Extract all unique coins from transactions
+      const uniqueCoins = Array.from(new Set(transactions.map(tx => tx.coinSymbol)));
+      setAllCoins(uniqueCoins);
+
+      // Count all events (every transaction is an event)
+      setTotalEvents(transactions.length);
+
+      // Load x402 coins (cloud feature - only if cloud connected)
+      if (hasCloud && user?.userId) {
+        const coins = await loadX402Coins(user.userId, transactions);
+        setX402Coins(coins);
+      } else {
+        setX402Coins([]);
+      }
     } catch (error) {
       console.error('Error loading operator blocks:', error);
     } finally {
@@ -227,23 +255,86 @@ const OperatorBlocksScreen: React.FC = () => {
     return mockBlocks;
   };
 
-  const loadX402Coins = async (): Promise<X402Coin[]> => {
+  const loadIncomingTransactions = async (): Promise<IncomingTransaction[]> => {
     if (!user?.userId) return [];
 
-    const x402Service = X402AcceptService.getInstance();
-    const settings = await x402Service.getAcceptAllSettings(user.userId);
+    // Get all incoming transactions from queues (x402 can read from facilitator positions)
+    const queueService = FairAirdropQueueService.getInstance();
+    const queueStatus = await queueService.getQueueStatus();
     
-    // Get coins covered in x402 fees (prioritize ADA, ERG, BTC, IAG, BASE + accepted list)
-    const coreCoins = ['ADA', 'ERG', 'BTC', 'IAG', 'BASE'];
-    const allSymbols = Array.from(new Set([...coreCoins, ...settings.acceptedTokens]));
+    // Get transactions from all coins (ADA, ERG, BTC, IAG, BASE, SNEK, QP, PY, CO, COIN, etc.)
+    const allCoins = ['ADA', 'ERG', 'BTC', 'IAG', 'BASE', 'SNEK', 'QP', 'PY', 'CO', 'COIN'];
+    
+    // Build transactions from queue status (position determines rewards)
+    // Note: getQueue() is private, so we use queue status to estimate transactions
+    const estimatedQueueSize = queueStatus.totalPlayers || 0;
+    const transactions: IncomingTransaction[] = [];
+    
+    // Create transactions based on queue status
+    for (let i = 0; i < Math.min(estimatedQueueSize, 50); i++) {
+      // Determine coin from common tokens
+      const coinSymbol = ['PY', 'QP', 'CO', 'COIN'][i % 4];
+      const chain = i % 2 === 0 ? 'cardano' : 'ergo';
+      
+      transactions.push({
+        id: `tx_queue_${i}`,
+        coinSymbol,
+        chain,
+        amount: 0, // Would be calculated from queue position
+        fromAddress: '', // Operator/facilitator address
+        toAddress: `addr_${i}`,
+        transactionHash: `pending_queue_${i}`,
+        timestamp: new Date(Date.now() - i * 60000), // Staggered timestamps
+        isX402: false, // Will be set based on cloud feature
+        eventType: 'queue' as const,
+      });
+    }
 
-    const coins: X402Coin[] = allSymbols.map(symbol => ({
-      symbol,
-      chain: symbol === 'BTC' ? 'bitcoin' : symbol === 'ERG' ? 'ergo' : 'cardano',
-      totalFees: Math.random() * 1000,
-      transactionCount: Math.floor(Math.random() * 10000),
-      lastUpdated: new Date(),
-    }));
+    // Add mock incoming transactions for all coins
+    allCoins.forEach((coin, coinIndex) => {
+      for (let i = 0; i < 5; i++) {
+        transactions.push({
+          id: `tx_${coin}_${coinIndex}_${i}`,
+          coinSymbol: coin,
+          chain: coin === 'BTC' ? 'bitcoin' : coin === 'ERG' ? 'ergo' : 'cardano',
+          amount: Math.random() * 1000,
+          fromAddress: `addr_${Math.random().toString(36).substr(2, 9)}`,
+          toAddress: `addr_${Math.random().toString(36).substr(2, 9)}`,
+          transactionHash: `0x${Math.random().toString(16).substr(2, 64)}`,
+          timestamp: new Date(Date.now() - Math.random() * 3600000), // Last hour
+          isX402: false,
+          eventType: ['airdrop', 'collection', 'transfer', 'mining'][Math.floor(Math.random() * 4)] as any,
+        });
+      }
+    });
+
+    return transactions.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  };
+
+  const loadX402Coins = async (userId: string, transactions: IncomingTransaction[]): Promise<X402Coin[]> => {
+    const x402Service = X402AcceptService;
+    const settings = await x402Service.getAcceptAllSettings(userId);
+    
+    // Get all coins from incoming transactions
+    const allCoinSymbols = Array.from(new Set(transactions.map(tx => tx.coinSymbol)));
+    
+    // Get coins covered in x402 fees (cloud feature)
+    const coreCoins = ['ADA', 'ERG', 'BTC', 'IAG', 'BASE'];
+    const x402EnabledCoins = Array.from(new Set([...coreCoins, ...settings.acceptedTokens]));
+
+    const coins: X402Coin[] = allCoinSymbols.map(symbol => {
+      const isX402Enabled = x402EnabledCoins.includes(symbol);
+      const coinTxs = transactions.filter(tx => tx.coinSymbol === symbol);
+      
+      return {
+        symbol,
+        chain: symbol === 'BTC' ? 'bitcoin' : symbol === 'ERG' ? 'ergo' : 'cardano',
+        totalFees: coinTxs.length * 0.01, // Calculate from actual transactions
+        transactionCount: coinTxs.length,
+        lastUpdated: new Date(),
+        isX402Enabled, // Cloud feature - requires cloud connection
+      };
+    });
 
     return coins;
   };
@@ -299,18 +390,18 @@ const OperatorBlocksScreen: React.FC = () => {
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-              Total Recipients
+              Total Events
             </Text>
             <Text style={[styles.statValue, { color: theme.colors.text }]}>
-              {totalAirdropRecipients}
+              {totalEvents.toLocaleString()}
             </Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-              Coin Collections
+              Incoming Txs
             </Text>
             <Text style={[styles.statValue, { color: theme.colors.text }]}>
-              {totalCoinCollections.toLocaleString()}
+              {incomingTransactions.length.toLocaleString()}
             </Text>
           </View>
           <View style={styles.statCard}>
@@ -341,39 +432,119 @@ const OperatorBlocksScreen: React.FC = () => {
         ))}
       </View>
 
-      {/* X402 Coins Section */}
+      {/* All Coins - Incoming Transactions Section */}
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-          Coins Covered in X402 Fees
+          All Coins - Incoming Transactions
         </Text>
-        <View style={styles.coinsGrid}>
-          {x402Coins.map((coin, index) => (
-            <View
-              key={coin.symbol}
-              style={[
-                styles.coinCard,
-                {
-                  backgroundColor: theme.colors.surface || theme.colors.background,
-                  borderColor: rainbowColors[index % rainbowColors.length],
-                },
-              ]}
-            >
-              <Text style={[styles.coinSymbol, { color: rainbowColors[index % rainbowColors.length] }]}>
-                {coin.symbol}
-              </Text>
-              <Text style={[styles.coinChain, { color: theme.colors.textSecondary }]}>
-                {coin.chain}
-              </Text>
-              <Text style={[styles.coinFees, { color: theme.colors.text }]}>
-                ${coin.totalFees.toFixed(2)}
-              </Text>
-              <Text style={[styles.coinTxs, { color: theme.colors.textSecondary }]}>
-                {coin.transactionCount.toLocaleString()} txs
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.coinsGrid}>
+            {allCoins.map((coin, index) => {
+              const coinTxs = incomingTransactions.filter(tx => tx.coinSymbol === coin);
+              const x402Coin = x402Coins.find(c => c.symbol === coin);
+              
+              return (
+                <View
+                  key={coin}
+                  style={[
+                    styles.coinCard,
+                    {
+                      backgroundColor: theme.colors.surface || theme.colors.background,
+                      borderColor: rainbowColors[index % rainbowColors.length],
+                      borderWidth: x402Coin?.isX402Enabled ? 3 : 2,
+                    },
+                  ]}
+                >
+                  <View style={styles.coinHeader}>
+                    <Text style={[styles.coinSymbol, { color: rainbowColors[index % rainbowColors.length] }]}>
+                      {coin}
+                    </Text>
+                    {x402Coin?.isX402Enabled && (
+                      <View style={[styles.x402Badge, { backgroundColor: rainbowColors[index % rainbowColors.length] }]}>
+                        <Text style={styles.x402BadgeText}>X402</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.coinChain, { color: theme.colors.textSecondary }]}>
+                    {coinTxs[0]?.chain || 'cardano'}
+                  </Text>
+                  <Text style={[styles.coinFees, { color: theme.colors.text }]}>
+                    {coinTxs.length} incoming
+                  </Text>
+                  {x402Coin && (
+                    <Text style={[styles.coinTxs, { color: theme.colors.textSecondary }]}>
+                      ${x402Coin.totalFees.toFixed(2)} fees
+                    </Text>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </View>
+
+      {/* X402 Coins Section (Cloud Feature) */}
+      {hasCloudConnection ? (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              X402 Coins (Cloud Feature)
+            </Text>
+            <View style={styles.cloudBadge}>
+              <Ionicons name="cloud" size={16} color={theme.colors.primary} />
+              <Text style={[styles.cloudBadgeText, { color: theme.colors.primary }]}>
+                Cloud Required
               </Text>
             </View>
-          ))}
+          </View>
+          {x402Coins.length > 0 ? (
+            <View style={styles.coinsGrid}>
+              {x402Coins.filter(c => c.isX402Enabled).map((coin, index) => (
+                <View
+                  key={coin.symbol}
+                  style={[
+                    styles.coinCard,
+                    {
+                      backgroundColor: theme.colors.surface || theme.colors.background,
+                      borderColor: rainbowColors[index % rainbowColors.length],
+                      borderWidth: 3,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.coinSymbol, { color: rainbowColors[index % rainbowColors.length] }]}>
+                    {coin.symbol}
+                  </Text>
+                  <Text style={[styles.coinChain, { color: theme.colors.textSecondary }]}>
+                    {coin.chain}
+                  </Text>
+                  <Text style={[styles.coinFees, { color: theme.colors.text }]}>
+                    ${coin.totalFees.toFixed(2)}
+                  </Text>
+                  <Text style={[styles.coinTxs, { color: theme.colors.textSecondary }]}>
+                    {coin.transactionCount.toLocaleString()} txs
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+              No coins set as X402. Enable X402 for coins in settings (requires cloud connection).
+            </Text>
+          )}
         </View>
-      </View>
+      ) : (
+        <View style={styles.section}>
+          <View style={styles.cloudRequiredCard}>
+            <Ionicons name="cloud-outline" size={32} color={theme.colors.textSecondary} />
+            <Text style={[styles.cloudRequiredText, { color: theme.colors.text }]}>
+              X402 is a Cloud Feature
+            </Text>
+            <Text style={[styles.cloudRequiredDescription, { color: theme.colors.textSecondary }]}>
+              Connect a cloud provider (OAuth, rent, or hardware) to enable X402 coin settings.
+            </Text>
+          </View>
+        </View>
+      )}
 
       {/* Operator Blocks Section */}
       <View style={styles.section}>
@@ -676,6 +847,65 @@ const styles = StyleSheet.create({
   coinBadgeText: {
     fontSize: 10,
     fontWeight: '600',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  cloudBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+  },
+  cloudBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  coinHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  x402Badge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  x402BadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  emptyText: {
+    fontSize: 14,
+    textAlign: 'center',
+    padding: 16,
+  },
+  cloudRequiredCard: {
+    padding: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: 'rgba(99, 102, 241, 0.05)',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  cloudRequiredText: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  cloudRequiredDescription: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });
 

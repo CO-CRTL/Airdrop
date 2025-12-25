@@ -15,6 +15,7 @@ import {
   TextInput,
   Alert,
   Switch,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -28,6 +29,8 @@ import ToolSuitePanel from './ToolSuitePanel';
 import Hotbar from './Hotbar';
 import LoadoutManager from './LoadoutManager';
 import ValidatorNotificationOverlay from '../ValidatorNotificationOverlay';
+import HotkeyService from '../../services/HotkeyService';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface CustomWidgetBuilderProps {
   screenId?: string;
@@ -52,6 +55,9 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
   const [currentFlow, setCurrentFlow] = useState<Flow | null>(null);
   const [connectedOAuth, setConnectedOAuth] = useState<string[]>([]);
   const [layoutSwapped, setLayoutSwapped] = useState(false);
+  const [leftBarMinimized, setLeftBarMinimized] = useState(false);
+  const [rightBarMinimized, setRightBarMinimized] = useState(false);
+  const [hotbarMinimized, setHotbarMinimized] = useState(false);
 
   const loadoutService = CreativeLoadoutService;
   const aiService = CreativeAIService;
@@ -63,6 +69,69 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
       loadInitialData();
     }
   }, [user?.userId]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Check for Ctrl+Shift combinations
+      if (e.ctrlKey && e.shiftKey) {
+        switch (e.key.toLowerCase()) {
+          case 'l':
+            e.preventDefault();
+            toggleLeftBar();
+            break;
+          case 'r':
+            e.preventDefault();
+            toggleRightBar();
+            break;
+          case 'h':
+            e.preventDefault();
+            toggleHotbar();
+            break;
+        }
+      }
+
+      // Check for OAuth-specific hotkeys from loadout
+      if (currentLoadout && connectedOAuth.length > 0) {
+        const hotkeys = HotkeyService.getHotkeys(user.userId);
+        const oauthHotkeys = hotkeys.filter(hk => 
+          hk.context === 'creative' && 
+          currentLoadout.tools.some(tool => 
+            tool.oauthProvider && connectedOAuth.includes(tool.oauthProvider)
+          )
+        );
+        
+        // Check if pressed key matches any OAuth hotkey
+        const matchingHotkey = oauthHotkeys.find(hk => {
+          const keyParts = hk.key.toLowerCase().split('+');
+          const hasCtrl = keyParts.includes('ctrl') === e.ctrlKey;
+          const hasShift = keyParts.includes('shift') === e.shiftKey;
+          const keyMatch = keyParts.some(part => 
+            part === e.key.toLowerCase() || 
+            (part === 'ctrl' && e.ctrlKey) ||
+            (part === 'shift' && e.shiftKey)
+          );
+          return hasCtrl && hasShift && keyMatch;
+        });
+
+        if (matchingHotkey) {
+          e.preventDefault();
+          const result = HotkeyService.executeHotkey(user.userId, matchingHotkey.key, 'creative');
+          if (result.success) {
+            // Handle OAuth hotkey action
+            console.log('OAuth hotkey executed:', result.action);
+          }
+        }
+      }
+    };
+
+    // For web/desktop
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }
+  }, [user?.userId, currentLoadout, connectedOAuth]);
 
   const loadInitialData = async () => {
     if (!user?.userId) return;
@@ -153,6 +222,42 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
     }
   };
 
+  const toggleLeftBar = () => {
+    if (leftBarVisible) {
+      // Use "remove all" system - hide everything, show opacity square
+      setLeftBarVisible(false);
+      setLeftBarMinimized(true);
+    } else {
+      setLeftBarVisible(true);
+      setLeftBarMinimized(false);
+    }
+    
+    // Save preference
+    if (user?.userId && currentLoadout) {
+      loadoutService.updatePreferences(user.userId, {
+        leftBarVisible: !leftBarVisible,
+      });
+    }
+  };
+
+  const toggleRightBar = () => {
+    setRightBarVisible(!rightBarVisible);
+    if (user?.userId && currentLoadout) {
+      loadoutService.updatePreferences(user.userId, {
+        rightBarVisible: !rightBarVisible,
+      });
+    }
+  };
+
+  const toggleHotbar = () => {
+    setHotbarVisible(!hotbarVisible);
+    if (user?.userId && currentLoadout) {
+      loadoutService.updatePreferences(user.userId, {
+        hotbarVisible: !hotbarVisible,
+      });
+    }
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Validator Notification Overlay - Prominent on top of loadouts */}
@@ -228,12 +333,24 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
           <PageManagementPanel
             onCreateFlow={handleCreateFlow}
             onRunStop={(action) => {
-              // Handle Run/Stop actions
               console.log('Run/Stop:', action);
             }}
             currentFlow={currentFlow}
             onMirrorLayout={() => setLayoutSwapped(!layoutSwapped)}
           />
+        )}
+
+        {/* Left Bar Minimized - Opacity Square to Restore */}
+        {leftBarMinimized && !leftBarVisible && (
+          <TouchableOpacity
+            style={[styles.minimizedBar, styles.leftMinimizedBar]}
+            onPress={toggleLeftBar}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.minimizedSquare, { backgroundColor: theme.colors.surface, opacity: 0.5 }]}>
+              <Ionicons name="menu" size={16} color={theme.colors.text} />
+            </View>
+          </TouchableOpacity>
         )}
 
         {/* Canvas Area */}
@@ -323,12 +440,13 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
                 onToolSelect={(tool) => {
                   console.log('Tool selected:', tool);
                 }}
+                onClose={toggleRightBar}
               />
             )
           )}
         </View>
 
-        {/* Right Bar - Tool Suite or Header */}
+        {/* Right Bar - Tool Suite */}
         {rightBarVisible && !layoutSwapped && (
           <ToolSuitePanel
             loadout={currentLoadout}
@@ -336,6 +454,7 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
             onToolSelect={(tool) => {
               console.log('Tool selected:', tool);
             }}
+            onClose={toggleRightBar}
           />
         )}
         {layoutSwapped && (
@@ -399,13 +518,14 @@ const CustomWidgetBuilder: React.FC<CustomWidgetBuilderProps> = ({ screenId, onC
         )}
       </View>
 
-      {/* Hotbar - Always Visible */}
+      {/* Hotbar */}
       {hotbarVisible && (
         <Hotbar
           tools={currentLoadout?.tools || []}
           connectedOAuth={connectedOAuth}
           onBack={() => console.log('Back')}
           onForward={() => console.log('Forward')}
+          onClose={toggleHotbar}
         />
       )}
 
@@ -681,6 +801,24 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
+  },
+  minimizedBar: {
+    position: 'absolute',
+    zIndex: 1000,
+  },
+  leftMinimizedBar: {
+    left: 0,
+    top: '50%',
+    transform: [{ translateY: -20 }],
+  },
+  minimizedSquare: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.1)',
   },
 });
 

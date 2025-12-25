@@ -18,6 +18,7 @@ interface ToolSuitePanelProps {
   loadout: Loadout | null;
   connectedOAuth: string[];
   onToolSelect: (tool: ToolSlot) => void;
+  onClose?: () => void; // Add this
   pageMode?: 'quick' | 'chats';
   onPageModeChange?: (mode: 'quick' | 'chats') => void;
 }
@@ -40,6 +41,7 @@ const ToolSuitePanel: React.FC<ToolSuitePanelProps> = ({
   loadout, 
   connectedOAuth, 
   onToolSelect,
+  onClose,
   pageMode = 'quick',
   onPageModeChange,
 }) => {
@@ -315,6 +317,23 @@ const ToolSuitePanel: React.FC<ToolSuitePanelProps> = ({
   return (
     <>
       <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderLeftColor: theme.colors.border }]}>
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={[styles.title, { color: theme.colors.text }]}>Tool Suite</Text>
+            <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+              {gridSize.rows}x{gridSize.cols}
+            </Text>
+          </View>
+          {onClose && (
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={onClose}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+
         {/* Header with Tabs */}
         <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
           <View style={styles.tabs}>
@@ -604,8 +623,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     padding: 12,
     borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 10,
+  },
+  closeButton: {
+    padding: 4,
   },
   tabs: {
     flexDirection: 'row',
@@ -821,6 +858,24 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  minimizedBar: {
+    position: 'absolute',
+    zIndex: 1000,
+  },
+  leftMinimizedBar: {
+    left: 0,
+    top: '50%',
+    transform: [{ translateY: -20 }],
+  },
+  minimizedSquare: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.1)',
   },
 });
 

@@ -15,9 +15,10 @@ interface HotbarProps {
   connectedOAuth: string[];
   onBack: () => void;
   onForward: () => void;
+  onClose?: () => void; // Add this
 }
 
-const Hotbar: React.FC<HotbarProps> = ({ tools, connectedOAuth, onBack, onForward }) => {
+const Hotbar: React.FC<HotbarProps> = ({ tools, connectedOAuth, onBack, onForward, onClose }) => {
   const { theme } = useTheme();
 
   // Order tools by popularity (OAuth first)
@@ -68,6 +69,16 @@ const Hotbar: React.FC<HotbarProps> = ({ tools, connectedOAuth, onBack, onForwar
           </TouchableOpacity>
         ))}
       </ScrollView>
+
+      {/* Close Button */}
+      {onClose && (
+        <TouchableOpacity
+          style={styles.closeButton}
+          onPress={onClose}
+        >
+          <Ionicons name="close" size={18} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -115,6 +126,10 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 2,
     textAlign: 'center',
+  },
+  closeButton: {
+    padding: 8,
+    marginLeft: 8,
   },
 });
 
