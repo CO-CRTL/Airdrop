@@ -14,12 +14,16 @@ interface WalletQRModalProps {
   visible: boolean;
   onClose: () => void;
   walletAddress: string;
+  currentUserId?: string;
+  onViewFriends?: (walletAddress: string, isOwnWallet: boolean) => void;
 }
 
 const WalletQRModal: React.FC<WalletQRModalProps> = ({
   visible,
   onClose,
   walletAddress,
+  currentUserId,
+  onViewFriends,
 }) => {
   const handleCopyAddress = () => {
     Alert.alert('Copied!', 'Wallet address copied to clipboard');
@@ -60,10 +64,25 @@ const WalletQRModal: React.FC<WalletQRModalProps> = ({
               </Text>
             </View>
 
-            <TouchableOpacity style={styles.copyButton} onPress={handleCopyAddress}>
-              <Ionicons name="copy-outline" size={20} color="#3154A5" />
-              <Text style={styles.copyButtonText}>Copy Address</Text>
-            </TouchableOpacity>
+            <View style={styles.actionButtons}>
+              <TouchableOpacity style={styles.copyButton} onPress={handleCopyAddress}>
+                <Ionicons name="copy-outline" size={20} color="#3154A5" />
+                <Text style={styles.copyButtonText}>Copy Address</Text>
+              </TouchableOpacity>
+
+              {onViewFriends && currentUserId && (
+                <TouchableOpacity 
+                  style={styles.friendsButton} 
+                  onPress={() => {
+                    const isOwnWallet = false; // Would check if walletAddress belongs to currentUserId
+                    onViewFriends(walletAddress, isOwnWallet);
+                  }}
+                >
+                  <Ionicons name="people-outline" size={20} color="#3154A5" />
+                  <Text style={styles.friendsButtonText}>Friends</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
             <Text style={styles.instructions}>
               Scan this QR code with any Cardano wallet app to send funds to this address. 
@@ -136,7 +155,14 @@ const styles = StyleSheet.create({
     color: '#111827',
     textAlign: 'center',
   },
+  actionButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+    width: '100%',
+  },
   copyButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -144,9 +170,24 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
-    marginBottom: 16,
   },
   copyButtonText: {
+    fontSize: 14,
+    color: '#3154A5',
+    fontWeight: '500',
+    marginLeft: 8,
+  },
+  friendsButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  friendsButtonText: {
     fontSize: 14,
     color: '#3154A5',
     fontWeight: '500',

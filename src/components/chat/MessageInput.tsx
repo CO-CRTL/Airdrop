@@ -185,38 +185,8 @@ const MessageInput: React.FC<MessageInputProps> = ({
       setShowMentionAutocomplete(false);
     }
     
-    // Special feature: typing /// automatically selects the second command from suggestions
-    if (text.trim() === '///' && userId) {
-      // Load suggestions if not already loaded, then select second command
-      (async () => {
-        try {
-          const ChatCommandService = (await import('../../services/ChatCommandService')).default;
-          const topCommands = await ChatCommandService.getTopCommands(userId, chatId, 3);
-          
-          let suggestions: string[] = [];
-          if (topCommands.length > 0) {
-            suggestions = topCommands.map(cmd => `//${cmd}`);
-          } else {
-            // Fallback to common commands if no usage history
-            suggestions = ['//help', '//random', '//app'];
-          }
-          
-          // Auto-select the second command (index 1) if available
-          if (suggestions.length > 1) {
-            setInputText(suggestions[1]);
-            setShowCommandSuggestions(false);
-            setSelectedSuggestionIndex(-1);
-          } else if (suggestions.length === 1) {
-            // If only one suggestion, use that one
-            setInputText(suggestions[0]);
-            setShowCommandSuggestions(false);
-            setSelectedSuggestionIndex(-1);
-          }
-        } catch (error) {
-          console.error('Error getting top commands:', error);
-        }
-      })();
-    } else if (text.trim() === '//' && userId) {
+    // Show command suggestions if typing // (top 3 most used commands)
+    if (text.trim() === '//' && userId) {
       // Show top 3 most used commands
       (async () => {
         try {

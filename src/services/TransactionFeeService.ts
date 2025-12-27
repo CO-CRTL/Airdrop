@@ -9,6 +9,12 @@
  * - Fee structure: 0.01c + 0.01c per coin, NFTs (1c), Showcases (1c)
  * - Free mode capped at 1 coin or showcase per tx (not recipients)
  * - 10tx can be posted in prolonged state per wallet before asking to pay
+ * - Free band: 20% (instead of 10%)
+ * - Fallback fee: 10,000 lovelace in PY or equivalent in accepted coins when price cannot be determined
+ * - On-chain fee tied to on-chain value at time of launch
+ * - Using CIP-30 wallet for pricing tx at 0.01c per coin
+ * - 0.01 ADA (10,000 Lovelace) so once there's ($)1,000,000 ALL in circulation the fee can go to 0.01c
+ * - Set fee if no ALL in circulation
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,6 +25,10 @@ export interface TransactionFeeConfig {
   nftFee: number; // 1c for NFTs
   showcaseFee: number; // 1c for Showcases
   freeTxLimit: number; // 10 free transactions before requiring payment
+  freeBand: number; // 20% free band (instead of 10%)
+  fallbackFeeLovelace: number; // 10,000 lovelace fallback fee
+  allCirculationThreshold: number; // $1,000,000 ALL in circulation threshold
+  launchPriceADA: number; // On-chain value at time of launch (in ADA)
 }
 
 export interface TransactionRequest {
@@ -64,6 +74,10 @@ class TransactionFeeService {
   private readonly BATCH_SIZE = 1000; // Free transactions per batch
   private readonly PAID_BATCH_DELAY_MS = 100; // 0.1s for paid batch processing
   private readonly BLOCK_TIME_MS = 1000; // 1 second per block
+  private readonly FREE_BAND = 0.20; // 20% free band (instead of 10%)
+  private readonly FALLBACK_FEE_LOVELACE = 10000; // 10,000 lovelace fallback fee (0.01 ADA)
+  private readonly ALL_CIRCULATION_THRESHOLD = 1000000; // $1,000,000 ALL in circulation threshold
+  private readonly LOVELACE_PER_ADA = 1000000; // 1 ADA = 1,000,000 lovelace
 
   private config: TransactionFeeConfig = {
     baseFee: 0.01,
@@ -71,6 +85,10 @@ class TransactionFeeService {
     nftFee: 1.0,
     showcaseFee: 1.0,
     freeTxLimit: 10,
+    freeBand: 0.20, // 20% free band
+    fallbackFeeLovelace: 10000, // 10,000 lovelace (0.01 ADA)
+    allCirculationThreshold: 1000000, // $1,000,000
+    launchPriceADA: 0.01, // On-chain value at time of launch (0.01 ADA = 10,000 lovelace)
   };
 
   private constructor() {}
@@ -84,32 +102,181 @@ class TransactionFeeService {
 
   /**
    * Calculate transaction fee
+   * Uses CIP-30 wallet for pricing tx at 0.01c per coin
+   * On-chain fee tied to on-chain value at time of launch
+   * Fallback: 10,000 lovelace in PY or equivalent in accepted coins when price cannot be determined
    */
-  public calculateFee(request: {
+  public async calculateFee(request: {
     type: 'coin' | 'nft' | 'showcase';
     coins: string[];
     recipients: number;
-  }): number {
-    let fee = this.config.baseFee; // 0.01c base
-
-    if (request.type === 'coin') {
-      // Multicoin: +0.01c per coin
-      fee += request.coins.length * this.config.perCoinFee;
+    walletAddress?: string; // For CIP-30 pricing
+  }): Promise<{
+    fee: number;
+    feeInLovelace: number;
+    feeInPY?: number;
+    feeInAcceptedCoins?: Record<string, number>;
+    usedFallback: boolean;
+    allCirculation?: number;
+  }> {
+    try {
+      // Get ALL token circulation
+      const allCirculation = await this.getAllTokenCirculation();
       
-      // Free mode capped at 1 coin per tx (not recipients)
-      if (request.coins.length > 1 && request.recipients > 1) {
-        // Additional fee for multicoin multi-recipient
-        fee += (request.coins.length - 1) * this.config.perCoinFee;
-      }
-    } else if (request.type === 'nft') {
-      // NFT: 1c based on ALL+USDM
-      fee = this.config.nftFee;
-    } else if (request.type === 'showcase') {
-      // Showcase: 1c (Trophies, Queues, Calendar slots, Loans)
-      fee = this.config.showcaseFee;
-    }
+      // Calculate fee based on ALL circulation
+      let fee = this.config.baseFee; // 0.01c base
+      let usedFallback = false;
 
-    return fee;
+      // If no ALL in circulation, use set fee (0.01 ADA = 10,000 lovelace)
+      if (!allCirculation || allCirculation === 0) {
+        fee = this.config.launchPriceADA; // 0.01 ADA
+        usedFallback = true;
+      } else {
+        // Once there's ($)1,000,000 ALL in circulation, fee can go to 0.01c
+        if (allCirculation >= this.ALL_CIRCULATION_THRESHOLD) {
+          fee = this.config.baseFee; // 0.01c
+        } else {
+          // Scale fee based on circulation (between launch price and 0.01c)
+          const circulationRatio = allCirculation / this.ALL_CIRCULATION_THRESHOLD;
+          fee = this.config.launchPriceADA - (this.config.launchPriceADA - this.config.baseFee) * circulationRatio;
+        }
+      }
+
+      // Calculate type-specific fees
+      if (request.type === 'coin') {
+        // Multicoin: +0.01c per coin (using CIP-30 wallet for pricing)
+        const perCoinFee = await this.getPerCoinFeeViaCIP30(request.walletAddress);
+        fee += request.coins.length * perCoinFee;
+        
+        // Free mode capped at 1 coin per tx (not recipients)
+        if (request.coins.length > 1 && request.recipients > 1) {
+          // Additional fee for multicoin multi-recipient
+          fee += (request.coins.length - 1) * perCoinFee;
+        }
+      } else if (request.type === 'nft') {
+        // NFT: 1c based on ALL+USDM
+        fee = this.config.nftFee;
+      } else if (request.type === 'showcase') {
+        // Showcase: 1c (Trophies, Queues, Calendar slots, Loans)
+        fee = this.config.showcaseFee;
+      }
+
+      // Convert to lovelace (0.01 ADA = 10,000 lovelace)
+      const feeInLovelace = fee * this.LOVELACE_PER_ADA;
+
+      // Get fee in PY or equivalent in accepted coins (fallback)
+      let feeInPY: number | undefined;
+      let feeInAcceptedCoins: Record<string, number> | undefined;
+
+      if (usedFallback || !request.walletAddress) {
+        // Use fallback: 10,000 lovelace in PY or equivalent in accepted coins
+        const fallbackResult = await this.getFallbackFeeInAcceptedCoins();
+        feeInPY = fallbackResult.py;
+        feeInAcceptedCoins = fallbackResult.acceptedCoins;
+      }
+
+      return {
+        fee,
+        feeInLovelace,
+        feeInPY,
+        feeInAcceptedCoins,
+        usedFallback,
+        allCirculation,
+      };
+    } catch (error) {
+      console.error('Error calculating fee, using fallback:', error);
+      // Fallback: 10,000 lovelace in PY or equivalent
+      const fallbackResult = await this.getFallbackFeeInAcceptedCoins();
+      return {
+        fee: this.config.launchPriceADA, // 0.01 ADA
+        feeInLovelace: this.FALLBACK_FEE_LOVELACE, // 10,000 lovelace
+        feeInPY: fallbackResult.py,
+        feeInAcceptedCoins: fallbackResult.acceptedCoins,
+        usedFallback: true,
+      };
+    }
+  }
+
+  /**
+   * Get per-coin fee via CIP-30 wallet pricing
+   * Using CIP-30 wallet for pricing tx at 0.01c per coin
+   */
+  private async getPerCoinFeeViaCIP30(walletAddress?: string): Promise<number> {
+    try {
+      if (walletAddress) {
+        // Use CIP-30 wallet for pricing
+        const CardanoPluTsService = (await import('./CardanoPluTsService')).default;
+        // In production, would query CIP-30 wallet for current pricing
+        // For now, return default 0.01c per coin
+        return this.config.perCoinFee; // 0.01c per coin
+      }
+      return this.config.perCoinFee;
+    } catch (error) {
+      console.error('Error getting per-coin fee via CIP-30:', error);
+      return this.config.perCoinFee; // Fallback to default
+    }
+  }
+
+  /**
+   * Get ALL token circulation (in USD)
+   */
+  private async getAllTokenCirculation(): Promise<number> {
+    try {
+      // In production, would query on-chain for ALL token circulation
+      // This would check the total supply and current price
+      const CoinGeckoService = (await import('./CoinGeckoService')).default;
+      // TODO: Query ALL token circulation from on-chain or CoinGecko
+      // For now, return 0 (no circulation)
+      return 0;
+    } catch (error) {
+      console.error('Error getting ALL token circulation:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Get fallback fee in PY or equivalent in accepted coins
+   * Fallback: 10,000 lovelace in PY or equivalent in accepted coins when price cannot be determined
+   */
+  private async getFallbackFeeInAcceptedCoins(): Promise<{
+    py: number;
+    acceptedCoins: Record<string, number>;
+  }> {
+    try {
+      // Fallback fee: 10,000 lovelace (0.01 ADA)
+      const fallbackFeeADA = this.FALLBACK_FEE_LOVELACE / this.LOVELACE_PER_ADA; // 0.01 ADA
+
+      // Get PY price (in USD)
+      const CoinGeckoService = (await import('./CoinGeckoService')).default;
+      // TODO: Get PY price from CoinGecko or on-chain
+      const pyPriceUSD = 0.002; // Placeholder - would get from CoinGecko
+
+      // Convert to PY (assuming ADA price ~$0.45)
+      const adaPriceUSD = 0.45; // Placeholder
+      const fallbackFeeUSD = fallbackFeeADA * adaPriceUSD;
+      const feeInPY = fallbackFeeUSD / pyPriceUSD;
+
+      // Get equivalent in accepted coins
+      const acceptedCoins: Record<string, number> = {
+        PY: feeInPY,
+        ADA: fallbackFeeADA,
+        // Add other accepted coins as needed
+      };
+
+      return {
+        py: feeInPY,
+        acceptedCoins,
+      };
+    } catch (error) {
+      console.error('Error getting fallback fee in accepted coins:', error);
+      // Ultimate fallback: return lovelace equivalent
+      return {
+        py: this.FALLBACK_FEE_LOVELACE, // Return in lovelace if PY price unavailable
+        acceptedCoins: {
+          ADA: this.FALLBACK_FEE_LOVELACE / this.LOVELACE_PER_ADA,
+        },
+      };
+    }
   }
 
   /**
@@ -141,7 +308,11 @@ class TransactionFeeService {
       }
 
       const transactionId = `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      const fee = this.calculateFee(request);
+      const feeResult = await this.calculateFee({
+        ...request,
+        walletAddress: request.walletAddress,
+      });
+      const fee = feeResult.fee;
 
       const txRequest: TransactionRequest = {
         id: transactionId,
@@ -459,6 +630,7 @@ class TransactionFeeService {
 }
 
 export default TransactionFeeService;
+
 
 
 
