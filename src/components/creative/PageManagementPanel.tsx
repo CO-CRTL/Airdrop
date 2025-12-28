@@ -4,7 +4,7 @@
  * Ordered in Folders similar to navigation bar
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -18,19 +18,24 @@ interface PageManagementPanelProps {
   currentPageMode?: 'quick' | 'chats';
 }
 
-const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
+export interface PageManagementPanelRef {
+  focusPlayButton: () => void;
+}
+
+const PageManagementPanel = forwardRef<PageManagementPanelRef, PageManagementPanelProps>(({
   onCreateFlow,
   onRunStop,
   currentFlow,
   onPageModeChange,
   currentPageMode = 'quick',
-}) => {
+}, ref) => {
   const { theme } = useTheme();
   const [showNewPageModal, setShowNewPageModal] = useState(false);
   const [newPageName, setNewPageName] = useState('');
   const [projects, setProjects] = useState<any[]>([]);
   const [components, setComponents] = useState<any[]>([]);
   const [isRunning, setIsRunning] = useState(false);
+  const playButtonRef = useRef<TouchableOpacity>(null);
 
   const handleCreatePage = () => {
     setShowNewPageModal(true);
@@ -49,6 +54,17 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
     setIsRunning(!isRunning);
     onRunStop(action);
   };
+
+  // Expose focus method via ref
+  useImperativeHandle(ref, () => ({
+    focusPlayButton: () => {
+      // Focus the play button - for web, we can use focus() if available
+      if (playButtonRef.current && typeof (playButtonRef.current as any).focus === 'function') {
+        (playButtonRef.current as any).focus();
+      }
+      // For visual feedback, we could add a highlight state
+    },
+  }));
 
   return (
     <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderRightColor: theme.colors.border }]}>
@@ -113,11 +129,15 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
         {/* Run/Stop */}
         <View style={styles.section}>
           <TouchableOpacity
+            ref={playButtonRef}
             style={[
               styles.runStopButton,
               { backgroundColor: isRunning ? '#EF4444' : '#10B981' },
             ]}
             onPress={handleRunStop}
+            accessible={true}
+            accessibilityLabel={isRunning ? 'Stop' : 'Run'}
+            accessibilityRole="button"
           >
             <Ionicons name={isRunning ? 'stop' : 'play'} size={20} color="#fff" />
             <Text style={styles.runStopText}>{isRunning ? 'Stop' : 'Run'}</Text>
@@ -178,7 +198,9 @@ const PageManagementPanel: React.FC<PageManagementPanelProps> = ({
       </Modal>
     </View>
   );
-};
+});
+
+PageManagementPanel.displayName = 'PageManagementPanel';
 
 const styles = StyleSheet.create({
   panel: {

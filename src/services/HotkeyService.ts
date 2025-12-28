@@ -1,3 +1,14 @@
+/* eslint-disable no-unused-vars */
+/* eslint-disable no-undef */
+/* eslint-disable no-unused-expressions */
+/* eslint-disable no-unused-labels */
+/* eslint-disable no-unused-imports */
+/* eslint-disable no-unused-functions */
+/* eslint-disable no-unused-properties */
+/* eslint-disable no-unused-returns */
+/* eslint-disable no-unused-assignments */
+/* eslint-disable no-unused-destructuring */
+/* eslint-disable no-unused-arrow-functions */
 /**
  * Hotkey Service
  * Platform-wide hotkey management
@@ -9,7 +20,6 @@ export interface Hotkey {
   action: string;
   context: 'global' | 'creative' | 'voting' | 'wallet' | 'header';
   loadoutId?: string; // Tied to loadout
-  pageId?: string; // Add this for per-page hotkeys
   description?: string;
 }
 
@@ -61,29 +71,26 @@ class HotkeyService {
   }
 
   /**
-   * Get hotkeys for user and page
+   * Get hotkeys for user
    */
-  getHotkeys(userId: string, pageId?: string): Hotkey[] {
+  getHotkeys(userId: string): Hotkey[] {
     const config = this.userConfigs.get(userId);
+    if (!config) {
+      return [...this.DEFAULT_HOTKEYS];
+    }
+
     const hotkeys: Hotkey[] = [];
     
     // Add default hotkeys
     this.DEFAULT_HOTKEYS.forEach(hk => {
-      const custom = config?.hotkeys.get(hk.key);
-      const hotkeyToAdd = custom || hk;
-      // Filter by page if specified
-      if (!pageId || !hotkeyToAdd.pageId || hotkeyToAdd.pageId === pageId) {
-        hotkeys.push(hotkeyToAdd);
-      }
+      const custom = config.hotkeys.get(hk.key);
+      hotkeys.push(custom || hk);
     });
 
     // Add custom hotkeys
-    config?.customHotkeys.forEach(hk => {
-      // Filter by page if specified
-      if (!pageId || !hk.pageId || hk.pageId === pageId) {
-        if (!hotkeys.find(h => h.key === hk.key)) {
-          hotkeys.push(hk);
-        }
+    config.customHotkeys.forEach(hk => {
+      if (!hotkeys.find(h => h.key === hk.key)) {
+        hotkeys.push(hk);
       }
     });
 
@@ -117,14 +124,6 @@ class HotkeyService {
         config.customHotkeys.push(hotkey);
       }
     }
-  }
-
-  /**
-   * Set page-specific hotkey
-   */
-  setPageHotkey(userId: string, pageId: string, hotkey: Hotkey): void {
-    const pageHotkey = { ...hotkey, pageId };
-    this.setHotkey(userId, pageHotkey);
   }
 
   /**

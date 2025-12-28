@@ -11,7 +11,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/UnifiedAuthContext';
 import CreativeLoadoutService, { Loadout } from '../../services/CreativeLoadoutService';
 import OAuthService from '../../services/OAuthService';
-import HotkeyService from '../../services/HotkeyService';
 import { OAUTH_PROVIDERS } from '../../config/OAuthProviderConfig';
 
 interface LoadoutManagerProps {
@@ -33,8 +32,6 @@ const LoadoutManager: React.FC<LoadoutManagerProps> = ({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newLoadoutName, setNewLoadoutName] = useState('');
   const [connectedOAuth, setConnectedOAuth] = useState<string[]>([]);
-  const [showOAuthHotkeys, setShowOAuthHotkeys] = useState(false);
-  const [oauthHotkeys, setOauthHotkeys] = useState<Array<{ provider: string; hotkey: string; action: string }>>([]);
 
   const loadoutService = CreativeLoadoutService;
   const oauthService = OAuthService.getInstance();
@@ -43,11 +40,8 @@ const LoadoutManager: React.FC<LoadoutManagerProps> = ({
     if (visible && user?.userId) {
       loadLoadouts();
       loadOAuth();
-      if (currentLoadout) {
-        loadOAuthHotkeys();
-      }
     }
-  }, [visible, user?.userId, currentLoadout]);
+  }, [visible, user?.userId]);
 
   const loadLoadouts = async () => {
     if (!user?.userId) return;
@@ -67,44 +61,6 @@ const LoadoutManager: React.FC<LoadoutManagerProps> = ({
     } catch (error) {
       console.error('Error loading OAuth:', error);
     }
-  };
-
-  const loadOAuthHotkeys = () => {
-    if (!user?.userId || !currentLoadout) return;
-
-    // Get OAuth providers from current loadout's tools
-    const oauthProvidersInLoadout = new Set<string>();
-    currentLoadout.tools.forEach(tool => {
-      if (tool.oauthProvider) {
-        oauthProvidersInLoadout.add(tool.oauthProvider);
-      }
-    });
-
-    // Get all hotkeys for user
-    const allHotkeys = HotkeyService.getHotkeys(user.userId);
-    
-    // Filter for OAuth-specific hotkeys that match providers in loadout
-    const relevantHotkeys = allHotkeys
-      .filter(hk => {
-        // Check if hotkey is for a provider in the loadout
-        return hk.context === 'creative' && 
-               hk.loadoutId === currentLoadout.id &&
-               oauthProvidersInLoadout.size > 0;
-      })
-      .map(hk => {
-        // Try to match hotkey to OAuth provider
-        const provider = Array.from(oauthProvidersInLoadout).find(p => 
-          hk.action.toLowerCase().includes(p.toLowerCase()) ||
-          hk.description?.toLowerCase().includes(p.toLowerCase())
-        );
-        return {
-          provider: provider || 'unknown',
-          hotkey: hk.key,
-          action: hk.action,
-        };
-      });
-
-    setOauthHotkeys(relevantHotkeys);
   };
 
   const handleCreateLoadout = async () => {
@@ -164,44 +120,6 @@ const LoadoutManager: React.FC<LoadoutManagerProps> = ({
                   <Text style={[styles.loadoutMeta, { color: theme.colors.textSecondary }]}>
                     {loadout.tools.length} tools • {loadout.isSandbox ? 'Sandbox' : 'Live'}
                   </Text>
-                  {/* Show OAuth hotkeys for current loadout */}
-                  {currentLoadout?.id === loadout.id && oauthHotkeys.length > 0 && (
-                    <TouchableOpacity
-                      style={styles.hotkeysButton}
-                      onPress={() => setShowOAuthHotkeys(!showOAuthHotkeys)}
-                    >
-                      <Ionicons 
-                        name={showOAuthHotkeys ? 'chevron-up' : 'chevron-down'} 
-                        size={16} 
-                        color={theme.colors.primary} 
-                      />
-                      <Text style={[styles.hotkeysButtonText, { color: theme.colors.primary }]}>
-                        OAuth Hotkeys ({oauthHotkeys.length})
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                  {showOAuthHotkeys && currentLoadout?.id === loadout.id && oauthHotkeys.length > 0 && (
-                    <View style={styles.hotkeysList}>
-                      {oauthHotkeys.map((hk, idx) => {
-                        const provider = OAUTH_PROVIDERS.find(p => p.id === hk.provider);
-                        return (
-                          <View key={idx} style={[styles.hotkeyItem, { backgroundColor: theme.colors.background }]}>
-                            <Ionicons 
-                              name={provider?.icon as any || 'link'} 
-                              size={14} 
-                              color={provider?.color || theme.colors.textSecondary} 
-                            />
-                            <Text style={[styles.hotkeyKey, { color: theme.colors.text }]}>
-                              {hk.hotkey}
-                            </Text>
-                            <Text style={[styles.hotkeyAction, { color: theme.colors.textSecondary }]}>
-                              {hk.action}
-                            </Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  )}
                 </View>
                 {loadout.isDefault && (
                   <View style={styles.defaultBadge}>
@@ -374,37 +292,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-  },
-  hotkeysButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-    paddingVertical: 4,
-  },
-  hotkeysButtonText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  hotkeysList: {
-    marginTop: 8,
-    gap: 4,
-  },
-  hotkeyItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 6,
-    borderRadius: 4,
-    gap: 6,
-  },
-  hotkeyKey: {
-    fontSize: 10,
-    fontFamily: 'monospace',
-    fontWeight: '600',
-  },
-  hotkeyAction: {
-    fontSize: 10,
-    flex: 1,
   },
 });
 

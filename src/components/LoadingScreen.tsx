@@ -14,7 +14,6 @@ import MultiProviderService from '../services/MultiProviderService';
 import CloudComputeQPService from '../services/CloudComputeQPService';
 import AudioSettingsService from '../services/AudioSettingsService';
 import WalletNodeOperatorService from '../services/WalletNodeOperatorService';
-import HotkeyService from '../services/HotkeyService';
 
 interface CloudCostBreakdown {
   platform: {
@@ -66,42 +65,6 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ isLoading = true }) => {
     }
   }, [isLoading]);
 
-  useEffect(() => {
-    if (isLoading && user?.userId) {
-      // Configure hotkeys per page when loading/refreshing
-      // This is where hotkeys are applied per page
-      const pageId = 'creative'; // Could be dynamic based on current page
-      
-      const creativeHotkeys = [
-        {
-          key: 'Ctrl+Shift+L',
-          action: 'toggle_left_bar',
-          context: 'creative' as const,
-          pageId: pageId,
-          description: 'Toggle left bar',
-        },
-        {
-          key: 'Ctrl+Shift+R',
-          action: 'toggle_right_bar',
-          context: 'creative' as const,
-          pageId: pageId,
-          description: 'Toggle right bar',
-        },
-        {
-          key: 'Ctrl+Shift+H',
-          action: 'toggle_hotbar',
-          context: 'creative' as const,
-          pageId: pageId,
-          description: 'Toggle hotbar',
-        },
-      ];
-
-      // Register hotkeys for Creative page using page-specific method
-      creativeHotkeys.forEach(hk => {
-        HotkeyService.setPageHotkey(user.userId, pageId, hk);
-      });
-    }
-  }, [isLoading, user?.userId]);
 
   const checkOperatorNodes = async () => {
     try {
