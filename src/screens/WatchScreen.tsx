@@ -1,300 +1,191 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
-  Image,
+  ScrollView,
   Dimensions,
-  FlatList
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/UnifiedAuthContext';
 import AppHeader from '../components/AppHeader';
-import StoriesCircleRow, { StorySource } from '../components/common/StoriesCircleRow';
-import VideoPreviewPlayer from '../components/watch/VideoPreviewPlayer';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+// Watch - Video content and streams
 
-interface VideoContent {
+const { width } = Dimensions.get('window');
+
+interface VideoItem {
   id: string;
   title: string;
-  thumbnail: string;
-  videoUrl?: string;
-  duration?: string;
-  channel: string;
+  creator: string;
   views: number;
-  source: string;
+  duration: string;
+  isLive?: boolean;
+  category: string;
+  thumbnailColor: string;
 }
 
 const WatchScreen: React.FC = () => {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const [stories, setStories] = useState<StorySource[]>([]);
-  const [videos, setVideos] = useState<VideoContent[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [selectedStorySource, setSelectedStorySource] = useState<string | null>(null);
-  const [currentVideo, setCurrentVideo] = useState<VideoContent | null>(null);
-  const [autoPlayEnabled, setAutoPlayEnabled] = useState(true);
-  const flatListRef = useRef<FlatList>(null);
-
-  // Stories sources - Snapchat, Instagram, WhatsApp, Messenger, Facebook, Pinterest
-  const storySources: StorySource[] = [
-    {
-      id: 'snapchat',
-      name: 'Snapchat',
-      icon: 'logo-snapchat',
-      color: '#FFFC00',
-      hasNewStories: true,
-      type: 'story'
-    },
-    {
-      id: 'instagram',
-      name: 'Instagram',
-      icon: 'logo-instagram',
-      color: '#E4405F',
-      hasNewStories: true,
-      type: 'story'
-    },
-    {
-      id: 'whatsapp',
-      name: 'WhatsApp',
-      icon: 'logo-whatsapp',
-      color: '#25D366',
-      hasNewStories: true,
-      type: 'story'
-    },
-    {
-      id: 'messenger',
-      name: 'Messenger',
-      icon: 'chatbubble-ellipses',
-      color: '#0084FF',
-      hasNewStories: true,
-      type: 'story'
-    },
-    {
-      id: 'facebook',
-      name: 'Facebook',
-      icon: 'logo-facebook',
-      color: '#1877F2',
-      hasNewStories: true,
-      type: 'story'
-    },
-    {
-      id: 'pinterest',
-      name: 'Pinterest',
-      icon: 'pin',
-      color: '#BD081C',
-      hasNewStories: false,
-      type: 'story'
-    }
-  ];
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [videos, setVideos] = useState<VideoItem[]>([]);
 
   useEffect(() => {
-    loadStories();
     loadVideos();
-  }, []);
-
-  const loadStories = async () => {
-    // This would load stories from all connected platforms
-    // For now, use the configured sources
-    setStories(storySources);
-  };
+  }, [activeCategory]);
 
   const loadVideos = async () => {
-    setIsLoading(true);
-    try {
-      // This would load video content from various sources
-      // For demo, create sample videos with auto-play capability
-      const sampleVideos: VideoContent[] = [
-        {
-          id: '1',
-          title: 'Sample Video 1',
-          thumbnail: 'https://via.placeholder.com/400x225',
-          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-          duration: '10:30',
-          channel: 'Demo Channel',
-          views: 12345,
-          source: 'youtube',
-        },
-        {
-          id: '2',
-          title: 'Sample Video 2',
-          thumbnail: 'https://via.placeholder.com/400x225',
-          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-          duration: '5:15',
-          channel: 'Demo Channel 2',
-          views: 6789,
-          source: 'vimeo',
-        },
-      ];
-      setVideos(sampleVideos);
-      
-      // Auto-play first video if enabled
-      if (autoPlayEnabled && sampleVideos.length > 0 && sampleVideos[0].videoUrl) {
-        setCurrentVideo(sampleVideos[0]);
-      }
-    } catch (error) {
-      console.error('Error loading videos:', error);
-    } finally {
-      setIsLoading(false);
-    }
+    // Mock data
+    setVideos([
+      {
+        id: '1',
+        title: 'How to Earn REAL Tokens',
+        creator: 'CoinRealm Official',
+        views: 12500,
+        duration: '12:34',
+        category: 'tutorial',
+        thumbnailColor: '#8B5CF6',
+      },
+      {
+        id: '2',
+        title: 'Live Quest Hunting',
+        creator: 'CryptoExplorer',
+        views: 3200,
+        duration: 'LIVE',
+        isLive: true,
+        category: 'gaming',
+        thumbnailColor: '#EF4444',
+      },
+      {
+        id: '3',
+        title: 'Building Your First Realm',
+        creator: 'RealmBuilder',
+        views: 8900,
+        duration: '25:18',
+        category: 'tutorial',
+        thumbnailColor: '#10B981',
+      },
+      {
+        id: '4',
+        title: 'Weekly Crypto Update',
+        creator: 'News Channel',
+        views: 45000,
+        duration: '15:42',
+        category: 'news',
+        thumbnailColor: '#3B82F6',
+      },
+    ]);
   };
 
-  const handleStoryPress = (story: StorySource) => {
-    setSelectedStorySource(story.id);
-    // Load stories from the selected platform
-    loadStoriesFromPlatform(story.id);
+  const categories = [
+    { key: 'all', label: 'All' },
+    { key: 'live', label: 'Live' },
+    { key: 'tutorial', label: 'Tutorials' },
+    { key: 'gaming', label: 'Gaming' },
+    { key: 'news', label: 'News' },
+  ];
+
+  const formatViews = (views: number): string => {
+    if (views >= 1000000) return `${(views / 1000000).toFixed(1)}M`;
+    if (views >= 1000) return `${(views / 1000).toFixed(1)}K`;
+    return views.toString();
   };
 
-  const loadStoriesFromPlatform = async (platformId: string) => {
-    // Placeholder - would fetch actual stories from the platform
-    console.log('Loading stories from:', platformId);
-  };
+  const renderCategoryTabs = () => (
+    <ScrollView 
+      horizontal 
+      showsHorizontalScrollIndicator={false}
+      style={styles.categoryContainer}
+    >
+      {categories.map(cat => (
+        <TouchableOpacity
+          key={cat.key}
+          style={[
+            styles.categoryTab,
+            { backgroundColor: activeCategory === cat.key ? theme.colors.primary : theme.colors.surface },
+          ]}
+          onPress={() => setActiveCategory(cat.key)}
+        >
+          <Text
+            style={[
+              styles.categoryText,
+              { color: activeCategory === cat.key ? '#fff' : theme.colors.text },
+            ]}
+          >
+            {cat.label}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
 
-  const handleVideoPress = (video: VideoContent) => {
-    if (video.videoUrl) {
-      setCurrentVideo(video);
-    }
-  };
-
-  const renderVideoCard = (video: VideoContent) => (
+  const renderVideoCard = (video: VideoItem, isLarge: boolean = false) => (
     <TouchableOpacity
       key={video.id}
       style={[
-        styles.videoCard,
+        isLarge ? styles.largeVideoCard : styles.videoCard,
         { backgroundColor: theme.colors.surface },
-        currentVideo?.id === video.id && styles.videoCardActive
       ]}
-      activeOpacity={0.7}
-      onPress={() => handleVideoPress(video)}
     >
-      <Image
-        source={{ uri: video.thumbnail }}
-        style={styles.videoThumbnail}
-        resizeMode="cover"
-      />
-      <View style={styles.videoOverlay}>
-        <Ionicons name="play-circle" size={48} color="#FFFFFF" />
-        {video.duration && (
-          <View style={styles.durationBadge}>
-            <Text style={styles.durationText}>{video.duration}</Text>
-          </View>
-        )}
-        {currentVideo?.id === video.id && (
-          <View style={styles.playingIndicator}>
-            <Ionicons name="radio-button-on" size={16} color="#10B981" />
-            <Text style={styles.playingText}>Playing</Text>
-          </View>
-        )}
+      <View style={[
+        isLarge ? styles.largeThumbnail : styles.thumbnail,
+        { backgroundColor: video.thumbnailColor },
+      ]}>
+        <Ionicons name="play-circle" size={isLarge ? 48 : 32} color="#fff" />
+        <View style={[styles.durationBadge, video.isLive && styles.liveBadge]}>
+          <Text style={styles.durationText}>{video.duration}</Text>
+        </View>
       </View>
       <View style={styles.videoInfo}>
-        <Text style={[styles.videoTitle, { color: theme.colors.text }]} numberOfLines={2}>
+        <Text 
+          style={[styles.videoTitle, { color: theme.colors.text }]} 
+          numberOfLines={2}
+        >
           {video.title}
         </Text>
-        <Text style={[styles.videoChannel, { color: theme.colors.textSecondary }]}>
-          {video.channel}
+        <Text style={[styles.videoCreator, { color: theme.colors.textSecondary }]}>
+          {video.creator}
         </Text>
-        <View style={styles.videoMeta}>
-          <Text style={[styles.videoViews, { color: theme.colors.textSecondary }]}>
-            {video.views.toLocaleString()} views
+        <View style={styles.videoStats}>
+          <Ionicons name="eye" size={12} color={theme.colors.textSecondary} />
+          <Text style={[styles.viewCount, { color: theme.colors.textSecondary }]}>
+            {formatViews(video.views)} views
           </Text>
-          <View style={styles.sourceBadge}>
-            <Ionicons
-              name={getSourceIcon(video.source)}
-              size={12}
-              color={theme.colors.textSecondary}
-            />
-            <Text style={[styles.sourceText, { color: theme.colors.textSecondary }]}>
-              {video.source}
-            </Text>
-          </View>
         </View>
       </View>
     </TouchableOpacity>
   );
 
-  const getSourceIcon = (source: string): string => {
-    const iconMap: { [key: string]: string } = {
-      youtube: 'logo-youtube',
-      vimeo: 'play-circle',
-      facebook: 'logo-facebook',
-      instagram: 'logo-instagram',
-      twitch: 'logo-twitch'
-    };
-    return iconMap[source.toLowerCase()] || 'play-circle';
-  };
+  const filteredVideos = activeCategory === 'all'
+    ? videos
+    : activeCategory === 'live'
+    ? videos.filter(v => v.isLive)
+    : videos.filter(v => v.category === activeCategory);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Watch" />
-      
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Stories Circle Row */}
-        <View style={[styles.storiesContainer, { backgroundColor: theme.colors.surface }]}>
-          <StoriesCircleRow
-            stories={stories}
-            onStoryPress={handleStoryPress}
-            circleSize={70}
-          />
-        </View>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <AppHeader title="Watch" userPYBalance={0} />
 
-        {/* Video Content Section */}
-        <View style={styles.videosSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Videos
-            </Text>
-            <TouchableOpacity>
-              <Text style={[styles.seeAllText, { color: theme.colors.primary }]}>
-                See All
-              </Text>
-            </TouchableOpacity>
+      {/* Categories */}
+      {renderCategoryTabs()}
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Featured Video */}
+        {filteredVideos.length > 0 && (
+          <View style={styles.featuredSection}>
+            {renderVideoCard(filteredVideos[0], true)}
           </View>
+        )}
 
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
-                Loading videos...
-              </Text>
-            </View>
-          ) : videos.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="videocam-outline" size={64} color={theme.colors.textSecondary} />
-              <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                No videos available
-              </Text>
-              <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
-                Connect your accounts to see videos from YouTube, Vimeo, and more
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.videosGrid}>
-              {videos.map(renderVideoCard)}
-            </View>
-          )}
+        {/* Video Grid */}
+        <View style={styles.videoGrid}>
+          {filteredVideos.slice(1).map(video => renderVideoCard(video))}
         </View>
       </ScrollView>
-
-      {/* Video Preview Player in Corner */}
-      {currentVideo && currentVideo.videoUrl && (
-        <VideoPreviewPlayer
-          videoUrl={currentVideo.videoUrl}
-          thumbnailUrl={currentVideo.thumbnail}
-          title={currentVideo.title}
-          autoPlay={autoPlayEnabled}
-          position="bottom-right"
-        />
-      )}
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -302,144 +193,91 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  scrollView: {
+  categoryContainer: {
+    paddingHorizontal: 16,
+    marginVertical: 12,
+  },
+  categoryTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  categoryText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  content: {
     flex: 1,
   },
-  storiesContainer: {
-    paddingVertical: 12,
+  featuredSection: {
+    paddingHorizontal: 16,
     marginBottom: 16,
   },
-  videosSection: {
-    padding: 16,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  seeAllText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  videosGrid: {
-    gap: 16,
-  },
-  videoCard: {
+  largeVideoCard: {
     borderRadius: 12,
     overflow: 'hidden',
-    marginBottom: 16,
   },
-  videoCardActive: {
-    borderWidth: 2,
-    borderColor: '#10B981',
-  },
-  playingIndicator: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  playingText: {
-    color: '#10B981',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  videoThumbnail: {
+  largeThumbnail: {
     width: '100%',
     height: 200,
-    backgroundColor: '#E5E7EB',
-  },
-  videoOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'center',
+  },
+  videoGrid: {
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  videoCard: {
+    width: (width - 44) / 2,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  thumbnail: {
+    width: '100%',
+    height: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   durationBadge: {
     position: 'absolute',
-    bottom: 12,
-    right: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: 4,
   },
+  liveBadge: {
+    backgroundColor: '#EF4444',
+  },
   durationText: {
-    color: '#FFFFFF',
+    color: '#fff',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   videoInfo: {
     padding: 12,
   },
   videoTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     marginBottom: 4,
-    lineHeight: 22,
   },
-  videoChannel: {
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  videoMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  videoViews: {
+  videoCreator: {
     fontSize: 12,
+    marginBottom: 4,
   },
-  sourceBadge: {
+  videoStats: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  sourceText: {
-    fontSize: 12,
-    textTransform: 'capitalize',
+  viewCount: {
+    fontSize: 11,
   },
 });
 
 export default WatchScreen;
-
-
-

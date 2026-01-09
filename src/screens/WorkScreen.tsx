@@ -20,6 +20,8 @@ import { useAuth } from '../context/UnifiedAuthContext';
 import AppHeader from '../components/AppHeader';
 import JobMarketService from '../services/JobMarketService';
 import type { JobListing, JobSearchFilters } from '../services/JobMarketService';
+import JobNotificationService from '../services/JobNotificationService';
+import type { JobNotification } from '../services/JobNotificationService';
 
 interface JobPlatform {
   id: string;
@@ -45,6 +47,7 @@ const WorkScreen: React.FC = () => {
   const [selectedJob, setSelectedJob] = useState<JobListing | null>(null);
   const [showJobDetails, setShowJobDetails] = useState(false);
   const [jobService] = useState(() => JobMarketService.getInstance());
+  const [notificationService] = useState(() => JobNotificationService.getInstance());
   const [aggregators, setAggregators] = useState<Record<string, number>>({});
   const [totalResults, setTotalResults] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
@@ -52,6 +55,9 @@ const WorkScreen: React.FC = () => {
   const [salaryMax, setSalaryMax] = useState<string>('');
   const [employmentType, setEmploymentType] = useState<string[]>([]);
   const [experienceLevel, setExperienceLevel] = useState<string[]>([]);
+  const [notifications, setNotifications] = useState<JobNotification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | undefined>();
   
   // Teams tab state
   const [teams, setTeams] = useState<any[]>([]);
@@ -119,6 +125,37 @@ const WorkScreen: React.FC = () => {
       setJobs(result.jobs);
       setAggregators(result.aggregators);
       setTotalResults(result.total);
+
+      // Check for job notifications
+      if (isAuthenticated && user) {
+        const notificationResult = await notificationService.checkAndNotify(
+          user.id || user.userId || 'current-user',
+          result.jobs,
+          userLocation
+        );
+        
+        if (notificationResult.notified > 0) {
+          // Reload notifications
+          const updatedNotifications = notificationService.getNotifications(
+            user.id || user.userId || 'current-user',
+            true
+          );
+          setNotifications(updatedNotifications);
+          
+          // Show notification alert
+          Alert.alert(
+            'New Job Opportunities',
+            `Found ${notificationResult.notified} job${notificationResult.notified > 1 ? 's' : ''} matching your preferences with higher pay!`,
+            [
+              { text: 'View Later', style: 'cancel' },
+              { 
+                text: 'View Now', 
+                onPress: () => setShowNotifications(true) 
+              }
+            ]
+          );
+        }
+      }
     } catch (error) {
       console.error('Error searching jobs:', error);
       Alert.alert('Error', 'Failed to search jobs. Please try again.');
@@ -163,11 +200,26 @@ const WorkScreen: React.FC = () => {
     <>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Find Work</Text>
-        <Text style={styles.subtitle}>
-          Search millions of jobs from Indeed, LinkedIn, and 8+ platforms
-        </Text>
-        <Text style={styles.tagline}>Aggregator acting as an index</Text>
+        <View style={styles.headerRow}>
+          <View style={styles.headerTextContainer}>
+            <Text style={styles.title}>Find Work</Text>
+            <Text style={styles.subtitle}>
+              Search millions of jobs from Indeed, LinkedIn, and 8+ platforms
+            </Text>
+            <Text style={styles.tagline}>Aggregator acting as an index</Text>
+          </View>
+          {notifications.length > 0 && (
+            <TouchableOpacity
+              style={styles.notificationBadge}
+              onPress={() => setShowNotifications(true)}
+            >
+              <Ionicons name="notifications" size={24} color="#3154A5" />
+              <View style={styles.notificationCount}>
+                <Text style={styles.notificationCountText}>{notifications.length}</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Search Bar */}
@@ -538,6 +590,100 @@ const WorkScreen: React.FC = () => {
             </View>
           </SafeAreaView>
         )}
+      </Modal>
+
+      {/* Job Notifications Modal */}
+      <Modal
+        visible={showNotifications}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowNotifications(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Job Notifications</Text>
+              <TouchableOpacity onPress={() => setShowNotifications(false)}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalBody}>
+              {notifications.length === 0 ? (
+                <View style={styles.emptyNotifications}>
+                  <Ionicons name="notifications-outline" size={64} color="#D1D5DB" />
+                  <Text style={styles.emptyNotificationsText}>No notifications</Text>
+                  <Text style={styles.emptyNotificationsSubtext}>
+                    We'll notify you when better jobs match your preferences
+                  </Text>
+                </View>
+              ) : (
+                notifications.map((notification) => (
+                  <TouchableOpacity
+                    key={notification.id}
+                    style={styles.notificationItem}
+                    onPress={() => {
+                      setSelectedJob(notification.job);
+                      setShowJobDetails(true);
+                      setShowNotifications(false);
+                      if (isAuthenticated && user) {
+                        notificationService.markAsRead(
+                          user.id || user.userId || 'current-user',
+                          notification.id
+                        );
+                      }
+                    }}
+                  >
+                    <View style={styles.notificationContent}>
+                      <View style={styles.notificationHeader}>
+                        <Text style={styles.notificationJobTitle}>{notification.job.title}</Text>
+                        {!notification.read && <View style={styles.unreadDot} />}
+                      </View>
+                      <Text style={styles.notificationCompany}>{notification.job.company}</Text>
+                      <View style={styles.notificationDetails}>
+                        {notification.payDifference > 0 && (
+                          <View style={styles.payBadge}>
+                            <Ionicons name="trending-up" size={14} color="#10B981" />
+                            <Text style={styles.payBadgeText}>
+                              +{notification.payDifference.toFixed(0)}% pay
+                            </Text>
+                          </View>
+                        )}
+                        {notification.distance > 0 && (
+                          <Text style={styles.distanceText}>
+                            {notification.distance.toFixed(1)} km away
+                          </Text>
+                        )}
+                        <Text style={styles.similarityText}>
+                          {notification.similarityScore}% match
+                        </Text>
+                      </View>
+                      <Text style={styles.notificationReason}>
+                        {notification.reason === 'similar_role_higher_pay' && 'Similar role with higher pay'}
+                        {notification.reason === 'same_location' && 'Same location'}
+                        {notification.reason === 'preferred_category' && 'Matches your preferences'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.dismissButton}
+                      onPress={() => {
+                        if (isAuthenticated && user) {
+                          notificationService.dismissNotification(
+                            user.id || user.userId || 'current-user',
+                            notification.id
+                          );
+                        }
+                        setNotifications(notifications.filter(n => n.id !== notification.id));
+                      }}
+                    >
+                      <Ionicons name="close" size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </>
   );
@@ -1697,6 +1843,126 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#3154A5',
     fontWeight: '600',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  headerTextContainer: {
+    flex: 1,
+  },
+  notificationBadge: {
+    position: 'relative',
+    padding: 8,
+  },
+  notificationCount: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  notificationCountText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  notificationItem: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3154A5',
+  },
+  notificationContent: {
+    flex: 1,
+  },
+  notificationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  notificationJobTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    flex: 1,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#3154A5',
+    marginLeft: 8,
+  },
+  notificationCompany: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  notificationDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  payBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 4,
+  },
+  payBadgeText: {
+    fontSize: 12,
+    color: '#065F46',
+    fontWeight: '600',
+  },
+  distanceText: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  similarityText: {
+    fontSize: 12,
+    color: '#3154A5',
+    fontWeight: '600',
+  },
+  notificationReason: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontStyle: 'italic',
+  },
+  dismissButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+  emptyNotifications: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 64,
+  },
+  emptyNotificationsText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyNotificationsSubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });
 
