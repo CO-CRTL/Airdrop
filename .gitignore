@@ -54,6 +54,8 @@ credentials/
 google-service-account.json
 credentials.json
 *.p8
+google-service-account.json
+credentials.json
 .amplify/
 amplify/
 env.example
