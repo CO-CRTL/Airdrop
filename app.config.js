@@ -128,6 +128,7 @@ export default {
         "expo-build-properties",
         {
           ios: {
+            deploymentTarget: "16.4",
             buildReactNativeFromSource: true
           },
           android: {
@@ -153,7 +154,6 @@ export default {
         }
       ],
       "expo-apple-authentication",
-      "expo-screen-capture",
       "expo-barcode-scanner"
     ],
     owner: "cnftharvey",

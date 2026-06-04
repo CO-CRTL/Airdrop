@@ -30,7 +30,7 @@ We use a **community-led voting system** for repository changes:
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19.4+ (required by Expo SDK 56 / React Native 0.85)
 - React Native / Expo CLI
 - Git
 
@@ -44,9 +44,14 @@ cd COHW
 # Install dependencies
 npm install
 
-# Start development server
+# Start development server (web)
+npm run web
+
+# Or start the full Expo dev server
 npm start
 ```
+
+This project targets **Expo SDK 56** (React Native 0.85, React 19.2).
 
 ## 📁 Repository Structure
 
